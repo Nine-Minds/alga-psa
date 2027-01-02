@@ -24,6 +24,7 @@ import { getUserAvatarUrl } from '@alga-psa/user-composition/lib/avatarUtils';
 import { uploadEntityImage, deleteEntityImage } from '@alga-psa/storage';
 import { isActiveInAnotherTenant } from '../../lib/activeInAnotherTenant';
 import { hasPermission, throwPermissionError } from '@alga-psa/user-composition/lib/permissions';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { getUserRoles } from '@alga-psa/user-composition/actions/userQueryActions';
 import logger from '@alga-psa/core/logger';
 import { validateStorableTimeZone } from '@alga-psa/core/timeZones';
@@ -583,6 +584,13 @@ export const addUser = withAuth(async (
           error: scopeError.permissionError,
           messageKey: scopeError.messageKey,
         };
+      }
+
+      if (role.msp) {
+        if (!await hasPermission(user, 'user', 'update', trx)) {
+          throwPermissionError('assign user roles');
+        }
+        await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, trx, [userData.roleId]);
       }
 
       // Validate role matches user type
@@ -1722,6 +1730,7 @@ export const updateUserRoles = withAuth(async (
       // Replace the role set. The shared write re-derives
       // contacts.is_client_admin from it in this transaction (client users only).
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await assertMspRoleGrantsWithinActorPermissions(currentUser.user_id, tenant, trx, roleIds, userId);
       await setUserRoles(trx, tenant, userId, roleIds);
 
       return null;

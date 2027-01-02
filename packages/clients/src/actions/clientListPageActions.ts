@@ -1,6 +1,7 @@
 'use server';
 
 import { addressedListView, type ClientListViewFilters } from '@alga-psa/list-views';
+import { DEFAULT_CARD_PAGE_SIZE, toCardPageSize } from '@alga-psa/ui/lib/cardPageSizes';
 import { readListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getAllClientsPaginated, type ClientPaginationParams } from './clientActions';
 import { getClientOpenTicketCounts } from './clientTicketStatsActions';
@@ -12,8 +13,6 @@ import {
   COMPANY_VIEW_MODE_SETTING,
   CLIENTS_GRID_PAGE_SIZE_SETTING,
   CLIENTS_LIST_PAGE_SIZE_SETTING,
-  DEFAULT_CLIENTS_GRID_PAGE_SIZE,
-  toClientsGridPageSize,
 } from '../lib/clientListPreferences';
 import { getCurrentUserAsync } from '../lib/usersHelpers';
 
@@ -47,14 +46,14 @@ export async function loadClientsPage(address?: string) {
     return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
   };
   const storedGridPageSize = pageSizePreference(CLIENTS_GRID_PAGE_SIZE_SETTING);
-  const gridPageSize = storedGridPageSize === null ? null : toClientsGridPageSize(storedGridPageSize);
+  const gridPageSize = storedGridPageSize === null ? null : toCardPageSize(storedGridPageSize);
   const listPageSize = pageSizePreference(CLIENTS_LIST_PAGE_SIZE_SETTING);
   const live = openClientList(listViews.view, listPageSize);
   const shown = readListAddress(params, CLIENT_LIST_PARAMS, toClientListState(live), CLIENT_LIST_ADDRESS);
   const sort = shown.sort ?? DEFAULT_CLIENT_LIST_SORT;
   const query = {
     page: shown.page,
-    pageSize: viewMode === 'list' ? live.pageSize : gridPageSize ?? DEFAULT_CLIENTS_GRID_PAGE_SIZE,
+    pageSize: viewMode === 'list' ? live.pageSize : gridPageSize ?? DEFAULT_CARD_PAGE_SIZE,
     statusFilter: shown.values.status,
     clientTypeFilter: shown.values.clientType,
     lifecycleFilter: shown.values.lifecycle,

@@ -42,7 +42,7 @@ export function EmailBrandingTab() {
 
   if (!systemTemplates) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('notifications.emailTemplatesUi.list.loading', 'Loading email templates...')}

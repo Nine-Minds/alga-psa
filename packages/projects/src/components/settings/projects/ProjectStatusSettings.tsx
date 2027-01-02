@@ -292,8 +292,8 @@ export function ProjectStatusSettings(): React.JSX.Element {
       kind: 'status',
       keep: 1,
       render: (value, record) => (
-        <div className="flex items-center space-x-2 text-gray-500">
-          <span className="text-sm mr-2">
+        <div className="flex items-center space-x-toolbar text-gray-500">
+          <span className="text-sm mr-toolbar">
             {record.is_closed ? t('settings.statuses.closed', 'Closed') : t('settings.statuses.open', 'Open')}
           </span>
           <Switch
@@ -301,7 +301,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
             onCheckedChange={() => updateStatusItem({ ...record, is_closed: !record.is_closed })}
             className="data-[state=checked]:bg-primary-500"
           />
-          <span className="text-xs text-gray-400 ml-2">
+          <span className="text-xs text-gray-400 ml-toolbar">
             {record.is_closed
               ? t('settings.statuses.project_closed_hint', 'Projects with this status will be marked as closed')
               : t('settings.statuses.project_open_hint', 'Projects with this status will remain open')
@@ -326,7 +326,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`status-actions-menu-${item.status_id}`}
               onClick={(e) => e.stopPropagation()}
               aria-label={t('common:actions.openMenu', 'Open menu')}

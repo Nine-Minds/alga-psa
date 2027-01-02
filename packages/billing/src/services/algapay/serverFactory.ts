@@ -9,6 +9,7 @@ import {
   createAlgaPaySecretStore,
   createServerAlgaPaySyncEngineWithRegistry,
 } from './outboundServerFactory';
+import { recoverAlgaPayInvoiceCredit } from './invoiceCreditResolution';
 import { AlgaPayPublishGate } from './publishGate';
 import type { AlgaPaySyncEngine } from './syncEngine';
 import {
@@ -78,7 +79,10 @@ export async function createServerAlgaPaySyncEngine(options?: {
     invoiceId: string,
   ) => Promise<number>;
 }): Promise<AlgaPaySyncEngine> {
-  return createServerAlgaPaySyncEngineWithRegistry(getAlgaPaySyncHandlerRegistry, options);
+  return createServerAlgaPaySyncEngineWithRegistry(getAlgaPaySyncHandlerRegistry, {
+    ...options,
+    recoverInvoiceCredit: recoverAlgaPayInvoiceCredit,
+  });
 }
 
 /** Server-only payer-data-free sync observability query for a single tenant (S5). */

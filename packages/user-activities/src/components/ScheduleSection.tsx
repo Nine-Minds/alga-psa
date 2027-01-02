@@ -162,7 +162,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
 
   return (
     <Card id="schedule-activities-card" className="col-span-1 md:col-span-2">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('sections.schedule.title', { defaultValue: 'Schedule' })}</CardTitle>
         <div className="flex items-center gap-toolbar">
           <Button

@@ -53,12 +53,15 @@ export function buildProfitabilityCsv(
     t('reportsPage.table.marginPercent', { defaultValue: 'Margin %' }),
     t('reportsPage.table.hours', { defaultValue: 'Hours' }),
   ];
+  // The columns stay when cost is hidden, so the layout does not depend on who ran the report.
+  const hidden = t('contractReports.profitability.hidden', { defaultValue: 'Hidden' });
+  const cost = (cents: number | null) => (cents === null ? hidden : cents / 100);
   const metrics = (row: ProfitabilityMetricFields) => [
     row.revenue / 100,
-    row.laborCost / 100,
-    row.materialCost / 100,
-    row.margin / 100,
-    row.marginPct ?? '',
+    cost(row.laborCost),
+    cost(row.materialCost),
+    cost(row.margin),
+    row.costHidden ? hidden : row.marginPct ?? '',
     Math.round((row.totalMinutes / 60) * 10) / 10,
   ];
 

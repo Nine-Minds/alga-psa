@@ -278,7 +278,7 @@ async function seedFixedProductContract(
     config_id: configId,
     contract_line_id: contractLineId,
     service_id: input.serviceId,
-    configuration_type: 'fixed',
+    configuration_type: 'Fixed',
     quantity: input.quantity,
     custom_rate: null,
   });

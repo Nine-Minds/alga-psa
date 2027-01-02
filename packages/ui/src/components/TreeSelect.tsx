@@ -487,10 +487,8 @@ function TreeSelect<T extends string>({
                   id={`mode-${option.value}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className={`
-                    p-1 h-auto min-h-0
-                    ${(selectMode === 'include' ? option.selected : option.excluded)
+                  size="icon-xs"
+                  className={`${(selectMode === 'include' ? option.selected : option.excluded)
                       ? (selectMode === 'include' ? 'text-[rgb(var(--color-primary-500))]' : 'text-red-500')
                       : 'text-gray-400'}
                   `}
@@ -521,11 +519,9 @@ function TreeSelect<T extends string>({
                     id={`include-${option.value}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className={`
-                      p-1 h-auto min-h-0
-                      ${option.selected ? 'text-[rgb(var(--color-primary-500))]' : 'text-gray-400'}
-                    `}
+                    size="icon-xs"
+                    className={`${option.selected ? 'text-[rgb(var(--color-primary-500))]' : 'text-gray-400'}
+ `}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleSelect(option, ancestors, e);
@@ -543,11 +539,9 @@ function TreeSelect<T extends string>({
                       id={`exclude-${option.value}`}
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className={`
-                        p-1 h-auto min-h-0
-                        ${option.excluded ? 'text-red-500' : 'text-gray-400'}
-                      `}
+                      size="icon-xs"
+                      className={`${option.excluded ? 'text-red-500' : 'text-gray-400'}
+ `}
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();

@@ -172,7 +172,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
 
   return (
     <ReflectionContainer id={`${id}-board`} data-automation-type={dataAutomationType} label={t('pickers.boardPicker', { defaultValue: 'Board picker' })}>
-      <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+      <Popover.Root open={isOpen} onOpenChange={setIsOpen} modal={modal}>
         <Popover.Trigger asChild>
           <Button
             variant="outline"
@@ -271,7 +271,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                     type="button"
                   >
                     {board.board_name || ''}
-                    {board.is_inactive && <span className="ml-2 text-gray-500">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
+                    {board.is_inactive && <span className="text-gray-500">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
                   </Button>
                 ))
               )}

@@ -10,6 +10,7 @@ import { Input } from '@alga-psa/ui/components/Input'; // Import Input component
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert'; // Import Alert components
 import { getInvoiceTemplate, saveInvoiceTemplate } from '@alga-psa/billing/actions/invoiceTemplates'; // Correct function name
 import { IInvoiceTemplate } from '@alga-psa/types';
+import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import BackNav from '@alga-psa/ui/components/BackNav'; // Import BackNav
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
@@ -94,7 +95,12 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
     if (!isNewTemplate && templateId) {
       setIsLoading(true);
       getInvoiceTemplate(templateId) // Correct function name
-        .then((data: IInvoiceTemplate | null) => {
+        .then((data) => {
+          if (isActionPermissionError(data)) {
+            setTemplate(null);
+            setError(getErrorMessage(data));
+            return;
+          }
           setTemplate(data);
           setError(null);
         })
@@ -369,12 +375,12 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
            </div>
          </div>
          {error && (
-           <Alert variant="destructive" className="mt-2" id="template-editor-error-alert">
+           <Alert variant="destructive" className="mt-head" id="template-editor-error-alert">
              <AlertDescription>{error}</AlertDescription>
            </Alert>
          )}
        </CardHeader>
-       <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+       <CardContent className={fillHeight}>
            <Tabs
              value={editorTab}
              onValueChange={(value) => setEditorTab(value as 'visual' | 'code')}

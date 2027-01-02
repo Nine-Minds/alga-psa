@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { Card } from '../Card';
 import { Code2 } from 'lucide-react';
 import { useTranslation } from '../../lib/i18n/client';
@@ -37,7 +38,7 @@ const EditorSkeleton = ({
       <div className="border rounded-md overflow-hidden bg-[rgb(var(--color-border-50))]" style={{ height }}>
         <div className="flex items-center justify-center h-full">
           <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+            <Spinner size="sm" className="mb-block" />
             <p className="text-gray-500">{t('skeletons.editor.loading')}</p>
           </div>
         </div>

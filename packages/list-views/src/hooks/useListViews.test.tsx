@@ -104,6 +104,8 @@ function renderListViews(options: {
   initial?: { collection: ListViewCollection<Filters>; view: ListViewSummary<Filters> | null };
   searchText?: string;
   adapter?: typeof adapter;
+  sanitizeOnApply?: Parameters<typeof useListViews<Live, Filters>>[0]['sanitizeOnApply'];
+  onDropped?: Parameters<typeof useListViews<Live, Filters>>[0]['onDropped'];
 } = {}) {
   const onApply = vi.fn();
   const hook = renderHook(
@@ -111,6 +113,8 @@ function renderListViews(options: {
       adapter: options.adapter ?? adapter,
       live,
       onApply,
+      sanitizeOnApply: options.sanitizeOnApply,
+      onDropped: options.onDropped,
       initial: options.initial,
       searchText: options.searchText,
       urlHasExplicitState: options.urlHasExplicitState,
@@ -273,6 +277,40 @@ describe('useListViews', () => {
     expect(reopened.result.current.isChanged).toBe(false);
     expect(reopened.result.current.canSaveMigratedSettings).toBe(false);
     expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('reports merged drops only for the latest completed async application while mounted', async () => {
+    const older = view(VIEW_A, { filters: { tags: ['retired-tag'] } });
+    const newer = view(VIEW_B, { filters: { tags: ['vip', 'retired-tag'] } }, {
+      migrationDropped: [{ field: 'clientId', count: 1 }],
+    });
+    actions.listListViews.mockResolvedValue(collection({ views: [older, newer] }));
+    const pending: Array<() => void> = [];
+    const onDropped = vi.fn();
+    const { result, onApply, unmount } = renderListViews({
+      onDropped,
+      sanitizeOnApply: (settings) => new Promise((resolve) => {
+        pending.push(() => resolve(adapter.sanitize(settings)));
+      }),
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.applyView(VIEW_A);
+      result.current.applyView(VIEW_B);
+    });
+    await act(async () => pending[1]());
+    await act(async () => pending[0]());
+    expect(onApply).toHaveBeenCalledExactlyOnceWith({ status: 'active', tags: ['vip'] }, { viewId: VIEW_B });
+    expect(onDropped).toHaveBeenCalledExactlyOnceWith(newer, [
+      { field: 'clientId', count: 1 }, { field: 'tags', count: 1 },
+    ]);
+
+    act(() => result.current.applyView(VIEW_A));
+    unmount();
+    await act(async () => pending[2]());
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onDropped).toHaveBeenCalledTimes(1);
   });
 
   it('returns to the baseline when the applied view is deleted', async () => {

@@ -190,7 +190,7 @@ async function seedContractAndDraftInvoice(
     config_id: randomUUID(),
     contract_line_id: contractLineId,
     service_id: params.serviceId,
-    configuration_type: 'fixed',
+    configuration_type: 'Fixed',
     quantity: params.quantity,
     custom_rate: null,
   });

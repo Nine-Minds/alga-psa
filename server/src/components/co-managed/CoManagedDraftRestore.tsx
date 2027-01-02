@@ -64,7 +64,7 @@ export default function CoManagedDraftRestore({ resource, version, refreshKey, o
     <p className="text-xs text-muted-foreground">{t('coManaged.conversation.drafts.help')}</p>
     {drafts.map(draft => {
       const id = `co-managed-draft-${draft.operationId}`, missing = missingDraftFiles(draft);
-      return <div key={draft.operationId} id={id} className="space-y-2 rounded border p-tile">
+      return <div key={draft.operationId} id={id} className="space-y-head rounded border p-tile">
         <p className="whitespace-pre-wrap text-sm">{draftPreviewText(draft)}</p>
         <p className="text-xs text-muted-foreground">{t('coManaged.conversation.audience')}: {t(`coManaged.conversation.audiences.${draft.audience}`)}</p>
         <ul className="space-y-fact">

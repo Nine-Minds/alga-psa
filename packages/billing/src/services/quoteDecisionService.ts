@@ -75,6 +75,15 @@ export interface DecideQuoteInput {
   context?: QuoteDecisionContext;
   /** When the client accepted. Honoured only for an `external` actor; every other decision is made now. */
   decidedAt?: string;
+  /** Total the client was shown, in minor units. When set, an accept at any other total is refused. */
+  expectedTotalAmount?: number;
+}
+
+export interface QuoteDecisionTotals {
+  subtotal: number;
+  discount_total: number;
+  tax: number;
+  total_amount: number;
 }
 
 export type QuoteDecisionResult =
@@ -85,7 +94,9 @@ export type QuoteDecisionResult =
   | { status: 'not_pending'; currentStatus: string | null }
   /** Missing, other tenant/client, draft, or a template. */
   | { status: 'not_found' }
-  | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason };
+  | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason }
+  /** The total differs from `expectedTotalAmount`. The quote is still `sent`; `totals` are for the submitted selection. */
+  | { status: 'total_changed'; totals: QuoteDecisionTotals };
 
 export type QuoteDecisionForbiddenReason = 'no_client' | 'no_billing_permission' | 'unsupported_action';
 
@@ -340,6 +351,25 @@ function buildRejectedActivity(actor: QuoteDecisionActor, reason: string | null)
   };
 }
 
+async function readQuoteTotals(
+  trx: Knex.Transaction,
+  tenant: string,
+  quoteId: string,
+): Promise<QuoteDecisionTotals> {
+  const row = await tenantDb(trx, tenant).table('quotes')
+    .where({ quote_id: quoteId })
+    .first('subtotal', 'discount_total', 'tax', 'total_amount') as
+      Record<keyof QuoteDecisionTotals, number | string> | undefined;
+  if (!row) throw new Error('Quote not found after recalculation');
+  // bigint columns: a string unless the int8 type parser is installed.
+  return {
+    subtotal: Number(row.subtotal),
+    discount_total: Number(row.discount_total),
+    tax: Number(row.tax),
+    total_amount: Number(row.total_amount),
+  };
+}
+
 async function decideInTransaction(
   trx: Knex.Transaction,
   input: DecideQuoteInput,
@@ -380,6 +410,26 @@ async function decideInTransaction(
     : null;
   // Persist the final amounts before the decision freezes the quote.
   await recalculateQuoteFinancials(trx, tenantId, quoteId);
+
+  // Compare the amounts that would be frozen, not an earlier read: tax inputs can change at any time.
+  if (action === 'accept' && input.expectedTotalAmount !== undefined) {
+    const totals = await readQuoteTotals(trx, tenantId, quoteId);
+    if (totals.total_amount !== input.expectedTotalAmount) {
+      // Only an accept keeps the client's choices. Put the stored selection back and return
+      // (not throw), so the corrected figures for it commit.
+      if (selection) {
+        const quoteItems = authorized.quote.quote_items || [];
+        await persistOptionalQuoteSelections(
+          trx,
+          tenantId,
+          quoteItems,
+          quoteItems.filter((item) => item.is_selected).map((item) => item.quote_item_id),
+        );
+        await recalculateQuoteFinancials(trx, tenantId, quoteId);
+      }
+      return { status: 'total_changed', totals };
+    }
+  }
 
   // 2. The transition (with its lifecycle event). Null means the quote left its pending status:
   // throw so the selection writes above roll back with it.

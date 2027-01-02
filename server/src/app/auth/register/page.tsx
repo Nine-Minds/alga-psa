@@ -219,18 +219,19 @@ function Register() {
                     required
                     placeholder={t('register.passwordPlaceholder', 'Create a password')}
                     className="mt-label block w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
+                    trailingAdornment={
+                      <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? (
+                            <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                          ) : (
+                            <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                          )}
+                      </button>
+                    }
                   />
-                  <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showPassword ? (
-                        <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-                      ) : (
-                        <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-                      )}
-                  </button>
                 </div>
                 <div className="mt-block flex flex-wrap justify-center items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
                   <div className="flex items-center">
@@ -260,7 +261,7 @@ function Register() {
             <div>
               <button
                 type="submit"
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]"
+                className="w-full flex justify-center py-list-row px-tile-x border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]"
               >
                 {t('register.submit', 'Sign up')}
               </button>
@@ -283,7 +284,7 @@ function Register() {
             </button>
           </div> */}
 
-          <p className="mt-2 text-center text-sm text-[rgb(var(--color-text-600))]">
+          <p className="mt-head text-center text-sm text-[rgb(var(--color-text-600))]">
             {t('register.alreadyHaveAccount', 'Already have an account?')}{' '}
             <Link href="/auth/msp/signin" className="font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-400))]">
               {t('register.logIn', 'Log in')}

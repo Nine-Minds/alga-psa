@@ -96,11 +96,16 @@ async function seedInvitation(product = 'psa'): Promise<Seeded> {
   const technicianRole = await seedRole(tenant, 'Technician');
   const email = `invitee-${randomUUID()}@example.test`;
   const token = randomUUID();
+  const issuer = randomUUID();
+  const username = `issuer-${issuer}@example.test`;
+  await db('users').insert({
+    tenant, user_id: issuer, username, email: username, hashed_password: 'fixture-only', user_type: 'internal', is_inactive: false,
+  });
+  actor.user = { tenant, user_id: issuer, user_type: 'internal', username };
   const [row] = await db('user_invitations').insert({
     tenant, email, email_normalized: email, first_name: 'Old', last_name: 'Name', role_id: adminRole,
-    token, expires_at: db.raw("now() + interval '1 day'"), metadata: {},
+    token, expires_at: db.raw("now() + interval '1 day'"), metadata: { role_grant: { granted_by: issuer, role_id: adminRole } },
   }).returning('invitation_id');
-  actor.user = { tenant, user_id: randomUUID(), user_type: 'internal', username: 'administrator' };
   return { tenant, adminRole, technicianRole, email, token, invitationId: row.invitation_id };
 }
 
@@ -109,14 +114,14 @@ const invitationRow = (s: Seeded) => db('user_invitations').where({ tenant: s.te
 const usersFor = (s: Seeded) => db('users').where({ tenant: s.tenant, email: s.email });
 const rolesOf = (s: Seeded, userId: string) => db('user_roles').where({ tenant: s.tenant, user_id: userId }).pluck('role_id');
 
-/** The real resend, inside a transaction that holds the seat lock as sendUserInvitation does. */
-async function resend(trx: Knex.Transaction, s: Seeded, change: { roleId: string; firstName?: string; lastName?: string }) {
-  const result = await runWithTenant(s.tenant, () => UserInvitationService.createInvitationWithTransaction(
-    { email: s.email, firstName: change.firstName ?? 'Old', lastName: change.lastName ?? 'Name', roleId: change.roleId },
-    trx,
-    7,
-  ));
-  expect(result).toMatchObject({ success: true, invitationId: s.invitationId, token: s.token });
+/** Simulate a concurrent row edit that deliberately keeps the token, to test stale reads independently of rotation. */
+async function editLockedInvitation(trx: Knex.Transaction, s: Seeded, change: { roleId: string; firstName?: string; lastName?: string }) {
+  await trx('user_invitations').where({ tenant: s.tenant, invitation_id: s.invitationId }).update({
+    role_id: change.roleId,
+    first_name: change.firstName ?? 'Old',
+    last_name: change.lastName ?? 'Name',
+    metadata: { role_grant: { granted_by: actor.user.user_id, role_id: change.roleId } },
+  });
 }
 
 async function waitForBlockedBackends(count: number, timeoutMs = 20_000): Promise<void> {
@@ -167,14 +172,32 @@ const send = (s: Seeded, roleId: string) => runWithTenant(s.tenant, () =>
   sendUserInvitation({ email: s.email, firstName: 'Old', lastName: 'Name', roleId }));
 
 describe('accepting a team invitation while it changes', () => {
-  it('1: a resend that downgrades Admin to Technician gives the user Technician only', async () => {
+  it('1: a locked role downgrade gives the user Technician only', async () => {
     const s = await seedInvitation();
-    const result = await acceptAcrossChange(s, (holder) => resend(holder, s, { roleId: s.technicianRole }));
+    const result = await acceptAcrossChange(s, (holder) => editLockedInvitation(holder, s, { roleId: s.technicianRole }));
 
     expect(result).toMatchObject({ success: true, username: s.email });
     expect(await rolesOf(s, result.userId!)).toEqual([s.technicianRole]);
     expect(await invitationRow(s)).toMatchObject({ role_id: s.technicianRole, invited_user_id: result.userId });
     expect((await invitationRow(s)).used_at).not.toBeNull();
+  }, 60_000);
+
+  it('refuses the old token when an authorized resend rotates it during the wait', async () => {
+    const s = await seedInvitation();
+    let replacementToken: string | undefined;
+    const result = await acceptAcrossChange(s, async (holder) => {
+      const resent = await runWithTenant(s.tenant, () => UserInvitationService.createInvitationWithTransaction({
+        email: s.email, firstName: 'New', lastName: 'Name', roleId: s.technicianRole,
+        pendingInvitationId: s.invitationId,
+      }, holder, 7, actor.user));
+      expect(resent).toMatchObject({ success: true, invitationId: s.invitationId, token: expect.any(String) });
+      replacementToken = resent.token;
+      expect(replacementToken).not.toBe(s.token);
+    });
+    await expectRefusedWithoutUser(s, result, 'INVALID_OR_EXPIRED_TOKEN');
+    const accepted = await completeUserInvitationSetup(replacementToken!, PASSWORD);
+    expect(accepted).toMatchObject({ success: true });
+    expect(await rolesOf(s, accepted.userId!)).toEqual([s.technicianRole]);
   }, 60_000);
 
   it('2: an invitation expired during the wait is refused', async () => {
@@ -199,10 +222,10 @@ describe('accepting a team invitation while it changes', () => {
     expect((await invitationRow(s))?.used_at ?? null).toBeNull();
   }, 60_000);
 
-  it('4: names changed by a resend are the names on the account', async () => {
+  it('4: names changed while acceptance waits are the names on the account', async () => {
     const s = await seedInvitation();
     const result = await acceptAcrossChange(s, (holder) =>
-      resend(holder, s, { roleId: s.adminRole, firstName: 'New', lastName: 'Person' }));
+      editLockedInvitation(holder, s, { roleId: s.adminRole, firstName: 'New', lastName: 'Person' }));
 
     expect(result).toMatchObject({ success: true });
     expect(await usersFor(s)).toEqual([expect.objectContaining({ first_name: 'New', last_name: 'Person' })]);
@@ -282,10 +305,10 @@ describe('accepting a team invitation while it changes', () => {
     ['deleted', (tenant: string, roleId: string) => db('roles').where({ tenant, role_id: roleId }).delete()],
     ['capability-owned', (tenant: string, roleId: string) => db('roles').where({ tenant, role_id: roleId }).update({ managed_by: 'co-managed-seat' })],
     ['not an MSP role', (tenant: string, roleId: string) => db('roles').where({ tenant, role_id: roleId }).update({ msp: false, client: true })],
-  ])('8: a resent role that is %s is refused and the invitation stays unused', async (_kind, spoil) => {
+  ])('8: a changed role that is %s is refused and the invitation stays unused', async (_kind, spoil) => {
     const s = await seedInvitation();
     const result = await acceptAcrossChange(s, async (holder) => {
-      await resend(holder, s, { roleId: s.technicianRole });
+      await editLockedInvitation(holder, s, { roleId: s.technicianRole });
       await spoil(s.tenant, s.technicianRole);
     });
 
@@ -337,7 +360,7 @@ describe('accepting a team invitation while it changes', () => {
       expect(results.map((r: any) => r.value.success ?? true)).toEqual([true, true]);
       expect(errors.mock.calls.flat().some((arg: any) => arg?.code === '40P01')).toBe(false);
       errors.mockRestore();
-      expect(await db('users').where({ tenant: s.tenant, user_type: 'internal' })).toHaveLength(2);
+      expect(await db('users').where({ tenant: s.tenant, user_type: 'internal' }).whereNot({ user_id: actor.user.user_id })).toHaveLength(2);
       expect((await invitationRow(s)).used_at).not.toBeNull();
     }, 60_000);
 
@@ -361,7 +384,7 @@ describe('accepting a team invitation while it changes', () => {
       escalation_board_id: randomUUID(), customer_board_id: randomUUID(), customer_client_id: randomUUID(),
       administrator_invitation_id: randomUUID(), request_fingerprint: 'a'.repeat(64), request: {}, state: 'pending_acceptance' });
 
-    const result = await acceptAcrossChange(s, (holder) => resend(holder, s, { roleId: s.technicianRole }));
+    const result = await acceptAcrossChange(s, (holder) => editLockedInvitation(holder, s, { roleId: s.technicianRole }));
 
     expect(result).toMatchObject({ success: true });
     expect(await rolesOf(s, result.userId!)).toEqual([s.technicianRole]);

@@ -97,7 +97,7 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
   return <div id="co-managed-policy-panel" className="space-y-field">
     {loaded.side === 'customer' && loaded.canManage && <CoManagedScopeEditor relationshipId={relationshipId} loaded={loaded} onReload={() => void load()} onChanged={onChanged} />}
     {!(loaded.side === 'customer' && loaded.canManage) && <Card><CardHeader><CardTitle>{t('coManaged.policy.grantsTitle', { defaultValue: 'What the customer shares' })}</CardTitle></CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-head">
         <p className="text-sm">{loaded.policy.visibilityMode === 'board_scope'
           ? t('coManaged.policy.modeBoard', { defaultValue: 'Everything on the shared boards and projects is visible.' })
           : t('coManaged.policy.modeEscalation', { defaultValue: 'Only tickets the customer escalates are visible.' })}</p>
