@@ -68,7 +68,7 @@ export function BillingFrequencyOverrideSelect({
         })}
       </p>
 
-      <div className="space-y-2">
+      <div className="space-y-head">
         <CustomSelect
           id="billing-frequency-override"
           options={options}

@@ -132,7 +132,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
         id="export-tasks-btn"
         onClick={() => void handleExport()}
         disabled={(!isSelectionMode && noPhasesSelected) || noFieldsSelected || run.active || run.starting}
-        className="flex items-center gap-toolbar"
+        className="flex items-center"
       >
         <Download className="h-4 w-4" />
         {exportT('exportTasks', 'Export tasks')}
@@ -181,7 +181,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
               </button>
             </div>
             <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-              <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+              <div className="grid grid-cols-2 gap-x-field gap-y-title p-tile">
                 {phases.map((phase) => (
                   <Checkbox
                     key={phase.phase_id}
@@ -222,7 +222,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
               </button>
             </div>
             <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-              <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+              <div className="grid grid-cols-2 gap-x-field gap-y-title p-tile">
                 {EXPORT_FIELDS.map((field) => (
                   <Checkbox
                     key={field.key}

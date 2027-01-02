@@ -287,7 +287,7 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
         keep: 4,
         sortable: false,
         render: (_value, record) => (
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-title">
             <span>{record.fields.responsibility ? t(`coManaged.queue.organizations.${record.fields.responsibility}`) : unknown}</span>
             {record.fields.responsibility === 'customer' && record.fields.has_msp_assignment === true && (
               <Badge variant="secondary">{t('coManaged.queue.mspAlsoAssigned', 'MSP also assigned')}</Badge>

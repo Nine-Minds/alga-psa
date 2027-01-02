@@ -156,6 +156,11 @@
     --ui-space-text: 0.75rem;
     --ui-space-text-head: 1rem;
     --ui-space-empty: 1.5rem;
+
+    --ui-space-indent: 1.25rem;
+    --ui-space-inset-x: 0.75rem;
+    --ui-space-inset-y: 0.5rem;
+    --ui-space-cell-x: 0.75rem;
 }
 
 /* A finger needs a larger target than a pointer. */

@@ -3767,6 +3767,15 @@
       "aiAuthor": "KI",
       "unknownAuthor": "Unbekannter Benutzer",
       "filesMissing": "Nicht gespeichert: {{names}}. Bitten Sie den Absender, dies erneut zu senden.",
+      "filesRefused": {
+        "title": "Nicht angenommene Dateien:",
+        "tooLarge": "{{name}}: Die Datei ist zu groß.",
+        "tooMany": "{{name}}: Die Antwort enthielt zu viele Dateien.",
+        "type": "{{name}}: Dieser Dateityp ist nicht zulässig.",
+        "security": "{{name}}: Konnte aus Sicherheitsgründen nicht behalten werden.",
+        "invalid": "{{name}}: Der Dateiname oder Dateityp ist ungültig."
+      },
+      "unnamedFile": "Unbenannte Datei",
       "reply": "Antworten",
       "replyingTo": "Antwort an {{name}}",
       "replyParentUnavailable": "Antwort auf eine Nachricht, die nicht mehr verfügbar ist.",

@@ -53,7 +53,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
 
   if (loading) {
     return compact ? (
-      <Badge variant="secondary" className="flex items-center gap-1">
+      <Badge variant="secondary" className="flex items-center">
         <Clock className="h-3 w-3 animate-pulse" />
         {t('calendar.sync.compact.syncing', { defaultValue: 'Syncing...' })}
       </Badge>
@@ -135,7 +135,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
             <Badge
               id={`${componentId}-compact-provider-${index}-badge`}
               variant={getStatusVariant(status)}
-              className="flex items-center gap-1 cursor-help"
+              className="flex items-center cursor-help"
             >
               {getStatusIcon(status)}
               <span className="text-xs">
@@ -152,13 +152,13 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
 
   // Full display with details
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium">{t('calendar.sync.header.title', { defaultValue: 'Calendar sync status' })}</h4>
         <button
           id={`${componentId}-refresh-button`}
           onClick={loadSyncStatus}
-          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-toolbar"
         >
           <RefreshCw className="h-3 w-3" />
           {t('calendar.sync.header.refresh', { defaultValue: 'Refresh' })}
@@ -172,7 +172,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
           {syncStatuses.map((status, index) => (
             <div
               key={status.providerId}
-              className="p-tile border rounded-lg space-y-1"
+              className="p-tile border rounded-lg space-y-fact"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-toolbar">
@@ -207,7 +207,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                   </p>
                 )}
                 {status.entrySyncStatus?.externalEventId && (
-                  <div className="flex items-center gap-1 text-[rgb(var(--color-text-600))]">
+                  <div className="flex items-center gap-toolbar text-[rgb(var(--color-text-600))]">
                     <span className="font-medium text-[rgb(var(--color-text-900))] flex-shrink-0">{t('calendar.sync.fields.externalId', { defaultValue: 'External ID:' })}</span>
                     <Code boxed
                       className="bg-[rgb(var(--color-secondary-50))] text-[rgb(var(--color-secondary-900))] text-[10px] truncate max-w-[180px] inline-block align-middle border border-[rgb(var(--color-secondary-200))]"
@@ -223,7 +223,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 <Alert
                   id={`${componentId}-detail-provider-${index}-error-alert`}
                   variant="destructive"
-                  className="mt-2"
+                  className="mt-head"
                 >
                   <AlertDescription className="text-xs">{status.errorMessage}</AlertDescription>
                 </Alert>
@@ -233,7 +233,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 <Alert
                   id={`${componentId}-detail-provider-${index}-conflict-alert`}
                   variant="info"
-                  className="mt-2 border-orange-500/30 bg-orange-500/10"
+                  className="mt-head border-orange-500/30 bg-orange-500/10"
                 >
                   <AlertDescription className="text-xs">
                     {t('calendar.sync.conflictAlert', { defaultValue: 'Conflict detected: Both calendars have been modified. Please resolve in Calendar settings.' })}

@@ -135,7 +135,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
               <div className="space-y-fact text-sm">
                 <p>
                   <Link href={`/msp/opportunities/${view.opportunityId}`} target="_blank" className="text-primary-500 hover:underline">{view.opportunityNumber} · {view.title}</Link>
-                  {view.clientName && <span className="ml-2 text-muted-foreground">{view.clientName}</span>}
+                  {view.clientName && <span className="ml-toolbar text-muted-foreground">{view.clientName}</span>}
                 </p>
                 <p id="salesbuildr-conflict-as-of" className="text-muted-foreground">
                   {t('integrations.salesbuildr.conflict.asOf', { time: formatTime(view.remoteFetchedAt) })}

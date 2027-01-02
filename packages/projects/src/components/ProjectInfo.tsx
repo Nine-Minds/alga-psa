@@ -265,7 +265,7 @@ export default function ProjectInfo({
             ]}
             primary={(
               <Button id="edit-project-button" onClick={handleEditClick}>
-                <Edit2 className="mr-toolbar h-4 w-4" />
+                <Edit2 className="h-4 w-4" />
                 {t('common:actions.edit', 'Edit')}
               </Button>
             )}
@@ -304,7 +304,7 @@ export default function ProjectInfo({
                   height={8}
                   showTooltip={true}
                   tooltipContent={
-                    <div className="p-2">
+                    <div className="p-inset">
                       <p className="font-medium">{t('hoursUsage', 'Hours usage')}</p>
                       <p className="text-sm">{t('hoursUsedDetail', '{{spent}} of {{budgeted}} hours used', { spent: projectMetrics.spentHours.toFixed(1), budgeted: projectMetrics.budgetedHours.toFixed(1) })}</p>
                       <p className="text-sm">{t('hoursRemaining', '{{remaining}} hours remaining', { remaining: projectMetrics.remainingHours.toFixed(1) })}</p>

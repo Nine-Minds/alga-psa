@@ -155,7 +155,7 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
                 ? t('audit.values.system', { defaultValue: 'system' })
                 : log.user_name ?? t('audit.values.unknownUser', { defaultValue: 'Unknown user' });
               return (
-                <li key={log.audit_id} id={`workflow-audit-entry-${log.audit_id}`} className="min-w-0 space-y-1 px-tile-x py-list-row">
+                <li key={log.audit_id} id={`workflow-audit-entry-${log.audit_id}`} className="min-w-0 space-y-fact px-tile-x py-list-row">
                   <div className="flex min-w-0 items-baseline justify-between gap-toolbar">
                     <span
                       className="min-w-0 truncate text-xs font-medium text-[rgb(var(--color-text-800))]"
@@ -178,7 +178,7 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
                       <summary className="cursor-pointer text-[rgb(var(--color-text-500))]">
                         {t('audit.table.columns.details', { defaultValue: 'Details' })}
                       </summary>
-                      <CodeBlock className="mt-1 max-h-32">
+                      <CodeBlock className="mt-fact max-h-32">
                         {truncateJsonPreview(log.details, 600)}
                       </CodeBlock>
                     </details>

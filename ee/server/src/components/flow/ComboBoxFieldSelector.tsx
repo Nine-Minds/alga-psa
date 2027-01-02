@@ -116,10 +116,12 @@ const ComboBoxFieldSelector: React.FC<ComboBoxFieldSelectorProps> = ({
             onChange={handleInputChange}
             placeholder={resolvedPlaceholder}
             style={styles.input}
+            trailingAdornment={
+              <button onClick={() => setIsPopupOpen(true)} style={styles.pickerButton}>
+                ⋮
+              </button>
+            }
           />
-          <button onClick={() => setIsPopupOpen(true)} style={styles.pickerButton}>
-            ⋮
-          </button>
         </div>
       </div>
       <Popup isOpen={isPopupOpen} onClose={() => setIsPopupOpen(false)} title={t('flow.fields.selectInputField')}>
@@ -158,27 +160,16 @@ const styles = {
   },
   input: {
     flex: 1,
-    padding: '5px',
-    paddingRight: '30px',
     background: '#3a3a4c',
     color: '#ffffff',
     border: 'none',
   },
   pickerButton: {
-    position: 'absolute' as const,
-    right: '2px',
-    top: '50%',
-    transform: 'translateY(-50%)',
     background: 'none',
     border: 'none',
     color: '#00ffff',
     fontSize: '20px',
     cursor: 'pointer',
-    padding: '0 5px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 'calc(100% - 4px)',
   },
   fieldOptionsContainer: {
     display: 'flex',

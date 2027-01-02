@@ -67,19 +67,19 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
         <div className="flex items-center text-sm">
           {trend.direction === 'up' && (
             <>
-              <TrendingUp className="h-4 w-4 text-red-500 mr-1" />
+              <TrendingUp className="h-4 w-4 text-red-500 mr-toolbar" />
               <span className="text-red-600">+{trend.percentage.toFixed(1)}%</span>
             </>
           )}
           {trend.direction === 'down' && (
             <>
-              <TrendingDown className="h-4 w-4 text-green-500 mr-1" />
+              <TrendingDown className="h-4 w-4 text-green-500 mr-toolbar" />
               <span className="text-green-600">-{trend.percentage.toFixed(1)}%</span>
             </>
           )}
           {trend.direction === 'stable' && (
             <>
-              <Minus className="h-4 w-4 text-gray-500 mr-1" />
+              <Minus className="h-4 w-4 text-gray-500 mr-toolbar" />
               <span className="text-gray-600">{t('billing.bucketHistory.trendStable', { defaultValue: 'Stable' })}</span>
             </>
           )}
@@ -108,7 +108,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
                     }`}
                     style={{ width: `${Math.min(percentage, 100)}%` }}
                   >
-                    <div className="absolute inset-0 flex items-center justify-end pr-2">
+                    <div className="absolute inset-0 flex items-center justify-end pr-toolbar">
                       <span className="text-xs font-medium text-white">
                         {percentage}%
                       </span>
@@ -131,7 +131,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
 
       {/* Summary */}
       <div className="mt-block pt-block border-t">
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-3 gap-toolbar text-center">
           <div>
             <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg usage' })}</p>
             <p className="text-sm font-medium">

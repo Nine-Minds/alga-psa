@@ -901,7 +901,7 @@ export function UsagePlanConfiguration({
           <div className="flex justify-end pt-block">
             <Button id="save-all-service-configs-button" onClick={handleSave} disabled={saving || loading}>
               {saving
-                ? <LoadingIndicator spinnerProps={{ size: "sm" }} text={t('configuration.usage.actions.saveAllConfigurations', {
+                ? <LoadingIndicator spinnerProps={{ size: "button", variant: "inverted" }} textClassName="" text={t('configuration.usage.actions.saveAllConfigurations', {
                     defaultValue: 'Save all configurations',
                   })} />
                 : t('configuration.usage.actions.saveAllConfigurations', {

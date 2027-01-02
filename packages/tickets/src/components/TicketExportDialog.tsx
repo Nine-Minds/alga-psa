@@ -110,7 +110,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
         id="export-tickets-btn"
         onClick={() => void handleExport()}
         disabled={exportCount === 0 || noneSelected || run.active || run.starting}
-        className="flex items-center gap-toolbar"
+        className="flex items-center"
       >
         <Download className="h-4 w-4" />
         {t('export.confirm', 'Export {{count}} ticket', { count: exportCount })}
@@ -169,7 +169,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
               </button>
             </div>
             <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-              <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+              <div className="grid grid-cols-2 gap-x-field gap-y-title p-tile">
                 {EXPORT_FIELDS.map((field) => (
                   <Checkbox
                     key={field.key}

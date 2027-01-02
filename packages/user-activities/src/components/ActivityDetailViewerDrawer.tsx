@@ -127,7 +127,7 @@ function DocumentViewerEditor({
           : t('drawer.documentTitleViewer', { defaultValue: 'Document viewer' }))}
         actions={!isEditMode ? (
           <Button id={`edit-document-${documentId}`} variant="outline" onClick={() => setIsEditMode(true)}>
-            <Pencil className="mr-toolbar h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('drawer.actions.edit', { defaultValue: 'Edit' })}
           </Button>
         ) : null}
