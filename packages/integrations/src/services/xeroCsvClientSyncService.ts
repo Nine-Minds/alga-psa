@@ -12,10 +12,9 @@
 
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, registerAfterCommit, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, registerAfterCommit, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { unparseCSV, parseCSV } from '@alga-psa/core';
 import { canWriteClientBilling, gateClientBillingOnCreate, type ClientBillingColumn, partitionClientBillingWrite } from '@alga-psa/auth/lib/clientBillingProjection';
-import { withTransaction } from '@alga-psa/db';
 import { resolveProductCode, type IClient, type IClientLocation } from '@alga-psa/types';
 import {
   createClientWithDefaults,
@@ -29,6 +28,93 @@ import {
 } from '@alga-psa/workflow-streams';
 
 const ADAPTER_TYPE = 'xero_csv';
+const CLIENT_NAME_UNIQUE_CONSTRAINT_RE = /^clients_tenant_client_name_unique(?:_\d+)?$/;
+const CLIENT_NAME_UNIQUE_MESSAGE_RE = /unique constraint ["']clients_tenant_client_name_unique(?:_\d+)?["']/i;
+
+function normalizeEmail(email: string | null | undefined): string | null {
+  const normalized = email?.trim().toLowerCase();
+  return normalized ? normalized : null;
+}
+
+function normalizeClientName(name: string | null | undefined): string | null {
+  const normalized = name?.trim().toLowerCase();
+  return normalized ? normalized : null;
+}
+
+function isDuplicateClientNameError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+
+  const candidates: Array<Record<string, unknown>> = [err as Record<string, unknown>];
+  const cause = (err as { cause?: unknown }).cause;
+  if (cause && typeof cause === 'object') {
+    candidates.push(cause as Record<string, unknown>);
+  }
+
+  for (const candidate of candidates) {
+    if (candidate.code !== '23505') {
+      continue;
+    }
+    if (typeof candidate.constraint === 'string' && CLIENT_NAME_UNIQUE_CONSTRAINT_RE.test(candidate.constraint)) {
+      return true;
+    }
+    if (typeof candidate.message === 'string' && CLIENT_NAME_UNIQUE_MESSAGE_RE.test(candidate.message)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function addClientToEmailBucket(
+  bucket: Map<string, Map<string, DbClient>>,
+  email: string | null | undefined,
+  client: DbClient,
+): void {
+  const normalized = normalizeEmail(email);
+  if (!normalized) {
+    return;
+  }
+  let matches = bucket.get(normalized);
+  if (!matches) {
+    matches = new Map<string, DbClient>();
+    bucket.set(normalized, matches);
+  }
+  matches.set(client.client_id, client);
+}
+
+function removeClientFromEmailBucket(
+  bucket: Map<string, Map<string, DbClient>>,
+  email: string | null | undefined,
+  clientId: string,
+): void {
+  const normalized = normalizeEmail(email);
+  if (!normalized) {
+    return;
+  }
+  const matches = bucket.get(normalized);
+  if (!matches) {
+    return;
+  }
+  matches.delete(clientId);
+  if (matches.size === 0) {
+    bucket.delete(normalized);
+  }
+}
+
+interface ClientLookupIndex {
+  clientByName: Map<string, DbClient>;
+  clientById: Map<string, DbClient>;
+  billingEmailMatches: Map<string, Map<string, DbClient>>;
+  locationEmailMatches: Map<string, Map<string, DbClient>>;
+  defaultLocationEmailsByClientId: Map<string, Set<string>>;
+}
+
+type ClientMatchResult =
+  | { status: 'matched'; client: DbClient; source: 'xero_id' | 'name' | 'billing_email' | 'location_email' }
+  | { status: 'ambiguous'; email: string; source: 'billing_email' | 'location_email'; matchCount: number }
+  | { status: 'unmatched' };
 
 /** A client this import created, kept for the post-commit CLIENT_CREATED publish. */
 interface CreatedXeroClient {
@@ -241,6 +327,198 @@ export class XeroCsvClientSyncService {
     return client.billing_email ?? location?.email ?? '';
   }
 
+  private async loadClientLookupIndex(db: ReturnType<typeof tenantDb>): Promise<ClientLookupIndex> {
+    const existingClients = await db.table<DbClient>('clients')
+      .select('client_id', 'client_name', 'billing_email');
+
+    const defaultLocations = await db.table<Pick<DbClientLocation, 'client_id' | 'email'>>('client_locations')
+      .select('client_id', 'email')
+      .where('is_default', true);
+
+    const clientByName = new Map<string, DbClient>();
+    const clientById = new Map<string, DbClient>();
+    const billingEmailMatches = new Map<string, Map<string, DbClient>>();
+    const locationEmailMatches = new Map<string, Map<string, DbClient>>();
+    const defaultLocationEmailsByClientId = new Map<string, Set<string>>();
+
+    for (const client of existingClients) {
+      const normalizedName = normalizeClientName(client.client_name);
+      if (normalizedName) {
+        clientByName.set(normalizedName, client);
+      }
+      clientById.set(client.client_id, client);
+      addClientToEmailBucket(billingEmailMatches, client.billing_email, client);
+    }
+
+    for (const location of defaultLocations) {
+      const client = clientById.get(location.client_id);
+      const normalizedLocationEmail = normalizeEmail(location.email);
+      if (!client || !normalizedLocationEmail) {
+        continue;
+      }
+      addClientToEmailBucket(locationEmailMatches, normalizedLocationEmail, client);
+      let clientEmails = defaultLocationEmailsByClientId.get(client.client_id);
+      if (!clientEmails) {
+        clientEmails = new Set<string>();
+        defaultLocationEmailsByClientId.set(client.client_id, clientEmails);
+      }
+      clientEmails.add(normalizedLocationEmail);
+    }
+
+    return {
+      clientByName,
+      clientById,
+      billingEmailMatches,
+      locationEmailMatches,
+      defaultLocationEmailsByClientId,
+    };
+  }
+
+  private matchContact(
+    contact: ParsedXeroContact,
+    matchBy: ClientImportOptions['matchBy'],
+    lookup: ClientLookupIndex,
+  ): ClientMatchResult {
+    if (matchBy === 'xero_id') {
+      if (!contact.algaClientId) {
+        return { status: 'unmatched' };
+      }
+      const matched = lookup.clientById.get(contact.algaClientId);
+      return matched ? { status: 'matched', client: matched, source: 'xero_id' } : { status: 'unmatched' };
+    }
+
+    if (matchBy === 'email') {
+      const normalizedEmail = normalizeEmail(contact.email);
+      if (!normalizedEmail) {
+        return { status: 'unmatched' };
+      }
+      const displayEmail = contact.email?.trim() ?? normalizedEmail;
+
+      const tier1Matches = lookup.billingEmailMatches.get(normalizedEmail);
+      if (tier1Matches && tier1Matches.size > 1) {
+        return {
+          status: 'ambiguous',
+          email: displayEmail,
+          source: 'billing_email',
+          matchCount: tier1Matches.size,
+        };
+      }
+      if (tier1Matches && tier1Matches.size === 1) {
+        const matched = tier1Matches.values().next().value;
+        if (matched) {
+          return {
+            status: 'matched',
+            client: matched,
+            source: 'billing_email',
+          };
+        }
+      }
+
+      const tier2Matches = lookup.locationEmailMatches.get(normalizedEmail);
+      if (tier2Matches && tier2Matches.size > 1) {
+        return {
+          status: 'ambiguous',
+          email: displayEmail,
+          source: 'location_email',
+          matchCount: tier2Matches.size,
+        };
+      }
+      if (tier2Matches && tier2Matches.size === 1) {
+        const matched = tier2Matches.values().next().value;
+        if (matched) {
+          return {
+            status: 'matched',
+            client: matched,
+            source: 'location_email',
+          };
+        }
+      }
+
+      return { status: 'unmatched' };
+    }
+
+    const normalizedName = normalizeClientName(contact.contactName);
+    const matched = normalizedName ? lookup.clientByName.get(normalizedName) : undefined;
+    return matched ? { status: 'matched', client: matched, source: 'name' } : { status: 'unmatched' };
+  }
+
+  private registerCreatedClientInLookup(
+    lookup: ClientLookupIndex,
+    client: DbClient,
+    locationEmail: string | null,
+  ): void {
+    const normalizedName = normalizeClientName(client.client_name);
+    if (normalizedName) {
+      lookup.clientByName.set(normalizedName, client);
+    }
+    lookup.clientById.set(client.client_id, client);
+    addClientToEmailBucket(lookup.billingEmailMatches, client.billing_email, client);
+
+    const normalizedLocationEmail = normalizeEmail(locationEmail);
+    if (normalizedLocationEmail) {
+      addClientToEmailBucket(lookup.locationEmailMatches, normalizedLocationEmail, client);
+      let clientEmails = lookup.defaultLocationEmailsByClientId.get(client.client_id);
+      if (!clientEmails) {
+        clientEmails = new Set<string>();
+        lookup.defaultLocationEmailsByClientId.set(client.client_id, clientEmails);
+      }
+      clientEmails.add(normalizedLocationEmail);
+    }
+  }
+
+  private updateClientBillingEmailInLookup(
+    lookup: ClientLookupIndex,
+    client: DbClient,
+    nextBillingEmail: string | null | undefined,
+  ): void {
+    removeClientFromEmailBucket(lookup.billingEmailMatches, client.billing_email, client.client_id);
+    client.billing_email = nextBillingEmail ?? null;
+    addClientToEmailBucket(lookup.billingEmailMatches, client.billing_email, client);
+  }
+
+  private updateClientLocationEmailInLookup(
+    lookup: ClientLookupIndex,
+    client: DbClient,
+    previousLocationEmail: string | null,
+    nextLocationEmail: string | null,
+  ): void {
+    const prevNormalized = normalizeEmail(previousLocationEmail);
+    const nextNormalized = normalizeEmail(nextLocationEmail);
+
+    if (prevNormalized && prevNormalized !== nextNormalized) {
+      removeClientFromEmailBucket(lookup.locationEmailMatches, prevNormalized, client.client_id);
+      const clientEmails = lookup.defaultLocationEmailsByClientId.get(client.client_id);
+      if (clientEmails) {
+        clientEmails.delete(prevNormalized);
+        if (clientEmails.size === 0) {
+          lookup.defaultLocationEmailsByClientId.delete(client.client_id);
+        }
+      }
+    }
+
+    if (nextNormalized) {
+      addClientToEmailBucket(lookup.locationEmailMatches, nextNormalized, client);
+      let clientEmails = lookup.defaultLocationEmailsByClientId.get(client.client_id);
+      if (!clientEmails) {
+        clientEmails = new Set<string>();
+        lookup.defaultLocationEmailsByClientId.set(client.client_id, clientEmails);
+      }
+      clientEmails.add(nextNormalized);
+    }
+  }
+
+  private buildAmbiguousEmailMessage(email: string, matchCount: number): string {
+    return `Multiple existing clients (${matchCount}) share the email address "${email}". Resolve the duplicate client email addresses or match by Contact name or Alga client ID instead.`;
+  }
+
+  private buildDuplicateClientNameMessage(contactName: string): string {
+    return `A client named "${contactName}" already exists. Match by Contact name to update the existing client, update the client's email address first, or rename the contact in the CSV.`;
+  }
+
+  private buildIntraCsvDuplicateClientNameMessage(contactName: string): string {
+    return `A client named "${contactName}" is already queued for creation by an earlier row in this CSV. Remove the duplicate row or rename the contact in the CSV.`;
+  }
+
   /**
    * Export Alga clients to Xero Contacts CSV format.
    *
@@ -400,9 +678,7 @@ export class XeroCsvClientSyncService {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
 
-      // Load all existing clients
-      const existingClients = await db.table<DbClient>('clients')
-        .select('client_id', 'client_name', 'billing_email')
+      const lookup = await this.loadClientLookupIndex(db);
 
       // Load existing Xero CSV mappings
       const existingMappings = await db.table<DbClientMapping>('tenant_external_entity_mappings')
@@ -410,28 +686,14 @@ export class XeroCsvClientSyncService {
         .where('integration_type', ADAPTER_TYPE)
         .where('alga_entity_type', 'client');
 
-      // Build lookup maps
-      const clientByName = new Map<string, DbClient>();
-      const clientByEmail = new Map<string, DbClient>();
-      const clientById = new Map<string, DbClient>();
-      const mappingByExternalId = new Map<string, DbClientMapping>();
       const mappingByAlgaId = new Map<string, DbClientMapping>();
-
-      for (const client of existingClients) {
-        clientByName.set(client.client_name.toLowerCase(), client);
-        if (client.billing_email) {
-          clientByEmail.set(client.billing_email.toLowerCase(), client);
-        }
-        clientById.set(client.client_id, client);
-      }
-
       for (const mapping of existingMappings) {
-        mappingByExternalId.set(mapping.external_entity_id, mapping);
         mappingByAlgaId.set(mapping.alga_entity_id, mapping);
       }
 
       const previewRows: ClientImportPreviewRow[] = [];
       const warnings: string[] = [];
+      const queuedCreateNames = new Set<string>();
       let toCreate = 0;
       let toUpdate = 0;
       let toSkip = 0;
@@ -444,21 +706,15 @@ export class XeroCsvClientSyncService {
         let action: 'create' | 'update' | 'skip' = 'skip';
         let skipReason: string | undefined;
 
-        // Try to match the contact to an existing client
-        if (mergedOptions.matchBy === 'xero_id' && contact.algaClientId) {
-          // First try matching by Alga client ID embedded in tracking category
-          matchedClient = clientById.get(contact.algaClientId);
-          if (!matchedClient) {
-            warnings.push(`Row ${rowIndex}: AlgaClientID "${contact.algaClientId}" not found in system`);
-          }
-        } else if (mergedOptions.matchBy === 'email' && contact.email) {
-          matchedClient = clientByEmail.get(contact.email.toLowerCase());
-        } else if (mergedOptions.matchBy === 'name') {
-          matchedClient = clientByName.get(contact.contactName.toLowerCase());
-        }
+        const match = this.matchContact(contact, mergedOptions.matchBy, lookup);
 
-        // Determine action
-        if (matchedClient) {
+        if (match.status === 'ambiguous') {
+          action = 'skip';
+          skipReason = 'Ambiguous email match (multiple clients)';
+          warnings.push(`Row ${rowIndex}: ${this.buildAmbiguousEmailMessage(match.email, match.matchCount)}`);
+          toSkip++;
+        } else if (match.status === 'matched') {
+          matchedClient = match.client;
           if (mergedOptions.updateExistingClients) {
             action = 'update';
             toUpdate++;
@@ -468,9 +724,29 @@ export class XeroCsvClientSyncService {
             toSkip++;
           }
         } else {
+          if (mergedOptions.matchBy === 'xero_id' && contact.algaClientId) {
+            warnings.push(`Row ${rowIndex}: AlgaClientID "${contact.algaClientId}" not found in system`);
+          }
+
           if (mergedOptions.createNewClients) {
-            action = 'create';
-            toCreate++;
+            const normalizedName = normalizeClientName(contact.contactName);
+            if (normalizedName && lookup.clientByName.has(normalizedName)) {
+              action = 'skip';
+              skipReason = 'Client name already exists';
+              warnings.push(`Row ${rowIndex}: ${this.buildDuplicateClientNameMessage(contact.contactName)}`);
+              toSkip++;
+            } else if (normalizedName && queuedCreateNames.has(normalizedName)) {
+              action = 'skip';
+              skipReason = 'Duplicate contact name in CSV';
+              warnings.push(`Row ${rowIndex}: ${this.buildIntraCsvDuplicateClientNameMessage(contact.contactName)}`);
+              toSkip++;
+            } else {
+              action = 'create';
+              toCreate++;
+              if (normalizedName) {
+                queuedCreateNames.add(normalizedName);
+              }
+            }
           } else {
             action = 'skip';
             skipReason = 'Create disabled';
@@ -571,9 +847,7 @@ export class XeroCsvClientSyncService {
         skipTaxSettings: resolveProductCode(tenantRow?.product_code).productCode === 'algadesk',
       };
 
-      // Load all existing clients
-      const existingClients = await db.table<DbClient>('clients')
-        .select('client_id', 'client_name', 'billing_email')
+      const lookup = await this.loadClientLookupIndex(db);
 
       // Load existing Xero CSV mappings
       const existingMappings = await db.table<DbClientMapping>('tenant_external_entity_mappings')
@@ -581,20 +855,7 @@ export class XeroCsvClientSyncService {
         .where('integration_type', ADAPTER_TYPE)
         .where('alga_entity_type', 'client');
 
-      // Build lookup maps
-      const clientByName = new Map<string, DbClient>();
-      const clientByEmail = new Map<string, DbClient>();
-      const clientById = new Map<string, DbClient>();
       const mappingByAlgaId = new Map<string, DbClientMapping>();
-
-      for (const client of existingClients) {
-        clientByName.set(client.client_name.toLowerCase(), client);
-        if (client.billing_email) {
-          clientByEmail.set(client.billing_email.toLowerCase(), client);
-        }
-        clientById.set(client.client_id, client);
-      }
-
       for (const mapping of existingMappings) {
         mappingByAlgaId.set(mapping.alga_entity_id, mapping);
       }
@@ -624,24 +885,48 @@ export class XeroCsvClientSyncService {
         const rowIndex = i + 2;
 
         try {
-          let matchedClient: DbClient | undefined;
+          const match = this.matchContact(contact, mergedOptions.matchBy, lookup);
 
-          // Match client
-          if (mergedOptions.matchBy === 'xero_id' && contact.algaClientId) {
-            matchedClient = clientById.get(contact.algaClientId);
-          } else if (mergedOptions.matchBy === 'email' && contact.email) {
-            matchedClient = clientByEmail.get(contact.email.toLowerCase());
-          } else if (mergedOptions.matchBy === 'name') {
-            matchedClient = clientByName.get(contact.contactName.toLowerCase());
+          if (match.status === 'ambiguous') {
+            errors.push({
+              rowIndex,
+              contactName: contact.contactName,
+              error: this.buildAmbiguousEmailMessage(match.email, match.matchCount),
+            });
+            continue;
           }
 
-          if (matchedClient) {
+          if (match.status === 'matched') {
+            const matchedClient = match.client;
             // Update existing client
             if (mergedOptions.updateExistingClients) {
               const updateData: Partial<IClient> = {};
+              const normalizedContactEmail = normalizeEmail(contact.email);
+              const normalizedExistingBillingEmail = normalizeEmail(matchedClient.billing_email);
 
               if (contact.email && contact.email !== matchedClient.billing_email) {
-                updateData.billing_email = contact.email;
+                const matchedUnsetBillingViaLocation =
+                  match.source === 'location_email' &&
+                  !normalizedExistingBillingEmail &&
+                  normalizedContactEmail !== null &&
+                  lookup.defaultLocationEmailsByClientId
+                    .get(matchedClient.client_id)
+                    ?.has(normalizedContactEmail) === true;
+
+                if (matchedUnsetBillingViaLocation) {
+                  if (await canWriteBilling()) {
+                    updateData.billing_email = contact.email;
+                  }
+                } else if (
+                  match.source === 'billing_email' &&
+                  normalizedContactEmail !== null &&
+                  normalizedContactEmail === normalizedExistingBillingEmail &&
+                  !(await canWriteBilling())
+                ) {
+                  // Case-only difference on an already-matched billing email without billing:update.
+                } else {
+                  updateData.billing_email = contact.email;
+                }
               }
               if (contact.taxNumber) {
                 updateData.tax_id_number = contact.taxNumber;
@@ -655,21 +940,51 @@ export class XeroCsvClientSyncService {
                 throw new Error('Permission denied: Cannot update client billing settings');
               }
 
-              if (Object.keys(updateData).length > 0) {
-                updateData.updated_at = new Date().toISOString();
-                await db.table('clients')
-                  .where('client_id', matchedClient.client_id)
-                  .update(updateData);
-              }
+              const updateOutcome = await withSavepoint(trx, async (rowTrx) => {
+                const rowDb = tenantDb(rowTrx, tenant);
 
-              // Update location if we have address data
-              if (contact.addressLine1 || contact.phone) {
-                await this.updateClientLocation(trx, tenant, matchedClient.client_id, contact, userId);
-              }
+                if (Object.keys(updateData).length > 0) {
+                  await rowDb.table('clients')
+                    .where('client_id', matchedClient.client_id)
+                    .update({
+                      ...updateData,
+                      updated_at: new Date().toISOString(),
+                    });
+                }
 
-              // Create/update mapping
-              if (!mappingByAlgaId.has(matchedClient.client_id)) {
-                await this.createClientMapping(trx, tenant, matchedClient.client_id, contact.contactName);
+                // Update location if we have address data
+                let locationEmailUpdate: { previousEmail: string | null; nextEmail: string | null } | null = null;
+                if (contact.addressLine1 || contact.phone) {
+                  locationEmailUpdate = await this.updateClientLocation(rowTrx, tenant, matchedClient.client_id, contact, userId);
+                }
+
+                // Create/update mapping
+                let createdMapping = false;
+                if (!mappingByAlgaId.has(matchedClient.client_id)) {
+                  await this.createClientMapping(rowTrx, tenant, matchedClient.client_id, contact.contactName);
+                  createdMapping = true;
+                }
+
+                return { createdMapping, locationEmailUpdate };
+              });
+
+              if (updateData.billing_email !== undefined) {
+                this.updateClientBillingEmailInLookup(lookup, matchedClient, updateData.billing_email);
+              }
+              if (updateOutcome.locationEmailUpdate) {
+                this.updateClientLocationEmailInLookup(
+                  lookup,
+                  matchedClient,
+                  updateOutcome.locationEmailUpdate.previousEmail,
+                  updateOutcome.locationEmailUpdate.nextEmail,
+                );
+              }
+              if (updateOutcome.createdMapping) {
+                mappingByAlgaId.set(matchedClient.client_id, {
+                  id: '',
+                  alga_entity_id: matchedClient.client_id,
+                  external_entity_id: `xero_contact:${contact.contactName}`,
+                });
                 mappingsCreated++;
               }
 
@@ -680,16 +995,57 @@ export class XeroCsvClientSyncService {
           } else {
             // Create new client
             if (mergedOptions.createNewClients) {
-              const newClient = await this.createClient(trx, tenant, contact, userId, creationDefaults, canWriteBilling);
-              createdClients.push(newClient);
+              const normalizedName = normalizeClientName(contact.contactName);
+              if (normalizedName && lookup.clientByName.has(normalizedName)) {
+                errors.push({
+                  rowIndex,
+                  contactName: contact.contactName,
+                  error: this.buildDuplicateClientNameMessage(contact.contactName),
+                });
+                continue;
+              }
+
+              const newClient = await withSavepoint(trx, async (rowTrx) => {
+                const createdClient = await this.createClient(
+                  rowTrx,
+                  tenant,
+                  contact,
+                  userId,
+                  creationDefaults,
+                  canWriteBilling
+                );
+
+                // Create mapping
+                await this.createClientMapping(rowTrx, tenant, createdClient.clientId, contact.contactName);
+                return createdClient;
+              });
+
+              createdClients.push({
+                clientId: newClient.clientId,
+                clientName: newClient.clientName,
+                createdAt: newClient.createdAt,
+                status: newClient.status,
+              });
               if (newClient.refused.length > 0) {
                 warnings.push(
                   `Row ${rowIndex}: ${contact.contactName} was created with default billing settings. You do not have permission to set: ${newClient.refused.join(', ')}.`
                 );
               }
 
-              // Create mapping
-              await this.createClientMapping(trx, tenant, newClient.clientId, contact.contactName);
+              this.registerCreatedClientInLookup(
+                lookup,
+                {
+                  client_id: newClient.clientId,
+                  client_name: newClient.clientName,
+                  billing_email: newClient.billingEmail,
+                },
+                newClient.locationEmail,
+              );
+              mappingByAlgaId.set(newClient.clientId, {
+                id: '',
+                alga_entity_id: newClient.clientId,
+                external_entity_id: `xero_contact:${contact.contactName}`,
+              });
               mappingsCreated++;
 
               created++;
@@ -698,7 +1054,10 @@ export class XeroCsvClientSyncService {
             }
           }
         } catch (err) {
-          const message = err instanceof Error ? err.message : 'Unknown error';
+          const rawMessage = err instanceof Error ? err.message : 'Unknown error';
+          const message = isDuplicateClientNameError(err)
+            ? this.buildDuplicateClientNameMessage(contact.contactName)
+            : rawMessage;
           errors.push({
             rowIndex,
             contactName: contact.contactName,
@@ -708,7 +1067,7 @@ export class XeroCsvClientSyncService {
             tenant,
             rowIndex,
             contactName: contact.contactName,
-            error: message
+            error: rawMessage
           });
         }
       }
@@ -826,7 +1185,7 @@ export class XeroCsvClientSyncService {
     userId: string,
     defaults: { defaultCurrencyCode: string; skipTaxSettings: boolean },
     canWriteBilling: () => Promise<boolean>
-  ): Promise<CreatedXeroClient & { refused: ClientBillingColumn[] }> {
+  ): Promise<CreatedXeroClient & { refused: ClientBillingColumn[]; billingEmail: string | null; locationEmail: string | null }> {
     const now = new Date().toISOString();
     const clientId = await trx.raw('SELECT gen_random_uuid() as id').then(r => r.rows[0].id);
     const db = tenantDb(trx, tenant);
@@ -896,6 +1255,8 @@ export class XeroCsvClientSyncService {
       refused,
       clientId,
       clientName: created.client_name,
+      billingEmail: created.billing_email ?? null,
+      locationEmail: (contact.addressLine1 || contact.phone || contact.email) ? contact.email : null,
       // The event contract requires an ISO-8601 string; `returning('*')` hands
       // back a pg Date, whose default stringification is not that.
       createdAt: created.created_at ? new Date(created.created_at).toISOString() : now,
@@ -913,7 +1274,7 @@ export class XeroCsvClientSyncService {
     clientId: string,
     contact: ParsedXeroContact,
     userId?: string
-  ): Promise<void> {
+  ): Promise<{ previousEmail: string | null; nextEmail: string | null }> {
     const now = new Date().toISOString();
     const db = tenantDb(trx, tenant);
 
@@ -942,6 +1303,10 @@ export class XeroCsvClientSyncService {
         .update(locationData)
         .returning('*');
       queueXeroLocationUpdated(trx, tenant, userId, existingLocation as unknown as IClientLocation, updatedLocation);
+      return {
+        previousEmail: existingLocation.email ?? null,
+        nextEmail: updatedLocation?.email ?? contact.email ?? existingLocation.email ?? null,
+      };
     } else {
       // Create a new default location
       const locationId = await trx.raw('SELECT gen_random_uuid() as id').then(r => r.rows[0].id);
@@ -967,6 +1332,10 @@ export class XeroCsvClientSyncService {
         updated_at: now
       }).returning('*');
       queueXeroLocationCreated(trx, tenant, userId, insertedLocation);
+      return {
+        previousEmail: null,
+        nextEmail: insertedLocation?.email ?? contact.email ?? null,
+      };
     }
   }
 

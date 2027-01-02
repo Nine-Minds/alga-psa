@@ -3216,6 +3216,7 @@
       "priorityTypeMismatchCustom": "La priorité ‘{{priority}}’ est une priorité personnalisée, mais le tableau ‘{{board}}’ utilise des priorités ITIL. L’enregistrement est refusé tant que vous ne changez pas la priorité ou le tableau."
     },
     "errors": {
+      "tagLimit": "Sélectionnez au maximum {{max}} étiquettes distinctes pour ce modèle.",
       "notFound": "Modèle de ticket introuvable",
       "duplicateName": "Un modèle nommé {{name}} existe déjà",
       "invalidReferences": "{{problems}}",

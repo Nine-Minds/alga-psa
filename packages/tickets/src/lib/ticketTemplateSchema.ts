@@ -52,6 +52,25 @@ export type TicketTemplateLinkInput = z.input<typeof ticketTemplateLinkSchema>;
 export type ParsedTicketTemplateLink = z.output<typeof ticketTemplateLinkSchema>;
 
 export const MAX_TEMPLATE_LINKS = 50;
+export const MAX_TEMPLATE_TAGS = 50;
+export const TEMPLATE_TAG_LIMIT_MESSAGE = `Select at most ${MAX_TEMPLATE_TAGS} distinct tags for this template.`;
+
+// Each field can rule out an excessive selection on its own. Overlap between
+// names and IDs is checked against resolved definitions in the save transaction.
+export const templateTagNamesSchema = z.array(z.string().trim().min(1).max(100))
+  .refine((names) => new Set(names).size <= MAX_TEMPLATE_TAGS, TEMPLATE_TAG_LIMIT_MESSAGE);
+export const templateTagIdsSchema = z.array(z.string().guid())
+  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size <= MAX_TEMPLATE_TAGS, TEMPLATE_TAG_LIMIT_MESSAGE);
+
+export function countTemplateTags(
+  selected: ReadonlyArray<{ tag_id: string; tag_text: string }>,
+  names: readonly string[],
+): number {
+  const ids = new Set(selected.map((tag) => tag.tag_id.toLowerCase()));
+  const selectedNames = new Set(selected.map((tag) => tag.tag_text));
+  const otherNames = new Set(names.map((name) => name.trim()).filter((name) => !selectedNames.has(name)));
+  return ids.size + otherNames.size;
+}
 
 /** The identity of a template link within one template (also the DB unique key). */
 export function templateLinkKey(link: { system: string; external_id: string }): string {
@@ -73,7 +92,8 @@ export const ticketTemplateInputSchema = z
     priority_id: uuid.nullable().default(null),
     itil_impact: z.number().int().min(1).max(5).nullable().default(null),
     itil_urgency: z.number().int().min(1).max(5).nullable().default(null),
-    tags: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+    tags: templateTagNamesSchema.default([]),
+    tag_definition_ids: templateTagIdsSchema.default([]),
     custom_fields: z
       .record(z.string(), z.unknown())
       .refine((fields) => Object.keys(fields).length <= 100, 'At most 100 custom fields')

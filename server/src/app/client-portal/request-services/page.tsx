@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatDate, getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { SYSTEM_DATE_FORMAT } from '@alga-psa/core/i18n/countryDateFormat';
-import { getDateFormatPreference } from '@alga-psa/clients/actions/countryActions';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { listRequestServiceCatalogGroupsAction } from './actions';
 import { readMyCatalogSubmissions } from './catalogSubmissionReads';
 import { ServiceRequestTicketLink } from './ServiceRequestTicketLink';
+import { SubmittedRequestSummary } from './SubmittedRequestSummary';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -60,13 +59,6 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
 
   const submittedAt = submittedSummary?.submitted_at;
   const submittedRequestName = submittedSummary?.request_name ?? t('myRequests.unnamedRequest');
-  // Locale and date pattern (a DB lookup) are only needed for a visible timestamp.
-  const [locale, dateFormat] = submittedAt !== undefined
-    ? await Promise.all([
-        getServerLocale(),
-        getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT),
-      ])
-    : [null, null];
 
   const rows: MyRequestsTableRow[] = recentSubmissions.map((submission) => ({
     submission_id: submission.submission_id,
@@ -76,6 +68,10 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
       submission.submitted_at instanceof Date
         ? submission.submitted_at.toISOString()
         : submission.submitted_at,
+    updated_at:
+      submission.updated_at instanceof Date
+        ? submission.updated_at.toISOString()
+        : submission.updated_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
     ticket_status_name: submission.ticket_status_name,
@@ -122,17 +118,13 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
             {succeeded && successMessage ? (
               <p className="mb-label">{successMessage}</p>
             ) : null}
-            {submittedAt !== undefined && locale && dateFormat ? (
+            {submittedAt !== undefined ? (
               <p>
-                {t('submittedBanner.summary', {
-                  requestName: submittedRequestName,
-                  date: formatDate(
-                    new Date(submittedAt),
-                    locale,
-                    { dateStyle: 'medium', timeStyle: 'short' },
-                    dateFormat
-                  ),
-                })}
+                <SubmittedRequestSummary
+                  requestName={submittedRequestName}
+                  submittedAt={submittedAt instanceof Date ? submittedAt.toISOString() : submittedAt}
+                  unknownLabel={t('myRequests.unknownDate')}
+                />
               </p>
             ) : <p>{submittedRequestName}</p>}
             {submittedSummary.created_ticket_id && (submittedSummary.can_view_ticket_link || submittedSummary.ticket_number) && (

@@ -1850,6 +1850,8 @@
     "schedulePayloadInvalid": "La charge utile de la planification n’a pas été validée par rapport au schéma du workflow.",
     "processEventFailed": "Échec du traitement de l’événement du workflow.",
     "workflowEngineUnavailable": "Le moteur de workflow est injoignable. Réessayez dans quelques minutes. Si le problème persiste, demandez à un administrateur de vérifier le service de workflow.",
+    "tagInvalidName": "Un nom d’étiquette n’est pas valide. Utilisez 50 caractères au maximum : lettres sans accents, chiffres, espaces et ponctuation courante.",
+    "tagDefinitionDeleted": "Une étiquette sélectionnée n’existe plus. Retirez chaque étiquette marquée « Étiquette indisponible », ajoutez une étiquette actuelle, puis réessayez.",
     "invalidFields": "Certaines valeurs ne sont pas valides : {{details}}",
     "sessionExpired": "Votre session a pris fin. Reconnectez-vous, puis réessayez.",
     "fieldValue": "Une valeur",
@@ -2839,6 +2841,9 @@
     "moreWarnings": "+{{count}} autres avertissements"
   },
   "inputMappingEditor": {
+    "tagLoadFailed": "Impossible de charger les étiquettes.",
+    "unavailableTag": "Étiquette indisponible",
+    "tagTargetMismatch": "Retirez puis ajoutez à nouveau les étiquettes concernées pour sélectionner des définitions adaptées aux types de cibles actuels.",
     "empty": "Cette action n’a pas de champs d’entrée.",
     "browseSources": "Parcourir les sources",
     "objectFields": "Champs d’objet",

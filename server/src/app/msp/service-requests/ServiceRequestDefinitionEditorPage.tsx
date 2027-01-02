@@ -1,10 +1,10 @@
 'use client';
 
 import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Eye, PencilRuler, Trash2 } from 'lucide-react';
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
 import {
@@ -421,7 +421,9 @@ export default function ServiceRequestDefinitionEditorPage() {
   const router = useRouter();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const params = useParams();
+  const searchParams = useSearchParams();
   const definitionId = String(params?.definitionId ?? '');
+  const requestedSubmissionId = searchParams?.get('submissionId') || null;
   const itilImpactOptions = useMemo(() => buildItilImpactOptions(t), [t]);
   const itilUrgencyOptions = useMemo(() => buildItilUrgencyOptions(t), [t]);
   const [data, setData] = useState<EditorData | null>(null);
@@ -436,8 +438,9 @@ export default function ServiceRequestDefinitionEditorPage() {
     Array<{ service_id: string; service_name: string; description: string | null }>
   >([]);
   const [submissions, setSubmissions] = useState<DefinitionSubmissionRow[]>([]);
-  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(requestedSubmissionId);
   const [selectedSubmissionDetail, setSelectedSubmissionDetail] = useState<DefinitionSubmissionDetail | null>(null);
+  const scrolledSubmissionRef = useRef<string | null>(null);
   // The submission whose lifecycle mutation is in flight, so only its own buttons go quiet.
   const [submissionActionId, setSubmissionActionId] = useState<string | null>(null);
   const [submissionPendingDelete, setSubmissionPendingDelete] = useState<DefinitionSubmissionRow | null>(null);
@@ -701,6 +704,32 @@ export default function ServiceRequestDefinitionEditorPage() {
   };
 
   useEffect(() => {
+    if (requestedSubmissionId) {
+      setSelectedSubmissionId(requestedSubmissionId);
+    }
+  }, [requestedSubmissionId]);
+
+  useEffect(() => {
+    if (
+      loading ||
+      !requestedSubmissionId ||
+      selectedSubmissionDetail?.submission_id !== requestedSubmissionId ||
+      scrolledSubmissionRef.current === requestedSubmissionId
+    ) {
+      return;
+    }
+    const submissionsSection = document.getElementById('service-request-editor-submissions');
+    if (!submissionsSection) {
+      return;
+    }
+    scrolledSubmissionRef.current = requestedSubmissionId;
+    submissionsSection.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }, [loading, requestedSubmissionId, selectedSubmissionDetail]);
+
+  useEffect(() => {
     const load = async () => {
       try {
         const result = await getServiceRequestDefinitionEditorDataAction(definitionId);
@@ -709,11 +738,15 @@ export default function ServiceRequestDefinitionEditorPage() {
           const definitionSubmissions = await listServiceRequestDefinitionSubmissionsAction(definitionId);
           setSubmissions(definitionSubmissions as DefinitionSubmissionRow[]);
           if (selectedSubmissionId) {
-            const detail = await getServiceRequestDefinitionSubmissionDetailAction(
-              definitionId,
-              selectedSubmissionId
-            );
-            setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
+            try {
+              const detail = await getServiceRequestDefinitionSubmissionDetailAction(
+                definitionId,
+                selectedSubmissionId
+              );
+              setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
+            } catch {
+              setSelectedSubmissionDetail(null);
+            }
           }
           const validation = await validateServiceRequestDefinitionForPublishAction(definitionId);
           setValidationErrors(validation.errors ?? []);

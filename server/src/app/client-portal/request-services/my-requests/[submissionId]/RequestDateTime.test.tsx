@@ -10,14 +10,25 @@ import { DateFormatProvider } from '@alga-psa/ui/lib/dateFormat/useDateFormat';
 import { MyRequestsTable } from '../MyRequestsTable';
 import { RequestDateTime } from './RequestDateTime';
 import MyRequestDetailPage from './page';
+import ServiceRequestsPage from '../../page';
 
 // The shared setup stubs these hooks; the page and the list have to agree through the real ones.
 vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => importOriginal());
 
 const getDetail = vi.fn();
+const readCatalogSubmissions = vi.fn();
 vi.mock('../actions', () => ({
   getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) => getDetail(...args),
   getMyServiceRequestLinkedTicketAction: async () => null,
+}));
+vi.mock('../../actions', () => ({
+  listRequestServiceCatalogGroupsAction: async () => [],
+}));
+vi.mock('../../catalogSubmissionReads', () => ({
+  readMyCatalogSubmissions: (...args: unknown[]) => readCatalogSubmissions(...args),
+}));
+vi.mock('@/lib/serverProductRouteGuard', () => ({
+  enforceServerProductRoute: async () => null,
 }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
@@ -105,5 +116,74 @@ describe('request dates', () => {
     expect(plain(container.textContent)).toBe('Last updated Dec 27, 2026, 9:20 PM');
     act(() => root.unmount());
     container.remove();
+  });
+
+  it.each([
+    ['the default format', undefined, 'Dec 27, 2026, 8:05 PM'],
+    ['a 24-hour country format', 'GB', 'Dec 27, 2026, 20:05'],
+  ])('renders the post-order confirmation banner with no UTC time on SSR and hydrates to local time matching list/detail (%s)', async (_name, country, submitted) => {
+    readCatalogSubmissions.mockResolvedValue({
+      recentSubmissions: [
+        {
+          submission_id: 'submission-1',
+          request_name: 'Access request',
+          execution_status: 'succeeded',
+          submitted_at: SUBMITTED,
+          created_ticket_id: null,
+          ticket_number: null,
+        },
+      ],
+      successMessage: null,
+    });
+    const format = country ? countryDateFormat(country) : undefined;
+
+    process.env.TZ = 'UTC';
+    const page = await ServiceRequestsPage({
+      searchParams: Promise.resolve({ submitted: 'submission-1' }),
+    });
+    const element = <DateFormatProvider dateFormat={format}>{page}</DateFormatProvider>;
+    const serverHtml = renderToString(element);
+
+    // Server HTML rendered in UTC must not leak the UTC date/time (Dec 28 / 01:05 / 1:05 AM).
+    expect(serverHtml).toContain('Access request');
+    expect(serverHtml).not.toMatch(/Dec 28|01:05|1:05/);
+
+    process.env.TZ = 'America/New_York';
+    const container = document.createElement('div');
+    container.innerHTML = serverHtml;
+    document.body.appendChild(container);
+    const hydrationErrors: unknown[] = [];
+
+    const root = await act(async () =>
+      hydrateRoot(container, element, { onRecoverableError: (error) => hydrationErrors.push(error) }));
+
+    expect(hydrationErrors).toEqual([]);
+    expect(plain(container.textContent)).toContain(`Access request, submitted ${submitted}`);
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it('renders only the request name in the confirmation banner when submitted_at is redacted', async () => {
+    readCatalogSubmissions.mockResolvedValue({
+      recentSubmissions: [
+        {
+          submission_id: 'submission-redacted',
+          request_name: 'Access request',
+          execution_status: 'succeeded',
+          submitted_at: undefined,
+          created_ticket_id: null,
+          ticket_number: null,
+        },
+      ],
+      successMessage: null,
+    });
+
+    const page = await ServiceRequestsPage({
+      searchParams: Promise.resolve({ submitted: 'submission-redacted' }),
+    });
+    render(<DateFormatProvider>{page}</DateFormatProvider>);
+
+    expect(screen.getAllByText('Access request').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Access request, submitted|Unknown/)).toBeNull();
   });
 });
