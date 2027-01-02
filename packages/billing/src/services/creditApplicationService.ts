@@ -937,7 +937,6 @@ export async function applyCreditToInvoiceInternal(
         // Credit applied is a status input: an invoice whose recorded payments
         // plus this credit now cover it is paid. Same derivation as finalize and
         // payment record/reverse; draft, cancelled and void are left unchanged.
-        // (alga-2026-0003329)
         const derivedStatus = deriveInvoiceStatus({
             totalAmount: Number(invoice.total_amount),
             creditApplied: alreadyAppliedCredit + totalAppliedAmount,
