@@ -45,13 +45,27 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// Mock UI reflection hooks
-vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
-  useAutomationIdAndRegister: () => ({
-    automationIdProps: {},
-    updateMetadata: vi.fn(),
-  }),
-}));
+// Mock UI reflection hooks — match server/src/test/setup.ts so @alga-psa/ui
+// controls keep their { id, 'data-automation-id' } attributes under jsdom.
+vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', async () => {
+  const { useId } = await import('react');
+  return {
+    useAutomationIdAndRegister: (
+      component: { id?: string; type?: string },
+      _actionsOrShouldRegister?: unknown,
+      overrideId?: string
+    ) => {
+      const reactId = useId();
+      const finalId =
+        overrideId || component?.id || `${component?.type ?? 'component'}-${reactId}`;
+      return {
+        automationIdProps: { id: finalId, 'data-automation-id': finalId },
+        updateMetadata: vi.fn(),
+        updateActions: vi.fn(),
+      };
+    },
+  };
+});
 
 vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({
   useRegisterUIComponent: () => vi.fn(),
