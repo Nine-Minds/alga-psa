@@ -12203,6 +12203,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(mail[1].subject).toContain(sourceNumber);
       expect(mail[1].html).toContain(`https://portal.example.test`);
       expect(mail[1].html).toContain(f.invoiceId);
+      expect(mail[1].text).toContain(`https://portal.example.test/client-portal/billing?tab=invoices&invoiceId=${f.invoiceId}`);
+      expect(mail[1].text).not.toContain('&#x3D;');
       expect(await mailed(tenant)).toEqual([]);
 
       // Credit is its own success while the cash part is still pending.
