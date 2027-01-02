@@ -141,6 +141,7 @@ export interface AuthorizationEvaluationInput {
 
 export interface AuthorizationMutationDecision {
   allowed: boolean;
+  /** Field restrictions for the requested action. */
   redactedFields: string[];
   reasons: AuthorizationReason[];
 }

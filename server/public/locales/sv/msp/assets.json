@@ -2814,6 +2814,7 @@
       "location": "Denna plats innehar för närvarande ingen utrustning."
     },
     "errors": {
+      "load": "Det gick inte att läsa in utrustningen.",
       "permissionDenied": "Du saknar behörighet att visa innehavd utrustning."
     },
     "sheet": {

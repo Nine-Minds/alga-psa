@@ -43,6 +43,7 @@ import {
   isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
+  resolveInitialInvoiceEmailBalance,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
   type AlgaPayDeliveryRouteDecision,
@@ -475,6 +476,8 @@ export type SendInvoiceEmailRefusalReason =
   | 'invoice-cancelled'
   | 'invoice-nothing-due'
   | 'algapay-payment-pending'
+  | 'algapay-credit-resolution-pending'
+  | 'stripe-checkout-pending'
   | 'algapay-balance-refresh-pending'
   | 'algapay-reconciliation-required'
   | AlgaPayDeliveryIncompatibilityCode;
@@ -701,6 +704,18 @@ export const sendInvoiceEmailAction = withAuth(async (
         });
         continue;
       }
+      const initialBalance = await resolveInitialInvoiceEmailBalance(knex, tenant, invoiceId);
+      if (initialBalance.held === true) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: initialBalance.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: initialBalance.message,
+        });
+        continue;
+      }
       const communicationKind = deliveryOptions?.communicationKind;
       const algaPayEnabled = await isAlgaPayFlagEnabled({
         tenantId: tenant,
@@ -720,7 +735,11 @@ export const sendInvoiceEmailAction = withAuth(async (
         return collection;
       };
       const initialCollection = await readCollection();
-      const isPaidReceipt = initialCollection?.isPaidReceipt ?? isInvoicePaidReceipt(invoice.status, communicationKind);
+      // The invoice snapshot can predate credit recovery. When recovery supplied
+      // a current balance, its receipt amount decides whether this is settled.
+      const isPaidReceipt = initialCollection?.isPaidReceipt ?? (initialBalance.balanceDueMinor === undefined
+        ? isInvoicePaidReceipt(invoice.status, communicationKind)
+        : initialBalance.paidReceiptAmountMinor !== undefined);
       if (communicationKind === 'receipt' && !isPaidReceipt) {
         throw new Error('A receipt requires a settled invoice.');
       }
@@ -972,13 +991,25 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       const rawLinkContext = await getInvoiceEmailLinkContext(tenant, {
         invoice_id: invoice.invoice_id,
-        status: invoice.status,
+        status: isPaidReceipt ? 'paid' : invoice.status,
         finalized_at: invoice.finalized_at,
         invoice_type: invoice.invoice_type,
         total_amount: invoice.total_amount,
         credit_applied: invoice.credit_applied,
         payment_method: invoice.payment_method ?? null,
       });
+
+      if (rawLinkContext.deliveryHold) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: rawLinkContext.deliveryHold.reason,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: rawLinkContext.deliveryHold.message,
+        });
+        continue;
+      }
 
       const suppressPaymentLink = isPaidReceipt || Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
       const linkContext = { ...rawLinkContext };
@@ -988,7 +1019,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         knex,
         tenant,
         recipientLocale,
-        isPaidReceipt ? 'invoice-receipt-email' : 'invoice-email',
+        isPaidReceipt || rawLinkContext.paidReceiptAmountMinor !== undefined ? 'invoice-receipt-email' : 'invoice-email',
       );
       const currentCollection = await verifyDelivery();
       if (currentCollection?.suppressPaymentLink ||
@@ -996,13 +1027,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         linkContext.paymentUrl = undefined;
       }
       const receiptAmounts = currentCollection?.receiptAmounts;
-      const totalAmount = receiptAmounts
-        ? formatCurrencyFromMinorUnits(receiptAmounts.totalPaid, recipientLocale, currencyCode)
-        : formatCurrency(
-            (currentCollection?.balanceDue ?? (invoice.total_amount - (invoice.credit_applied ?? 0))) / 100,
-            recipientLocale,
-            currencyCode,
-          );
+      const resolvedEmailAmount = receiptAmounts?.totalPaid ?? rawLinkContext.paidReceiptAmountMinor
+        ?? currentCollection?.balanceDue ?? rawLinkContext.verifiedBalanceDueMinor
+        ?? initialBalance.paidReceiptAmountMinor ?? initialBalance.balanceDueMinor;
+      const totalAmount = resolvedEmailAmount === undefined
+        ? formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode)
+        : formatCurrencyFromMinorUnits(resolvedEmailAmount, recipientLocale, currencyCode);
       const templateContext = {
         invoice: {
           number: invoice.invoice_number,

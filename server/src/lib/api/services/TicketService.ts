@@ -1041,7 +1041,7 @@ export class TicketService extends BaseService<ITicket> {
    * Get ticket by ID with all related data
    */
   async getById(id: string, context: ServiceContext): Promise<ITicket | null> {
-    const { knex } = await this.getKnex();
+    const knex = context.db ?? (await this.getKnex()).knex;
     this.assertValidTicketId(id);
 
     const scopedDb = tenantDb(knex, context.tenant);
@@ -1811,7 +1811,7 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   async getTicketMaterials(ticketId: string, context: ServiceContext): Promise<ITicketMaterial[]> {
-    const { knex } = await this.getKnex();
+    const knex = context.db ?? (await this.getKnex()).knex;
     this.assertValidTicketId(ticketId);
 
     // Same core read path as the MSP UI: joins the product, contract_name and the delivered
@@ -1828,6 +1828,7 @@ export class TicketService extends BaseService<ITicket> {
     ticketId: string,
     data: CreateTicketMaterialData,
     context: ServiceContext,
+    authorize?: (trx: Knex.Transaction) => Promise<void>,
   ): Promise<ITicketMaterial & { warnings?: string[] }> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
@@ -1836,12 +1837,11 @@ export class TicketService extends BaseService<ITicket> {
     // full parity with the MSP UI: stock consumption for tracked products, serialized
     // unit delivery + asset creation, and the negative-stock guard.
     let created: { ticket_material_id?: string };
-    // Asset-link refusals of a delivered serialized unit are recorded by an after-commit hook. addMaterial opens its
-    // own transaction on this bare knex and flushes the hooks before it resolves, so the array is complete below.
+    // Surface warnings after the owning transaction has committed and flushed delivery hooks.
     const assetWarnings: string[] = [];
     try {
-      created = (await addMaterial(
-        knex,
+      const add = (db: Knex) => addMaterial(
+        db,
         context.tenant,
         {
           parent_type: 'ticket',
@@ -1859,7 +1859,13 @@ export class TicketService extends BaseService<ITicket> {
         },
         context.userId ?? null,
         { assetWarnings },
-      )) as { ticket_material_id?: string };
+      );
+      created = (authorize
+        ? await withTransaction(knex, async (trx) => {
+            await authorize(trx);
+            return add(trx);
+          })
+        : await add(knex)) as { ticket_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
       if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {

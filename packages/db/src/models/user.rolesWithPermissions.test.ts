@@ -121,4 +121,40 @@ describe('User.getUserRolesWithPermissions', () => {
   it('returns no roles for an unassigned user', () => {
     expect(groupRolePermissionRows([])).toEqual([]);
   });
+
+  it('uses an explicit tenant string without calling requireTenantId', async () => {
+    const { knexMock, executed } = createKnexMock([]);
+
+    await User.getUserRolesWithPermissions(knexMock, 'user-1', 'explicit-tenant');
+
+    expect(requireTenantIdMock).not.toHaveBeenCalled();
+    expect(executed).toHaveLength(1);
+    const [{ sql, bindings }] = executed;
+    expect(sql).toMatch(/left join "role_permissions"/i);
+    expect(sql).not.toMatch(/for share/i);
+    expect(bindings).toEqual(['explicit-tenant', 'user-1']);
+  });
+
+  it('rejects lock: true outside a transaction', async () => {
+    const { knexMock } = createKnexMock([]);
+
+    await expect(User.getUserRolesWithPermissions(knexMock, 'user-1', { lock: true }))
+      .rejects.toThrow('RBAC locks require a transaction');
+  });
+
+  it('uses inner joins, deterministic ordering, and FOR SHARE when lock: true in a transaction', async () => {
+    const { knexMock, executed } = createKnexMock([]);
+    knexMock.isTransaction = true;
+
+    await User.getUserRolesWithPermissions(knexMock, 'user-1', { lock: true, explicitTenant: 'locked-tenant' });
+
+    expect(requireTenantIdMock).not.toHaveBeenCalled();
+    expect(executed).toHaveLength(1);
+    const [{ sql, bindings }] = executed;
+    expect(sql).toMatch(/inner join "role_permissions"/i);
+    expect(sql).toMatch(/inner join "permissions"/i);
+    expect(sql).toMatch(/order by "roles"\."role_id" asc, "permissions"\."permission_id" asc/i);
+    expect(sql).toMatch(/for share/i);
+    expect(bindings).toEqual(['locked-tenant', 'user-1']);
+  });
 });

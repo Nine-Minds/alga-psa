@@ -2814,6 +2814,7 @@
       "location": "Op deze locatie is momenteel geen uitrusting in gebruik."
     },
     "errors": {
+      "load": "De uitrusting kon niet worden geladen.",
       "permissionDenied": "U hebt geen machtiging om uitrusting in gebruik te bekijken."
     },
     "sheet": {

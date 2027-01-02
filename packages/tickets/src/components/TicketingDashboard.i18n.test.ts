@@ -154,7 +154,10 @@ describe('ticketing dashboard i18n wiring contract', () => {
     const source = read('./TicketingDashboard.tsx');
 
     expect(source).toContain("t('dashboard.drawer.loading', 'Loading...')");
-    expect(source).toContain("t('dashboard.drawer.clientNotFound', 'Client not found.')");
+    const clientDrawer = read('../../../clients/src/components/clients/ClientQuickView.tsx');
+    const clientPseudo = readJson<Record<string, unknown>>('../../../../server/public/locales/xx/msp/clients.json');
+    expect(clientDrawer).toContain("t('clientQuickView.notFound'");
+    expect(getLeaf(clientPseudo, 'clientQuickView.notFound')).toMatch(pseudoPattern('xx'));
     expect(source).toContain("t('dashboard.drawer.clientLoadFailed', 'Failed to load client.')");
     expect(source).toContain("t('errors.loadBundledTickets', 'Failed to load bundled tickets')");
     expect(source).toContain("t('bulk.move.noTicketsSelected', 'No tickets selected.')");

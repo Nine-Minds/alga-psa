@@ -615,10 +615,13 @@ const User = {
   getUserRolesWithPermissions: async (
     knexOrTrx: Knex | Knex.Transaction,
     user_id: string,
-    { lock = false }: { lock?: boolean } = {},
+    optionsOrTenant: string | { lock?: boolean; explicitTenant?: string } = {},
   ): Promise<IRoleWithPermissions[]> => {
+    const { lock = false, explicitTenant } = typeof optionsOrTenant === 'string'
+      ? { explicitTenant: optionsOrTenant }
+      : optionsOrTenant;
     if (lock && !knexOrTrx.isTransaction) throw new Error('RBAC locks require a transaction');
-    const tenant = await requireTenantId(knexOrTrx);
+    const tenant = explicitTenant ?? await requireTenantId(knexOrTrx);
     try {
       const db = tenantDb(knexOrTrx, tenant);
       // One round trip on one connection. The previous per-role fan-out held

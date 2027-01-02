@@ -10,6 +10,7 @@ const hasPermissionMock = vi.fn();
 const currentUserRef: { value: any } = { value: { user_id: 'portal-1', tenant: 'tenant-1', user_type: 'client', contact_id: 'c-1' } };
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));
 const withTransactionMock = vi.fn();
+const grantGateMock = vi.fn();
 
 // The role floors have their own suite (packages/db userRoleFloor.test.ts);
 // here they allow everything so the authorization decision stands alone.
@@ -44,6 +45,12 @@ vi.mock('@alga-psa/db', () => ({
   // The seat-technician guard has its own suite; these tests pin the writer's own behaviour.
   assertSeatTechnicianWrite: async () => undefined,
   isSeatTechnicianGuardError: () => false,
+}));
+
+// The MSP grant decision is exercised separately in policyActions.permission.test.ts
+// and roleGrantAuthorization.test.ts. This suite exercises the client scope.
+vi.mock('@alga-psa/authorization/roleGrantAuthorization', () => ({
+  assertMspRoleGrantsWithinActorPermissions: (...args: unknown[]) => grantGateMock(...args),
 }));
 
 vi.mock('@alga-psa/core/server', () => ({
@@ -130,6 +137,7 @@ function portalData(opts: { actorIsAdmin: boolean; targetContactClient: string }
 describe('policyActions client-portal scope', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    grantGateMock.mockResolvedValue(undefined);
     currentUserRef.value = { user_id: 'portal-1', tenant: 'tenant-1', user_type: 'client', contact_id: 'c-1' };
     setPerms({ userUpdate: false, clientUpdate: true });
   });
@@ -173,13 +181,15 @@ describe('policyActions client-portal scope', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it('leaves an MSP caller with user:update unchanged', async () => {
+  it('allows an MSP caller with user:update when the grant is allowed', async () => {
     currentUserRef.value = { user_id: 'actor-1', tenant: 'tenant-1', user_type: 'internal' };
     setPerms({ userUpdate: true });
     const insert = vi.fn();
-    useTrx(fakeTrx({ users: [INTERNAL_USER], roles: [MSP_ADMIN_ROLE], user_roles: [] }, { insert }));
+    const trx = fakeTrx({ users: [INTERNAL_USER], roles: [MSP_ADMIN_ROLE], user_roles: [] }, { insert });
+    useTrx(trx);
     const { assignRoleToUser } = await import('./policyActions');
     await expect(assignRoleToUser('target-1', 'role-admin')).resolves.toMatchObject({ role_id: 'role-admin' });
+    expect(grantGateMock).toHaveBeenCalledWith('actor-1', 'tenant-1', trx, ['role-admin'], 'target-1');
     expect(insert).toHaveBeenCalledTimes(1);
   });
 
