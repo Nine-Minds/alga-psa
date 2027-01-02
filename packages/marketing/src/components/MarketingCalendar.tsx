@@ -9,6 +9,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { CalendarDays } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IMarketingChannel, ISocialPostQueueItem } from '@alga-psa/types';
@@ -26,7 +27,7 @@ interface DayGroup {
 
 function PlatformChip({ platform }: { platform: string }): React.ReactElement {
   return (
-    <span className="mt-0.5 flex-shrink-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
+    <span className="mt-title flex-shrink-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-fact py-title text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
       {platformChip(platform)}
     </span>
   );
@@ -184,7 +185,7 @@ export function MarketingCalendar({
             <PostTargetStatusBadge status={item.status} />
           </div>
           <p
-            className={`mt-1 text-sm text-[rgb(var(--color-text-600))] ${isAwaiting ? 'line-clamp-2' : 'truncate'}`}
+            className={`mt-fact text-sm text-[rgb(var(--color-text-600))] ${isAwaiting ? 'line-clamp-2' : 'truncate'}`}
           >
             {item.rendered_text}
           </p>
@@ -288,7 +289,7 @@ export function MarketingCalendar({
                 {[0, 1, 2, 3, 4, 5, 6].map((weekday) => (
                   <div
                     key={weekday}
-                    className="bg-[rgb(var(--color-border-50))] px-2 py-1 text-center text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]"
+                    className="bg-[rgb(var(--color-border-50))] px-inset-x py-fact text-center text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]"
                   >
                     {new Date(2024, 0, 7 + weekday).toLocaleDateString(undefined, { weekday: 'short' })}
                   </div>
@@ -296,7 +297,7 @@ export function MarketingCalendar({
                 {monthGrid.weeks.flat().map((cell) => (
                   <div
                     key={cell.date.toISOString()}
-                    className={`min-h-[5.5rem] bg-[rgb(var(--color-card))] p-1.5 ${
+                    className={`min-h-[5.5rem] bg-[rgb(var(--color-card))] p-fact ${
                       cell.inMonth ? '' : 'opacity-40'
                     }`}
                   >
@@ -309,11 +310,11 @@ export function MarketingCalendar({
                     >
                       {cell.date.getDate()}
                     </div>
-                    <div className="space-y-0.5">
+                    <div className="space-y-title">
                       {cell.items.slice(0, 3).map((item) => (
                         <div
                           key={item.target_id}
-                          className={`truncate rounded px-1 py-0.5 text-[10px] font-medium ${
+                          className={`truncate rounded px-fact py-title text-[10px] font-medium ${
                             item.status === 'published'
                               ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300'
                               : item.status === 'awaiting-manual-publish'
@@ -326,7 +327,7 @@ export function MarketingCalendar({
                         </div>
                       ))}
                       {cell.items.length > 3 && (
-                        <div className="px-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                        <div className="px-fact text-[10px] text-[rgb(var(--color-text-400))]">
                           {t('marketing.calendar.moreItems', '+{{count}} more', { count: cell.items.length - 3 })}
                         </div>
                       )}
@@ -350,7 +351,7 @@ export function MarketingCalendar({
                 <div className="mb-head text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                   {group.label}
                 </div>
-                <div className="space-y-2">{group.items.map(renderAgendaItem)}</div>
+                <div className="space-y-head">{group.items.map(renderAgendaItem)}</div>
               </div>
             ))}
 
@@ -361,7 +362,7 @@ export function MarketingCalendar({
                 </div>
                 <ul className="divide-y divide-[rgb(var(--color-border-100))]">
                   {published.map((item) => (
-                    <li key={item.target_id} className="flex items-center gap-toolbar py-1.5">
+                    <li key={item.target_id} className="flex items-center gap-toolbar py-list-row">
                       <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500" />
                       <span className="truncate text-sm text-[rgb(var(--color-text-600))]">{item.content_title}</span>
                       <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
@@ -382,11 +383,11 @@ export function MarketingCalendar({
           <div className="w-72 flex-shrink-0 space-y-block">
             {awaiting.length > 0 && (
               <div className="flex min-w-0 flex-col rounded-lg border border-amber-200 bg-amber-50 p-tile dark:border-amber-900/40 dark:bg-amber-900/10">
-                <div className="mb-1 flex items-center">
+                <div className="mb-fact flex items-center">
                   <span className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                     {t('marketing.calendar.needsPublishing', 'Needs publishing')}
                   </span>
-                  <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  <Badge size="sm" className="ml-auto bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 border-transparent">
                     {overdueCount > 0
                       ? t('marketing.calendar.needsPublishingCount', '{{total}} waiting · {{overdue}} overdue', {
                           total: awaiting.length,
@@ -395,14 +396,14 @@ export function MarketingCalendar({
                       : t('marketing.calendar.needsPublishingCountSimple', '{{total}} waiting', {
                           total: awaiting.length,
                         })}
-                  </span>
+                  </Badge>
                 </div>
                 <p className="text-xs text-amber-800 dark:text-amber-300">
                   {t('marketing.calendar.needsPublishingHint', 'Copy the text, publish on the platform, then mark it published.')}
                 </p>
                 <div className="mt-head space-y-board-card">
                   {awaiting.map((item) => (
-                    <div key={item.target_id} className="rounded-md border border-amber-200 bg-white p-2.5 dark:border-amber-900/40 dark:bg-transparent">
+                    <div key={item.target_id} className="rounded-md border border-amber-200 bg-white p-inset dark:border-amber-900/40 dark:bg-transparent">
                       <div className="truncate text-sm font-medium text-[rgb(var(--color-text-800))]">
                         {item.content_title}
                       </div>
@@ -410,7 +411,7 @@ export function MarketingCalendar({
                         {item.channel_name}
                         {overdueLabel(item.scheduled_at) ? ` · ${overdueLabel(item.scheduled_at)}` : ''}
                       </div>
-                      <div className="mt-head flex gap-1.5">
+                      <div className="mt-head flex gap-toolbar">
                         <CopyTextButton id={`marketing-rail-copy-${item.target_id}`} text={item.rendered_text} />
                         <Button
                           id={`marketing-rail-mark-${item.target_id}`}
@@ -476,7 +477,7 @@ export function MarketingCalendar({
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))]">
                   {channels.map((channel) => (
-                    <li key={channel.channel_id} className="flex items-center gap-toolbar py-1.5">
+                    <li key={channel.channel_id} className="flex items-center gap-toolbar py-list-row">
                       <PlatformChip platform={channel.platform} />
                       <span className="truncate text-sm text-[rgb(var(--color-text-700))]">{channel.name}</span>
                       <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">

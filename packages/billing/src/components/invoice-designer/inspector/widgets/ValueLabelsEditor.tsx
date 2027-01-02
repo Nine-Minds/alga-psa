@@ -25,9 +25,6 @@ const buildRecord = (rows: Row[]): Record<string, TemplateI18nText> | undefined 
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 };
 
-const buttonClassName =
-  'min-h-0 gap-1 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-100))] [&_svg]:h-3 [&_svg]:w-3';
-
 /**
  * Edits `valueLabels`: the wording a table cell prints for a data value
  * (`true` → Yes, `monthly` → Monthly). Each label is fixed text or a standard
@@ -72,14 +69,13 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
         <label className="text-[10px] font-medium text-[rgb(var(--color-text-500))] block mb-label">
           {t('invoiceDesigner.tableEditor.columns.valueLabels', { defaultValue: 'Value wording' })}
         </label>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-toolbar">
           {missingSuggestions.length > 0 && (
             <CreateButton
               id={`${domId}-add-suggested`}
               type="button"
               variant="outline"
               size="xs"
-              className={buttonClassName}
               onClick={() => addRows(missingSuggestions)}
               label={t('invoiceDesigner.tableEditor.columns.addKnownValues', { defaultValue: 'Add known values' })}
             />
@@ -89,7 +85,6 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
             type="button"
             variant="outline"
             size="xs"
-            className={buttonClassName}
             onClick={() => addRows([{ key: '', label: '' }])}
             label={t('invoiceDesigner.tableEditor.columns.addValueLabel', { defaultValue: 'Add value' })}
           />
@@ -100,10 +95,10 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
           defaultValue: 'Choose the words printed for a value, such as true → Included. An empty label prints nothing.',
         })}
       </p>
-      <div className="space-y-1.5">
+      <div className="space-y-board-card">
         {rows.map((row) => (
-          <div key={row.rowId} className="rounded border border-[rgb(var(--color-border-100))] p-1">
-            <div className="flex items-center gap-1">
+          <div key={row.rowId} className="rounded border border-[rgb(var(--color-border-100))] p-fact">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id={`${domId}-key-${row.rowId}`}
                 size="sm"

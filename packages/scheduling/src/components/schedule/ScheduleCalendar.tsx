@@ -1214,7 +1214,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
               defaultValue: 'Previous {{view}}',
               view: getViewLabel(currentView),
             })}
-            className="px-3 py-1 rounded-none border-r border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+            className="rounded-none border-r border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
           >
             {t('calendar.toolbar.previous', { defaultValue: '< Prev' })}
           </Button>
@@ -1230,7 +1230,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
               defaultValue: 'Next {{view}}',
               view: getViewLabel(currentView),
             })}
-            className="px-3 py-1 rounded-none border-l border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
+            className="rounded-none border-l border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]"
           >
             {t('calendar.toolbar.next', { defaultValue: 'Next >' })}
           </Button>
@@ -1485,7 +1485,6 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
   const printActionsMenu = (
     <ShareActionsMenu
       id="schedule-share-actions"
-      triggerSize="sm"
       tooltip={t('actions.print', { defaultValue: 'Print' })}
       actions={[
         {

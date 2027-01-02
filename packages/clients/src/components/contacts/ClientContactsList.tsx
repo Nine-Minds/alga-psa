@@ -29,6 +29,7 @@ import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
 import { useContactQuickViewDrawer } from './bento/useContactQuickViewDrawer';
 import { useContactEditDrawer } from './bento/useContactEditDrawer';
@@ -462,7 +463,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           >
             {record.full_name}
           </Link>
-          {record.contact_kind === 'shared_mailbox' && <span className="ml-2 rounded-full border px-2 py-0.5 text-xs">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</span>}
+          {record.contact_kind === 'shared_mailbox' && <Badge className="ml-toolbar">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</Badge>}
         </div>
       ),
     },
@@ -531,8 +532,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             <Button
               variant="ghost"
               id="client-contacts-actions-menu"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -543,17 +543,17 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           </DropdownMenu.Trigger>
           <DropdownMenu.Content
             align="end"
-            className="bg-white rounded-md shadow-lg p-1 border border-gray-200 min-w-[120px] z-50"
+            className="bg-white rounded-md shadow-lg p-fact border border-gray-200 min-w-[120px] z-50"
           >
             <DropdownMenu.Item
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-toolbar" />
               {t('clientContactsList.actions.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
               <Pen size={14} className="mr-toolbar" />
@@ -575,7 +575,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             })}
           </p>
           <p>{error}</p>
-          <button
+          <Button
+            id="client-contacts-retry"
             onClick={() => {
               setLoading(true);
               setError(null);
@@ -589,10 +590,11 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
                 })
                 .finally(() => setLoading(false));
             }}
-            className="mt-head px-4 py-2 bg-destructive/20 hover:bg-destructive/30 rounded-md"
+            variant="ghost"
+            className="mt-head"
           >
             {t('common.actions.retry', { defaultValue: 'Retry' })}
-          </button>
+          </Button>
         </AlertDescription>
       </Alert>
     );
@@ -655,7 +657,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       {loading ? (
         <div className="animate-pulse space-y-head">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-10 bg-gray-200 rounded w-full"></div>
+            <div key={i} className="h-control-lg bg-gray-200 rounded w-full"></div>
           ))}
         </div>
       ) : (

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -258,6 +258,13 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
     fixedLineId, blockLineId, usageLineId, fixedConfigId, usageConfigId, scheduleId,
   };
 }
+
+// Pin today inside the fixture's 2026 term so fixed-term drafts open the day after
+// 2026-12-31 (not clamped to wall-clock today after a lapse) and evergreen drafts
+// anchor on 2027-01-01. Tests needing another date override with vi.setSystemTime.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -521,6 +528,8 @@ describe.runIf(enabled)('renewal draft content', () => {
         timing: { duePosition: 'arrears', servicePeriodStart: '2027-01-01', servicePeriodEnd: '2027-01-31',
           servicePeriodStartExclusive: '2027-01-01', servicePeriodEndExclusive: '2027-02-01', coverageRatio: 1 },
         client: { client_id: w.clientId, is_tax_exempt: true }, plan, contractCurrency: 'EUR',
+        // The engine supplies a schedule for after-hours terms; round-the-clock cover adds no premium.
+        afterHoursSchedule: { timezone: 'UTC', is_24x7: true, entries: [], holidays: [] },
         serviceConfigMap: new Map([[w.otherServiceId, {
           config: { ...hourly, custom_rate: details.baseConfig.custom_rate },
           userTypeRates: new Map((details.userTypeRates ?? []).map(row => [row.user_type, Number(row.rate)])),

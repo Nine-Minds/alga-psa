@@ -67,7 +67,7 @@ export default function CoManagedDeparture({ clientId, relationshipId }: { clien
     {refusal && <Alert variant="destructive"><AlertDescription id="co-managed-departure-message">{refusal}</AlertDescription></Alert>}
     {!review && !refusal && <p role="status">{t('departure.loading', { defaultValue: 'Loading…' })}</p>}
     {done && <Alert><AlertDescription id="co-managed-departure-done">{t('departure.done', { defaultValue: 'The relationship has ended. Shared work history is retained and read-only.' })}</AlertDescription></Alert>}
-    {review && <Card><CardContent className="space-y-field pt-card-y">
+    {review && <Card><CardContent className="space-y-field">
       {review.departed
         ? <p id="co-managed-departure-ended" role="status" className="font-medium">
             {t('departure.endedOn', { defaultValue: 'This relationship ended {{date}}.', date: review.closedAt ? date(review.closedAt) : '' })}</p>

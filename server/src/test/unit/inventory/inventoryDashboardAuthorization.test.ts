@@ -51,21 +51,32 @@ vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveTenantCurrency
 vi.mock('@alga-psa/inventory/lib/dashboardQueries', async (importOriginal) => ({
   queryOverdueAdvanceVendorReturns: mocks.queryReturns,
   queryGhostWeek: (await importOriginal<typeof import('@alga-psa/inventory/lib/dashboardQueries')>()).queryGhostWeek,
-  queryUnbilled: async () => ({ total: 0, from_stock: { rows: [] }, dropship: { so_count: 0, amount: 0 }, ghost: { count: 0, amount: null } }),
-  queryPriceCreep: async () => null,
+  queryUnbilled: async () => ({ from_stock: { rows: [] }, dropship: { so_count: 0, amount: 0 } }),
+  querySalesOrderPriceCreep: async () => [],
+  queryQuotePriceCreep: async () => ({ count: 0, at_risk: 0, numbers: [] }),
   queryRmaReceivables: async () => ({ rows: [] }),
   queryDeployments: async () => [],
-  queryPipeline: async () => ({}),
+  queryQuotePipeline: async () => ({ count: 0, amount: 0 }),
+  querySalesOrderPipeline: async () => ({}),
+  queryInvoicedWeek: async () => 0,
   queryDeadStock: async () => null,
   queryValueWowDeltaByCurrency: async () => [],
   totalMoneyByCurrency: () => 0,
   queryOverdueLoaners: async () => [],
   queryCountApprovals: async () => [],
+  queryOpenVendorBills: async () => [],
   queryBillCreep: async () => [],
   queryWarrantyExpiring: async () => ({ count: 0, clients: [] }),
-  queryVanContext: async () => new Map(),
+  queryVanTechNames: async () => new Map(),
+  queryVanJobsToday: async () => new Map(),
+  queryInboundTransfers: async () => new Map(),
+}));
+// Client scope resolution has its own coverage (and the dashboard's database tests); nothing narrows here.
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', () => ({
+  resolveReportClientScope: async () => ({ narrowed: false, narrowAnchors: () => undefined }),
 }));
 
+import { TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import { getInventoryDashboardData } from '@alga-psa/inventory/actions/inventoryDashboardActions';
 
 // Other dashboard sources have no rows; only the vendor returns under test contribute attention.
@@ -74,7 +85,7 @@ function emptyDashboardDb(): Knex {
     then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
     first: async () => undefined,
   };
-  for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'andWhereRaw', 'join', 'leftJoin', 'joinRaw', 'groupBy', 'orderBy', 'orderByRaw', 'select', 'count', 'sum']) {
+  for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'andWhereRaw', 'join', 'leftJoin', 'joinRaw', 'modify', 'groupBy', 'orderBy', 'orderByRaw', 'select', 'count', 'sum']) {
     query[method] = () => query;
   }
   query.as = () => query;
@@ -121,11 +132,20 @@ describe('inventory dashboard vendor-return authorization', () => {
     // This week's RMAs are narrowed, and the receivables query is handed the same narrowing.
     expect(mocks.applyRmaClientScope).toHaveBeenCalled();
     expect(mocks.queryReturns).toHaveBeenCalledWith(
-      expect.anything(), 'tenant', expect.any(String), expect.any(Function));
+      expect.anything(), 'tenant', expect.anything(), expect.any(String), expect.any(Function));
     mocks.applyRmaClientScope.mockClear();
-    const narrowRmaCases = mocks.queryReturns.mock.calls[0][3];
+    const narrowRmaCases = mocks.queryReturns.mock.calls[0][4];
     narrowRmaCases('rma-query');
     expect(mocks.applyRmaClientScope).toHaveBeenCalledWith('rma-query');
+  });
+
+  it('withholds ghost usage when the viewer may not use ticket reports', async () => {
+    mocks.ghostTicketNarrowing.mockRejectedValue(new TicketPopulationPermissionError());
+
+    const result = await getInventoryDashboardData();
+
+    expect(mocks.queryGhostUsageReport).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ghost_week: null, unbilled: { ghost: null } });
   });
 
   it('omits unreadable returns from attention and urgent counts while retaining readable returns', async () => {

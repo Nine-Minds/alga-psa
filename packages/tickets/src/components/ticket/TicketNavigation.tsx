@@ -140,10 +140,10 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-1">
-        <div className="h-7 w-7 animate-pulse skeleton-fill rounded" />
-        <span className="text-xs text-gray-400 px-1">...</span>
-        <div className="h-7 w-7 animate-pulse skeleton-fill rounded" />
+      <div className="flex items-center gap-toolbar">
+        <div className="h-control w-control animate-pulse skeleton-fill rounded" />
+        <span className="text-xs text-gray-400 px-fact">...</span>
+        <div className="h-control w-control animate-pulse skeleton-fill rounded" />
       </div>
     );
   }
@@ -151,33 +151,31 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
   if (!adjacentData || adjacentData.currentPosition === 0) return null;
 
   return (
-    <div id="ticket-prev-next-navigation" className="flex items-center gap-1">
+    <div id="ticket-prev-next-navigation" className="flex items-center gap-toolbar">
       <Button
         id="ticket-nav-prev"
         variant="outline"
-        size="xs"
+        size="icon"
         disabled={!adjacentData.prevTicketId}
         onClick={() => adjacentData.prevTicketId && navigateToTicket(adjacentData.prevTicketId)}
-        className="h-5 w-5 p-0"
         aria-label={t('navigation.previousTicket', 'Previous ticket')}
       >
-        <ChevronLeft className="h-3 w-3" />
+        <ChevronLeft className="h-4 w-4" />
       </Button>
 
-      <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap px-1">
+      <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap px-fact">
         {adjacentData.currentPosition} / {adjacentData.totalCount}
       </span>
 
       <Button
         id="ticket-nav-next"
         variant="outline"
-        size="xs"
+        size="icon"
         disabled={!adjacentData.nextTicketId}
         onClick={() => adjacentData.nextTicketId && navigateToTicket(adjacentData.nextTicketId)}
-        className="h-5 w-5 p-0"
         aria-label={t('navigation.nextTicket', 'Next ticket')}
       >
-        <ChevronRight className="h-3 w-3" />
+        <ChevronRight className="h-4 w-4" />
       </Button>
     </div>
   );

@@ -3,8 +3,9 @@ import type { ProfitabilityMetricFields } from '../actions/profitabilityReportAc
 /** Qualifications shared by the live print view and scheduled attachments. */
 export function profitabilityWarningItems(fields: ProfitabilityMetricFields, t: (key: string, options?: Record<string, unknown>) => string, locale = 'en'): string[] {
   const number = (value: number, digits = 0) => new Intl.NumberFormat(locale === 'xx' || locale === 'yy' ? 'en' : locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  // A counter the server withheld is `null` and raises no warning.
   return [
-    fields.uncostedMinutes > 0 && t('contractReports.profitability.warnings.uncostedMinutes', {
+    fields.uncostedMinutes !== null && fields.uncostedMinutes > 0 && t('contractReports.profitability.warnings.uncostedMinutes', {
       defaultValue: '{{hours}} uncosted hours',
       hours: number(fields.uncostedMinutes / 60, 1),
     }),
@@ -21,7 +22,7 @@ export function profitabilityWarningItems(fields: ProfitabilityMetricFields, t: 
       count: fields.zeroDurationEntryCount,
       formattedCount: number(fields.zeroDurationEntryCount),
     }),
-    fields.uncostedMaterialCount > 0 && t('contractReports.profitability.warnings.uncostedMaterials', {
+    fields.uncostedMaterialCount !== null && fields.uncostedMaterialCount > 0 && t('contractReports.profitability.warnings.uncostedMaterials', {
       defaultValue: '{{formattedCount}} uncosted materials',
       count: fields.uncostedMaterialCount,
       formattedCount: number(fields.uncostedMaterialCount),
@@ -31,7 +32,7 @@ export function profitabilityWarningItems(fields: ProfitabilityMetricFields, t: 
       count: fields.unconvertedRevenueCount,
       formattedCount: number(fields.unconvertedRevenueCount),
     }),
-    fields.materialCurrencyMismatchCount > 0 && t('contractReports.profitability.warnings.materialCurrencyMismatch', {
+    fields.materialCurrencyMismatchCount !== null && fields.materialCurrencyMismatchCount > 0 && t('contractReports.profitability.warnings.materialCurrencyMismatch', {
       defaultValue: '{{formattedCount}} material currency mismatches',
       count: fields.materialCurrencyMismatchCount,
       formattedCount: number(fields.materialCurrencyMismatchCount),

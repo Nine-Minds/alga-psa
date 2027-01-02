@@ -7,6 +7,7 @@ import { CSVMappingManager } from '@alga-psa/integrations/components/csv/CSVMapp
 import { Button } from '@alga-psa/ui/components/Button';
 import { ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAccountingCapabilities } from './useAccountingCapabilities';
 
@@ -47,11 +48,11 @@ const CSVIntegrationSettings: React.FC = () => {
         title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
         description={t('integrations.csv.settings.qbo.description', { defaultValue: 'Export invoices to CSV for manual import into QuickBooks, and import tax data from QuickBooks reports.' })}
       >
-        <div className="space-y-3 text-sm text-muted-foreground">
+        <div className="space-y-block text-sm text-muted-foreground">
           <p>
             {t('integrations.csv.settings.qbo.intro', { defaultValue: 'This integration provides an alternative to OAuth-based QuickBooks connectivity:' })}
           </p>
-          <ul className="list-disc pl-5 space-y-1">
+          <ul className="list-disc pl-indent space-y-fact">
             <li>
               <strong>{t('integrations.csv.settings.qbo.bullets.exportLabel', { defaultValue: 'Export' })}</strong>: {t('integrations.csv.settings.qbo.bullets.exportText', { defaultValue: "Generate CSV files compatible with QuickBooks' invoice import feature" })}
             </li>
@@ -91,16 +92,16 @@ const CSVIntegrationSettings: React.FC = () => {
           <AlertTitle>{t('integrations.csv.settings.exports.managedTitle', { defaultValue: 'Managed from Billing' })}</AlertTitle>
           <AlertDescription>
             {t('integrations.csv.settings.qbo.exports.managedPrefix', { defaultValue: 'Go to' })}{' '}
-            <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+            <Badge variant="default-muted">
               {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting exports' })}
-            </span>{' '}
+            </Badge>{' '}
             {t('integrations.csv.settings.qbo.exports.managedSuffix', { defaultValue: 'to select invoices, generate QuickBooks CSV exports, import tax reports, and manage batches.' })}
           </AlertDescription>
         </Alert>
         {caps.exportsExecute && (
           <SettingsRow>
             <Button id="qbcsv-open-accounting-exports" asChild>
-              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center">
                 {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                 <ExternalLink className="h-4 w-4 opacity-90" />
               </Link>

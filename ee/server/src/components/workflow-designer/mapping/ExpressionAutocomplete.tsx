@@ -137,7 +137,7 @@ export const ExpressionAutocomplete: React.FC<ExpressionAutocompleteProps> = ({
           key={suggestion.path}
           role="option"
           aria-selected={index === selectedIndex}
-          className={`flex items-center gap-toolbar px-3 py-1.5 cursor-pointer text-sm ${
+          className={`flex items-center gap-toolbar p-inset cursor-pointer text-sm ${
             index === selectedIndex
               ? 'bg-primary-50 text-primary-900'
               : 'hover:bg-gray-50'

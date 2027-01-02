@@ -17,15 +17,13 @@ export default function ReportsHubEmpty() {
     <ListPage>
       <ListPageHeading title={t('page.title', { defaultValue: 'Reports' })} />
       <div className="space-y-block">
-        <Card>
-          <CardContent className="flex flex-col items-center gap-head p-empty text-center">
-            <FileBarChart className="h-8 w-8 text-[rgb(var(--color-text-400))]" />
-            <p id="reports-hub-empty" className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('reportsPage.empty.noReportsForRole', {
-                defaultValue: 'Your role does not include access to any reports. Ask an administrator if you need one.',
-              })}
-            </p>
-          </CardContent>
+        <Card className="flex flex-col items-center gap-head p-empty text-center">
+          <FileBarChart className="h-8 w-8 text-[rgb(var(--color-text-400))]" />
+          <p id="reports-hub-empty" className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('reportsPage.empty.noReportsForRole', {
+              defaultValue: 'Your role does not include access to any reports. Ask an administrator if you need one.',
+            })}
+          </p>
         </Card>
       </div>
     </ListPage>

@@ -188,7 +188,7 @@ export default function PaymentMethodsTab() {
             <div>
               <span>{bank ? bankLabel(bank) : method.type === 'credit_card' ? `${method.last4} (${method.expMonth}/${method.expYear})` : method.last4}
                 {status && ` · ${status}`}{method.isDefault && !stopped && ` · ${text('labels.defaultTag', '(Default)')}`}</span>
-              {stoppedCard && <p className="flex items-center gap-1 text-warning"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />{text('cardStopped', "Can't be charged. Add this card again or use another one.")}</p>}
+              {stoppedCard && <p className="flex items-center gap-toolbar text-warning"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />{text('cardStopped', "Can't be charged. Add this card again or use another one.")}</p>}
             </div>
             <div className="flex gap-toolbar">{!method.isDefault && canDefault && <Button id={`portal-default-card-${method.id}`} variant="outline" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => setDefaultPaymentMethod(method.id))}>{text('actions.setDefault', 'Set default')}</Button>}<Button id={`portal-remove-card-${method.id}`} variant="ghost" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => removePaymentMethod(method.id))}>{text('actions.remove', 'Remove')}</Button></div>
           </div>;

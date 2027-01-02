@@ -376,8 +376,7 @@ export function TaxRegionsAndRates() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8"
+              size="icon-xs"
               id={`tax-region-actions-menu-${region.region_code}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
               disabled={isToggling}
@@ -395,7 +394,7 @@ export function TaxRegionsAndRates() {
               }}
               disabled={!permissions.canCreate}
             >
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className="h-4 w-4 mr-toolbar" />
               {t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -455,7 +454,7 @@ export function TaxRegionsAndRates() {
             {rate.description || <span className="text-muted-foreground">&mdash;</span>}
           </span>
           {rate.is_composite && (
-            <Badge variant="outline" size="sm" className="shrink-0 gap-fact">
+            <Badge variant="outline" size="sm" className="shrink-0">
               <Layers className="h-3 w-3" />
               {t('tax.regions.rates.composite', { defaultValue: 'Composite' })}
             </Badge>
@@ -511,8 +510,7 @@ export function TaxRegionsAndRates() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8"
+              size="icon-xs"
               id={`tax-rate-actions-menu-${rate.tax_rate_id}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             >
@@ -537,7 +535,7 @@ export function TaxRegionsAndRates() {
                 setViewingRate(rate);
               }}
             >
-              <Settings className="mr-2 h-4 w-4" />
+              <Settings className="mr-toolbar h-4 w-4" />
               {t('tax.regions.rates.actions.advanced', { defaultValue: 'Advanced settings' })}
             </DropdownMenuItem>
             <DropdownMenuSeparator />

@@ -7,7 +7,7 @@ export default function PolicyManagement() {
 
   return (
     <div>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-block">
         <span className="text-xl font-bold">
           {t('policyManagement.title')}
         </span>

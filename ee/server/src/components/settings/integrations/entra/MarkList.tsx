@@ -42,13 +42,13 @@ interface MarkListProps {
 
 export function MarkList({ items, id, className }: MarkListProps): React.JSX.Element {
   return (
-    <ul className={`space-y-1.5 ${className || ''}`} id={id}>
+    <ul className={`space-y-fact ${className || ''}`} id={id}>
       {items.map((item) => {
         const Icon = MARK_ICONS[item.mark];
         return (
-          <li key={item.id} className="flex items-start gap-2 text-sm">
+          <li key={item.id} className="flex items-start gap-toolbar text-sm">
             <Icon
-              className={`mt-0.5 h-3.5 w-3.5 flex-shrink-0 ${MARK_CLASSES[item.mark]}`}
+              className={`mt-title h-3.5 w-3.5 flex-shrink-0 ${MARK_CLASSES[item.mark]}`}
               aria-hidden="true"
               data-mark={item.mark}
             />

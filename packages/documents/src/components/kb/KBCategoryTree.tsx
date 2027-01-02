@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Tag } from 'lucide-react';
 
@@ -39,7 +40,7 @@ function CategoryNode({
   return (
     <div>
       <div
-        className={`flex items-center gap-1 py-1.5 px-2 rounded cursor-pointer transition-colors ${
+        className={`flex items-center gap-toolbar py-list-row px-inset-x rounded cursor-pointer transition-colors ${
           isSelected
             ? 'bg-primary/10 text-primary'
             : 'hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]'
@@ -48,21 +49,23 @@ function CategoryNode({
         onClick={() => onSelectCategory?.(category.id)}
       >
         {hasChildren ? (
-          <button
+          <Button
+            id={`kb-category-toggle-${category.id}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-0.5 hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {isExpanded ? (
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
             ) : (
               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
             )}
-          </button>
+          </Button>
         ) : (
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
         )}
         {isExpanded && hasChildren ? (
           <FolderOpen className="w-4 h-4 text-amber-500" />
@@ -133,14 +136,14 @@ export default function KBCategoryTree({
     <div className={`space-y-fact ${className}`}>
       {showAllOption && (
         <div
-          className={`flex items-center gap-1 py-1.5 px-2 rounded cursor-pointer transition-colors ${
+          className={`flex items-center gap-toolbar py-list-row px-inset-x rounded cursor-pointer transition-colors ${
             selectedCategoryId === null
               ? 'bg-primary/10 text-primary'
               : 'hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]'
           }`}
           onClick={() => onSelectCategory?.(null)}
         >
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
           <Folder className="w-4 h-4 text-gray-400" />
           <span className={`text-sm ${selectedCategoryId === null ? 'font-medium' : ''}`}>
             {t('categoryTree.allCategories', { defaultValue: 'All categories' })}

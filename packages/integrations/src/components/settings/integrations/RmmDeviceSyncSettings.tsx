@@ -244,12 +244,12 @@ export function RmmDeviceSyncSettings({ provider, status, onSaved }: RmmDeviceSy
       >
         {isSaving ? (
           <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            <RefreshCw className="h-4 w-4 animate-spin" />
             {t('common:actions.saving')}
           </>
         ) : (
           <>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {t('integrations.rmm.deviceSync.actions.save', {
               defaultValue: 'Save sync schedule',
             })}

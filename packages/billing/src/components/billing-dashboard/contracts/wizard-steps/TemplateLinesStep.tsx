@@ -351,7 +351,7 @@ function TemplateLinesBody({
                 />
               </div>
               {templateFollowsClientSchedule ? (
-                <div className="space-y-2">
+                <div className="space-y-head">
                   {!followsClientSchedule ? (
                     <p className="text-sm text-[rgb(var(--color-text-600))]">
                       {t('clientCadenceFrequency.contractCadenceLinesBill', {
@@ -386,7 +386,7 @@ function TemplateLinesBody({
                   )}
                   {cadenceIntent?.status === 'choice-required' && (
                     <div
-                      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
+                      className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
                       data-automation-id={`tpl-line-frequency-choice-${lineId}`}
                     >
                       {!edit.divergent_frequency_resolution && (

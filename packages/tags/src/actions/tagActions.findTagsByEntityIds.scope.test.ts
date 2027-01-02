@@ -18,6 +18,9 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_db: unknown, callback: (trx: object) => Promise<unknown>) => callback({}),
 }));
 // A narrowed subject reads client A's records only; the scope filters the mapping rows it is applied to.
+vi.mock('../lib/clientTagAuthorization', () => ({
+  readableClientTagIds: async (_trx: unknown, _tenant: string, _user: unknown, ids: string[]) => ids,
+}));
 vi.mock('../lib/tagReadScope', () => ({
   resolveTagReadScope: vi.fn(async () =>
     scope.narrowed ? { applyToMappings: (rows: any) => { rows.keep = (r: any) => r.tagged_id.startsWith('a-'); } } : null),

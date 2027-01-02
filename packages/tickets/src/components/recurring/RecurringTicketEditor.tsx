@@ -472,7 +472,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
         {errors.length > 0 && (
           <Alert id={`${ID}-errors`} variant="destructive">
             <AlertDescription>
-              <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
+              <ul className="list-disc pl-indent">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
             </AlertDescription>
           </Alert>
         )}
@@ -523,7 +523,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                   {t('recurring.template.sharedNotice', 'Used by {{count}} schedules. Editing the template changes all of them.', { count: template.schedule_count })}
                 </p>
               )}
-              <div className="flex gap-toolbar pt-1">
+              <div className="flex gap-toolbar pt-fact">
                 {templatePermissions.update && (
                   <Link id={`${ID}-template-edit`} href={`/msp/tickets/templates/${template.template_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
                     {t('recurring.template.edit', 'Edit template')}
@@ -672,7 +672,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('recurring.preview.none', 'No upcoming due dates.')}</p>
             )}
             {preview && preview.occurrences.length > 0 && (
-              <ul className="list-disc pl-5 text-sm">
+              <ul className="list-disc pl-indent text-sm">
                 {preview.occurrences.map((occurrence) => (
                   <li key={occurrence.nominal}>{formatInstant(occurrence.due_at, i18n.language, timeZone)}</li>
                 ))}

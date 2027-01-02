@@ -506,7 +506,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
               {canManageConnections ? (
                 <SettingsRow>
                   <Button id="xero-replace-credentials" type="button" variant="outline" onClick={() => setEditingCredentials(true)}>
-                    <KeyRound className="mr-2 h-4 w-4" />
+                    <KeyRound className="h-4 w-4" />
                     {t('integrations.xero.settings.actions.replaceCredentials', { defaultValue: 'Replace credentials' })}
                   </Button>
                 </SettingsRow>
@@ -520,7 +520,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                     {t('integrations.xero.settings.ownApp.stepsTitle', { defaultValue: 'Set up your Xero app' })}
                   </AlertTitle>
                   <AlertDescription>
-                    <ol className="mt-2 list-decimal space-y-1.5 pl-5" id="xero-own-app-steps">
+                    <ol className="mt-head list-decimal space-y-fact pl-indent" id="xero-own-app-steps">
                       <li>
                         {t('integrations.xero.settings.ownApp.stepCreate', {
                           defaultValue: 'Sign in to the Xero developer portal, click “New app”, and choose “Web app”.'
@@ -619,13 +619,13 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
             </>
           )}
 
-          <details className="rounded-lg border px-4 py-3" id="xero-app-setup-details">
+          <details className="rounded-lg border p-tile" id="xero-app-setup-details">
             <summary className="cursor-pointer text-sm font-medium text-foreground">
               {t('integrations.xero.settings.howItWorksTitle', {
                 defaultValue: 'Xero app setup details'
               })}
             </summary>
-            <div className="mt-4 space-y-4 border-t pt-4">
+            <div className="mt-block space-y-block border-t pt-block">
               {needsOwnApp ? null : (
                 <div>
                   <p className="text-sm font-medium text-foreground">
@@ -633,7 +633,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                       defaultValue: 'Redirect URI'
                     })}
                   </p>
-                  <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
+                  <p className="mt-fact break-all rounded-md bg-muted/40 p-inset font-identifier text-xs">{status?.redirectUri}</p>
                 </div>
               )}
               <div>
@@ -642,7 +642,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                     defaultValue: 'Permissions requested from Xero'
                   })}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-head flex flex-wrap gap-toolbar">
                   {status?.scopes?.map((scope) => (
                     <Badge key={scope} variant="secondary">
                       {scope}
@@ -657,14 +657,14 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                   ) : null}
                 </div>
                 {status?.scopeOverrideInvalid?.length ? (
-                  <p id="xero-scope-override-invalid" className="mt-2 text-xs text-destructive">
+                  <p id="xero-scope-override-invalid" className="mt-head text-xs text-destructive">
                     {t('integrations.xero.settings.scopeOverrideInvalid', {
                       defaultValue: 'The XERO_OAUTH_SCOPES override was ignored because it contains invalid entries ({{scopes}}). The default scopes are used instead.',
                       scopes: status.scopeOverrideInvalid.join(', ')
                     })}
                   </p>
                 ) : null}
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-head text-xs text-muted-foreground">
                   {t('integrations.xero.settings.scopeReconnectNote', {
                     defaultValue: 'Reconnect Xero after changing permissions. Token refreshes keep the permissions granted during the last authorization.'
                   })}
@@ -758,15 +758,15 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                 defaultValue: 'Xero disconnect in progress'
               })}
             </AlertTitle>
-            <AlertDescription className="space-y-3">
+            <AlertDescription className="space-y-block">
               <p>
                 {t('integrations.xero.settings.disconnect.inProgressDescription', {
                   defaultValue: 'Provider connections are being revoked. Sync and exports stay paused until every connection is confirmed removed.'
                 })}
               </p>
-              <ul className="space-y-1.5 text-xs">
+              <ul className="space-y-fact text-xs">
                 {status.disconnect.targets.map((target) => (
-                  <li key={target.targetId} className="flex items-center justify-between gap-2">
+                  <li key={target.targetId} className="flex items-center justify-between gap-toolbar">
                     <span className={`truncate ${target.targetId === '__xero_oauth_grant__' ? '' : 'font-identifier'}`}>
                       {target.targetId === '__xero_oauth_grant__' ? t('integrations.xero.settings.disconnect.grantTarget', { defaultValue: 'OAuth grant revocation' }) : target.targetId}
                     </span>
@@ -803,7 +803,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
           >
             <ul className="divide-y rounded-md border text-sm">
               {status?.connections.map((connection) => (
-                <li key={connection.connectionId} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <li key={connection.connectionId} className="flex items-center justify-between gap-toolbar px-inset-x py-list-row">
                   <span className="font-medium text-foreground">{connection.tenantName || connection.xeroTenantId}</span>
                   {connection.connectionId === status.defaultConnectionId ? (
                     <Badge variant="secondary">
@@ -849,7 +849,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
         {reconnectRequired ? (
           <Alert variant="destructive" id="xero-reconnect-required-alert">
             <AlertTitle>{t('integrations.xero.settings.connection.reconnectRequiredTitle', { defaultValue: 'Connection expired' })}</AlertTitle>
-            <AlertDescription className="space-y-3">
+            <AlertDescription className="space-y-block">
               <p>
                 {t('integrations.xero.settings.connection.reconnectRequiredDescription', {
                   count: status?.connections.length ?? 0,
@@ -886,7 +886,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
             ) : null}
             {caps.exportsExecute && !reconnectRequired ? (
               <Button id="xero-open-accounting-exports" asChild>
-                <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+                <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center">
                   {t('integrations.csv.settings.exports.openButton', {
                     defaultValue: 'Open Accounting exports'
                   })}
