@@ -618,7 +618,7 @@ export const clearContractLineIgnoredRates = withAuth(
     contractLineId: string,
     shown: IgnoredBundledServiceRate[],
   ): Promise<{ cleared: number } | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot clear ignored service prices',
         'msp/billing:errors.permissions.billingUpdate',

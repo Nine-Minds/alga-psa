@@ -526,7 +526,7 @@ export const repairContractLineServiceConfiguration = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
       }
       await assertContractLineClientScope(trx, tenant, user, contractLineId);

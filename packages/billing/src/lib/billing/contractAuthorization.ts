@@ -35,7 +35,10 @@ export async function hasMspBillingPermission(
 ): Promise<boolean> {
   if (!isTenantMspPrincipal(user, tenant)) return false;
   if (options?.allowE2EBypass && process.env.E2E_AUTH_BYPASS === 'true') return true;
-  return hasPermission(user, resource, action, trx, options?.billingAreas ? { billingAreas: options.billingAreas } : undefined);
+  if (options?.billingAreas) {
+    return hasPermission(user, resource, action, trx, { billingAreas: options.billingAreas });
+  }
+  return hasPermission(user, resource, action, trx);
 }
 
 export async function assertMspContractBillingPermission(
