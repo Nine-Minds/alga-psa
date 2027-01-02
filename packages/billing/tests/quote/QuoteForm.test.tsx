@@ -1896,8 +1896,8 @@ describe('QuoteForm shows the saved total (alga-2027-0003963)', () => {
 
     // Case 10: Unreadable stored total
     it.each<DraftActionKind>(['submit', 'send'])('shows Hidden and continues directly when the stored total is unreadable (%s)', async (action) => {
-      const { total_amount: _hidden, ...unreadable } = savedQuote();
-      const { total_amount: _savedHidden, ...unreadableSaved } = matchingSavedQuote();
+      const unreadable = savedQuote({ total_amount: undefined });
+      const unreadableSaved = matchingSavedQuote({ total_amount: undefined });
       actions.saveQuoteWithItems.mockResolvedValue(unreadableSaved);
       actions.submitQuoteForApproval.mockResolvedValue({ ...unreadableSaved, status: 'pending_approval' });
 

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export type QuoteUnsavedGateAction = 'submit' | 'send';
@@ -71,7 +72,14 @@ const QuoteUnsavedChangesDialog: React.FC<QuoteUnsavedChangesDialogProps> = ({
       title={t('quoteForm.dialogs.unsaved.title', { defaultValue: 'Save changes first?' })}
       className="max-w-md"
       footer={(
-        <div className="flex flex-wrap justify-end gap-toolbar">
+        <FormActions
+          id="quote-form-unsaved-dialog"
+          mode="edit"
+          saveId="quote-form-unsaved-dialog-confirm"
+          saveLabel={confirmLabel}
+          saveDisabled={isBusy || (step === 'save' && isSaveHeld)}
+          onSave={onConfirm}
+        >
           <Button
             id="quote-form-unsaved-dialog-back"
             variant="outline"
@@ -80,14 +88,7 @@ const QuoteUnsavedChangesDialog: React.FC<QuoteUnsavedChangesDialogProps> = ({
           >
             {backLabel}
           </Button>
-          <Button
-            id="quote-form-unsaved-dialog-confirm"
-            onClick={onConfirm}
-            disabled={isBusy || (step === 'save' && isSaveHeld)}
-          >
-            {confirmLabel}
-          </Button>
-        </div>
+        </FormActions>
       )}
     >
       <DialogContent>

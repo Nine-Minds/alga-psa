@@ -1121,19 +1121,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     return result;
   };
 
-  const requestDraftAction = (action: QuoteUnsavedGateAction) => {
-    if (!quote || isSaving || isWorking) return;
-    if (quoteStatus === 'draft' && hasUnsavedChanges) {
-      setUnsavedGate({ action, step: 'save' });
-      return;
-    }
-    if (action === 'submit') {
-      void submitQuoteNow(quote.quote_id);
-    } else {
-      setIsSendDialogOpen(true);
-    }
-  };
-
   const handleSubmitForApproval = async () => {
     if (!quote || isSaving || isWorking) return;
     if (quoteStatus === 'draft' && hasUnsavedChanges) {
@@ -1141,6 +1128,19 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       return;
     }
     await submitQuoteNow(quote.quote_id);
+  };
+
+  const requestDraftAction = (action: QuoteUnsavedGateAction) => {
+    if (!quote || isSaving || isWorking) return;
+    if (quoteStatus === 'draft' && hasUnsavedChanges) {
+      setUnsavedGate({ action, step: 'save' });
+      return;
+    }
+    if (action === 'submit') {
+      void handleSubmitForApproval();
+    } else {
+      setIsSendDialogOpen(true);
+    }
   };
 
   const handleApproveQuote = async () => {
