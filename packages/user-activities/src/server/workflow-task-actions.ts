@@ -30,6 +30,7 @@ export async function listWorkflowTasksForApi(
   _user: IUserWithRoles,
   _tenant: string,
   params?: TaskQueryParams,
+  _viaPrincipalUserId?: string | null,
 ): Promise<TaskQueryResult> {
   const page = params?.page ?? 1;
   const pageSize = params?.pageSize ?? 20;
@@ -40,6 +41,7 @@ export async function getWorkflowTaskForApi(
   _user: IUserWithRoles,
   _tenant: string,
   _taskId: string,
+  _viaPrincipalUserId?: string | null,
 ): Promise<TaskDetails> {
   throw new Error(FEATURE_UNAVAILABLE);
 }
@@ -48,6 +50,7 @@ export async function claimWorkflowTaskForApi(
   _user: IUserWithRoles,
   _tenant: string,
   _taskId: string,
+  _viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
   throw new Error(FEATURE_UNAVAILABLE);
 }
@@ -56,6 +59,7 @@ export async function unclaimWorkflowTaskForApi(
   _user: IUserWithRoles,
   _tenant: string,
   _taskId: string,
+  _viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
   throw new Error(FEATURE_UNAVAILABLE);
 }
@@ -64,6 +68,7 @@ export async function completeWorkflowTaskForApi(
   _user: IUserWithRoles,
   _tenant: string,
   _params: TaskSubmissionParams,
+  _viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
   throw new Error(FEATURE_UNAVAILABLE);
 }

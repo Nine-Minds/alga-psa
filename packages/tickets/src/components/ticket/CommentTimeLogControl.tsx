@@ -85,7 +85,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
           ? t('conversation.timeLog.unavailableScheduled', 'Time cannot be logged with a scheduled comment')
           : undefined}
       >
-        <Clock className="mr-1 h-4 w-4" aria-hidden="true" />
+        <Clock className="h-4 w-4" aria-hidden="true" />
         {t('conversation.timeLog.logTime', 'Log time')}
       </Button>
     );
@@ -98,7 +98,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
       aria-label={t('conversation.timeLog.logTime', 'Log time')}
       className="flex w-full items-start gap-toolbar"
     >
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 space-y-fact">
         {renderCommentTimeLog?.({
           idPrefix: `${idPrefix}-log-time`,
           ticketId,
@@ -122,7 +122,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
         id={`${idPrefix}-log-time-remove`}
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
         className="shrink-0"
         onClick={state.reset}
         disabled={disabled}

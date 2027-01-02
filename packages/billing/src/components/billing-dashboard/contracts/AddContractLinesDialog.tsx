@@ -186,8 +186,8 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
             currencyCode={currencyCode}
             typeFilterId="preset-type-filter"
             resetFiltersId="clear-contract-line-filters"
-            filtersClassName="flex flex-wrap items-center gap-2 shrink-0"
-            listClassName="flex-1 overflow-y-auto border rounded-md p-2 space-y-1 max-h-[50vh]"
+            filtersClassName="flex flex-wrap items-center gap-toolbar shrink-0"
+            listClassName="flex-1 overflow-y-auto border rounded-md space-y-fact max-h-[50vh]"
             labels={{
               searchPlaceholder: t('addLines.filters.searchPlaceholder', { defaultValue: 'Search presets...' }),
               noneAvailable: t('addLines.empty.noneAvailable', {

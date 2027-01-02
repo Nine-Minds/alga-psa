@@ -83,7 +83,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       <div className="flex items-center justify-between">
         <Label htmlFor={`workflow-step-saveAs-toggle-${stepId}`} className="text-sm font-medium">
           {t('stepSaveOutput.toggleLabel', { defaultValue: 'Save output' })}
@@ -111,7 +111,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
             <Button
               id={`workflow-step-saveAs-copy-${stepId}`}
               variant="outline"
-              size="sm"
+              size="icon"
               onClick={() => onCopyPath(displayPath)}
               title={t('stepSaveOutput.copyPathTitle', { defaultValue: 'Copy full path' })}
               className="flex-shrink-0"
@@ -121,7 +121,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
             </Button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+          <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
             <span>{t('stepSaveOutput.accessibleAs', { defaultValue: 'Accessible as:' })}</span>
             <Code boxed>
               {displayPath}
@@ -129,7 +129,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
           </div>
 
           {saveAsValidation && (
-            <div className={`flex items-center gap-1 text-xs ${
+            <div className={`flex items-center gap-toolbar text-xs ${
               saveAsValidation.type === 'error' ? 'text-destructive' : 'text-warning'
             }`}>
               <AlertTriangle className="w-3 h-3" />

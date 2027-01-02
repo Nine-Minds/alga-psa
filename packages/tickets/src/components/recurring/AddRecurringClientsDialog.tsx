@@ -110,7 +110,7 @@ export function AddRecurringClientsDialog({
           {addedNames.length > 0 && (
             <div id="recurring-add-clients-added" role="status" className="text-sm">
               <p className="font-medium">{t('recurring.clients.addedHeading', 'Added in this dialog')}</p>
-              <ul className="list-disc pl-5 text-[rgb(var(--color-text-600))]">
+              <ul className="list-disc pl-indent text-[rgb(var(--color-text-600))]">
                 {addedNames.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
               </ul>
             </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { buildGhostUsageCsv, ghostVerdictLabel } from '../lib/GhostUsageReportCsv';
 export { buildGhostUsageCsv } from '../lib/GhostUsageReportCsv';
 
@@ -87,8 +89,10 @@ export function GhostUsageReport({
   runAiClassification,
   hostedRange,
   initialFilters,
+  initialClosedFrom,
   onFiltersChange,
 }: {
+  initialClosedFrom?: string;
   initialFilters?: Pick<GhostUsageFilters, 'boardIds' | 'categoryIds'>;
   onFiltersChange?: (filters: { boardIds: string[]; categoryIds: string[] }) => void;
   /**
@@ -111,7 +115,7 @@ export function GhostUsageReport({
   const [aiBusy, setAiBusy] = useState(false);
   const [boardId, setBoardId] = useState((initialFilters?.boardIds ?? []).join(','));
   const [categoryId, setCategoryId] = useState((initialFilters?.categoryIds ?? []).join(','));
-  const [ownFrom, setOwnFrom] = useState<string>(() => isoDaysAgo(DEFAULT_WINDOW_DAYS));
+  const [ownFrom, setOwnFrom] = useState<string>(() => initialClosedFrom ?? isoDaysAgo(DEFAULT_WINDOW_DAYS));
   const [ownTo, setOwnTo] = useState('');
   // Hosted in the reports hub: the hub owns the window, the heading and the export buttons; the board
   // and category filters stay, because they are this report's own filters and not a window.
@@ -301,7 +305,7 @@ export function GhostUsageReport({
         <Badge variant="secondary" size="sm">{t('ghostUsage.verdict.unclear', 'Unclear')}{pct}</Badge>
       );
     return (
-      <div className="space-y-0.5">
+      <div className="space-y-title">
         {badge}
         {rec.ai_reason && (
           <div className="text-xs text-gray-500 truncate" title={rec.ai_reason}>
@@ -317,7 +321,7 @@ export function GhostUsageReport({
     if (rid && rec.disposition === 'pending') {
       const busy = busyRows.has(rid);
       return (
-        <div className="flex gap-1">
+        <div className="flex gap-toolbar">
           <Button
             id={`ghost-usage-confirm-${rid}`}
             variant="default"
@@ -451,10 +455,10 @@ export function GhostUsageReport({
   const funnelDenom = Math.max(funnel?.closed_in_scope ?? 0, 1);
   const funnelStages = funnel
     ? [
-        { label: t('ghostUsage.funnel.closedInWindow', 'Closed in window'), value: funnel.closed_in_scope, amber: false },
-        { label: t('ghostUsage.funnel.inHardwareScope', 'In hardware scope'), value: funnel.hardware_scoped, amber: false },
-        { label: t('ghostUsage.funnel.hasMaterials', 'Has materials'), value: funnel.with_consumption, amber: false },
-        { label: t('ghostUsage.funnel.ghostCandidates', 'Ghost candidates'), value: funnel.candidates, amber: true },
+        { label: t('ghostUsage.funnel.closedInWindow', 'Closed in window'), value: funnel.closed_in_scope, href: report?.funnelLinks?.closed_in_scope, key: 'closed_in_scope', amber: false },
+        { label: t('ghostUsage.funnel.inHardwareScope', 'In hardware scope'), value: funnel.hardware_scoped, href: report?.funnelLinks?.hardware_scoped, key: 'hardware_scoped', amber: false },
+        { label: t('ghostUsage.funnel.hasMaterials', 'Has materials'), value: funnel.with_consumption, href: report?.funnelLinks?.with_consumption, key: 'with_consumption', amber: false },
+        { label: t('ghostUsage.funnel.ghostCandidates', 'Ghost candidates'), value: funnel.candidates, href: report?.funnelLinks?.candidates, key: 'candidates', amber: true },
       ]
     : [];
 
@@ -532,24 +536,34 @@ export function GhostUsageReport({
         <>
           <div className="space-y-block">
             <div className="space-y-head" id="ghost-usage-funnel">
-              {funnelStages.map((s) => (
-                <div key={s.label} className="flex items-center gap-block">
-                  <div className="w-36 shrink-0 text-sm text-gray-600">{s.label}</div>
-                  <div className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
-                    <div
-                      className={`h-full ${s.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}
-                      style={{ width: `${(s.value / funnelDenom) * 100}%` }}
-                    />
-                  </div>
-                  <div
-                    className={`w-12 text-right text-sm tabular-nums ${
-                      s.amber ? 'font-semibold text-amber-700' : 'text-gray-700'
-                    }`}
+              {funnelStages.map((stage) => {
+                const content = (
+                  <>
+                    <span className="w-36 shrink-0 text-sm">{stage.label}</span>
+                    <div aria-hidden="true" className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
+                      <div
+                        className={`h-full ${stage.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}
+                        style={{ width: `${(stage.value / funnelDenom) * 100}%` }}
+                      />
+                    </div>
+                    <span className={`w-12 text-right text-sm tabular-nums ${stage.amber ? 'font-semibold text-amber-700' : 'text-gray-700'}`}>
+                      {stage.value}
+                    </span>
+                  </>
+                );
+                return stage.href ? (
+                  <Link
+                    key={stage.key}
+                    id={`ghost-usage-${stage.key.replaceAll('_', '-')}-tickets`}
+                    href={stage.href}
+                    className="flex items-center gap-block rounded-sm text-[rgb(var(--color-primary-600))] underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
                   >
-                    {s.value}
-                  </div>
-                </div>
-              ))}
+                    {content}
+                  </Link>
+                ) : (
+                  <div key={stage.key} className="flex items-center gap-block text-gray-600">{content}</div>
+                );
+              })}
             </div>
 
             {getAiStatus ? (

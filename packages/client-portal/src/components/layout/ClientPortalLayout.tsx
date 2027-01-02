@@ -22,12 +22,14 @@ import {
   useClientPortalHeader,
 } from './ClientPortalPageContext';
 import { resolveClientPortalTitleKey } from './clientPortalRouteTitles';
+import type { PortalNotice } from '../../lib/clientPortalNoticesPortalDb';
 
 interface ClientPortalLayoutProps {
   children: ReactNode;
   productCode?: ProductCode;
   appointmentsEnabled?: boolean;
   initialSidebarCollapsed?: boolean;
+  notices?: PortalNotice[];
 }
 
 function LayoutShell({
@@ -35,11 +37,13 @@ function LayoutShell({
   productCode,
   appointmentsEnabled,
   initialSidebarCollapsed,
+  notices,
 }: {
   children: ReactNode;
   productCode: ProductCode;
   appointmentsEnabled: boolean;
   initialSidebarCollapsed: boolean;
+  notices: PortalNotice[];
 }) {
   const [userData, setUserData] = useState<IUserWithRoles | null>(null);
   const [permissions, setPermissions] = useState({
@@ -146,6 +150,7 @@ function LayoutShell({
           breadcrumb={header.breadcrumb ?? defaultBreadcrumb}
           title={header.title ?? defaultTitle}
           primaryAction={header.primaryAction}
+          notices={notices}
           userMenu={
             <ClientPortalUserMenu
               userData={userData}
@@ -168,6 +173,7 @@ export default function ClientPortalLayout({
   productCode = 'psa',
   appointmentsEnabled = true,
   initialSidebarCollapsed = false,
+  notices = [],
 }: ClientPortalLayoutProps) {
   return (
     <DrawerProvider>
@@ -176,6 +182,7 @@ export default function ClientPortalLayout({
           productCode={productCode}
           appointmentsEnabled={appointmentsEnabled}
           initialSidebarCollapsed={initialSidebarCollapsed}
+          notices={notices}
         >
           {children}
         </LayoutShell>

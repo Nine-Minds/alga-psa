@@ -103,7 +103,6 @@ export { default as MspLoginForm } from './components/MspLoginForm';
 export { default as MspSignIn } from './components/MspSignIn';
 export { default as PortalSessionHandoff } from './components/PortalSessionHandoff';
 export { default as PortalSwitchPrompt } from './components/PortalSwitchPrompt';
-export { default as RegisterForm } from './components/RegisterForm';
 export { default as SignOutDialog } from './components/SignOutDialog';
 export { default as TwoFactorInput } from './components/TwoFA';
 

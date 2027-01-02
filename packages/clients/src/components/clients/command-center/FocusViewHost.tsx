@@ -102,13 +102,13 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
           <div className="-mx-dialog-x sm:ml-0 -mb-dialog-y flex flex-1 min-h-0 min-w-0">
             <nav
               id={`${idPrefix}-focus-rail`}
-              className="hidden sm:block w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-tile-y pr-2"
+              className="hidden sm:block w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-tile-y pr-toolbar"
               aria-label={t('clientCommandCenter.rail.label', { defaultValue: 'Client views' })}
             >
               {groups.map((group) => (
-                <div key={group.key || 'top'} className="mb-1.5">
+                <div key={group.key || 'top'} className="mb-head">
                   {groupLabel(group.key) && (
-                    <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                    <div className="px-inset-x pt-head pb-fact text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                       {groupLabel(group.key)}
                     </div>
                   )}
@@ -118,7 +118,7 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
                       id={`${idPrefix}-focus-rail-${tab.id}`}
                       type="button"
                       onClick={() => { if (tab.id !== activeTab.id) onSelectTab(tab.id); }}
-                      className={`block w-full text-left rounded-lg px-2.5 py-1.5 text-sm truncate ${
+                      className={`block w-full text-left rounded-lg px-inset-x py-list-row text-sm truncate ${
                         tab.id === activeTab.id
                           ? 'bg-primary-50 text-primary-800 font-semibold'
                           : 'text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-900))]'

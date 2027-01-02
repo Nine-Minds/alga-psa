@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Package, ChevronDown, ChevronUp, CheckCircle, Settings, Palette, Trash2, Star, AlertTriangle, CornerDownRight, HelpCircle } from 'lucide-react';
@@ -1466,10 +1467,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Ticket Numbering Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-numbering"
           onClick={() => toggleSection('numbering')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Settings className="w-5 h-5 text-gray-500" />
@@ -1484,7 +1487,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.numbering && (
           <div className="p-tile border-t space-y-field">
@@ -1568,10 +1571,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Boards Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-boards"
           onClick={() => toggleSection('boards')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Package className="w-5 h-5 text-gray-500" />
@@ -1581,11 +1586,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
               })}
             </span>
             {!hasBoard() && (
-              <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded">
+              <Badge className="bg-destructive/10 text-destructive border-transparent">
                 {t('common.states.required', {
                   defaultValue: 'Required'
                 })}
-              </span>
+              </Badge>
             )}
           </div>
           {expandedSections.boards ? (
@@ -1593,7 +1598,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.boards && (
           <div className="p-tile border-t space-y-field">
@@ -1633,7 +1638,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('boards')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.boards.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -1918,7 +1923,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b sticky top-0 z-10">
                         <tr>
-                          <th className="px-3 py-list-row">
+                          <th className="px-cell-x py-list-row">
                             <Checkbox
                               id="select-all-boards-checkbox"
                               checked={availableBoards.length > 0 && 
@@ -1933,23 +1938,23 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               disabled={availableBoards.length === 0}
                             />
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.boards.table.headers.name', {
                               defaultValue: 'Name'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.boards.table.headers.default', {
                               defaultValue: 'Default'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.boards.table.headers.order', {
                               defaultValue: 'Order'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-center text-sm font-medium text-gray-700">
-                            <div className="flex items-center justify-center gap-1">
+                          <th className="px-cell-x py-list-row text-center text-sm font-medium text-gray-700">
+                            <div className="flex items-center justify-center gap-toolbar">
                               {t('ticketingConfigStep.boards.table.headers.itil', {
                                 defaultValue: 'ITIL'
                               })}
@@ -1970,7 +1975,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       <tbody className="divide-y">
                         {availableBoards.map((board, idx) => (
                           <tr key={board.id} className="hover:bg-gray-50">
-                            <td className="px-3 py-list-row">
+                            <td className="px-cell-x py-list-row">
                               <Checkbox
                                 id={`select-board-${board.id}-checkbox`}
                                 checked={selectedBoards.includes(board.id)}
@@ -1983,12 +1988,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                 }}
                               />
                             </td>
-                            <td className="px-3 py-list-row text-sm">{board.board_name}</td>
-                            <td className="px-3 py-list-row text-center">
+                            <td className="px-cell-x py-list-row text-sm">{board.board_name}</td>
+                            <td className="px-cell-x py-list-row text-center">
                               {board.is_default && <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500 inline" />}
                             </td>
-                            <td className="px-3 py-list-row text-sm text-gray-600">{board.display_order || 0}</td>
-                            <td className="px-3 py-list-row text-center">
+                            <td className="px-cell-x py-list-row text-sm text-gray-600">{board.display_order || 0}</td>
+                            <td className="px-cell-x py-list-row text-center">
                               <Switch
                                 id={`itil-board-${board.id}-switch`}
                                 checked={importBoardItilSettings[board.id] || false}
@@ -2096,9 +2101,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-board-id={board.board_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => setDefaultBoard(board.board_id)}
-                              className="p-0.5 h-5 w-5"
                               title={board.is_default
                                 ? t('ticketingConfigStep.boards.current.defaultTitle', {
                                     defaultValue: 'Default board'
@@ -2113,11 +2117,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           <td className="px-tile-x py-list-row text-center text-sm text-gray-600">{board.display_order || 0}</td>
                           <td className="px-tile-x py-list-row text-center">
                             {board.category_type === 'itil' && board.priority_type === 'itil' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                              <Badge className="bg-primary/10 text-primary border-transparent">
                                 {t('ticketingConfigStep.boards.table.headers.itil', {
                                   defaultValue: 'ITIL'
                                 })}
-                              </span>
+                              </Badge>
                             ) : (
                               <span className="text-gray-500 text-xs">-</span>
                             )}
@@ -2128,9 +2132,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-board-id={board.board_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => openBoardDeleteDialog(board.board_id)}
-                              className="p-1 h-6 w-6"
                               title={t('ticketingConfigStep.boards.current.removeTitle', {
                                 defaultValue: 'Remove board'
                               })}
@@ -2148,11 +2151,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           <td className="px-tile-x py-list-row text-center text-sm text-gray-600">1</td>
                           <td className="px-tile-x py-list-row text-center">
                             {data.is_itil_compliant ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                              <Badge className="bg-primary/10 text-primary border-transparent">
                                 {t('ticketingConfigStep.boards.table.headers.itil', {
                                   defaultValue: 'ITIL'
                                 })}
-                              </span>
+                              </Badge>
                             ) : (
                               <span className="text-gray-500 text-xs">-</span>
                             )}
@@ -2172,10 +2175,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Categories Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-categories"
           onClick={() => toggleSection('categories')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
           disabled={!hasBoard()}
         >
           <div className="flex items-center gap-toolbar">
@@ -2198,7 +2203,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.categories && hasBoard() && (
           <div className="p-tile border-t space-y-field">
@@ -2224,7 +2229,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('categories')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.categories.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -2443,7 +2448,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b sticky top-0 z-10">
                         <tr>
-                          <th className="px-3 py-list-row">
+                          <th className="px-cell-x py-list-row">
                             <Checkbox
                               id="select-all-categories-checkbox"
                               checked={availableCategories.length > 0 && 
@@ -2458,12 +2463,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               disabled={availableCategories.length === 0}
                             />
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.categories.table.headers.name', {
                               defaultValue: 'Name'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.categories.table.headers.order', {
                               defaultValue: 'Order'
                             })}
@@ -2503,8 +2508,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                             
                             return (
                               <tr key={category.id} className="hover:bg-gray-50">
-                                <td className="px-3 py-list-row">
-                                  <div className="flex items-center gap-1">
+                                <td className="px-cell-x py-list-row">
+                                  <div className="flex items-center gap-toolbar">
                                     <Checkbox
                                       id={`select-category-${category.id}-checkbox`}
                                       checked={selectedCategories.includes(category.id)}
@@ -2530,21 +2535,21 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                     )}
                                   </div>
                                 </td>
-                                <td className="px-3 py-list-row text-sm">
+                                <td className="px-cell-x py-list-row text-sm">
                                   {isSubcategory && (
-                                    <CornerDownRight className="inline-block h-3 w-3 ml-4 mr-1 text-gray-400" />
+                                    <CornerDownRight className="inline-block h-3 w-3 ml-indent mr-toolbar text-gray-400" />
                                   )}
                                   <span className={isSubcategory ? '' : 'font-semibold'}>
                                     {category.category_name}
                                   </span>
                                 </td>
-                                <td className="px-3 py-list-row text-sm">
+                                <td className="px-cell-x py-list-row text-sm">
                                   {isSubcategory ? (
-                                    <div className="flex items-center pl-4">
-                                      <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
-                                      <span className="text-gray-500 text-xs bg-gray-100 px-1.5 py-0.5 rounded">
+                                    <div className="flex items-center pl-indent">
+                                      <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />
+                                      <Badge variant="default-muted">
                                         {displayOrder}
-                                      </span>
+                                      </Badge>
                                     </div>
                                   ) : (
                                     <span className="text-gray-700 font-semibold">{displayOrder}</span>
@@ -2684,7 +2689,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                             <tr key={category.category_id}>
                               <td className="px-tile-x py-list-row text-sm">
                                 {isSubcategory && (
-                                  <CornerDownRight className="inline-block h-3 w-3 ml-8 mr-1 text-gray-400" />
+                                  <CornerDownRight className="inline-block h-3 w-3 ml-indent mr-toolbar text-gray-400" />
                                 )}
                                 <span className={isSubcategory ? '' : 'font-semibold'}>
                                   {category.category_name}
@@ -2693,10 +2698,10 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               <td className="px-tile-x py-list-row text-sm">
                                 {isSubcategory ? (
                                   <div className="flex items-center justify-center">
-                                    <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1 ml-12" />
-                                    <span className="text-gray-500 text-xs bg-gray-100 px-1.5 py-0.5 rounded">
+                                    <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar ml-indent" />
+                                    <Badge variant="default-muted">
                                       {displayOrder}
-                                    </span>
+                                    </Badge>
                                   </div>
                                 ) : (
                                   <div className="text-center">
@@ -2710,9 +2715,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                   data-category-id={category.category_id}
                                   type="button"
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon-xs"
                                   onClick={() => openCategoryDeleteDialog(category.category_id)}
-                                  className="p-1 h-6 w-6"
                                   title={t('ticketingConfigStep.categories.current.removeTitle', {
                                     defaultValue: 'Remove category'
                                   })}
@@ -2736,10 +2740,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Statuses Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-statuses"
           onClick={() => toggleSection('statuses')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Package className="w-5 h-5 text-gray-500" />
@@ -2749,11 +2755,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
               })}
             </span>
             {effectiveStatusBoardId && !statusesForSelectedBoard.some(s => s.is_default && !s.is_closed) && (
-              <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded">
+              <Badge className="bg-destructive/10 text-destructive border-transparent">
                 {t('common.states.required', {
                   defaultValue: 'Required'
                 })}
-              </span>
+              </Badge>
             )}
           </div>
           {expandedSections.statuses ? (
@@ -2761,7 +2767,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.statuses && (
           <div className="p-tile border-t space-y-field">
@@ -2829,7 +2835,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 className="flex-1"
                 disabled={!effectiveStatusBoardId}
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.statuses.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -3107,7 +3113,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b sticky top-0 z-10">
                         <tr>
-                          <th className="px-3 py-list-row">
+                          <th className="px-cell-x py-list-row">
                             <Checkbox
                               id="select-all-statuses-checkbox"
                               checked={availableStatuses.length > 0 && 
@@ -3122,22 +3128,22 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               disabled={availableStatuses.length === 0}
                             />
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.statuses.table.headers.name', {
                               defaultValue: 'Name'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.statuses.table.headers.type', {
                               defaultValue: 'Type'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.statuses.table.headers.default', {
                               defaultValue: 'Default'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.statuses.table.headers.order', {
                               defaultValue: 'Order'
                             })}
@@ -3147,7 +3153,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       <tbody className="divide-y">
                         {availableStatuses.map((status, idx) => (
                           <tr key={status.standard_status_id} className="hover:bg-gray-50">
-                            <td className="px-3 py-list-row">
+                            <td className="px-cell-x py-list-row">
                               <Checkbox
                                 id={`select-status-${status.standard_status_id}-checkbox`}
                                 checked={selectedStatuses.includes(status.standard_status_id)}
@@ -3160,14 +3166,14 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                 }}
                               />
                             </td>
-                            <td className="px-3 py-list-row text-sm">{status.name}</td>
-                            <td className="px-3 py-list-row text-sm text-gray-600">
+                            <td className="px-cell-x py-list-row text-sm">{status.name}</td>
+                            <td className="px-cell-x py-list-row text-sm text-gray-600">
                               {getStatusTypeLabel(status.is_closed)}
                             </td>
-                            <td className="px-3 py-list-row text-center">
+                            <td className="px-cell-x py-list-row text-center">
                               {status.is_default && <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500 inline" />}
                             </td>
-                            <td className="px-3 py-list-row text-sm text-gray-600">{status.display_order || 0}</td>
+                            <td className="px-cell-x py-list-row text-sm text-gray-600">{status.display_order || 0}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -3270,9 +3276,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-status-id={status.status_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => setDefaultStatus(status.status_id)}
-                              className="p-0.5 h-5 w-5"
                               title={status.is_default
                                 ? t('ticketingConfigStep.statuses.current.defaultTitle', {
                                     defaultValue: 'Default status'
@@ -3292,9 +3297,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-status-id={status.status_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => openStatusDeleteDialog(status.status_id)}
-                              className="p-1 h-6 w-6"
                               title={t('ticketingConfigStep.statuses.current.removeTitle', {
                                 defaultValue: 'Remove status'
                               })}
@@ -3332,10 +3336,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Priorities Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-priorities"
           onClick={() => toggleSection('priorities')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Package className="w-5 h-5 text-gray-500" />
@@ -3345,11 +3351,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
               })}
             </span>
             {data.priorities.length === 0 && (
-              <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded">
+              <Badge className="bg-destructive/10 text-destructive border-transparent">
                 {t('common.states.required', {
                   defaultValue: 'Required'
                 })}
-              </span>
+              </Badge>
             )}
           </div>
           {expandedSections.priorities ? (
@@ -3357,7 +3363,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.priorities && (
           <div className="p-tile border-t space-y-field">
@@ -3383,7 +3389,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('priorities')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.priorities.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -3453,7 +3459,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     </Label>
                     <div className="flex items-center gap-toolbar mt-label">
                       <div 
-                        className="w-10 h-10 rounded border border-gray-300" 
+                        className="w-control-lg h-control-lg rounded border border-gray-300"
                         style={{ backgroundColor: priorityForm.color }}
                       />
                       <ColorPicker
@@ -3473,7 +3479,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="flex items-center gap-toolbar">
+                            className="flex items-center">
                             <Palette className="h-4 w-4" />
                             <span>
                               {t('ticketingConfigStep.priorities.addForm.fields.color.choose', {
@@ -3555,7 +3561,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b sticky top-0 z-10">
                         <tr>
-                          <th className="px-3 py-list-row">
+                          <th className="px-cell-x py-list-row">
                             <Checkbox
                               id="select-all-priorities-checkbox"
                               checked={availablePriorities.length > 0 && 
@@ -3570,17 +3576,17 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               disabled={availablePriorities.length === 0}
                             />
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.priorities.table.headers.name', {
                               defaultValue: 'Name'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.priorities.table.headers.color', {
                               defaultValue: 'Color'
                             })}
                           </th>
-                          <th className="px-3 py-list-row text-left text-sm font-medium text-gray-700">
+                          <th className="px-cell-x py-list-row text-left text-sm font-medium text-gray-700">
                             {t('ticketingConfigStep.priorities.table.headers.order', {
                               defaultValue: 'Order'
                             })}
@@ -3590,7 +3596,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                       <tbody className="divide-y">
                         {availablePriorities.map((priority, idx) => (
                           <tr key={priority.priority_id} className="hover:bg-gray-50">
-                            <td className="px-3 py-list-row">
+                            <td className="px-cell-x py-list-row">
                               <Checkbox
                                 id={`select-priority-${priority.priority_id}-checkbox`}
                                 checked={selectedPriorities.includes(priority.priority_id)}
@@ -3603,14 +3609,14 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                 }}
                               />
                             </td>
-                            <td className="px-3 py-list-row text-sm">{priority.priority_name}</td>
-                            <td className="px-3 py-list-row">
+                            <td className="px-cell-x py-list-row text-sm">{priority.priority_name}</td>
+                            <td className="px-cell-x py-list-row">
                               <div 
                                 className="w-4 h-4 rounded" 
                                 style={{ backgroundColor: priority.color }}
                               />
                             </td>
-                            <td className="px-3 py-list-row text-sm text-gray-600">{priority.order_number || 0}</td>
+                            <td className="px-cell-x py-list-row text-sm text-gray-600">{priority.order_number || 0}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -3730,9 +3736,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                   data-priority-id={priorityId}
                                   type="button"
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon-xs"
                                   onClick={() => openPriorityDeleteDialog(priorityId)}
-                                  className="p-1 h-6 w-6"
                                   title={t('ticketingConfigStep.priorities.current.removeTitle', {
                                     defaultValue: 'Remove priority'
                                   })}
@@ -3922,54 +3927,54 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 <table className="min-w-full text-xs border border-gray-200">
                   <thead>
                     <tr>
-                      <th className="px-3 py-list-row text-left text-gray-600 border-b border-r bg-gray-50"></th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.high', { defaultValue: 'High' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (1)</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.mediumHigh', { defaultValue: 'Medium-high' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (2)</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.medium', { defaultValue: 'Medium' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (3)</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.mediumLow', { defaultValue: 'Medium-low' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (4)</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.low', { defaultValue: 'Low' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (5)</th>
+                      <th className="px-cell-x py-list-row text-left text-gray-600 border-b border-r bg-gray-50"></th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.high', { defaultValue: 'High' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (1)</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.mediumHigh', { defaultValue: 'Medium-high' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (2)</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.medium', { defaultValue: 'Medium' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (3)</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.mediumLow', { defaultValue: 'Medium-low' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (4)</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-50">{t('ticketingConfigStep.itil.matrix.urgency.low', { defaultValue: 'Low' })}<br/>{t('ticketingConfigStep.itil.matrix.urgency.label', { defaultValue: 'Urgency' })} (5)</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.high', { defaultValue: 'High impact (1)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-destructive/10 text-destructive font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.critical', { defaultValue: 'Critical (1)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.high', { defaultValue: 'High impact (1)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-destructive/10 text-destructive font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.critical', { defaultValue: 'Critical (1)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.mediumHigh', { defaultValue: 'Medium-high impact (2)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.mediumHigh', { defaultValue: 'Medium-high impact (2)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.medium', { defaultValue: 'Medium impact (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.medium', { defaultValue: 'Medium impact (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-100 text-orange-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.high', { defaultValue: 'High (2)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.mediumLow', { defaultValue: 'Medium-low impact (4)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-gray-100 text-gray-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.planning', { defaultValue: 'Planning (5)' })}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.mediumLow', { defaultValue: 'Medium-low impact (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-gray-100 text-gray-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.planning', { defaultValue: 'Planning (5)' })}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.low', { defaultValue: 'Low impact (5)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-gray-100 text-gray-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.planning', { defaultValue: 'Planning (5)' })}</td>
-                      <td className="px-3 py-list-row text-center bg-gray-100 text-gray-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.planning', { defaultValue: 'Planning (5)' })}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-50">{t('ticketingConfigStep.itil.matrix.impact.low', { defaultValue: 'Low impact (5)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-warning/10 text-warning font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.medium', { defaultValue: 'Medium (3)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-primary/10 text-primary font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.low', { defaultValue: 'Low (4)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-gray-100 text-gray-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.planning', { defaultValue: 'Planning (5)' })}</td>
+                      <td className="px-cell-x py-list-row text-center bg-gray-100 text-gray-800 font-semibold border">{t('ticketingConfigStep.itil.matrix.priority.planning', { defaultValue: 'Planning (5)' })}</td>
                     </tr>
                   </tbody>
                 </table>

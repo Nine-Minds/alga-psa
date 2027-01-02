@@ -41,7 +41,7 @@ import {
 import { DependencyType } from '@alga-psa/types';
 import { IUserWithRoles } from '@alga-psa/types';
 import { ITaskType } from '@alga-psa/types';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { getServices } from '@alga-psa/projects/actions/serviceCatalogActions';
 import { useTranslation } from 'react-i18next';
 import checklistDnd from '../ChecklistDragDrop.module.css';
@@ -149,7 +149,7 @@ export function TemplateTaskForm({
   const [additionalAgents, setAdditionalAgents] = useState<string[]>([]);
   const [statusMappingId, setStatusMappingId] = useState('');
   const [serviceId, setServiceId] = useState('');
-  const [availableServices, setAvailableServices] = useState<IService[]>([]);
+  const [availableServices, setAvailableServices] = useState<CatalogChoice[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -863,7 +863,7 @@ export function TemplateTaskForm({
                 />
               </div>
             </div>
-            <p className="-mt-2 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="-mt-head text-xs text-[rgb(var(--color-text-500))]">
               {t('templates.taskForm.phaseRelativeHint', 'Start offset and duration count days from the phase start: the task starts after the offset and is due after the duration.')}
             </p>
 
@@ -947,7 +947,7 @@ export function TemplateTaskForm({
               {assignedTeamId && (() => {
                 const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
                 return assignedTeam ? (
-                  <div className="flex items-center gap-1.5 mt-1.5">
+                  <div className="flex items-center gap-toolbar mt-fact">
                     <TeamAvatar
                       teamId={assignedTeam.team_id}
                       teamName={assignedTeam.team_name}
@@ -958,7 +958,7 @@ export function TemplateTaskForm({
                   </div>
                 ) : null;
               })()}
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t('templates.taskForm.assignedWhenApplied', 'This user will be assigned when the template is applied')}
               </p>
             </div>
@@ -1024,7 +1024,7 @@ export function TemplateTaskForm({
                 />
               </div>
 
-              <div className="flex flex-col space-y-2">
+              <div className="flex flex-col space-y-head">
                 {[...localChecklistItems]
                   .sort((a, b) => a.order_number - b.order_number)
                   .map((item, index) => {
@@ -1106,7 +1106,7 @@ export function TemplateTaskForm({
                               onChange={(e) => updateChecklistItem(item.id, 'item_name', e.target.value)}
                               placeholder={t('templates.taskForm.checklistItemPlaceholder', 'Checklist item')}
                               className="w-full"
-                              wrapperClassName="!mb-0 !px-0"
+                              wrapperClassName="!mb-0"
                               rows={1}
                               onBlur={() => setEditingChecklistItemId(null)}
                               autoFocus={editingChecklistItemId === item.id || (item.isNew && !item.item_name)}
@@ -1121,14 +1121,14 @@ export function TemplateTaskForm({
                             {item.item_name}
                           </span>
                         )}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-toolbar shrink-0">
                           {!isItemEditing && (
                             <Tooltip content={t('templates.taskForm.editChecklistItem', 'Edit checklist item')}>
                               <Button
                                 id={`edit-checklist-${item.id}`}
                                 type="button"
                                 variant="icon"
-                                size="icon"
+                                size="icon-bare"
                                 onClick={() => setEditingChecklistItemId(item.id)}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -1140,7 +1140,7 @@ export function TemplateTaskForm({
                               id={`remove-checklist-${item.id}`}
                               type="button"
                               variant="icon"
-                              size="icon"
+                              size="icon-bare"
                               onMouseDown={(e) => {
                                 e.preventDefault();
                                 removeChecklistItem(item.id);
@@ -1197,7 +1197,7 @@ export function TemplateTaskForm({
                       return (
                         <div
                           key={dep.id}
-                          className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                          className="flex items-center justify-between p-inset bg-gray-50 rounded-lg"
                         >
                           <div className="flex items-center gap-toolbar">
                             {typeInfo.icon}
@@ -1209,14 +1209,16 @@ export function TemplateTaskForm({
                               </Badge>
                             )}
                           </div>
-                          <button
-                            type="button"
+                          <Button
+                            id={`template-task-dependency-remove-${dep.id}`}
                             onClick={() => removeDependency(dep)}
-                            className="text-destructive hover:text-destructive p-1"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-destructive"
                             title={t('templates.taskForm.removeDependency', 'Remove dependency')}
                           >
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </Button>
                         </div>
                       );
                     })}

@@ -113,9 +113,9 @@ export function InboundWebhookMappingFieldRow({
   );
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="space-y-head">
+      <div className="flex items-center justify-between gap-toolbar">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id={`inbound-webhook-mapping-mode-${field.name}`}
             checked={mode === 'expression'}
@@ -217,7 +217,7 @@ function StaticInput({ field, value, onChange, scope }: StaticInputProps) {
     return (
       <textarea
         id={inputId}
-        className="w-full rounded-md border border-gray-300 px-3 py-2 font-code text-xs"
+        className="w-full rounded-md border border-gray-300 px-control-x py-fact font-code text-xs"
         rows={3}
         value={value}
         placeholder="{}"

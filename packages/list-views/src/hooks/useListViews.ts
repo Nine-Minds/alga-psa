@@ -11,6 +11,7 @@ import {
 import type {
   ListViewAdapter,
   ListViewCollection,
+  ListViewDroppedReference,
   ListViewSettings,
   ListViewSummary,
   ListViewVisibility,
@@ -24,6 +25,8 @@ import {
   updateListView,
 } from '../actions/listViewActions';
 import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '../lib/registry';
+import { DroppedReferenceCollector } from '../lib/adapterHelpers';
+import { useDroppedReferenceToast } from './useDroppedReferenceToast';
 
 /**
  * Everything a list screen needs to support named views, so that screens
@@ -70,6 +73,8 @@ export interface UseListViewsOptions<TLive, F> {
   // one address bar race Next's action queue. Collapse to a single list-URL
   // writer once the list-query state machine has one home.
   ownsUrl?: boolean;
+  /** Resolve data needed to sanitize the specific view before applying it. */
+  sanitizeOnApply?: (settings: ListViewSettings<F>) => Promise<ReturnType<ListViewAdapter<TLive, F>['sanitize']>>;
   /**
    * The list's current search text. Display only: search is never view state, so
    * the hook never captures it; the view menu and save dialog use it to say so.
@@ -100,6 +105,8 @@ export interface UseListViewsOptions<TLive, F> {
    * once they are known here, which the server could not do.
    */
   initialAppliedView?: ListViewSummary<F> | null;
+  /** Reports what an applied view could not keep, instead of the default message. */
+  onDropped?: (view: ListViewSummary<F>, dropped: ListViewDroppedReference[]) => void;
 }
 
 export interface ListViewsController<F = Record<string, unknown>> {
@@ -112,6 +119,8 @@ export interface ListViewsController<F = Record<string, unknown>> {
   canShare: boolean;
   /** The live list differs from the applied view, or from the default view when none is applied. */
   isChanged: boolean;
+  /** An editable view has migrated settings that can be saved without a live edit. */
+  canSaveMigratedSettings: boolean;
   isSaving: boolean;
   /** The list's current search, trimmed; a view never keeps it. */
   currentSearch: string;
@@ -165,11 +174,13 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApply,
   urlHasExplicitState = false,
   ownsUrl = false,
+  sanitizeOnApply,
   searchText = '',
   ready = true,
   initial,
   initialCollection,
   initialAppliedView,
+  onDropped,
 }: UseListViewsOptions<TLive, F>): ListViewsController<F> {
   const { t } = useTranslation('common');
   const seededCollection = initial?.collection ?? initialCollection ?? null;
@@ -188,6 +199,9 @@ export function useListViews<TLive, F = Record<string, unknown>>({
 
   const liveRef = useRef(live);
   liveRef.current = live;
+  const toastDropped = useDroppedReferenceToast();
+  const onDroppedRef = useRef(onDropped);
+  onDroppedRef.current = onDropped;
   const onApplyRef = useRef(onApply);
   onApplyRef.current = onApply;
   const adapterRef = useRef(adapter);
@@ -196,6 +210,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   // so first-load resolution has nothing left to decide.
   const resolvedInitialRef = useRef(Boolean(seededCollection) && hasSeededView);
   const initialRef = useRef(initial);
+  /** Opened by a server-loaded view whose address states filters of its own. */
+  const openedWithChangesRef = useRef(initial !== undefined && urlHasExplicitState);
   /** The seeded collection stands in for the mount load. */
   const skipMountLoadRef = useRef(Boolean(seededCollection));
   /**
@@ -207,6 +223,9 @@ export function useListViews<TLive, F = Record<string, unknown>>({
    */
   const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(seededView);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
+  const sanitizeOnApplyRef = useRef(sanitizeOnApply);
+  sanitizeOnApplyRef.current = sanitizeOnApply;
+  const applySequence = useRef(0);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
   /**
@@ -248,7 +267,18 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     void refresh();
   }, [refresh]);
 
+  /** What a view names that is gone, including what its upgrade on read already removed. */
+  const reportDropped = useCallback((view: ListViewSummary<F>, dropped: ListViewDroppedReference[]) => {
+    const collector = new DroppedReferenceCollector();
+    collector.add(view.migrationDropped ?? []);
+    collector.add(dropped);
+    if (collector.dropped.length === 0) return;
+    if (onDroppedRef.current) onDroppedRef.current(view, collector.dropped);
+    else toastDropped(view.name, collector.dropped);
+  }, [toastDropped]);
+
   const applySummary = useCallback((view: ListViewSummary<F> | null) => {
+    const sequence = ++applySequence.current;
     const currentAdapter = adapterRef.current;
     // A list that owns its URL writes the applied filters and `view=` together in
     // onApply; writing here too would be the second, racing history write this
@@ -261,20 +291,23 @@ export function useListViews<TLive, F = Record<string, unknown>>({
       if (!listWritesUrl) writeViewParam(null);
       return;
     }
-    const { settings, dropped } = currentAdapter.sanitize(view.settings);
-    if (dropped.length > 0) {
-      const fields = dropped.map((entry) => entry.field).join(', ');
-      toast(t('listViews.toasts.droppedReferences', {
-        defaultValue: 'Some items in "{{name}}" no longer exist and were skipped: {{fields}}',
-        name: view.name,
-        fields,
-      }));
+    const apply = ({ settings, dropped }: ReturnType<typeof currentAdapter.sanitize>) => {
+      if (!mountedRef.current || sequence !== applySequence.current) return;
+      reportDropped(view, dropped);
+      onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
+      setActiveViewId(view.view_id);
+      setAppliedSettings(settings);
+      if (!listWritesUrl) writeViewParam(view.view_id);
+    };
+    const sanitize = sanitizeOnApplyRef.current;
+    if (sanitize) {
+      void sanitize(view.settings).then(apply).catch((error) => {
+        console.error('[listViews] failed to validate view references', error);
+      });
+    } else {
+      apply(currentAdapter.sanitize(view.settings));
     }
-    onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
-    setActiveViewId(view.view_id);
-    setAppliedSettings(settings);
-    if (!listWritesUrl) writeViewParam(view.view_id);
-  }, [t]);
+  }, [reportDropped]);
 
   useEffect(() => {
     const seed = initialRef.current;
@@ -301,9 +334,10 @@ export function useListViews<TLive, F = Record<string, unknown>>({
         applySummary(listed);
         return;
       }
+      const sequence = applySequence.current;
       void (async () => {
         const result = (await getListView(requested)) as ActionResult<ListViewSummary<F>>;
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || sequence !== applySequence.current) return;
         if (!isFailure(result) && result.list_key === adapterRef.current.listKey) {
           applySummary(result);
           return;
@@ -330,9 +364,18 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     const seeded = seededViewToCheckRef.current;
     if (!seeded || !ready) return;
     seededViewToCheckRef.current = null;
-    if (adapterRef.current.sanitize(seeded.settings).dropped.length === 0) return;
+    const { settings, dropped } = adapterRef.current.sanitize(seeded.settings);
+    if (!seeded.migrationDropped?.length && dropped.length === 0) return;
+    // Filters the address states on top of the view stay: applying the view again would lose them.
+    if (openedWithChangesRef.current
+      && adapterRef.current.differs(liveRef.current, settings)
+      && adapterRef.current.differs(liveRef.current, seeded.settings)) {
+      reportDropped(seeded, dropped);
+      setAppliedSettings(settings);
+      return;
+    }
     applySummary(seeded);
-  }, [ready, applySummary]);
+  }, [ready, applySummary, reportDropped]);
 
   const views = useMemo(() => collection?.views ?? [], [collection]);
   const activeView = useMemo(
@@ -346,6 +389,8 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     () => adapter.differs(live, activeViewId === null ? null : appliedSettings),
     [adapter, live, activeViewId, appliedSettings]
   );
+
+  const canSaveMigratedSettings = Boolean(activeView?.settingsMigrated && activeView.canEdit);
 
   const keeps = useMemo(() => {
     const captured = adapter.capture(live);
@@ -471,6 +516,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     defaultViewId: collection?.defaultViewId ?? null,
     canShare: collection?.canShare ?? false,
     isChanged,
+    canSaveMigratedSettings,
     isSaving,
     currentSearch: searchText.trim(),
     keeps,

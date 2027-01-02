@@ -109,7 +109,7 @@ async function renderAvailabilityCard(availability: Extract<TeamsAvailability, {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
     <Card className="m-page-edge p-card text-sm text-gray-700">
-      <div className="space-y-2">
+      <div className="space-y-head">
         <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsTabUnavailable')}</h1>
         <p>{availability.message}</p>
         <p>{t('pages.errors.teamsTabEnableHint')}</p>
@@ -143,7 +143,7 @@ async function renderTeamsTabShell(options: {
       data-teams-tab-requested-destination={requestedDestination.type}
       data-teams-tab-fallback={isFallback ? options.destination.type : undefined}
     >
-      <header className="flex shrink-0 items-center justify-between gap-block border-b border-gray-200 bg-white px-tile-x py-2">
+      <header className="flex shrink-0 items-center justify-between gap-block border-b border-gray-200 bg-white px-tile-x py-list-row">
         <div className="min-w-0">
           <h1 className="truncate text-sm font-semibold text-gray-900">{destinationCopy.title}</h1>
           <p className="truncate text-xs text-gray-500">
@@ -152,7 +152,7 @@ async function renderTeamsTabShell(options: {
         </div>
         {fullPsaUrl ? (
           <a
-            className="inline-flex shrink-0 items-center rounded-md border border-teal-200 px-3 py-1.5 text-xs font-medium text-teal-700 hover:bg-teal-50"
+            className="inline-flex shrink-0 items-center rounded-md border border-teal-200 px-inset-x py-list-row text-xs font-medium text-teal-700 hover:bg-teal-50"
             data-teams-open-full-psa={fullPsaUrl}
             href={fullPsaUrl}
             target="_blank"
@@ -164,7 +164,7 @@ async function renderTeamsTabShell(options: {
       </header>
 
       {options.fallbackMessage ? (
-        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-tile-x py-2 text-xs text-amber-900">
+        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-tile-x py-list-row text-xs text-amber-900">
           <span className="font-medium">{t('pages.teamsTab.fallback.label')} </span>
           <span>{options.fallbackMessage}</span>
           <span>
@@ -260,7 +260,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
     const { t } = await getServerTranslation(undefined, 'common');
     return (
       <Card className="m-page-edge p-card text-sm text-gray-700">
-        <div className="space-y-2">
+        <div className="space-y-head">
           <h1 className="text-lg font-semibold text-gray-900">
             {state.status === 'not_configured'
               ? t('pages.errors.teamsSetupNotFinished')

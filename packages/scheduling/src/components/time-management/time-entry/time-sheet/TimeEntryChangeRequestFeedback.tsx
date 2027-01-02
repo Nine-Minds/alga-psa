@@ -8,6 +8,7 @@ import {
   getProminentTimeEntryChangeRequest,
   getTimeEntryChangeRequestState,
 } from '../../../../lib/timeEntryChangeRequests';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface TimeEntryChangeRequestIndicatorProps {
   changeRequests?: ITimeEntryChangeRequest[];
@@ -55,15 +56,15 @@ export function TimeEntryChangeRequestIndicator({
   const Icon = state === 'unresolved' ? X : Check;
 
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${getStateClasses(state)} ${className}`.trim()}
+    <Badge
+      className={`${getStateClasses(state)} ${className}`.trim()}
       title={prominentChangeRequest?.comment}
       data-feedback-state={state}
       aria-label={getStateLabel(state, t)}
     >
       <Icon className="h-3 w-3" />
       {showLabel ? getStateLabel(state, t) : null}
-    </span>
+    </Badge>
   );
 }
 
@@ -123,7 +124,7 @@ export function TimeEntryChangeRequestPanel({
               return (
                 <div
                   key={changeRequest.change_request_id}
-                  className="rounded-md border border-white/70 bg-white/70 px-3 py-2"
+                  className="rounded-md border border-white/70 bg-white/70 p-inset"
                 >
                   <div className="flex items-center justify-between gap-block">
                     <p className="text-xs font-medium text-gray-500">

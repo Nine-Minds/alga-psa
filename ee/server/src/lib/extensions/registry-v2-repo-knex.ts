@@ -151,7 +151,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
           id: uuid() || undefined,
           version_id: v.id,
           content_hash: withSha256Prefix(contentHashHex),
-          signature: null,
+          signature: input.signature?.text ?? null,
           precompiled: null,
           storage_url: null,
           size_bytes: null,

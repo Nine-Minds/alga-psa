@@ -1,3 +1,4 @@
+import { SLA_AT_RISK_REMAINING_FRACTION } from '@alga-psa/shared/lib/ticketQuery/ticketSlaSql';
 /**
  * SLA Service
  *
@@ -631,12 +632,11 @@ export async function getSlaStatus(
     status = 'resolution_breached';
   } else {
     // Check if at risk (within 25% of deadline)
-    const atRiskThreshold = 0.25;
     if (responseRemaining !== undefined && ticket.sla_response_due_at) {
       const totalResponseMinutes = Math.floor(
         (new Date(ticket.sla_response_due_at).getTime() - new Date(ticket.sla_started_at).getTime()) / 60000
       );
-      if (responseRemaining <= totalResponseMinutes * atRiskThreshold) {
+      if (responseRemaining <= totalResponseMinutes * SLA_AT_RISK_REMAINING_FRACTION) {
         status = 'at_risk';
       }
     }
@@ -644,7 +644,7 @@ export async function getSlaStatus(
       const totalResolutionMinutes = Math.floor(
         (new Date(ticket.sla_resolution_due_at).getTime() - new Date(ticket.sla_started_at).getTime()) / 60000
       );
-      if (resolutionRemaining <= totalResolutionMinutes * atRiskThreshold) {
+      if (resolutionRemaining <= totalResolutionMinutes * SLA_AT_RISK_REMAINING_FRACTION) {
         status = 'at_risk';
       }
     }

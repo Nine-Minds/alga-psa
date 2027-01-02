@@ -98,6 +98,7 @@ function SelfManagedActivitiesDataTableSection(props: ActivitiesDataTableSection
   // Explicit "View All"-style filters count as an override for this visit.
   const hasExplicitFilters = !!initialFilters.types && initialFilters.types.length > 0;
   const ownState = useActivityFilterState({
+    enabled: props.filterState === undefined,
     initialOverride: hasExplicitFilters ? initialFilters : undefined,
   });
   const filterState = props.filterState ?? ownState;
@@ -683,7 +684,7 @@ function formatActivityPrintDate(dateString?: string): string {
     <>
     {/* The groups take the whole width; only the table ends its card. */}
     <Card data-card={listViewMode === 'grouped' ? undefined : ''} id={id} className="ua-print-hide">
-      <CardHeader className="flex flex-row items-center justify-between pb-head">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{effectiveTitle}</CardTitle>
         <div className="flex items-center gap-toolbar">
           <ViewSwitcher<ListViewMode>
@@ -703,13 +704,12 @@ function formatActivityPrintDate(dateString?: string): string {
             onClick={handleRefresh}
             disabled={isLoading}
           >
-            <RefreshCw className="h-4 w-4 mr-toolbar" />
+            <RefreshCw className="h-4 w-4" />
             {t('table.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           <div className="w-px h-6 bg-border" />
           <ShareActionsMenu
             id={`${id}-share-actions`}
-            triggerSize="sm"
             tooltip={t('actions.print', { defaultValue: 'Print' })}
             disabled={isLoading || activities.length === 0}
             actions={[

@@ -319,12 +319,12 @@ export function CreateOpportunityDialog({
             onClick={() => setValuesOpen((open) => !open)}
           >
             {valuesOpen ? (
-              <ChevronDown className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <ChevronRight className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             {t('opportunities.createDialog.addValue', 'Add estimated value (optional)')}
-            <span className="ml-1.5 text-[rgb(var(--color-text-400))]">{currencyCode}</span>
+            <span className="text-[rgb(var(--color-text-400))]">{currencyCode}</span>
           </Button>
           {valuesOpen ? (
             <div className="mt-block">

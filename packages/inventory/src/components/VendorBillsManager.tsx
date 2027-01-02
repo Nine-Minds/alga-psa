@@ -524,21 +524,21 @@ export function VendorBillsManager({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-gray-500 border-b">
-                    <th className="py-1 pr-2 font-medium">{t('vendorBills.columns.line', 'Line')}</th>
-                    <th className="py-1 px-2 font-medium text-right">{t('vendorBills.columns.qty', 'Qty')}</th>
-                    <th className="py-1 px-2 font-medium text-right">{t('vendorBills.columns.unitCost', 'Unit cost')}</th>
-                    <th className="py-1 px-2 font-medium text-right">{t('vendorBills.columns.amount', 'Amount')}</th>
-                    <th className="py-1 pl-2 font-medium text-right">{t('vendorBills.columns.vsPo', 'vs PO')}</th>
+                    <th className="py-list-row pr-cell-x font-medium">{t('vendorBills.columns.line', 'Line')}</th>
+                    <th className="py-list-row px-cell-x font-medium text-right">{t('vendorBills.columns.qty', 'Qty')}</th>
+                    <th className="py-list-row px-cell-x font-medium text-right">{t('vendorBills.columns.unitCost', 'Unit cost')}</th>
+                    <th className="py-list-row px-cell-x font-medium text-right">{t('vendorBills.columns.amount', 'Amount')}</th>
+                    <th className="py-list-row pl-cell-x font-medium text-right">{t('vendorBills.columns.vsPo', 'vs PO')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {detail.lines.map((l) => (
                     <tr key={l.bill_line_id} className="border-b last:border-0">
-                      <td className="py-1 pr-2">{l.service_name || l.description || t('common.emptyValue', '—')}</td>
-                      <td className="py-1 px-2 text-right tabular-nums">{l.quantity}</td>
-                      <td className="py-1 px-2 text-right tabular-nums">{money(l.unit_cost, detail.currency_code)}</td>
-                      <td className="py-1 px-2 text-right tabular-nums">{money(l.amount, detail.currency_code)}</td>
-                      <td className="py-1 pl-2 text-right">
+                      <td className="py-list-row pr-cell-x">{l.service_name || l.description || t('common.emptyValue', '—')}</td>
+                      <td className="py-list-row px-cell-x text-right tabular-nums">{l.quantity}</td>
+                      <td className="py-list-row px-cell-x text-right tabular-nums">{money(l.unit_cost, detail.currency_code)}</td>
+                      <td className="py-list-row px-cell-x text-right tabular-nums">{money(l.amount, detail.currency_code)}</td>
+                      <td className="py-list-row pl-cell-x text-right">
                         {l.line_variance_cents == null ? (
                           <span className="text-gray-400">{t('common.emptyValue', '—')}</span>
                         ) : l.line_variance_cents === 0 ? (

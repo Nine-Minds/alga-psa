@@ -49,6 +49,7 @@ export interface AlgapayCommandEnqueueInput {
   idempotencyKey: string;
   payload: Record<string, unknown>;
   nextAttemptAt?: Date;
+  initialStatus?: 'held_for_credit';
 }
 
 export interface AlgapayCommandUpdatePatch {
@@ -806,7 +807,7 @@ function buildSyncTx(
           operation: input.operation,
           idempotency_key: input.idempotencyKey,
           payload: JSON.stringify(input.payload),
-          status: 'pending',
+          status: input.initialStatus ?? 'pending',
           attempt_count: 0,
           next_attempt_at: input.nextAttemptAt ?? timestamp,
           created_at: timestamp,

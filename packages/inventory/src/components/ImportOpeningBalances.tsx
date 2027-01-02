@@ -189,7 +189,7 @@ export function ImportOpeningBalances({
     return csv.ambiguousText('number', column === 'quantity' ? t('import_.table.qty', 'Qty') : t('import_.table.unitCost', 'Unit cost'), found.value);
   };
   const noteList = ({ count, first }: OpeningBalanceNotes, textOf = (_row: number, message: RecordsImportMessage) => messageText(message)) => (
-    <ul className="text-xs space-y-0.5">
+    <ul className="text-xs space-y-title">
       {first.map(({ row, message }, i) => (
         <li key={i}>
           {t('import_.rowPrefix', 'Row {{row}}: ', { row })}{textOf(row, message)}
@@ -271,7 +271,7 @@ export function ImportOpeningBalances({
               }}
             />
           </div>
-          <label className="flex items-center gap-toolbar text-sm pb-2" htmlFor="import-create-settings">
+          <label className="flex items-center gap-toolbar text-sm pb-head" htmlFor="import-create-settings">
             <Checkbox
               id="import-create-settings"
               checked={createSettings}
@@ -326,7 +326,7 @@ export function ImportOpeningBalances({
 
         {preview && preview.file_errors.length === 0 && (
           <div className="space-y-field" id="import-preview">
-            <div className="flex flex-wrap gap-x-block gap-y-1 text-sm rounded border bg-muted p-tile">
+            <div className="flex flex-wrap gap-x-block gap-y-fact text-sm rounded border bg-muted p-tile">
               <span>
                 <span className="text-muted-foreground">{t('import_.summary.rows', 'Rows:')}</span> <b>{preview.data_rows + unevenRows.length}</b>
               </span>
@@ -357,12 +357,12 @@ export function ImportOpeningBalances({
             {invalidCount > 0 && (
               <Alert variant="destructive" id="import-errors">
                 <AlertDescription>
-                  <p className="text-sm font-medium mb-1">
+                  <p className="text-sm font-medium mb-fact">
                     {t('import_.errors.heading', 'Rows that cannot be imported: {{count}}', { count: invalidCount })}
                   </p>
                   {preview.errors.count > 0 && noteList(preview.errors, rowErrorText)}
                   {unevenRows.length > 0 && (
-                    <ul id="import-uneven-rows" className="mt-1 max-h-60 overflow-y-auto text-xs space-y-0.5">
+                    <ul id="import-uneven-rows" className="mt-fact max-h-60 overflow-y-auto text-xs space-y-title">
                       {unevenRows.slice(0, MAX_LISTED_UNEVEN_ROWS).map((row) => <li key={row.row}>{csv.unevenRowText(row)}</li>)}
                       {unevenRows.length > MAX_LISTED_UNEVEN_ROWS && (
                         <li>{t('import_.andMore', '…and {{count}} more', { count: unevenRows.length - MAX_LISTED_UNEVEN_ROWS })}</li>
@@ -392,7 +392,7 @@ export function ImportOpeningBalances({
             {preview.skipped.count > 0 && (
               <Alert variant="info" id="import-already-in">
                 <AlertDescription>
-                  <p className="text-sm font-medium mb-1">
+                  <p className="text-sm font-medium mb-fact">
                     {t('import_.skipped.heading', 'Rows that are already in and will be skipped: {{count}}', { count: preview.skipped.count })}
                   </p>
                   {noteList(preview.skipped)}
@@ -410,28 +410,28 @@ export function ImportOpeningBalances({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-muted-foreground border-b">
-                    <th className="py-1 pr-2 font-medium">{t('import_.table.product', 'Product')}</th>
-                    <th className="py-1 px-2 font-medium">{t('import_.table.location', 'Location')}</th>
-                    <th className="py-1 px-2 font-medium text-right">{t('import_.table.qty', 'Qty')}</th>
-                    <th className="py-1 px-2 font-medium">{t('import_.table.serial', 'Serial')}</th>
-                    <th className="py-1 pl-2 font-medium text-right">{t('import_.table.unitCost', 'Unit cost')}</th>
+                    <th className="py-list-row pr-cell-x font-medium">{t('import_.table.product', 'Product')}</th>
+                    <th className="py-list-row px-cell-x font-medium">{t('import_.table.location', 'Location')}</th>
+                    <th className="py-list-row px-cell-x font-medium text-right">{t('import_.table.qty', 'Qty')}</th>
+                    <th className="py-list-row px-cell-x font-medium">{t('import_.table.serial', 'Serial')}</th>
+                    <th className="py-list-row pl-cell-x font-medium text-right">{t('import_.table.unitCost', 'Unit cost')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {preview.rows.map((r) => (
                     <tr key={r.row} className="border-b last:border-0">
-                      <td className="py-1 pr-2">{r.service_name || r.sku || r.service_id}</td>
-                      <td className="py-1 px-2">{r.location_name}</td>
-                      <td className="py-1 px-2 text-right tabular-nums">{r.quantity}</td>
-                      <td className="py-1 px-2 font-identifier text-xs">{r.serial_number || t('common.emptyValue', '—')}</td>
-                      <td className="py-1 pl-2 text-right tabular-nums">
+                      <td className="py-list-row pr-cell-x">{r.service_name || r.sku || r.service_id}</td>
+                      <td className="py-list-row px-cell-x">{r.location_name}</td>
+                      <td className="py-list-row px-cell-x text-right tabular-nums">{r.quantity}</td>
+                      <td className="py-list-row px-cell-x font-identifier text-xs">{r.serial_number || t('common.emptyValue', '—')}</td>
+                      <td className="py-list-row pl-cell-x text-right tabular-nums">
                         {r.unit_cost_cents != null ? money(r.unit_cost_cents, defaultCurrencyCode) : t('common.emptyValue', '—')}
                       </td>
                     </tr>
                   ))}
                   {preview.summary.rows > preview.rows.length && (
                     <tr>
-                      <td colSpan={5} className="py-1 text-xs text-muted-foreground">
+                      <td colSpan={5} className="py-list-row text-xs text-muted-foreground">
                         {t('import_.andMoreValidRows', '…and {{count}} more valid rows', { count: preview.summary.rows - preview.rows.length })}
                       </td>
                     </tr>

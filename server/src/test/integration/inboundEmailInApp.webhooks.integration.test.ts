@@ -2101,6 +2101,111 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     expect(oldComments).toHaveLength(0);
   });
 
+  it.each<[string, Record<string, string>, 'replied' | 'created']>([
+    ['an automatic reply is recorded on the closed ticket', { 'auto-submitted': 'auto-replied' }, 'replied'],
+    [
+      "a person's reply with only list headers creates a new ticket",
+      { 'list-id': '<parts.example.com>', precedence: 'list' },
+      'created',
+    ],
+  ])('beyond the reopen cutoff, %s', async (_label, extraHeaders, outcome) => {
+    const providerId = uuidv4();
+    const mailbox = `support-reopen-late-${uuidv4().slice(0, 6)}@example.com`;
+    const { defaultsId } = await setupMicrosoftProvider({
+      providerId,
+      mailbox,
+      subscriptionId: `sub-ms-${uuidv4()}`,
+    });
+    cleanup.push(async () => {
+      await tenantTable('microsoft_email_provider_config').where({ email_provider_id: providerId }).delete();
+      await tenantTable('email_providers').where({ id: providerId }).delete();
+      await tenantTable('inbound_ticket_defaults').where({ id: defaultsId }).delete();
+    });
+
+    const closedStatus = await tenantTable('statuses')
+      .where({ board_id: boardId, status_type: 'ticket', is_closed: true })
+      .first<any>();
+    if (!closedStatus?.status_id) throw new Error('Expected closed status');
+
+    const originalBoard = await tenantTable('boards').where({ board_id: boardId }).first<any>();
+    await tenantTable('boards').where({ board_id: boardId }).update({
+      inbound_reply_reopen_enabled: true,
+      inbound_reply_reopen_cutoff_hours: 1,
+      inbound_reply_reopen_status_id: null,
+      inbound_reply_ai_ack_suppression_enabled: false,
+    });
+    cleanup.push(async () => {
+      await tenantTable('boards').where({ board_id: boardId }).update({
+        inbound_reply_reopen_enabled: originalBoard?.inbound_reply_reopen_enabled ?? false,
+        inbound_reply_reopen_cutoff_hours: originalBoard?.inbound_reply_reopen_cutoff_hours ?? 168,
+        inbound_reply_reopen_status_id: originalBoard?.inbound_reply_reopen_status_id ?? null,
+        inbound_reply_ai_ack_suppression_enabled: originalBoard?.inbound_reply_ai_ack_suppression_enabled ?? false,
+      });
+    });
+
+    const oldTicketId = uuidv4();
+    const originalMessageId = `orig-late-${uuidv4()}@mail`;
+    await tenantTable('tickets').insert({
+      tenant: tenantId,
+      ticket_id: oldTicketId,
+      ticket_number: `REOPEN-LATE-${Math.floor(Math.random() * 1_000_000)}`,
+      title: 'Closed ticket for late reply test',
+      client_id: clientId,
+      status_id: closedStatus.status_id,
+      priority_id: priorityId,
+      board_id: boardId,
+      entered_by: enteredByUserId,
+      is_closed: true,
+      closed_at: db.raw(`now() - interval '8 hours'`),
+      closed_by: enteredByUserId,
+      email_metadata: JSON.stringify({ messageId: originalMessageId, threadId: `thread-${uuidv4()}` }),
+      entered_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    cleanup.push(async () => {
+      await tenantTable('comments').where({ ticket_id: oldTicketId }).delete();
+      await deleteTicketRows(oldTicketId);
+    });
+
+    const senderEmail = `client-late-${uuidv4().slice(0, 6)}@example.com`;
+    await seedClientContactSender(senderEmail);
+    const ticketCount = async () => (await tenantTable('tickets').select('ticket_id')).length;
+    const ticketsBefore = await ticketCount();
+
+    const result = await processInboundEmailInApp({
+      tenantId,
+      providerId,
+      emailData: {
+        id: `reply-late-${uuidv4()}`,
+        provider: 'microsoft',
+        providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: senderEmail, name: 'Client Sender' },
+        to: [{ email: mailbox, name: 'Support' }],
+        subject: 'Re: Closed ticket for late reply test',
+        inReplyTo: originalMessageId,
+        references: [originalMessageId],
+        body: { text: 'I am away until Monday.', html: undefined },
+        attachments: [],
+        headers: { ...dkimPassHeaders(senderEmail), ...extraHeaders },
+      } as any,
+    });
+
+    if (result.outcome === 'created') {
+      cleanup.push(async () => {
+        await tenantTable('comments').where({ ticket_id: result.ticketId }).delete();
+        await deleteTicketRows(result.ticketId);
+      });
+    }
+
+    expect(result.outcome).toBe(outcome);
+    expect(await ticketCount()).toBe(ticketsBefore + (outcome === 'created' ? 1 : 0));
+    expect(await tenantTable('tickets').where({ ticket_id: oldTicketId }).first<any>())
+      .toMatchObject({ status_id: closedStatus.status_id, is_closed: true });
+    expect(await tenantTable('comments').where({ ticket_id: oldTicketId })).toHaveLength(outcome === 'replied' ? 1 : 0);
+  });
+
   it('T005: client threaded reply with AI suppression disabled reopens closed ticket and adds comment', async () => {
     const providerId = uuidv4();
     const mailbox = `support-reopen-client-${uuidv4().slice(0, 6)}@example.com`;
