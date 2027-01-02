@@ -1,0 +1,20 @@
+[
+  {
+    "id": "T001",
+    "featureIds": ["F001"],
+    "description": "Exercise hourly coverage, open and exhausted fixed-line buckets, rollover, positive and exhausted standalone grants, and wrong-client balances in the database.",
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "featureIds": ["F001"],
+    "description": "Verify funded and exhausted contract-owned prepaid grants and exclude expired or not-yet-active coverage.",
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "featureIds": ["F002"],
+    "description": "Show a named fixed-only contract without the coverage label, and show the label for grant coverage without a contract name.",
+    "implemented": true
+  }
+]

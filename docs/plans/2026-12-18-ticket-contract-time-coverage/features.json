@@ -1,0 +1,12 @@
+[
+  {
+    "id": "F001",
+    "description": "Compute client-level time coverage from eligible hourly lines, positive current bucket balances, or available prepaid and standalone grant minutes.",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Render the coverage label independently of the contract name without changing billing or invoice actions.",
+    "implemented": true
+  }
+]

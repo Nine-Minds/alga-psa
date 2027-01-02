@@ -11,6 +11,7 @@ import {
   getAvailableHourBlockMinutes,
   getAvailableHourBlockMinutesForSubjects,
   getContractLineCoverageForClient,
+  hasClientTimeCoverage,
   resolveBlockBurnTarget,
   reconcileLineAllocations,
 } from '../hourBlockService';
@@ -896,6 +897,9 @@ describe.runIf(enabled)('hourBlockService contract-line coverage (DB)', () => {
   }
 
   async function cleanup(db: Knex, tenant: string) {
+    await db('bucket_usage').where({ tenant }).delete();
+    await db('contract_line_buckets').where({ tenant }).delete();
+    await db('hour_blocks').where({ tenant }).delete();
     await db('client_contracts').where({ tenant }).delete();
     await db('contract_line_services').where({ tenant }).delete();
     await db('contract_lines').where({ tenant }).delete();
@@ -909,6 +913,52 @@ describe.runIf(enabled)('hourBlockService contract-line coverage (DB)', () => {
     await db('tenants').where({ tenant }).delete();
     await db.destroy();
   }
+
+  it('counts hourly lines and positive grant balances, including buckets on fixed lines', async () => {
+    const db = connect();
+    const tenant = uuidv4();
+    const clientId = uuidv4();
+    const otherClientId = uuidv4();
+    try {
+      await db('tenants').insert({ tenant, client_name: 'Time Coverage', email: 'time-coverage@test.local', billing_source: 'test' });
+      await db('clients').insert([
+        { tenant, client_id: clientId, client_name: 'Time Coverage Client' },
+        { tenant, client_id: otherClientId, client_name: 'Other Client' },
+      ]);
+      const { service_id: serviceId } = await insertService(db, tenant, 'Coverage service', 1);
+      const check = (client = clientId) => db.transaction((trx) => hasClientTimeCoverage(trx, tenant, client));
+      await seedLine(db, tenant, clientId, [serviceId], 'Coverage', '2020-01-01', null);
+      const line = await db('contract_lines').where({ tenant }).first('contract_line_id');
+      const lineId = line.contract_line_id;
+      const bucketId = uuidv4();
+      const blockId = uuidv4();
+      await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Fixed' });
+      expect(await check()).toBe(false);
+      await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+      expect(await check()).toBe(true);
+      await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Fixed' });
+      await db('contract_line_buckets').insert({
+        tenant, bucket_id: bucketId, contract_line_id: lineId, total_minutes: 60,
+        overage_rate: 0, allow_rollover: false, billing_period: 'monthly', covers_all_services: true,
+      });
+      expect(await check()).toBe(true);
+      await db('bucket_usage').insert({
+        tenant, client_id: clientId, contract_line_id: lineId, bucket_id: bucketId, service_catalog_id: serviceId,
+        period_start: '2020-01-01', period_end: '2099-12-31', minutes_used: 60, rolled_over_minutes: 0, overage_minutes: 0,
+      });
+      expect(await check()).toBe(false);
+      await db('bucket_usage').where({ tenant, bucket_id: bucketId }).update({ rolled_over_minutes: 1 });
+      expect(await check()).toBe(true);
+      await db('bucket_usage').where({ tenant, bucket_id: bucketId }).update({ rolled_over_minutes: 0 });
+      await insertBlock(db, tenant, clientId, serviceId, blockId, null);
+      expect(await check()).toBe(true);
+      expect(await check(otherClientId)).toBe(false);
+      await db('hour_blocks').where({ tenant, block_id: blockId }).update({ remaining_minutes: 0 });
+      expect(await check()).toBe(false);
+    } finally {
+      await cleanup(db, tenant);
+    }
+  });
 
   it('reports coverage by window and keeps the burn rule unchanged', async () => {
     const db = connect();
