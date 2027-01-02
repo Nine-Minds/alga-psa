@@ -710,6 +710,11 @@ export class XeroClientService {
         headers: { 'If-Modified-Since': modifiedAfter }
       });
     } catch (error) {
+      // Xero answers 304 when nothing changed since If-Modified-Since.
+      // https://developer.xero.com/documentation/best-practices/api-call-efficiencies/filtering
+      if (axios.isAxiosError(error) && error.response?.status === 304) {
+        return { records: [], hasMore: false };
+      }
       // Normalize so polling callers classify 401s and expired credentials as
       // terminal auth failures instead of a generic request error.
       const normalized = this.normalizeError(error);
@@ -787,16 +792,22 @@ export class XeroClientService {
     const found = new Map<string, XeroInvoiceDetails>();
     for (const where of buildProvisionalNumberWhereClauses(unique)) {
       try {
-        const response = await this.request<{ Invoices?: Array<Record<string, any>> }>({
-          method: 'GET',
-          url: '/Invoices',
-          params: { where }
-        });
-        for (const invoice of Array.isArray(response?.Invoices) ? response.Invoices : []) {
-          // The server filter is a prefix; keep only what the anchored rule accepts.
-          if (invoice?.InvoiceID && unique.some((number) => referenceCarriesNumber(invoice.Reference, number))) {
-            found.set(invoice.InvoiceID, this.mapInvoiceDetails(invoice));
+        // Paged because Xero omits line items from an unpaged list, and the
+        // caller needs the line ids. A short page is the last one.
+        for (let page = 1; ; page += 1) {
+          const response = await this.request<{ Invoices?: Array<Record<string, any>> }>({
+            method: 'GET',
+            url: '/Invoices',
+            params: { where, page }
+          });
+          const invoices = Array.isArray(response?.Invoices) ? response.Invoices : [];
+          for (const invoice of invoices) {
+            // The server filter is a prefix; keep only what the anchored rule accepts.
+            if (invoice?.InvoiceID && unique.some((number) => referenceCarriesNumber(invoice.Reference, number))) {
+              found.set(invoice.InvoiceID, this.mapInvoiceDetails(invoice));
+            }
           }
+          if (invoices.length < 100) break;
         }
       } catch (error) {
         throw this.normalizeError(error);
@@ -1158,7 +1169,7 @@ export class XeroClientService {
       const data = response.data ?? {};
       const now = Date.now();
       const accessTokenExpiresIn = typeof data.expires_in === 'number' ? data.expires_in : 1800;
-      const refreshTokenExpiresIn = typeof data.refresh_token_expires_in === 'number' ? data.refresh_token_expires_in : 60 * 60 * 24 * 90;
+      const refreshTokenExpiresIn = typeof data.refresh_token_expires_in === 'number' ? data.refresh_token_expires_in : 60 * 60 * 24 * 60;
 
       this.connection = {
         ...this.connection,

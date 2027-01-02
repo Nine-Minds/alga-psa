@@ -7,9 +7,6 @@ import { XeroWireError } from './core';
 
 export type XeroRecord = Record<string, any>;
 
-/** Xero documents that it keeps an Idempotency-Key for six minutes. */
-export const IDEMPOTENCY_TTL_MS = 6 * 60 * 1000;
-
 export interface XeroAccountingStore {
   invoices: Map<string, XeroRecord>;
   creditNotes: Map<string, XeroRecord>;
@@ -56,7 +53,9 @@ function invoiceBalance(store: XeroAccountingStore, invoice: XeroRecord) {
 }
 
 export function presentInvoice(store: XeroAccountingStore, invoice: XeroRecord): XeroRecord {
-  const { paid, credited, due } = invoiceBalance(store, invoice);
+  let { paid, credited, due } = invoiceBalance(store, invoice);
+  // A seeder can place an invoice in PAID without payment records; nothing is due on it.
+  if (invoice.Status === 'PAID' && paid + credited === 0) [paid, due] = [cents(invoice.Total), 0];
   return {
     CurrencyCode: 'USD',
     ...invoice,
@@ -133,7 +132,6 @@ export function createPayment(store: XeroAccountingStore, host: XeroAccountingHo
     Invoice: noteId
       ? { InvoiceID: noteId, Type: 'ACCRECCREDIT', InvoiceNumber: target.CreditNoteNumber }
       : { InvoiceID: target.InvoiceID, Type: 'ACCREC', InvoiceNumber: target.InvoiceNumber },
-    CurrencyCode: target.CurrencyCode ?? 'USD',
     UpdatedDateUTC: updatedAt,
   };
   store.payments.set(payment.PaymentID, payment);
@@ -208,25 +206,4 @@ export function voidCreditNote(store: XeroAccountingStore, host: XeroAccountingH
   note.Status = 'VOIDED';
   note.UpdatedDateUTC = host.nextUpdatedAt();
   return presentCreditNote(store, note);
-}
-
-/** The one `where` shape the client sends: Field=="value". */
-export function matchingWhere(records: XeroRecord[], where: string, field: string): XeroRecord[] {
-  const match = new RegExp(`^${field}=="(.*)"$`, 's').exec(where);
-  if (!match) {
-    throw new XeroWireError(400, {
-      Type: 'QueryParseException', Title: 'Unsupported where clause', Status: 400,
-      Detail: `Xero emulator does not model where clause "${where}"`,
-    });
-  }
-  const value = match[1].replace(/\\(.)/g, '$1');
-  return records.filter(record => record[field] === value);
-}
-
-export function changedPage(records: XeroRecord[], modifiedAfter: string | null, page: number): XeroRecord[] {
-  const threshold = Date.parse(modifiedAfter ?? '') || 0;
-  const start = (Math.max(1, Math.floor(page) || 1) - 1) * 100;
-  return records.filter(record => Date.parse(record.UpdatedDateUTC) > threshold)
-    .sort((a, b) => Date.parse(a.UpdatedDateUTC) - Date.parse(b.UpdatedDateUTC))
-    .slice(start, start + 100);
 }

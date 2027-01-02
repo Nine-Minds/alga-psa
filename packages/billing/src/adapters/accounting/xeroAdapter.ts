@@ -2003,7 +2003,9 @@ function normalizeXeroPayment(record: Record<string, any>): AccountingExternalCh
   if (!externalId) {
     return null;
   }
-  const currency = typeof record?.CurrencyCode === 'string' ? String(record.CurrencyCode) : undefined;
+  // Xero puts a payment's currency on the invoice it was made against.
+  const currencyCode = record?.CurrencyCode ?? record?.Invoice?.CurrencyCode;
+  const currency = typeof currencyCode === 'string' ? currencyCode : undefined;
   const amountCents = toMinorUnits(Number(record?.Amount), 'en-US', currency ?? 'USD');
   const allocations: NormalizedExternalPaymentPayload['allocations'] = [];
   const invoiceId = record?.Invoice?.InvoiceID;

@@ -33,6 +33,12 @@ function api(path: string): string {
   return `${base}/api.xro/2.0${path}`;
 }
 
+/** Epoch milliseconds of the documented `/Date(ms+0000)/` form, or of ISO text from the control surface. */
+function epoch(value: string): number {
+  const wrapped = /^\/Date\((\d+)\+0000\)\/$/.exec(value);
+  return wrapped ? Number(wrapped[1]) : Date.parse(value);
+}
+
 async function createInvoice(body: Record<string, unknown>): Promise<any> {
   const response = await fetch(api('/Invoices'), {
     method: 'POST',
@@ -118,19 +124,21 @@ describe('xero emulator tax and changed-invoice protocol', { shuffle: false }, (
     expect(invoice.Total).toBe(158.25);
   });
 
-  it('AVALARA is a real automatic tax type: Xero calculates tax when Alga omits TaxAmount', async () => {
-    const invoice = await createInvoice({
-      InvoiceNumber: 'TAX-AVALARA',
-      LineAmountTypes: 'Exclusive',
-      LineItems: [{ Description: 'Auto', Quantity: 1, UnitAmount: 200, LineAmount: 200, TaxType: 'AVALARA' }],
+  // Xero documents that Avalara rate look up "does not work for transactions imported through the API"
+  // (https://developer.xero.com/documentation/api/accounting/taxrates); its actual answer is unknown.
+  it('refuses AVALARA on a write, says the refusal is the emulator\'s own, and stores nothing', async () => {
+    const response = await fetch(api('/Invoices'), {
+      method: 'POST',
+      headers: authed(),
+      body: JSON.stringify({ Invoices: [{
+        Type: 'ACCREC', Contact: { ContactID: contactId }, InvoiceNumber: 'TAX-AVALARA',
+        LineItems: [{ Description: 'Auto', Quantity: 1, UnitAmount: 200, LineAmount: 200, TaxType: 'AVALARA' }],
+      }] }),
     });
-    expect(invoice.LineItems[0].TaxType).toBe('AVALARA');
-    expect(invoice.LineItems[0].TaxAmount).toBe(14);
-    expect(invoice.Total).toBe(214);
-    const rates = (await (await fetch(api('/TaxRates'), { headers: authed() })).json()) as any;
-    expect(rates.TaxRates.map((rate: any) => rate.TaxType)).toEqual(expect.arrayContaining(['OUTPUT', 'AVALARA']));
-    // OUTPUT is unchanged.
-    expect(rates.TaxRates.find((rate: any) => rate.TaxType === 'OUTPUT').EffectiveRate).toBe(8.25);
+    expect(response.status).toBe(400);
+    expect((await response.json()).Elements[0].ValidationErrors[0].Message).toContain('emulator message');
+    const state = await (await fetch(`${control}/control/xero/state/invoices`)).json();
+    expect(state.result.map((invoice: any) => invoice.InvoiceNumber)).not.toContain('TAX-AVALARA');
   });
 
   it('out-of-band tax edit changes only tax and advances UpdatedDateUTC', async () => {
@@ -150,7 +158,7 @@ describe('xero emulator tax and changed-invoice protocol', { shuffle: false }, (
     expect(after.TotalTax).toBe(5);
     expect(after.Total).toBe(105);
     expect(after.UpdatedDateUTC).not.toBe(before);
-    expect(Date.parse(after.UpdatedDateUTC)).toBeGreaterThan(Date.parse(before));
+    expect(epoch(after.UpdatedDateUTC)).toBeGreaterThan(epoch(before));
   });
 
   it('records outbound requests, including the TaxType Alga actually sent', async () => {
@@ -173,12 +181,16 @@ describe('xero emulator tax and changed-invoice protocol', { shuffle: false }, (
       LineAmountTypes: 'Exclusive',
       LineItems: [{ Description: 'Line', Quantity: 1, UnitAmount: 10, LineAmount: 10, TaxType: 'OUTPUT' }],
     });
-    const since = new Date(Date.parse(created.UpdatedDateUTC) + 1).toISOString();
+    // If-Modified-Since is "accurate to the second"
+    // (https://developer.xero.com/documentation/api/accounting/requests-and-responses), and an unchanged
+    // poll answers 304 (https://developer.xero.com/documentation/best-practices/api-call-efficiencies/filtering).
+    const since = new Date(epoch(created.UpdatedDateUTC) + 1000).toISOString();
 
     const none = await fetch(api('/Invoices?page=1'), { headers: authed({ 'If-Modified-Since': since }) });
-    expect(none.status).toBe(200);
-    expect((await none.json()).Invoices).toHaveLength(0);
+    expect(none.status).toBe(304);
 
+    // Move past that second so the edit is unambiguously later than `since`.
+    expect((await controlPost('/control/clock/advance', { duration: 2000 })).ok).toBe(true);
     await controlPost('/control/xero/actions/edit-invoice-tax', {
       invoiceId: created.InvoiceID,
       xeroTenantId: tenantId,

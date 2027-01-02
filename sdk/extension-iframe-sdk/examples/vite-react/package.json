@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "typescript": "^5.5.4",
-    "vite": "^6.3.5",
+    "vite": "^6.4.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^4.3.1"
@@ -23,6 +23,7 @@
     "postcss": ">=8.5.23",
     "baseline-browser-mapping": ">=2.11.0",
     "browserslist": ">=4.28.7",
-    "nanoid@3": ">=3.3.18"
+    "nanoid@3": ">=3.3.18",
+    "semver@6": ">=6.3.2 <7"
   }
 }
