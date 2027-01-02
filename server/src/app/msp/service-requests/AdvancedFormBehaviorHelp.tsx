@@ -35,11 +35,11 @@ export function AdvancedFormBehaviorHelp() {
     >
       <p>{t(k('whatItIs'))}</p>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('ruleShapeTitle'))}</div>
         <p>{t(k('ruleShape'))}</p>
         <CodeBlock>{VISIBILITY_RULE_SHAPE}</CodeBlock>
-        <ul className="list-disc space-y-0.5 pl-5">
+        <ul className="list-disc space-y-title pl-indent">
           <li>{t(k('ruleAll'))}</li>
           <li>{t(k('ruleNone'))}</li>
           <li>{t(k('ruleSource'))}</li>
@@ -49,10 +49,10 @@ export function AdvancedFormBehaviorHelp() {
         </ul>
       </section>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('operatorsTitle'))}</div>
         <p>{t(k('operatorsIntro'))}</p>
-        <ul id="service-request-form-behavior-help-operators" className="list-disc space-y-0.5 pl-5">
+        <ul id="service-request-form-behavior-help-operators" className="list-disc space-y-title pl-indent">
           {VISIBILITY_OPERATORS.map((operator) => (
             <li key={operator}>
               <Code>{operator}</Code> — {t(`editor.form.visibility.operators.${operator}`)}
@@ -61,10 +61,10 @@ export function AdvancedFormBehaviorHelp() {
         </ul>
       </section>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('contextTitle'))}</div>
         <p>{t(k('contextIntro'))}</p>
-        <ul className="list-disc space-y-0.5 pl-5">
+        <ul className="list-disc space-y-title pl-indent">
           {CONTEXT_DEFAULT_PLACEHOLDERS.map((name) => (
             <li key={name}>
               <Code>{`{{${name}}}`}</Code> — {t(k(`placeholders.${name}`))}

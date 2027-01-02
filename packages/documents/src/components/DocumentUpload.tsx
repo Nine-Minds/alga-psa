@@ -413,7 +413,7 @@ export default function DocumentUpload({
                                 variant="outline"
                                 className="mt-head inline-flex items-center"
                             >
-                                <FileUp className="w-4 h-4 mr-toolbar" />
+                                <FileUp className="w-4 h-4" />
                                 {isUploading
                                     ? t('documents.uploadSection.uploading', 'Uploading...')
                                     : t('documents.uploadSection.browse', 'Browse files')}
@@ -485,11 +485,11 @@ export default function DocumentUpload({
                                     {uploadQueue.map((item, index) => (
                                         <div
                                             key={`${item.file.name}-${index}`}
-                                            className="flex flex-col gap-1 text-sm p-2 bg-[rgb(var(--color-border-50))] rounded"
+                                            className="flex flex-col gap-fact text-sm p-inset bg-[rgb(var(--color-border-50))] rounded"
                                         >
                                             <div className="flex items-start justify-between gap-toolbar">
                                                 <span className="break-all min-w-0 flex-1 text-[rgb(var(--color-text-700))]">{item.file.name}</span>
-                                                <span className="ml-2 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                                                <span className="ml-toolbar flex items-center gap-toolbar flex-shrink-0 whitespace-nowrap">
                                                     {item.status === 'pending' && (
                                                         <span className="text-[rgb(var(--color-text-400))]">
                                                             {t('documents.uploadSection.pending', 'Pending')}
@@ -532,7 +532,7 @@ export default function DocumentUpload({
                                                             id={`${id}-cancel-upload-${index}`}
                                                             type="button"
                                                             variant="ghost"
-                                                            size="sm"
+                                                            size="icon"
                                                             onClick={() => cancelUpload(index)}
                                                             aria-label={t('documents.uploadSection.cancelUpload', 'Cancel upload')}
                                                         >
@@ -577,7 +577,7 @@ export default function DocumentUpload({
                                                                 disabled={isBusy}
                                                                 onClick={() => retryFile(index)}
                                                             >
-                                                                <RotateCcw className="w-3 h-3 mr-1" aria-hidden="true" />
+                                                                <RotateCcw className="w-3 h-3" aria-hidden="true" />
                                                                 {t('documents.uploadSection.tryAgain', 'Try again')}
                                                             </Button>
                                                         </div>
@@ -606,7 +606,7 @@ export default function DocumentUpload({
                         disabled={isBusy}
                         className="inline-flex items-center"
                     >
-                        <X className="w-4 h-4 mr-toolbar" />
+                        <X className="w-4 h-4" />
                         {t('common.cancel', 'Cancel')}
                     </Button>
                 </div>

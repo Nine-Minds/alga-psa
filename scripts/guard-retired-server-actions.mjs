@@ -1,5 +1,5 @@
 // Fails when a Next production build still registers one of the removed, unused
-// registration actions.
+// registration or sign-up actions.
 //
 // Run: node scripts/guard-retired-server-actions.mjs <nextDir>
 // Exit 0: none found. Exit 1: found. Exit 2: the manifest cannot be checked.
@@ -11,6 +11,8 @@ const RETIRED_NAMES = new Set([
   'initiateRegistration',
   'verifyContactEmail',
   'getUserClientIdForRegistration',
+  'registerUser',
+  'verifyRegisterUser',
 ]);
 const RETIRED_FILES = ['registrationHelpers.ts', 'registrationActions.ts'];
 const PREFIX = '[retired-server-actions-guard]';

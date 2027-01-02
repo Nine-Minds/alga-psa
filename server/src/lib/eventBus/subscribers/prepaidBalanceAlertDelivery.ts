@@ -684,7 +684,7 @@ async function supersedeClaimedDelivery(
   }
 }
 
-async function emailPreferencesEnabled(
+export async function emailPreferencesEnabled(
   knex: Knex,
   tenantId: string,
   subtypeName: string,

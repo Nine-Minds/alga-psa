@@ -119,7 +119,7 @@ export function TimeLoggedSummary({ id, ticketId, refreshKey = 0, initialSummary
           id={`${id}-chart`}
           role="img"
           aria-label={t('bento.tiles.timeLoggedPerDay', 'Time logged per day: {{details}}', { details: buckets.map((b) => `${b.label} ${formatMinutesAsHoursAndMinutes(b.minutes)}`).join(', ') })}
-          className="mt-head flex items-end gap-1.5 h-14"
+          className="mt-head flex items-end gap-toolbar h-14"
         >
           {buckets.map((bucket) => (
             <div key={bucket.key} className="flex-1 flex flex-col items-center gap-fact min-w-0" title={`${bucket.label}: ${formatMinutesAsHoursAndMinutes(bucket.minutes)}`}>

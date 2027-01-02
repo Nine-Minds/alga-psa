@@ -35,6 +35,8 @@ export interface AlgaPayCommandHandlerContext {
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /** `alga-pay` decision resolved before dispatch; undefined when the caller did not supply one. */
   collectionEnabled?: boolean;
+  /** True when the `alga-pay` flag lookup failed and could not be determined. */
+  collectionUnknown?: boolean;
 }
 
 export interface AlgaPayCommandExecutionResult {
@@ -122,6 +124,7 @@ export interface AlgaPayEventHandlerContext {
   /** Non-transaction root Knex handle for post-commit callbacks when available. */
   rootKnex?: Knex;
   collectionEnabled?: boolean;
+  collectionUnknown?: boolean;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /**
@@ -162,6 +165,7 @@ export interface AlgaPaySnapshotReconcilerContext {
   /** Non-transaction root Knex handle for post-commit callbacks when available. */
   rootKnex?: Knex;
   collectionEnabled?: boolean;
+  collectionUnknown?: boolean;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /**

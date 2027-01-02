@@ -36,7 +36,7 @@ export default function TicketSurveySummaryCard({ id = 'ticket-survey-summary', 
             <div className="text-xs uppercase tracking-wide text-gray-500">
               {t('ticketSummary.labels.latestRating', { defaultValue: 'Latest rating' })}
             </div>
-            <div className="mt-1 flex items-center gap-toolbar">
+            <div className="mt-fact flex items-center gap-toolbar">
               <span className="text-2xl font-semibold text-primary-700">
                 {summary?.latestResponseRating ?? t('ticketSummary.fallbacks.none', { defaultValue: '-' })} ★
               </span>
@@ -58,7 +58,7 @@ export default function TicketSurveySummaryCard({ id = 'ticket-survey-summary', 
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t pt-2 text-sm text-gray-500">
+          <div className="flex items-center justify-between border-t pt-line text-sm text-gray-500">
             <span>{t('ticketSummary.labels.totalResponses', { defaultValue: 'Total responses' })}</span>
             <span className="font-medium text-gray-900">{summary?.totalResponses}</span>
           </div>

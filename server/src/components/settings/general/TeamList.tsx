@@ -185,7 +185,7 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
             placeholder={t('teams.list.descriptionPlaceholder')}
             rows={2}
             maxLength={1000}
-            wrapperClassName="mb-0 px-0"
+            wrapperClassName="mb-0"
           />
           <UserPicker
             value={selectedManagerId}
@@ -221,12 +221,12 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
         </div>
       )}
       <CardTitle>{t('teams.list.title')}</CardTitle>
-      <ul className="space-y-1">
+      <ul className="space-y-fact">
         {teams.map((team: ITeam): React.ReactNode => (
-          <li key={team.team_id} className="flex items-center justify-between gap-2 p-2 rounded hover:bg-border-50 min-w-0">
+          <li key={team.team_id} className="flex items-center justify-between gap-toolbar p-inset rounded hover:bg-border-50 min-w-0">
             <button
               onClick={() => onSelectTeam(team)}
-              className="flex min-h-control items-center gap-2 text-left font-medium text-text-700 hover:text-primary-500 transition-colors flex-1 min-w-0"
+              className="flex min-h-control items-center gap-toolbar text-left font-medium text-text-700 hover:text-primary-500 transition-colors flex-1 min-w-0"
               title={team.team_name}
             >
               <TeamAvatar

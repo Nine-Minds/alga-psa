@@ -47,3 +47,5 @@ export function initializeWorkflowRuntimeV2(): void {
 }
 
 export { isWorkflowRuntimeV2Initialized };
+
+export { bindLegacyWorkflowTags, workflowTagArray } from '../../../../../shared/workflow/runtime/actions/workflowTagMappings';

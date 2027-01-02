@@ -25,7 +25,7 @@ vi.mock('./inspector/DesignerSchemaInspector', () => ({
 
 import { DesignerShell } from './DesignerShell';
 
-const UNMEASURED_HEIGHT = 'h-[480px]';
+const UNMEASURED_HEIGHT = 'h-[30rem]';
 
 function shellRoot(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement;

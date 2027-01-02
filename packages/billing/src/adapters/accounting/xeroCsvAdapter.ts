@@ -1,4 +1,5 @@
 import { serializeAccountingCsv } from '../../services/accountingCsv';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 import { toDateOnly } from '../../lib/billing/dateOnly';
 import logger from '@alga-psa/core/logger';
@@ -50,6 +51,8 @@ type DbInvoice = {
   client_id?: string | null;
   currency_code?: string | null;
   billing_profile_id?: string | null;
+  tax_source?: string | null;
+  tax_provider?: string | null;
 };
 
 type DbCharge = {
@@ -64,6 +67,7 @@ type DbCharge = {
   net_amount?: number | string | null;
   tax_amount?: number | null;
   tax_region?: string | null;
+  is_taxable?: boolean | null;
   is_discount?: boolean | null;
 };
 
@@ -189,6 +193,20 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
     const linesByInvoice = groupBy(context.lines, (line) => line.document_id);
     const documents: AccountingExportDocument[] = [];
     const allCsvRows: XeroCsvRow[] = [];
+    let providerTaxTypeResolved = false;
+    let providerTaxType = '';
+    const resolveProviderTaxType = async (): Promise<string> => {
+      if (!providerTaxTypeResolved) {
+        const taxMapping = await resolver.resolveProviderTaxCodeMapping({
+          tenantId: context.batch.tenant,
+          adapterType: this.type,
+          targetRealm: context.batch.target_realm
+        });
+        providerTaxType = safeString(taxMapping?.external_entity_id) ?? '';
+        providerTaxTypeResolved = true;
+      }
+      return providerTaxType;
+    };
 
     // Extract date format from adapter settings (default to MM/DD/YYYY)
     const dateFormat: XeroDateFormat = (context.adapterSettings?.dateFormat as XeroDateFormat) || 'MM/DD/YYYY';
@@ -220,6 +238,7 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
 
       const invoiceRows: XeroCsvRow[] = [];
       let isFirstLine = true;
+      const isProviderInvoice = isTaxProviderInvoice(invoice);
 
       for (const line of exportLines) {
         if (!line.document_line_id) {
@@ -265,17 +284,25 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
           taxType = safeString(metadata.taxType) ?? '';
         }
 
-        // Resolve tax mapping if we have a tax region
-        if (charge.tax_region && !taxType) {
-          const taxMapping = await resolver.resolveTaxCodeMapping({
-            tenantId: context.batch.tenant,
-            adapterType: this.type,
-            taxRegionId: charge.tax_region,
-            targetRealm: context.batch.target_realm
-          });
+        // Resolve tax mapping when service metadata does not set taxType
+        if (!taxType) {
+          if (isProviderInvoice) {
+            const lineNeedsProviderTaxType =
+              (!charge.is_discount && charge.is_taxable !== false) || Number(charge.tax_amount ?? 0) !== 0;
+            if (lineNeedsProviderTaxType) {
+              taxType = await resolveProviderTaxType();
+            }
+          } else if (charge.tax_region) {
+            const taxMapping = await resolver.resolveTaxCodeMapping({
+              tenantId: context.batch.tenant,
+              adapterType: this.type,
+              taxRegionId: charge.tax_region,
+              targetRealm: context.batch.target_realm
+            });
 
-          if (taxMapping) {
-            taxType = safeString(taxMapping.external_entity_id) ?? '';
+            if (taxMapping) {
+              taxType = safeString(taxMapping.external_entity_id) ?? '';
+            }
           }
         }
 
@@ -499,7 +526,9 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
         'due_date',
         'client_id',
         'currency_code',
-        'billing_profile_id'
+        'billing_profile_id',
+        'tax_source',
+        'tax_provider'
       )
       .whereIn('invoice_id', invoiceIds);
 
@@ -532,6 +561,7 @@ export class XeroCsvAdapter implements AccountingExportAdapter {
         'net_amount',
         'tax_amount',
         'tax_region',
+        'is_taxable',
         'is_discount',
         'adjustment_source_kind'
       )

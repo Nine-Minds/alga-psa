@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -348,7 +349,7 @@ export function OpportunitiesHub({
                   'Drawn from your own data. Accept to create the opportunity, or dismiss it and it will not come back.'
                 )}
               </p>
-              <div className="grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-3">
+              <CardColumns>
                 {queue.money_found.map((item) => (
                   <MoneyFoundCard
                     key={item.suggestion_id}
@@ -359,7 +360,7 @@ export function OpportunitiesHub({
                     onViewEvidence={setOnePagerFor}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </div>
           )}
           <div>

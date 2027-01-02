@@ -15,12 +15,16 @@
   },
   "devDependencies": {
     "@bytecodealliance/componentize-js": "^0.19.3",
-    "rimraf": "^5.0.0",
+    "rimraf": "^6.1.7",
     "tsup": "^8.5.1",
     "typescript": "^5.4.0"
   },
   "overrides": {
     "esbuild": ">=0.28.1",
-    "brace-expansion@2": ">=2.1.4 <3"
+    "brace-expansion@2": ">=2.1.4 <3",
+    "cross-spawn": ">=7.1.1 <8",
+    "glob@>=9": ">=15.0.14",
+    "minimatch@>=7": ">=11.0.8",
+    "terser": ">=5.51.3 <6"
   }
 }

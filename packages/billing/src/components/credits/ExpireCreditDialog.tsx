@@ -76,7 +76,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
               </AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="grid grid-cols-2 gap-toolbar text-sm">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expireDialog.creditAmount', { defaultValue: 'Original' })}
               </span>

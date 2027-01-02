@@ -9,6 +9,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { AtSign } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingChannel } from '@alga-psa/types';
@@ -43,9 +44,9 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
       kind: 'name',
       render: (value: string, record: IMarketingChannel) => (
         <div className="flex items-center gap-toolbar">
-          <span className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
+          <Badge variant="default-muted" size="sm" className="tracking-wide">
             {platformChip(record.platform)}
-          </span>
+          </Badge>
           <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
         </div>
       ),

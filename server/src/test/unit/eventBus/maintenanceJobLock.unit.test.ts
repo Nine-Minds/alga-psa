@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('@/config/redisConfig', () => ({
-  getRedisClient: vi.fn(async () => {
+vi.mock('@alga-psa/core/redis', () => ({
+  getSharedRedisClient: vi.fn(async () => {
     throw new Error('redis down');
   }),
 }));
 
+import { getSharedRedisClient } from '@alga-psa/core/redis';
 import { acquireMaintenanceJobLock, type MaintenanceLockClient } from '../../../lib/eventBus/subscribers/maintenanceJobLock';
 
 function fakeRedis() {
@@ -62,6 +63,7 @@ describe('acquireMaintenanceJobLock', () => {
 
   it('fails open when Redis is unavailable', async () => {
     const lock = await acquireMaintenanceJobLock('auto-close-tickets');
+    expect(getSharedRedisClient).toHaveBeenCalledOnce();
     expect(lock).not.toBeNull();
     await expect(lock!.release()).resolves.toBeUndefined();
   });

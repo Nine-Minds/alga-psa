@@ -136,7 +136,7 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-box-form-submit" onClick={handleSave} disabled={isSaving}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {box ? t('common:actions.saveChanges') : st('create', 'Create box')}
         </Button>
       </DialogFooter>

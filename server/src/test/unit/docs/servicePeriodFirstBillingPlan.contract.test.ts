@@ -516,6 +516,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // and validation, so fixed lines with several service periods export correctly.
   'packages/billing/src/services/accountingExportServicePeriods.ts',
   'server/src/test/integration/accounting/fixedLineMultiServicePeriods.integration.test.ts',
+  'server/src/test/unit/accounting/accountingExportService.providerTax.test.ts',
   'server/src/test/unit/accounting/accountingExportServicePeriods.test.ts',
   // Hourly minimum/rounding defaults moved onto the contract line
   // (fix/contract_hourly_defaults); these regression suites seed

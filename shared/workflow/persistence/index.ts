@@ -58,3 +58,5 @@ export {
 } from './workflowTaskAccess';
 export type { WorkflowTaskAccessFields, WorkflowTaskSubject } from './workflowTaskAccess';
 export { listPublishedWorkflowDefinitions } from './publishedWorkflowLookup';
+
+export { WORKFLOW_DRAFT_TAG_REFERRER, WORKFLOW_VERSION_TAG_REFERRER, writeWorkflowTagReferences, exportWorkflowTagSelections } from './workflowTagReferences';

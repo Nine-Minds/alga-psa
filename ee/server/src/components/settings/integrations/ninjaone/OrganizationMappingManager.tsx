@@ -29,6 +29,7 @@ import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClient
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getAllContacts } from '@alga-psa/clients/actions';
 import { RmmOrganizationMapping } from '../../../../interfaces/rmm.interfaces';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
@@ -425,14 +426,14 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       cellClassName: 'text-center',
       render: (_v, mapping) =>
         mapping.client_id ? (
-          <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
-            <Check className="mr-1 h-3 w-3" />
+          <Badge className="bg-success/15 text-success border-transparent">
+            <Check className="h-3 w-3" />
             {t('integrations.rmm.ninjaone.status.mapped', { defaultValue: 'Mapped' })}
-          </span>
+          </Badge>
         ) : (
-          <span className="inline-flex items-center rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning-foreground">
+          <Badge className="bg-warning/15 text-warning-foreground border-transparent">
             {t('integrations.rmm.ninjaone.status.unmapped', { defaultValue: 'Unmapped' })}
-          </span>
+          </Badge>
         ),
     },
   ];
@@ -464,12 +465,12 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
         >
           {isSyncing ? (
             <>
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+              <RefreshCw className="h-4 w-4 animate-spin" />
               {t('integrations.rmm.ninjaone.syncing', { defaultValue: 'Syncing...' })}
             </>
           ) : (
             <>
-              <RefreshCw className="mr-2 h-4 w-4" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.rmm.ninjaone.refreshButton', { defaultValue: 'Refresh organizations' })}
             </>
           )}
@@ -489,21 +490,21 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       )}
 
       {/* Summary */}
-      <div className="flex gap-4 text-sm text-muted-foreground">
-        <span className="flex items-center gap-1">
+      <div className="flex gap-block text-sm text-muted-foreground">
+        <span className="flex items-center gap-toolbar">
           <Link2 className="h-4 w-4 text-green-500" />
           {t('integrations.rmm.ninjaone.summary.mapped', { defaultValue: '{{count}} mapped', count: mappedCount })}
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-toolbar">
           <Link2Off className="h-4 w-4 text-amber-500" />
           {t('integrations.rmm.ninjaone.summary.unmapped', { defaultValue: '{{count}} unmapped', count: unmappedCount })}
         </span>
       </div>
 
       {mappings.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-8 text-center">
+        <div className="rounded-lg border border-dashed p-empty text-center">
           <Building2 className="mx-auto h-10 w-10 text-muted-foreground/50" />
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-head text-sm text-muted-foreground">
             {t('integrations.rmm.ninjaone.empty.title', { defaultValue: 'No organizations synced yet.' })}
           </p>
           <p className="text-xs text-muted-foreground">

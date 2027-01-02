@@ -2,9 +2,9 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { validateVault, developmentSetup, logError, registerAuthEmailProvider, isSystemEmailConfigured } = vi.hoisted(() => ({
+const { validateVault, developmentSetup, logError, registerAuthEmailProvider, sendPasswordResetEmail } = vi.hoisted(() => ({
   validateVault: vi.fn(), developmentSetup: vi.fn(), logError: vi.fn(),
-  registerAuthEmailProvider: vi.fn(), isSystemEmailConfigured: vi.fn(() => false),
+  registerAuthEmailProvider: vi.fn(), sendPasswordResetEmail: vi.fn(),
 }));
 
 vi.mock('@main-server/lib/features', () => ({ isEnterprise: true }));
@@ -31,17 +31,23 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 vi.mock('server/src/lib/jobs/handlers/invoiceZipHandler', () => ({}));
-vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: async () => ({ getRunnerType: () => 'test' }) }));
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
+  initializeJobRunner: async () => ({ getRunnerType: () => 'test' }),
+  stopJobRunner: vi.fn(),
+}));
 vi.mock('server/src/lib/jobs/scheduleContractCadenceReplenishment', () => ({ registerContractCadenceReplenishmentSchedule: vi.fn() }));
 vi.mock('server/src/lib/db/db', () => ({}));
 vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', () => ({}));
 vi.mock('server/src/lib/jobs', () => ({}));
 vi.mock('@main-server/lib/validation/emailConfigValidation', () => ({ validateEmailConfiguration: () => ({ warnings: [] }) }));
-vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({ initializeNotificationAccumulator: vi.fn() }));
+vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({
+  initializeNotificationAccumulator: vi.fn(),
+  shutdownNotificationAccumulator: vi.fn(),
+}));
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: { resolveOutboundSenderForTenant: vi.fn() },
-  sendPasswordResetEmail: vi.fn(), StaticTemplateProcessor: {}, EmailProviderManager: {},
-  isSystemEmailConfigured, resolveSystemEmailState: () => ({ state: 'disabled' }),
+  sendPasswordResetEmail, StaticTemplateProcessor: {}, EmailProviderManager: {},
+  resolveSystemEmailState: () => ({ state: 'disabled' }),
 }));
 vi.mock('@alga-psa/tenancy/server', () => ({ buildTenantPortalUrl: vi.fn() }));
 vi.mock('@alga-psa/core/rateLimit', () => ({}));
@@ -56,7 +62,10 @@ vi.mock('@alga-psa/workflows/runtime', () => ({
   registerWorkflowDocumentPreviewGenerator: vi.fn(), registerWorkflowEmailProvider: vi.fn(),
 }));
 vi.mock('@alga-psa/workflows/lib/jobRunnerProvider', () => ({ registerWorkflowScheduleJobRunner: vi.fn() }));
-vi.mock('@main-server/config/redisConfig', () => ({}));
+vi.mock('@alga-psa/core/redis', () => ({
+  closeAllRedisClients: vi.fn(),
+  getSharedRedisClient: vi.fn(),
+}));
 vi.mock('@main-server/lib/storage/registerEnterpriseStorageProviders', () => ({ registerEnterpriseStorageProviders: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: () => ({ getAppSecret: vi.fn() }) }));
 vi.mock('@main-server/lib/api/rateLimit/apiRateLimitConfigGetter', () => ({}));
@@ -94,7 +103,8 @@ describe('initializeApp credential vault validation', () => {
     expect(validateVault).toHaveBeenCalledOnce();
     expect(developmentSetup).toHaveBeenCalledOnce();
     expect(registerAuthEmailProvider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      isSystemEmailConfigured,
+      sendPasswordResetEmail,
+      getTenantEmailService: expect.any(Function),
     }));
     expect(validateVault.mock.invocationCallOrder[0]).toBeLessThan(developmentSetup.mock.invocationCallOrder[0]);
 

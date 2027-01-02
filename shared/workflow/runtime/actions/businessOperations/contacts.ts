@@ -1,3 +1,4 @@
+import { resolveWorkflowTags, workflowRequiredTagSchema, workflowTagSchema, type WorkflowTagValue } from '../workflowTagValues';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -106,7 +107,7 @@ const contactCreateInputSchema = z.object({
   primary_email_custom_type: z.string().nullable().optional(),
   phone_numbers: z.array(contactPhoneInputSchema).optional(),
   additional_email_addresses: z.array(contactAdditionalEmailInputSchema).optional(),
-  tags: z.array(z.string().min(1)).optional(),
+  tags: z.array(workflowRequiredTagSchema).optional(),
   idempotency_key: z.string().optional().describe('Optional external idempotency key'),
 });
 
@@ -317,13 +318,14 @@ function pickExistingFields(
 async function ensureContactTagMappings(
   tx: TenantTxContext,
   contactId: string,
-  tags: string[]
+  tags: WorkflowTagValue[]
 ): Promise<{
   added: Array<z.infer<typeof tagResultSchema>>;
   existing: Array<z.infer<typeof tagResultSchema>>;
 }> {
-  const normalizedTags = uniqueNormalizedTags(tags);
-  if (normalizedTags.length === 0) {
+  const selected = await resolveWorkflowTags(tx.trx, tx.tenantId, 'contact', tags, true);
+  const normalizedTags = uniqueNormalizedTags(selected.texts);
+  if (normalizedTags.length === 0 && selected.definitions.length === 0) {
     return { added: [], existing: [] };
   }
 
@@ -332,6 +334,7 @@ async function ensureContactTagMappings(
   const tagDefinitionColumns = await getTableColumns(tx, 'tag_definitions');
   const tagMappingColumns = await getTableColumns(tx, 'tag_mappings');
 
+  const definitions = [...selected.definitions];
   for (const tagText of normalizedTags) {
     const { backgroundColor, textColor } = generateTagColors(tagText);
 
@@ -343,6 +346,7 @@ async function ensureContactTagMappings(
         tagged_type: 'contact',
         background_color: backgroundColor,
         text_color: textColor,
+        created_by: tx.actorUserId,
         created_at: new Date().toISOString(),
       },
       tagDefinitionColumns,
@@ -353,6 +357,7 @@ async function ensureContactTagMappings(
         'tagged_type',
         'background_color',
         'text_color',
+        'created_by',
         'created_at',
       ])
     );
@@ -369,10 +374,14 @@ async function ensureContactTagMappings(
       })
       .first();
 
-    if (!definition?.tag_id) {
-      throw new Error(`Failed to resolve tag definition for "${tagText}"`);
-    }
+    if (!definition?.tag_id) throw new Error('Failed to resolve tag definition');
+    definitions.push(definition);
+  }
 
+  const mappedIds = new Set<string>();
+  for (const definition of definitions) {
+    if (mappedIds.has(definition.tag_id)) continue;
+    mappedIds.add(definition.tag_id);
     const mappingId = uuidv4();
     const mappingRow = pickExistingFields(
       {
@@ -835,7 +844,7 @@ export function registerContactActions(): void {
       client_id: withWorkflowPicker(uuidSchema.optional(), 'Optional client scope', 'client'),
       filters: z
         .object({
-          tags: z.array(z.string()).optional(),
+          tags: z.array(workflowTagSchema).optional(),
           sort_by: z.enum(['name', 'updated_at']).optional(),
           sort_order: z.enum(['asc', 'desc']).optional(),
         })
@@ -876,16 +885,22 @@ export function registerContactActions(): void {
         const filters = input.filters ?? {};
 
         const db = tenantDb(tx.trx, tx.tenantId);
+        const match = [pattern, '\\'];
         let base = db.table('contacts').where(function q() {
-          this.whereRaw(`full_name ILIKE ? ESCAPE '\\\\'`, [pattern])
-            .orWhereRaw(`email ILIKE ? ESCAPE '\\\\'`, [pattern])
+          this.whereRaw('contacts.full_name ILIKE ? ESCAPE ?', match)
+            .orWhereRaw('contacts.email ILIKE ? ESCAPE ?', match)
             .orWhereExists(
               db.subquery('contact_additional_email_addresses as caea')
                 .select(tx.trx.raw('1'))
                 .whereRaw('caea.contact_name_id = contacts.contact_name_id')
-                .andWhereRaw(`caea.email_address ILIKE ? ESCAPE '\\\\'`, [pattern])
+                .andWhereRaw('caea.email_address ILIKE ? ESCAPE ?', match)
             )
-            .orWhereRaw(`phone ILIKE ? ESCAPE '\\\\'`, [pattern]);
+            .orWhereExists(
+              db.subquery('contact_phone_numbers as cpn')
+                .select(tx.trx.raw('1'))
+                .whereRaw('cpn.contact_name_id = contacts.contact_name_id')
+                .andWhereRaw('cpn.phone_number ILIKE ? ESCAPE ?', match)
+            );
         });
 
         if (input.client_id) base = base.andWhere('client_id', input.client_id);
@@ -897,9 +912,11 @@ export function registerContactActions(): void {
           db.tenantJoin(base, 'tag_definitions as td', 'tm.tag_id', 'td.tag_id', {
             rootTenantColumn: 'tm.tenant',
           });
-          base = base
-            .where('tm.tagged_type', 'contact')
-            .whereIn('td.tag_text', filters.tags);
+          const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, 'contact', filters.tags);
+          base = base.where('tm.tagged_type', 'contact').where('td.tagged_type', 'contact').where((query) => {
+            query.whereIn('td.tag_text', selection.texts)
+              .orWhereIn('td.tag_id', selection.definitions.map((tag) => tag.tag_id));
+          });
         }
 
         const countRow = await base.clone().clearSelect().clearOrder().countDistinct({ count: 'contacts.contact_name_id' }).first();
@@ -1417,7 +1434,7 @@ export function registerContactActions(): void {
     version: 1,
     inputSchema: z.object({
       contact_id: withWorkflowPicker(uuidSchema, 'Contact id', 'contact'),
-      tags: z.array(z.string().min(1)).min(1).describe('One or more tags to attach to the contact'),
+      tags: z.array(workflowRequiredTagSchema).min(1).describe('One or more tags to attach to the contact'),
       idempotency_key: z.string().optional().describe('Optional external idempotency key'),
     }),
     outputSchema: z.object({

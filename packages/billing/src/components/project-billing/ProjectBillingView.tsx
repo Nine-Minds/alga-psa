@@ -133,7 +133,7 @@ export default function ProjectBillingView({
             onClick={handleGenerateProjectInvoice}
             disabled={generatingInvoice}
           >
-            {generatingInvoice && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+            {generatingInvoice && <Loader2 className="h-4 w-4 animate-spin" />}
             {generatingInvoice
               ? t('billing.generatingProjectInvoice', 'Generating invoice...')
               : t('billing.generateProjectInvoice', 'Generate project invoice')}
@@ -153,7 +153,7 @@ export default function ProjectBillingView({
             </div>
             {canManage && (
               <Button id="billing-edit-terms" variant="ghost" size="xs" onClick={() => setEditingTerms(true)}>
-                <Pencil className="mr-1 h-3.5 w-3.5" />
+                <Pencil className="h-3.5 w-3.5" />
                 {t('billing.terms.edit', 'Edit terms')}
               </Button>
             )}
@@ -325,7 +325,7 @@ function TermsDialog({
             />
           </div>
           {frozenEntryCount > 0 && (
-            <div className="rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] px-3 py-2 text-xs text-[rgb(var(--badge-info-text))]">
+            <div className="rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] p-inset text-xs text-[rgb(var(--badge-info-text))]">
               {t(
                 'billing.terms.lockedSummary',
                 '{{count}} entries totaling {{amount}} are locked and will not change.',

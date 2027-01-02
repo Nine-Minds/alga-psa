@@ -12,8 +12,20 @@ const REMOVED_FILES = [
   'packages/auth/src/lib/registrationHelpers.ts',
   'packages/users/src/actions/user-actions/registrationActions.ts',
   'packages/auth/src/components/RegisterForm.tsx',
+  'server/src/app/auth/register/page.tsx',
+  'server/src/app/auth/register/layout.tsx',
+  'server/src/app/auth/verify-email/page.tsx',
+  'server/src/app/auth/verify-email/layout.tsx',
+  'server/src/app/auth/verify-email/VerifyEmailRedirect.tsx',
+  'packages/auth/src/lib/tokenizer.tsx',
 ];
-const REMOVED_ACTIONS = ['initiateRegistration', 'verifyContactEmail', 'getUserClientIdForRegistration'];
+const REMOVED_ACTIONS = [
+  'initiateRegistration',
+  'verifyContactEmail',
+  'getUserClientIdForRegistration',
+  'registerUser',
+  'verifyRegisterUser',
+];
 
 function exportedNames(rel: string): string[] {
   const names: string[] = [];
@@ -70,4 +82,11 @@ describe('retired server actions', () => {
     expect(entryPoints).toContain('packages/auth/src/client.ts');
     expect(entryPoints.filter((rel) => exportedNames(rel).includes('RegisterForm'))).toEqual([]);
   }, 60_000);
+
+  it('keeps password recovery actions exported from useRegister.tsx', () => {
+    const exports = exportedNames('packages/auth/src/actions/useRegister.tsx');
+    expect(exports).toEqual(
+      expect.arrayContaining(['recoverPassword', 'setNewPassword', 'getAccountInfoFromToken']),
+    );
+  });
 });

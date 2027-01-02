@@ -49,8 +49,8 @@ import {
   timePeriodSettingsResponseSchema,
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
-
-const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+import { EXTERNAL_LINK_REALM_DESCRIPTION } from '../../schemas/externalLink';
+import { projectTaskListQuerySchema } from '../../schemas/project';
 
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
@@ -115,6 +115,11 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       search: zOpenApi.string().optional(),
       query: zOpenApi.string().optional(),
     }),
+  );
+
+  const ProjectListQuery = registry.registerSchema(
+    'WorkV1ProjectListQuery',
+    ListQuery.extend(projectTaskListQuerySchema.shape),
   );
 
   // GET /api/v1/tickets validates `sort` against an allowlist (TicketService
@@ -736,6 +741,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       req.query = ListQuery;
     }
 
+    if (def.method === 'get' && def.path === '/api/v1/projects') {
+      req.query = ProjectListQuery;
+    }
     if (def.method === 'get' && def.path === '/api/v1/tickets') {
       req.query = TicketListQuery;
     }
@@ -1575,7 +1583,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     priority_id: zOpenApi.string().guid().nullable().optional().describe('Priority. Resolve with GET /api/v1/tickets/priorities first.'),
     itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored.'),
     itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused.'),
-    tags: zOpenApi.array(zOpenApi.string().min(1).max(100)).max(50).optional().describe('Tag text applied to the created ticket (tag definitions are created as needed).'),
+    tag_definition_ids: zOpenApi.array(zOpenApi.string().guid()).optional().describe('Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags.'),
+    tags: zOpenApi.array(zOpenApi.string().min(1).max(100)).optional().describe('Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50.'),
     custom_fields: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional().describe('Custom field values copied onto the ticket.'),
     offer_for_manual_use: zOpenApi.boolean().optional().describe('Whether the template is offered for manual ticket creation. Defaults to true; turn it off for templates only recurring schedules use.'),
     checklist: zOpenApi.array(TicketTemplateChecklistItem).max(200).optional().describe('The whole checklist, in order. On update this list replaces the stored items.'),

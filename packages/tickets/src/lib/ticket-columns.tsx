@@ -11,6 +11,7 @@ import { ChevronDown, ChevronRight, Users } from 'lucide-react';
 import { getUserTimeZone } from '@alga-psa/core';
 import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { ResponseStateBadge } from '@alga-psa/ui/components/tickets/ResponseStateBadge';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import type { SlaTimerStatus } from '@alga-psa/types';
 import {
   resolveTicketColumnOrder,
@@ -245,7 +246,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
             {showBundleToggle && (
               <button
                 type="button"
-                className="mt-0.5 inline-flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-800 relative z-10"
+                className="mt-title inline-flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-800 relative z-10"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -260,7 +261,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 )}
               </button>
             )}
-            <div className="flex flex-col gap-0.5 overflow-hidden">
+            <div className="flex flex-col gap-title overflow-hidden">
               <div className="flex min-w-0 items-center gap-toolbar">
               <Link
                 href={`/msp/tickets/${record.ticket_id}`}
@@ -275,10 +276,10 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               >
                 {value}
               </Link>
-              {record.ticket_id && isTicketChanged?.(record.ticket_id) && <span className="chip-primary shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium">{t('live.updatedBadge', 'Updated')}</span>}
+              {record.ticket_id && isTicketChanged?.(record.ticket_id) && <Badge size="sm" className="chip-primary shrink-0 border-transparent">{t('live.updatedBadge', 'Updated')}</Badge>}
               </div>
               {(showTicketNumberSubtitle || showCategorySubtitle) && (
-                <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
+                <div className="flex items-center gap-toolbar overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
                   {showTicketNumberSubtitle && (
                     <Link
                       href={`/msp/tickets/${record.ticket_id}`}
@@ -301,31 +302,31 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 </div>
               )}
               {showTicketNumberSubtitle && record.master_ticket_id && (
-                <span
-                  className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
+                <Badge
+                  className="w-fit border-transparent"
                   style={{ color: 'rgb(var(--color-primary-700))', backgroundColor: 'rgb(var(--color-primary-100))' }}
                 >
                   {t('bundle.bundledTo', 'Bundled → {{ticketNumber}}').replace('{{ticketNumber}}', record.bundle_master_ticket_number || t('bundle.master', 'Master'))}
-                </span>
+                </Badge>
               )}
               {showTicketNumberSubtitle && isBundleMaster && (
-                <span
-                  className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
+                <Badge
+                  className="w-fit border-transparent"
                   style={{ color: 'rgb(var(--color-secondary-700))', backgroundColor: 'rgb(var(--color-secondary-100))' }}
                 >
                   {t('bundle.masterCount', 'Bundle · {{childCount}}').replace('{{childCount}}', String(record.bundle_child_count))}
-                </span>
+                </Badge>
               )}
               {showTicketNumberSubtitle &&
                 isBundleMaster &&
                 record.is_closed &&
                 (record.bundle_open_child_count ?? 0) > 0 && (
-                  <span
+                  <Badge
                     id={`ticket-bundle-open-children-badge-${record.ticket_id}`}
-                    className="w-fit rounded bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+                    className="w-fit bg-amber-100 text-amber-800 border-transparent"
                   >
                     {record.bundle_open_child_count} {t('bundle.openChildrenShort', 'open')}
-                  </span>
+                  </Badge>
                 )}
               {showInlineTagsInTitle && ticketTagsRef && onTagsChange && record.ticket_id && (ticketTagsRef.current[record.ticket_id]?.length ?? 0) > 0 && (
                 <div onClick={(e) => e.stopPropagation()}>
@@ -366,14 +367,14 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
             : !!(record as { is_closed?: boolean }).is_closed;
           const hue = statusPillHue(value || '', closed);
           return (
-            <div className="@container/status flex items-center gap-1.5 whitespace-nowrap">
-              <span
-                className="inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-[rgb(var(--color-text-700))]"
+            <div className="@container/status flex items-center gap-toolbar whitespace-nowrap">
+              <Badge
+                className="min-w-0 text-[rgb(var(--color-text-700))]"
                 style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
                 <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No status')}</span>
-              </span>
+              </Badge>
               {/* The column is sized for the icon; the full label shows only when a person drags
                   it wider. The container is named so that no outer one answers while measuring. */}
               {showResponseState && responseState && (
@@ -435,9 +436,9 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         dataIndex: 'board_name',
         kind: 'text',
         render: (value: string) => value ? (
-          <span className="inline-block rounded-md bg-[rgb(var(--color-border-100))] px-2 py-0.5 text-[11px] font-medium text-[rgb(var(--color-text-600))]">
+          <Badge variant="default-muted">
             {value}
-          </span>
+          </Badge>
         ) : <span className="text-[rgb(var(--color-text-400))]">-</span>,
       }
     });
@@ -464,12 +465,12 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               emptyLabel={t('fields.noClient', 'No client')}
               onClick={onClientClick && record.client_id ? () => onClientClick(record.client_id!) : undefined}
               extra={multiClient ? (
-                <span
-                  className="w-fit shrink-0 rounded px-2 py-0.5 text-[11px] font-medium"
+                <Badge
+                  className="w-fit shrink-0 border-transparent"
                   style={{ color: 'rgb(var(--color-accent-700))', backgroundColor: 'rgb(var(--color-accent-100))' }}
                 >
                   {t('fields.multipleClients', 'Multiple clients')}
-                </span>
+                </Badge>
               ) : null}
             />
           );
@@ -502,11 +503,11 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           if (!group) return contact;
           const groupLabel = t('fields.contactGroup', 'Contact group');
           return (
-            <div className="flex flex-col items-start gap-0.5 overflow-hidden">
+            <div className="flex flex-col items-start gap-title overflow-hidden">
               {/* A ticket can have a group and no contact; the group then stands alone. */}
               {value ? contact : null}
               <span
-                className="flex max-w-full items-center gap-1 text-[11px] leading-tight text-[rgb(var(--color-text-500))]"
+                className="flex max-w-full items-center gap-toolbar text-[11px] leading-tight text-[rgb(var(--color-text-500))]"
                 title={`${groupLabel}: ${group}`}
               >
                 <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -592,15 +593,15 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                     </div>
                   }
                 >
-                  <span
-                    className="px-1.5 py-0.5 text-xs font-medium rounded-full cursor-help"
+                  <Badge
+                    className="cursor-help border-transparent"
                     style={{
                       color: 'rgb(var(--color-primary-500))',
                       backgroundColor: 'rgb(var(--color-primary-50))'
                     }}
                   >
                     +{additionalCount}
-                  </span>
+                  </Badge>
                 </Tooltip>
               )}
             </span>

@@ -1,3 +1,4 @@
+import { buildTicketExternalLinkPayload, type ExternalLinkChange } from '@alga-psa/shared/lib/externalLinks/externalLinkWorkflowEventPayloads';
 import { buildTicketTransitionEvents } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
   buildApiTicketCreatedPayload,
@@ -44,6 +45,7 @@ import {
   internalNote,
   publicAgentComment,
   ticket,
+  ticketExternalLink,
   ticketTimeEntry,
 } from '../fixtures';
 import { NO_EMITTER_UMBRELLA_TICKET, type EmitterContracts } from '../registryTypes';
@@ -54,6 +56,19 @@ function required<T>(value: T | null | undefined, what: string): T {
   if (value === null || value === undefined) throw new Error(`${what}: builder returned nothing for the fixture input`);
   return value;
 }
+
+const LINK_EVENTS = 'shared/services/externalLinks/externalLinkLifecycle.ts#publishExternalLinkChange';
+const ticketLink = (change: ExternalLinkChange) => {
+  const build = (provenance?: { workflowRunId: string; workflowLineage: string[] }) => () =>
+    buildTicketExternalLinkPayload(`TICKET_EXTERNAL_LINK_${change}`, ticketExternalLink, [], IDS.user, provenance);
+  return {
+    status: 'covered' as const,
+    cases: [
+      { site: LINK_EVENTS, build: build() },
+      { site: LINK_EVENTS, build: build({ workflowRunId: IDS.ticket, workflowLineage: [IDS.user] }) },
+    ] as [EmitterCase, ...EmitterCase[]],
+  };
+};
 
 function eventPayload(
   events: ReadonlyArray<{ eventType: string; payload: Record<string, unknown> }>,
@@ -1108,4 +1123,7 @@ export const ticketContracts = {
     reason:
       'Catalogued trigger; tag changes publish TICKET_UPDATED (tagActions#publishEntityTagUpdateEvent), never TICKET_TAGS_CHANGED.',
   },
+  TICKET_EXTERNAL_LINK_ADDED: ticketLink('ADDED'),
+  TICKET_EXTERNAL_LINK_UPDATED: ticketLink('UPDATED'),
+  TICKET_EXTERNAL_LINK_REMOVED: ticketLink('REMOVED'),
 } satisfies Record<TicketEventType, EmitterContracts[TicketEventType]>;

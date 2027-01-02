@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { useTranslation } from '../../lib/i18n/client';
 
 interface WorkflowSkeletonProps {
@@ -43,7 +44,7 @@ const WorkflowSkeleton = ({
         {/* Loading indicator */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+            <Spinner size="sm" className="mb-block" />
             <p className="text-gray-500">{t('skeletons.workflow.loading')}</p>
           </div>
         </div>
