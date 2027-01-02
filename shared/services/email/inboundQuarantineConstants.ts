@@ -28,7 +28,9 @@ export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
 export const QUARANTINE_MATCHED_BY = ['thread_headers', 'reply_token'] as const;
 export type QuarantineMatchedBy = (typeof QUARANTINE_MATCHED_BY)[number];
 
-export const QUARANTINE_STATUSES = ['open', 'dismissed'] as const;
+// The existing admin queue supports these two filters until held reply controls ship.
+export const QUARANTINE_QUEUE_STATUSES = ['open', 'dismissed'] as const;
+export const QUARANTINE_STATUSES = [...QUARANTINE_QUEUE_STATUSES, 'released'] as const;
 export type QuarantineStatus = (typeof QUARANTINE_STATUSES)[number];
 
 export const QUARANTINE_SUBJECT_MAX_LENGTH = 200;

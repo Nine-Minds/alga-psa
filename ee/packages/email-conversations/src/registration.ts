@@ -73,6 +73,10 @@ const emailKind: ConversationKindRegistration = {
   },
 };
 
+export function bindEmailConversationInboundPublisher() {
+  return bindInboundConversationPublisher(shareEmailKindDefinition(emailKind));
+}
+
 export function registerEmailConversationKind(): void {
   if (!isEnterprise) return;
   registerConversationDraftExtensionField(EMAIL_RECIPIENTS_DRAFT_FIELD, validateEmailRecipients);
@@ -87,7 +91,7 @@ export function registerEmailConversationInboundRuntime(): () => void {
   const kind = shareEmailKindDefinition(emailKind);
   const unregister = registerTicketConversationInboundMatcher({
     isTenantEligible: isTicketConversationsProAvailable,
-    match: createInboundMatcher(bindInboundConversationPublisher(kind)),
+    match: createInboundMatcher(bindEmailConversationInboundPublisher()),
     artifactDestination: createInboundArtifactDestination(bindInboundConversationFileWriter(kind)),
   });
   const removeAvailability = registerEmailConversationMatcherAvailability(isTicketConversationsProAvailable);

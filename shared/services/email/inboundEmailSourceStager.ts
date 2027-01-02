@@ -155,8 +155,6 @@ export async function parseStagedMimeIntoEmailDetails(params: {
     console.info('[InboundEmailSourceStager] Recovered original sender from list rewrite', {
       tenant: params.tenant,
       providerId: params.providerId,
-      listAddress: resolved.listRewrite.listAddress,
-      originalSender: resolved.listRewrite.sender.email,
       via: resolved.listRewrite.via,
     });
   }

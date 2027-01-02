@@ -12,6 +12,12 @@ const messages = {
   EMAIL_DUPLICATE_WARNING_REQUIRED: 'Confirm that the recipients may receive this email twice.',
   EMAIL_MAILBOX_CHANGED: 'The mailbox settings changed since this email was reviewed.',
   EMAIL_HELD_SOURCE_FORBIDDEN: 'Permission denied.',
+  EMAIL_HELD_SOURCE_UNAVAILABLE: 'The held message is unavailable.',
+  EMAIL_HELD_SENDER_UNAUTHENTICATED: 'The sender did not authenticate.',
+  EMAIL_HELD_DESTINATION_UNAVAILABLE: 'The destination conversation is unavailable.',
+  EMAIL_HELD_REPLY_RESOLVED: 'The held reply has already been resolved.',
+  EMAIL_HELD_IDENTITY_CONFLICT: 'A different message has this email identity.',
+  EMAIL_HELD_RELEASE_FAILED: 'The held reply could not be released.',
   EMAIL_HELD_SOURCE_CORRUPT: 'The held message failed verification.',
 } as const;
 
