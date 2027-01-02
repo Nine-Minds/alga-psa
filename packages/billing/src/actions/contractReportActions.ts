@@ -17,6 +17,7 @@ import { mapHourBlockUsageRow, type HourBlockUsageQueryRow } from '../lib/hourBl
 import type { Knex } from 'knex';
 import { isActionMessageError, isActionPermissionError, permissionError, type ActionMessageError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { findReport, reportScopeResources } from '@alga-psa/reporting/catalog/reportCatalog';
 import { clientScopedTenantDb, type ClientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { readBucketPeriod } from '@alga-psa/reporting/lib/clientMetrics/readBucketPeriod';
@@ -130,6 +131,9 @@ type ContractExpirationRow = {
   tenant_default_renewal_mode: string | null;
   queue_status: RenewalWorkItemStatus | null;
 };
+
+// From the catalog entry the access gate reads, so a `billing` bundle rule narrows the rows as well.
+const SCOPE_RESOURCES = reportScopeResources(findReport('contract-reports')!);
 
 const EXCLUDED_INVOICE_STATUSES = ['draft', 'Draft', 'cancelled', 'Cancelled', 'canceled', 'Canceled'] as const;
 
@@ -277,7 +281,10 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'contract-reports',
+      resources: SCOPE_RESOURCES,
+    });
 
     const today = new Date();
     const yearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear(), 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
@@ -391,7 +398,10 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'contract-reports',
+      resources: SCOPE_RESOURCES,
+    });
 
     const today = new Date();
 
@@ -518,7 +528,10 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'contract-reports',
+      resources: SCOPE_RESOURCES,
+    });
 
     // Weighted-burn pools: one row per (client contract assignment × bucket
     // pool). Used/remaining/overage come from the canonical period-scoped
@@ -682,7 +695,10 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'contract-reports',
+      resources: SCOPE_RESOURCES,
+    });
 
     const blockQuery = db.table('hour_blocks as hb')
       .select(
@@ -758,7 +774,10 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
     const { knex } = await createTenantKnex();
     const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
     if (refused) return refused;
-    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'contract-reports',
+      resources: SCOPE_RESOURCES,
+    });
 
     const revenueData = await getContractRevenueReport();
     // Either refusal shape has to be passed through, or a refusal would be read as an empty report.

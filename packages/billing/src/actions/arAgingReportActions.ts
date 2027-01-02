@@ -6,6 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { type IUserWithRoles } from '@alga-psa/types';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { findReport, reportScopeResources } from '@alga-psa/reporting/catalog/reportCatalog';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import {
   reportingActionErrorFrom,
@@ -62,6 +63,9 @@ export interface ArAgingReport {
   sections: ArAgingCurrencySection[];
 }
 
+// From the catalog entry the access gate reads, so a `billing` bundle rule narrows the rows as well.
+const SCOPE_RESOURCES = reportScopeResources(findReport('ar-aging')!);
+
 const toNumber = (value: unknown): number => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -86,6 +90,7 @@ async function loadAgeableInvoices(
   const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
     reportId: 'billing.ar_aging',
     passthrough: [],
+    resources: SCOPE_RESOURCES,
   });
 
   const query = scopedDb.table('invoices as i');
