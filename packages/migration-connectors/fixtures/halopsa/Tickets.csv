@@ -1,0 +1,4 @@
+id,client_id,site_id,user_id,user_name,summary,details,status_name,priority_name,category_1,category_2,category_3,category_4,dateoccurred,last_update,dateclosed,tickettype_name,team,agent_name,custom_fields
+1001,12,21,31,Ada Byron,Printer jam,<p>Tray 2 <b>jams</b></p>,Closed,Low,Hardware,Printer,,,2026-01-05T09:00:00Z,2026-01-06T10:00:00Z,2026-01-06T10:00:00Z,Incident,1st Line,Tess Tech,"{""Cost centre"":""OPS""}"
+1002,12,21,31,Ada Byron,New laptop,Please set up,New,High,Hardware,,,,2026-06-01T09:00:00,2026-06-02T09:00:00,1900-01-01T00:00:00,Service Request,1st Line,,
+1003,13,22,32,Grace Hopper,Mailbox full,Still full,In Progress,Medium,Email,,,,2025-11-11T09:00:00Z,2026-06-03T09:00:00Z,,Incident,Cloud,Omar Former,

@@ -44,10 +44,10 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
   if (translation) {
     return (
       <div
-        className="mt-1 flex items-center justify-between gap-2 rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300"
+        className="mt-fact flex items-center justify-between gap-toolbar rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 px-inset-x py-fact text-[11px] text-sky-700 dark:text-sky-300"
         data-automation-id={`${domId}-translated`}
       >
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-toolbar">
           <Languages aria-hidden className="h-3 w-3 shrink-0" />
           {t('designer.translation.translatedAs', {
             defaultValue: 'Standard label "{{name}}", translated for each recipient',
@@ -71,7 +71,7 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
       <button
         type="button"
         id={domId}
-        className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 underline hover:no-underline"
+        className="mt-fact inline-flex items-center gap-toolbar text-[11px] text-slate-500 dark:text-slate-400 underline hover:no-underline"
         onClick={() => setIsPicking(true)}
       >
         <Languages aria-hidden className="h-3 w-3" />
@@ -82,7 +82,7 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
 
   return (
     <div
-      className="mt-1 space-y-1 rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-1.5"
+      className="mt-fact space-y-fact rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-fact"
       data-automation-id={`${domId}-picker`}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -101,7 +101,7 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
       />
       <div className="max-h-48 overflow-y-auto" role="listbox" aria-label={t('designer.translation.standardLabels', { defaultValue: 'Standard labels' })}>
         {options.length === 0 ? (
-          <p className="px-1 py-1 text-[11px] text-slate-500">
+          <p className="px-fact py-fact text-[11px] text-slate-500">
             {t('designer.translation.noMatches', { defaultValue: 'No standard label matches.' })}
           </p>
         ) : (
@@ -112,7 +112,7 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
               role="option"
               aria-selected={false}
               id={`${domId}-option-${label.i18nKey.replace(/[^a-zA-Z0-9]+/g, '-')}`}
-              className="flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="flex w-full items-baseline justify-between gap-toolbar rounded px-fact py-fact text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
               onClick={() => {
                 setIsPicking(false);
                 setQuery('');

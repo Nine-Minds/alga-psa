@@ -9,8 +9,6 @@
       "invite": "Invitar",
       "next": "Siguiente",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "skip": "Omitir",
       "submit": "Enviar"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Finalizar configuración",
-      "saving": "Guardando...",
       "completing": "Finalizando..."
     },
     "shell": {
@@ -140,7 +137,7 @@
       "actions": {
         "manage": "Gestionar tipos de servicio",
         "import": "Importar desde estándar",
-        "add": "Añadir nuevo",
+        "add": "Agregar tipo de servicio",
         "confirmAdd": "Añadir tipo de servicio"
       },
       "noteLabel": "Nota:",
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nombre *",
-            "placeholder": "p. ej., Soporte Premium"
+            "placeholder": "p. ej., Soporte premium"
           },
           "description": {
             "label": "Descripción",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@ejemplo.com"
       },
       "contactRole": {
-        "label": "Rol/Título",
+        "label": "Rol/título",
         "placeholder": "Responsable de TI"
       }
     },
@@ -349,7 +346,7 @@
           "label": "Ciudad"
         },
         "stateProvince": {
-          "label": "Estado/Provincia"
+          "label": "Estado/provincia"
         },
         "postalCode": {
           "label": "Código postal"
@@ -396,6 +393,17 @@
     },
     "footer": {
       "note": "Todos los campos de esta página son obligatorios para continuar."
+    },
+    "validation": {
+      "email": {
+        "required": "El correo electrónico es obligatorio",
+        "spacesOnly": "El correo electrónico no puede contener solo espacios",
+        "noEmoji": "El correo electrónico no puede contener emojis",
+        "invalid": "Por favor, introduzca una dirección de correo electrónico válida",
+        "permanentBusiness": "Use una dirección de correo electrónico empresarial permanente",
+        "business": "Ingrese una dirección de correo electrónico empresarial válida",
+        "domain": "Ingrese un dominio de correo electrónico válido"
+      }
     }
   },
   "teamMembersStep": {
@@ -442,8 +450,6 @@
       "createdBadge": "Creado",
       "invitedBadge": "Invitado",
       "actions": {
-        "saving": "Guardando...",
-        "save": "Guardar",
         "sending": "Enviando...",
         "sendInvite": "Enviar invitación"
       }
@@ -485,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Guardar primero al miembro actual",
-      "addAnother": "Añadir otro miembro del equipo"
+      "addAnother": "Agregar miembro del equipo"
     },
     "unsaved": {
       "title": "Miembro del equipo sin guardar",
@@ -515,7 +521,8 @@
         "defaultRequired": "Al menos un tablero debe estar establecido como predeterminado",
         "defaultUpdate": "No se pudo establecer el tablero predeterminado",
         "duplicate": "El tablero ya existe",
-        "create": "No se pudo crear el tablero. Inténtelo de nuevo."
+        "create": "No se pudo crear el tablero. Inténtelo de nuevo.",
+        "createItil": "No se pudo crear como tablero ITIL"
       },
       "delete": {
         "fallbackEntity": "este tablero"
@@ -525,7 +532,7 @@
       "tip": "Haga clic en la estrella de la columna Predeterminado para cambiar qué tablero es el predeterminado.",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nuevo tablero",
+        "add": "Agregar tablero",
         "confirmAdd": "Añadir tablero"
       },
       "addForm": {
@@ -556,7 +563,11 @@
           "one": "1 tablero importado correctamente.",
           "other": "{{count}} tableros importados correctamente."
         },
-        "empty": "Todos los tableros estándar ya están importados."
+        "empty": "Todos los tableros estándar ya están importados.",
+        "skipped": {
+          "one": "No se pudo importar 1 tablero:",
+          "other": "No se pudieron importar {{count}} tableros:"
+        }
       },
       "table": {
         "headers": {
@@ -607,7 +618,7 @@
       "description": "Las categorías ayudan a organizar los tickets por tipo de incidencia o solicitud. Puede crear categorías padre con subcategorías para una mejor organización. Los ejemplos incluyen Soporte técnico (con subcategorías como Hardware, Software, Red) o Solicitudes de servicio.",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nueva categoría",
+        "add": "Agregar categoría",
         "confirmAdd": "Añadir categoría"
       },
       "addForm": {
@@ -675,7 +686,7 @@
       "noBoardWarning": "Cree o importe un tablero antes de configurar los estados. Cada tablero necesita su propio estado abierto predeterminado.",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nuevo estado",
+        "add": "Agregar estado",
         "confirmAdd": "Añadir estado"
       },
       "addForm": {
@@ -750,7 +761,7 @@
       "description": "Las prioridades ayudan a determinar la urgencia de los tickets y los acuerdos de nivel de servicio (SLA). Cada prioridad tiene un color para una identificación visual rápida. Las prioridades típicas incluyen Crítica (rojo), Alta (naranja), Media (azul) y Baja (verde).",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nueva prioridad",
+        "add": "Agregar prioridad",
         "confirmAdd": "Añadir prioridad"
       },
       "addForm": {
@@ -892,9 +903,9 @@
         "urgency": {
           "high": "Alta",
           "label": "Urgencia",
-          "mediumHigh": "Media-Alta",
+          "mediumHigh": "Media-alta",
           "medium": "Media",
-          "mediumLow": "Media-Baja",
+          "mediumLow": "Media-baja",
           "low": "Baja"
         },
         "impact": {

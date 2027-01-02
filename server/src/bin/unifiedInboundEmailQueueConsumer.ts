@@ -1,3 +1,4 @@
+import { closeAllRedisClients } from '@alga-psa/core/redis';
 import { UnifiedInboundEmailQueueConsumer } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumer';
 import { UnifiedInboundEmailQueueConsumerV2 } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumerV2';
 import {
@@ -7,11 +8,16 @@ import {
 import { getInboundDurableMode } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
 import { assertInboundAuthPauseNotifierRegistered } from '@alga-psa/shared/services/email/inboundAuthPauseNotifier';
 import { assertInboundQuarantineNotifierRegistered } from '@alga-psa/shared/services/email/inboundQuarantine';
+import { registerConversationInboundAtBoot } from './conversationInboundBoot';
+import { registerInboundReplyAckAtBoot } from './inboundReplyAckBoot';
 import { processUnifiedInboundEmailQueueJob } from '../services/email/unifiedInboundEmailQueueJobProcessor';
 import { registerInboundAuthPauseNotifications } from '../services/email/inboundAuthPauseNotificationService';
 import { registerInboundQuarantineNotifications } from '../services/email/inboundQuarantineNotificationService';
 
 async function main(): Promise<void> {
+  await registerConversationInboundAtBoot();
+  await registerInboundReplyAckAtBoot();
+
   // CM L5: this process runs processInboundEmailInApp, so it needs the same delivery + inbound
   // writer seams as the server. Best-effort: without them a cm token is retried, never dropped.
   try {
@@ -67,6 +73,8 @@ async function main(): Promise<void> {
     consumer.start(),
     durableConsumer ? durableConsumer.start() : Promise.resolve(),
   ]);
+  // The shared client would otherwise keep the stopped process alive.
+  await closeAllRedisClients();
 }
 
 main().catch((error) => {

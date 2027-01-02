@@ -13,18 +13,32 @@
  * instead of "it broke" needs the catalogued sentence to travel as a payload.
  */
 
-import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import {
-  isActionMessageError,
-  isActionPermissionError,
+  permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import type { IUserWithRoles } from '@alga-psa/types';
+import type { PredicateClause } from '@alga-psa/predicates';
+import { resolveTicketPopulationScope, TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { ticketSlaRiskDeadlinesSql } from '@alga-psa/shared/lib/ticketQuery/ticketSlaSql';
+import { openTicket, ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { filterReportTickets, ticketBucketDimension, ticketReportCount } from '@alga-psa/reporting/actions/ticketReportPopulation';
+import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { Knex } from 'knex';
+import {
+  applySlaMetricsFilters,
+  slaReportPopulation,
+  SLA_TRACKED,
+  SLA_MEASURED,
+  SLA_RECORDED_BREACH,
+  querySlaAverageTimes,
+  querySlaComplianceRate,
+} from '@alga-psa/shared/lib/sla/slaMetricsQueries';
 import {
   ISlaReportingFilters,
   ISlaComplianceRate,
@@ -41,46 +55,49 @@ import {
 // ============================================================================
 
 /**
- * Apply common filters to a query builder.
+ * Resolve the window's calendar days to instants in the report's time zone.
+ * Without a zone the bare days pass through: the shared predicate already
+ * treats `dateTo` as an inclusive last day, so advancing it here too would
+ * count an extra day.
+ */
+function zonedFilters(tenant: string, filters: ISlaReportingFilters): ISlaReportingFilters {
+  if (!reportTimeZone(tenant, filters.timeZone)) return filters;
+  return {
+    ...filters,
+    dateFrom: filters.dateFrom && reportMidnight(tenant, filters.dateFrom, filters.timeZone),
+    dateTo: filters.dateTo && reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters.timeZone),
+  };
+}
+
+/**
+ * Apply common filters to a query builder. The predicate itself is shared with
+ * the client service summary (@alga-psa/shared/lib/sla/slaMetricsQueries), so
+ * both read the same rows for the same filters.
  */
 function applyFilters(
+  tenant: string,
   query: Knex.QueryBuilder,
   filters: ISlaReportingFilters,
   tableAlias: string = 't'
 ): Knex.QueryBuilder {
-  if (filters.dateFrom) {
-    query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
-  }
-  if (filters.dateTo) {
-    // `dateTo` is the window's last calendar day, inclusive. `entered_at` is a timestamptz, so a bare day
-    // compared `<=` would be read as that day's midnight and every ticket entered on it — on the default
-    // window, today's — would fall out of the figures the header says it is showing.
-    query.where(`${tableAlias}.entered_at`, '<', exclusiveEndBound(filters.dateTo));
-  }
-  if (filters.boardId) {
-    query.where(`${tableAlias}.board_id`, filters.boardId);
-  }
-  if (filters.clientId) {
-    query.where(`${tableAlias}.client_id`, filters.clientId);
-  }
-  if (filters.priorityId) {
-    query.where(`${tableAlias}.priority_id`, filters.priorityId);
-  }
-  if (filters.technicianId) {
-    query.where(`${tableAlias}.assigned_to`, filters.technicianId);
-  }
-  if (filters.slaPolicyId) {
-    query.where(`${tableAlias}.sla_policy_id`, filters.slaPolicyId);
-  }
-
-  return query;
+  return applySlaMetricsFilters(query, zonedFilters(tenant, filters), tableAlias);
 }
 
-/** The overview composes three of the actions below; none of them can refuse once its own gate passed. */
-function assertNotRefused<T>(value: T, part: string): void {
-  if (isActionMessageError(value) || isActionPermissionError(value)) {
-    throw new Error(`SLA overview: ${part} was refused after the overview's own gate allowed it`);
-  }
+function ticketPopulationError(error: unknown) {
+  if (error instanceof TicketPopulationPermissionError) return permissionError(error.message);
+  throw error;
+}
+
+async function slaScopedDb(trx: Knex.Transaction, tenant: string, user: IUserWithRoles) {
+  const db = tenantDb(trx, tenant);
+  const scope = await resolveTicketPopulationScope(trx, tenant, user, 'client');
+  return new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop === 'table') return (name: string) => scope.apply(target.table(name));
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 }
 
 // ============================================================================
@@ -100,54 +117,9 @@ export const getSlaComplianceRate = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-
-    // Get tickets with SLA tracking that have been closed/resolved
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .where(function() {
-        this.whereNotNull('t.sla_response_met')
-          .orWhereNotNull('t.sla_resolution_met');
-      });
-
-    query = applyFilters(query, filters);
-
-    const tickets = await query.select(
-      't.sla_response_met',
-      't.sla_resolution_met'
-    );
-
-    const totalTickets = tickets.length;
-    let responseMetCount = 0;
-    let responseBreachedCount = 0;
-    let resolutionMetCount = 0;
-    let resolutionBreachedCount = 0;
-
-    for (const ticket of tickets) {
-      if (ticket.sla_response_met === true) responseMetCount++;
-      if (ticket.sla_response_met === false) responseBreachedCount++;
-      if (ticket.sla_resolution_met === true) resolutionMetCount++;
-      if (ticket.sla_resolution_met === false) resolutionBreachedCount++;
-    }
-
-    const responseTotal = responseMetCount + responseBreachedCount;
-    const resolutionTotal = resolutionMetCount + resolutionBreachedCount;
-
-    const responseRate = responseTotal > 0 ? (responseMetCount / responseTotal) * 100 : 100;
-    const resolutionRate = resolutionTotal > 0 ? (resolutionMetCount / resolutionTotal) * 100 : 100;
-    const overallRate = (responseRate + resolutionRate) / 2;
-
-    return {
-      overallRate: Math.round(overallRate * 10) / 10,
-      responseRate: Math.round(responseRate * 10) / 10,
-      resolutionRate: Math.round(resolutionRate * 10) / 10,
-      totalTickets,
-      responseMetCount,
-      responseBreachedCount,
-      resolutionMetCount,
-      resolutionBreachedCount
-    };
-  });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    return querySlaComplianceRate(trx, tenant, zonedFilters(tenant, filters), scopedDb);
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -167,50 +139,9 @@ export const getAverageTimesMetrics = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-
-    // Get average actual times
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id');
-
-    query = applyFilters(query, filters);
-
-    const avgTimes = await query
-      .select(
-        trx.raw(`
-          AVG(EXTRACT(EPOCH FROM (t.sla_response_at - t.sla_started_at)) / 60) as avg_response_minutes,
-          AVG(EXTRACT(EPOCH FROM (t.sla_resolution_at - t.sla_started_at)) / 60) as avg_resolution_minutes
-        `)
-      )
-      .first() as unknown as { avg_response_minutes: number; avg_resolution_minutes: number } | undefined;
-
-    // Get average target times from policy targets
-    let targetQuery = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id');
-    scopedDb.tenantJoin(targetQuery, 'sla_policy_targets as spt', 't.sla_policy_id', 'spt.sla_policy_id', {
-      on: (join) => {
-        join.andOn('t.priority_id', 'spt.priority_id');
-      },
-    });
-
-    targetQuery = applyFilters(targetQuery, filters);
-
-    const avgTargets = await targetQuery
-      .select(
-        trx.raw(`
-          AVG(spt.response_time_minutes) as avg_target_response_minutes,
-          AVG(spt.resolution_time_minutes) as avg_target_resolution_minutes
-        `)
-      )
-      .first() as unknown as { avg_target_response_minutes: number; avg_target_resolution_minutes: number } | undefined;
-
-    return {
-      avgResponseMinutes: Math.round(avgTimes?.avg_response_minutes || 0),
-      avgResolutionMinutes: Math.round(avgTimes?.avg_resolution_minutes || 0),
-      avgTargetResponseMinutes: Math.round(avgTargets?.avg_target_response_minutes || 0),
-      avgTargetResolutionMinutes: Math.round(avgTargets?.avg_target_resolution_minutes || 0)
-    };
-  });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    return querySlaAverageTimes(trx, tenant, zonedFilters(tenant, filters), scopedDb);
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -230,37 +161,32 @@ export const getBreachRateByPriority = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .where(function() {
-        this.whereNotNull('t.sla_response_met')
-          .orWhereNotNull('t.sla_resolution_met');
-      });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    const population: PredicateClause[] = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(zonedFilters(tenant, filters)),
+      { path: 'priority_id', operator: 'is_not_empty' }];
+    const query = filterReportTickets(scopedDb.table('tickets as t'), tenant, population);
     scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id');
-
-    query = applyFilters(query, filters);
 
     const results = await query
       .select(
         't.priority_id as dimension_id',
         'p.priority_name as dimension_name',
         trx.raw('COUNT(*) as total_tickets'),
-        trx.raw(`
-          SUM(CASE WHEN t.sla_response_met = false OR t.sla_resolution_met = false THEN 1 ELSE 0 END) as breached_count
-        `)
+        ticketReportCount(trx, tenant, 'breached_count', [SLA_RECORDED_BREACH]),
       )
       .groupBy('t.priority_id', 'p.priority_name', 'p.order_number')
       .orderBy('p.order_number');
 
     return results.map(row => ({
       dimensionId: row.dimension_id,
+      ticketsHref: ticketReportHref('client', [...population, ticketBucketDimension('priority_id', row.dimension_id)]),
+      breachesHref: ticketReportHref('client', [...population, ticketBucketDimension('priority_id', row.dimension_id), SLA_RECORDED_BREACH]),
       dimensionName: row.dimension_name,
       totalTickets: parseInt(row.total_tickets),
       breachedCount: parseInt(row.breached_count),
       breachRate: Math.round((parseInt(row.breached_count) / parseInt(row.total_tickets)) * 1000) / 10
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 /**
@@ -276,26 +202,18 @@ export const getBreachRateByTechnician = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .whereNotNull('t.assigned_to')
-      .where(function() {
-        this.whereNotNull('t.sla_response_met')
-          .orWhereNotNull('t.sla_resolution_met');
-      });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    const population: PredicateClause[] = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(zonedFilters(tenant, filters)),
+      { path: 'assigned_to', operator: 'is_not_empty' }];
+    const query = filterReportTickets(scopedDb.table('tickets as t'), tenant, population);
     scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
-
-    query = applyFilters(query, filters);
 
     const results = await query
       .select(
         't.assigned_to as dimension_id',
         trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, 'Unknown') as dimension_name`),
         trx.raw('COUNT(*) as total_tickets'),
-        trx.raw(`
-          SUM(CASE WHEN t.sla_response_met = false OR t.sla_resolution_met = false THEN 1 ELSE 0 END) as breached_count
-        `)
+        ticketReportCount(trx, tenant, 'breached_count', [SLA_RECORDED_BREACH]),
       )
       .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
       .orderBy('breached_count', 'desc')
@@ -303,12 +221,14 @@ export const getBreachRateByTechnician = withAuth(async (
 
     return results.map(row => ({
       dimensionId: row.dimension_id,
+      ticketsHref: ticketReportHref('client', [...population, ticketBucketDimension('assigned_to', row.dimension_id)]),
+      breachesHref: ticketReportHref('client', [...population, ticketBucketDimension('assigned_to', row.dimension_id), SLA_RECORDED_BREACH]),
       dimensionName: row.dimension_name.trim(),
       totalTickets: parseInt(row.total_tickets),
       breachedCount: parseInt(row.breached_count),
       breachRate: Math.round((parseInt(row.breached_count) / parseInt(row.total_tickets)) * 1000) / 10
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 /**
@@ -324,38 +244,33 @@ export const getBreachRateByClient = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .where(function() {
-        this.whereNotNull('t.sla_response_met')
-          .orWhereNotNull('t.sla_resolution_met');
-      });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    const population: PredicateClause[] = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(zonedFilters(tenant, filters)),
+      { path: 'client_id', operator: 'is_not_empty' }];
+    const query = filterReportTickets(scopedDb.table('tickets as t'), tenant, population);
     scopedDb.tenantJoin(query, 'clients as c', 't.client_id', 'c.client_id');
-
-    query = applyFilters(query, filters);
 
     const results = await query
       .select(
         't.client_id as dimension_id',
         'c.client_name as dimension_name',
         trx.raw('COUNT(*) as total_tickets'),
-        trx.raw(`
-          SUM(CASE WHEN t.sla_response_met = false OR t.sla_resolution_met = false THEN 1 ELSE 0 END) as breached_count
-        `)
+        ticketReportCount(trx, tenant, 'breached_count', [SLA_RECORDED_BREACH]),
       )
       .groupBy('t.client_id', 'c.client_name')
       .orderBy('breached_count', 'desc')
-      .limit(10);
+      .limit(10) as Array<{ dimension_id: string; dimension_name: string; total_tickets: string; breached_count: string }>;
 
     return results.map(row => ({
       dimensionId: row.dimension_id,
+      ticketsHref: ticketReportHref('client', [...population, ticketBucketDimension('client_id', row.dimension_id)]),
+      breachesHref: ticketReportHref('client', [...population, ticketBucketDimension('client_id', row.dimension_id), SLA_RECORDED_BREACH]),
       dimensionName: row.dimension_name,
       totalTickets: parseInt(row.total_tickets),
       breachedCount: parseInt(row.breached_count),
       breachRate: Math.round((parseInt(row.breached_count) / parseInt(row.total_tickets)) * 1000) / 10
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -376,35 +291,19 @@ export const getSlaTrend = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    const zone = reportTimeZone(tenant, filters?.timeZone) ?? 'UTC';
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-    let query = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .whereNotNull('t.closed_at')
-      .where('t.closed_at', '>=', dateFrom);
-
-    if (filters.dateTo) {
-      // Inclusive last day again: without the step to the following midnight the trend's final point —
-      // today's — is always missing from a window that ends today.
-      query.where('t.closed_at', '<', exclusiveEndBound(filters.dateTo));
-    }
-    if (filters.boardId) {
-      query.where('t.board_id', filters.boardId);
-    }
-    if (filters.clientId) {
-      query.where('t.client_id', filters.clientId);
-    }
+    const population = [SLA_TRACKED, ...slaReportPopulation(zonedFilters(tenant, { ...filters, dateFrom, timeZone: zone }), 'closed_at')];
+    const query = filterReportTickets(scopedDb.table('tickets as t'), tenant, population);
 
     const results = await query
       .select(
-        trx.raw(`DATE(t.closed_at) as date`),
+        trx.raw('(t.closed_at AT TIME ZONE ?)::date::text as date', [zone]),
         trx.raw('COUNT(*) as ticket_count'),
-        trx.raw(`
-          SUM(CASE WHEN t.sla_response_met = false OR t.sla_resolution_met = false THEN 1 ELSE 0 END) as breach_count
-        `)
+        ticketReportCount(trx, tenant, 'breach_count', [SLA_RECORDED_BREACH]),
       )
-      .groupByRaw('DATE(t.closed_at)')
+      .groupByRaw('1')
       .orderBy('date') as any[];
 
     return results.map((row: any) => {
@@ -413,14 +312,18 @@ export const getSlaTrend = withAuth(async (
       const metCount = ticketCount - breachCount;
       const complianceRate = ticketCount > 0 ? (metCount / ticketCount) * 100 : 100;
 
+      const date: string = row.date;
+      const day = slaReportPopulation(zonedFilters(tenant, { dateFrom: date, dateTo: date, timeZone: zone }), 'closed_at');
       return {
-        date: row.date instanceof Date ? row.date.toISOString().split('T')[0] : row.date,
+        date,
+        ticketsHref: ticketReportHref('client', [...population, ...day]),
+        breachesHref: ticketReportHref('client', [...population, ...day, SLA_RECORDED_BREACH]),
         complianceRate: Math.round(complianceRate * 10) / 10,
         ticketCount,
         breachCount
       };
     });
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -441,7 +344,7 @@ export const getRecentBreaches = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -452,7 +355,7 @@ export const getRecentBreaches = withAuth(async (
     scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id');
     scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
 
-    query = applyFilters(query, filters);
+    query = applyFilters(tenant, query, filters);
 
     const results = await query
       .select(
@@ -480,12 +383,20 @@ export const getRecentBreaches = withAuth(async (
       resolutionBreached: row.sla_resolution_met === false,
       breachedAt: row.breached_at instanceof Date ? row.breached_at.toISOString() : row.breached_at
     }));
-  });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
 // Tickets at Risk
 // ============================================================================
+
+function slaOpenPopulation(filters: ISlaReportingFilters) {
+  return [openTicket, SLA_TRACKED, ...slaReportPopulation(filters)];
+}
+
+function slaRiskAt(asOf: string): PredicateClause {
+  return { path: 'sla_at_risk_at', operator: 'equals', value: asOf };
+}
 
 /**
  * Get tickets that are at risk of breaching SLA.
@@ -493,118 +404,75 @@ export const getRecentBreaches = withAuth(async (
 export const getTicketsAtRisk = withAuth(async (
   user,
   { tenant },
-  limit: number = 10
+  limit: number = 10,
+  filters: ISlaReportingFilters = {},
+  asOf: string = new Date().toISOString(),
 ): Promise<ISlaTicketAtRisk[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
   const refused = await reportAccessRefusal(user, tenant, 'sla', db);
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-    const now = new Date();
-
-    // Get open tickets with SLA tracking
-    const ticketsQuery = scopedDb.table<any>('tickets as t');
-    scopedDb.tenantJoin(ticketsQuery, 'clients as c', 't.client_id', 'c.client_id');
-    scopedDb.tenantJoin(ticketsQuery, 'priorities as p', 't.priority_id', 'p.priority_id');
+    const scopedDb = await slaScopedDb(trx, tenant, user);
+    const now = new Date(asOf);
+    const reference = now.toISOString();
+    const open = slaOpenPopulation(zonedFilters(tenant, filters));
+    const [response, resolution] = ticketSlaRiskDeadlinesSql('t', reference);
+    const ticketsQuery = filterReportTickets(scopedDb.table('tickets as t'), tenant, [...open, slaRiskAt(reference)]);
+    scopedDb.tenantJoin(ticketsQuery, 'clients as c', 't.client_id', 'c.client_id', { type: 'left' });
+    scopedDb.tenantJoin(ticketsQuery, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
     scopedDb.tenantJoin(ticketsQuery, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
-    scopedDb.tenantJoin(ticketsQuery, 'statuses as s', 't.status_id', 's.status_id');
 
     const tickets = await ticketsQuery
-      .whereNotNull('t.sla_policy_id')
-      .where('s.is_closed', false)
-      .whereNull('t.sla_paused_at') // Not paused
-      .where(function() {
-        // Has pending response or resolution SLA
-        this.where(function() {
-          this.whereNull('t.sla_response_at')
-            .whereNotNull('t.sla_response_due_at');
-        }).orWhere(function() {
-          this.whereNull('t.sla_resolution_at')
-            .whereNotNull('t.sla_resolution_due_at');
-        });
-      })
-      .select(
+      .select<Array<{
+        ticket_id: string;
+        ticket_number: string;
+        ticket_title: string;
+        client_name: string | null;
+        priority_name: string | null;
+        assignee_name: string | null;
+        response_due_at: Date | null;
+        resolution_due_at: Date | null;
+        sla_started_at: Date;
+      }>>(
         't.ticket_id',
         't.ticket_number',
         't.title as ticket_title',
         'c.client_name',
         'p.priority_name',
         trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, NULL) as assignee_name`),
-        't.sla_response_at',
-        't.sla_response_due_at',
-        't.sla_resolution_due_at',
-        't.sla_started_at'
+        trx.raw(`${response.sql} AS response_due_at`, response.bindings),
+        trx.raw(`${resolution.sql} AS resolution_due_at`, resolution.bindings),
+        't.sla_started_at',
       )
-      .orderByRaw(`
-        LEAST(
-          COALESCE(t.sla_response_due_at, '9999-12-31'::timestamp),
-          COALESCE(t.sla_resolution_due_at, '9999-12-31'::timestamp)
-        ) ASC
-      `)
-      .limit(limit * 2); // Get more to filter
+      .orderByRaw(`LEAST(${response.sql}, ${resolution.sql}) ASC`, [...response.bindings, ...resolution.bindings])
+      .orderBy('t.ticket_id', 'asc')
+      .limit(Math.max(1, Math.min(500, Math.floor(Number(limit) || 10))));
 
-    const atRiskTickets: ISlaTicketAtRisk[] = [];
+    return tickets.map((ticket): ISlaTicketAtRisk => {
+      const { response_due_at: responseDueAt, resolution_due_at: resolutionDueAt, sla_started_at: startedAt } = ticket;
+      const responseFirst = responseDueAt !== null &&
+        (resolutionDueAt === null || responseDueAt <= resolutionDueAt);
+      const dueAt = responseFirst ? responseDueAt : resolutionDueAt;
+      if (!dueAt) throw new Error('An at-risk ticket must have an eligible SLA deadline');
 
-    for (const ticket of tickets) {
-      // Check response SLA first (if not yet responded)
-      if (!ticket.sla_response_at && ticket.sla_response_due_at) {
-        const dueAt = new Date(ticket.sla_response_due_at);
-        const startedAt = new Date(ticket.sla_started_at);
-        const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / (1000 * 60);
-        const elapsedMinutes = (now.getTime() - startedAt.getTime()) / (1000 * 60);
-        const minutesRemaining = (dueAt.getTime() - now.getTime()) / (1000 * 60);
-        const percentElapsed = totalMinutes > 0 ? (elapsedMinutes / totalMinutes) * 100 : 0;
-
-        // At risk if > 50% elapsed
-        if (percentElapsed >= 50) {
-          atRiskTickets.push({
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number,
-            ticketTitle: ticket.ticket_title,
-            companyName: ticket.client_name,
-            priorityName: ticket.priority_name,
-            assigneeName: ticket.assignee_name?.trim() || null,
-            minutesRemaining: Math.round(minutesRemaining),
-            percentElapsed: Math.round(percentElapsed * 10) / 10,
-            slaType: 'response',
-            dueAt: dueAt.toISOString()
-          });
-        }
-      }
-
-      // Check resolution SLA
-      if (ticket.sla_resolution_due_at) {
-        const dueAt = new Date(ticket.sla_resolution_due_at);
-        const startedAt = new Date(ticket.sla_started_at);
-        const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / (1000 * 60);
-        const elapsedMinutes = (now.getTime() - startedAt.getTime()) / (1000 * 60);
-        const minutesRemaining = (dueAt.getTime() - now.getTime()) / (1000 * 60);
-        const percentElapsed = totalMinutes > 0 ? (elapsedMinutes / totalMinutes) * 100 : 0;
-
-        // At risk if > 50% elapsed
-        if (percentElapsed >= 50) {
-          atRiskTickets.push({
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number,
-            ticketTitle: ticket.ticket_title,
-            companyName: ticket.client_name,
-            priorityName: ticket.priority_name,
-            assigneeName: ticket.assignee_name?.trim() || null,
-            minutesRemaining: Math.round(minutesRemaining),
-            percentElapsed: Math.round(percentElapsed * 10) / 10,
-            slaType: 'resolution',
-            dueAt: dueAt.toISOString()
-          });
-        }
-      }
-    }
-
-    // Sort by minutes remaining (most urgent first) and limit
-    return atRiskTickets
-      .sort((a, b) => a.minutesRemaining - b.minutesRemaining)
-      .slice(0, limit);
-  });
+      const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / 60_000;
+      const elapsedMinutes = (now.getTime() - startedAt.getTime()) / 60_000;
+      const percentElapsed = totalMinutes > 0 ? (elapsedMinutes / totalMinutes) * 100 : 0;
+      return {
+        ticketId: ticket.ticket_id,
+        ticketNumber: ticket.ticket_number,
+        ticketTitle: ticket.ticket_title,
+        companyName: ticket.client_name ?? '',
+        priorityName: ticket.priority_name ?? '',
+        assigneeName: ticket.assignee_name?.trim() || null,
+        minutesRemaining: Math.round((dueAt.getTime() - now.getTime()) / 60_000),
+        percentElapsed: Math.round(percentElapsed * 10) / 10,
+        slaType: responseFirst ? 'response' : 'resolution',
+        dueAt: dueAt.toISOString(),
+      };
+    });
+  }).catch(ticketPopulationError);
 });
 
 // ============================================================================
@@ -617,59 +485,49 @@ export const getTicketsAtRisk = withAuth(async (
 export const getSlaOverview = withAuth(async (
   user,
   { tenant },
-  filters: ISlaReportingFilters = {}
+  filters: ISlaReportingFilters = {},
+  asOf: string = new Date().toISOString(),
 ): Promise<ISlaOverview | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
   const refused = await reportAccessRefusal(user, tenant, 'sla', db);
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
+    const scopedDb = await slaScopedDb(trx, tenant, user);
 
-    // Get compliance metrics - call the wrapped functions directly with just filters
-    // (they get user/tenant from session automatically)
-    // Both re-run the gate this action just passed with the same report id, so a refusal here cannot
-    // happen; assert it rather than fold a refusal payload into the overview.
-    const complianceResult = await getSlaComplianceRate(filters);
-    assertNotRefused(complianceResult, 'compliance rate');
-    const averageTimesResult = await getAverageTimesMetrics(filters);
-    assertNotRefused(averageTimesResult, 'average times');
-
-    // Get active ticket counts
-    let activeQuery = scopedDb.table<any>('tickets as t')
-      .whereNotNull('t.sla_policy_id')
-      .where('s.is_closed', false);
-    scopedDb.tenantJoin(activeQuery, 'statuses as s', 't.status_id', 's.status_id');
-
-    activeQuery = applyFilters(activeQuery, filters);
-
-    const activeCounts = await activeQuery
-      .select(
-        trx.raw('COUNT(*) as active_count'),
-        trx.raw(`
-          SUM(CASE WHEN t.sla_paused_at IS NOT NULL THEN 1 ELSE 0 END) as paused_count
-        `),
-        trx.raw(`
-          SUM(CASE
-            WHEN t.sla_response_met = false OR t.sla_resolution_met = false THEN 1
-            ELSE 0
-          END) as breached_count
-        `)
-      )
-      .first() as unknown as { active_count: string; paused_count: string; breached_count: string } | undefined;
-
-    // Get at-risk count (simplified - tickets > 75% elapsed)
-    const atRiskTickets = await getTicketsAtRisk(100);
-    assertNotRefused(atRiskTickets, 'tickets at risk');
-    const atRiskCount = atRiskTickets.filter(t => t.percentElapsed >= 75 && t.minutesRemaining > 0).length;
+    const normalized = zonedFilters(tenant, filters);
+    const entered = slaReportPopulation(normalized);
+    const measured = [SLA_TRACKED, SLA_MEASURED, ...entered];
+    const open = slaOpenPopulation(normalized);
+    const risk = slaRiskAt(new Date(asOf).toISOString());
+    const paused: PredicateClause = { path: 'sla_state', operator: 'equals', value: 'paused' };
+    const [compliance, averageTimes, counts] = await Promise.all([
+      querySlaComplianceRate(trx, tenant, normalized, scopedDb),
+      querySlaAverageTimes(trx, tenant, normalized, scopedDb),
+      filterReportTickets(scopedDb.table('tickets as t'), tenant, open).select(
+        trx.raw('COUNT(*)::int AS active'),
+        ticketReportCount(trx, tenant, 'paused', [paused]),
+        ticketReportCount(trx, tenant, 'breached', [SLA_RECORDED_BREACH]),
+        ticketReportCount(trx, tenant, 'at_risk', [risk]),
+      ).first(),
+    ]);
 
     return {
-      compliance: complianceResult,
-      averageTimes: averageTimesResult,
-      activeTicketsCount: parseInt(activeCounts?.active_count || '0'),
-      atRiskCount,
-      breachedCount: parseInt(activeCounts?.breached_count || '0'),
-      pausedCount: parseInt(activeCounts?.paused_count || '0')
+      compliance,
+      averageTimes,
+      activeTicketsCount: Number(counts?.active ?? 0),
+      atRiskCount: Number(counts?.at_risk ?? 0),
+      breachedCount: Number(counts?.breached ?? 0),
+      pausedCount: Number(counts?.paused ?? 0),
+      links: {
+        tracked: ticketReportHref('client', measured),
+        responseMeasured: ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'is_not_empty' }]),
+        resolutionMeasured: ticketReportHref('client', [...measured, { path: 'sla_resolution_met', operator: 'is_not_empty' }]),
+        responseMet: ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'equals', value: true }]),
+        responseBreached: ticketReportHref('client', [...measured, { path: 'sla_response_met', operator: 'equals', value: false }]),
+        atRisk: ticketReportHref('client', [...open, risk]),
+        paused: ticketReportHref('client', [...open, paused]),
+      },
     };
-  });
+  }).catch(ticketPopulationError);
 });

@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { featureFlags } from '@alga-psa/core/server';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   auditLog,
   createTenantKnex,
@@ -24,6 +26,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { computeBalanceDue } from '../lib/balanceDue';
+import { hasAlgaPayExternalRefundHold } from '../services/algapay/externalRefundHold';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import { ALGAPAY_DEFAULT_AUTHORITY_HOURS } from '../services/algapay/publishPolicy';
 import {
@@ -41,8 +44,10 @@ import {
   isDelegationAuthorityExpired,
   normalizeCoordinationState,
   parseMinorAmount,
+  readPostedAlgaPayAmount,
 } from '../services/algapay/delegationMutationGuard';
-import { createServerAlgaPaySyncEngine } from '../services/algapay/serverFactory';
+import { createServerAlgaPayOutboundSyncEngine } from '../services/algapay/outboundServerFactory';
+import { pickRepaymentWait, readRepaymentWaits, type AlgaPayRepaymentWait } from '../services/algapay/repaymentWait';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from '../services/algapay/syncPolicy';
 import { createKnexAlgaPaySyncTx } from '../services/algapay/syncStore';
 import { isAlgaPayConnectionUsable } from '../services/algapay/types';
@@ -92,9 +97,23 @@ export interface AlgaPayInvoiceDelegationSummary {
   canRenew: boolean;
   renewalBlockedReason: string | null;
   canReconcilePermission: boolean;
+  /** A repayment refund that has not been sent or has failed; null otherwise. */
+  repaymentWait: AlgaPayRepaymentWait | null;
 }
 
 const KEY_PREFIX = 'msp/invoicing:algapay.delegation';
+
+// The renewal check reuses one code for several refusals, so its keys follow the message.
+const RENEWAL_REFUSAL_KEYS: Record<string, string> = {
+  'Cannot renew AlgaPay collection authority when the payment request is already paid.': 'renewalPaid',
+  'Cannot renew AlgaPay collection authority when the payment request is already withdrawn.': 'renewalWithdrawn',
+  'Cannot renew AlgaPay collection authority before initial publication completes.': 'renewalAwaitingPublish',
+  'Cannot renew AlgaPay collection authority while an active collection attempt reservation is in progress.': 'renewalActiveAttempt',
+  'Cannot renew AlgaPay collection authority until the outside payment discrepancy has been reconciled.': 'renewalOutsidePayment',
+  'Cannot renew AlgaPay collection authority until local and remote balances are reconciled.': 'renewalBalancesUnreconciled',
+  'Cannot renew AlgaPay collection authority while local invoice changes are still pending sync.': 'renewalChangesPending',
+  'Cannot renew AlgaPay collection authority while pending balance differs from the effective AlgaPay balance.': 'renewalBalanceDiffers',
+};
 
 const invoiceIdSchema = z.string().uuid();
 const withdrawInputSchema = z
@@ -179,7 +198,8 @@ async function loadDelegationSummary(
           total_amount: number | string | null;
           credit_applied: number | string | null;
           currency_code: string | null;
-        }>('total_amount', 'credit_applied', 'currency_code'),
+          client_id: string;
+        }>('total_amount', 'credit_applied', 'currency_code', 'client_id'),
       tenantDb(conn, tenant)
         .table('invoice_payments')
         .where({ invoice_id: invoiceId })
@@ -266,7 +286,12 @@ async function loadDelegationSummary(
       'AlgaPay connection state must finish syncing and reconciling before renewing authority.';
   }
 
+  const repaymentWait = invoice
+    ? pickRepaymentWait(await readRepaymentWaits(conn, tenant, delegation, invoice.client_id))
+    : null;
+
   return {
+    repaymentWait,
     state: delegation.state,
     revision: Number(delegation.revision ?? 0),
     currencyCode,
@@ -298,7 +323,7 @@ async function loadDelegationSummary(
 async function bestEffortDispatch(tenant: string, connectionId: string): Promise<void> {
   if (!isAlgaPayConfigured()) return;
   try {
-    const engine = await createServerAlgaPaySyncEngine({ tenant });
+    const engine = await createServerAlgaPayOutboundSyncEngine({ tenant });
     await engine.dispatchOutbox(tenant, connectionId, { limit: 5 });
   } catch {
     // Outbox remains durably queued for the background worker; never fail the action.
@@ -323,10 +348,24 @@ export const getAlgaPayInvoiceDelegationStatusAction = withAuth(
 
     const parsedId = invoiceIdSchema.safeParse(invoiceId);
     if (!parsedId.success) {
-      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInvoice`);
     }
 
     const { knex } = await createTenantKnex();
+    const invoice = await tenantDb(knex, tenant)
+      .table('invoices')
+      .where({ invoice_id: parsedId.data })
+      .first<{ invoice_id: string; client_id: string }>('invoice_id', 'client_id');
+    if (!invoice) {
+      return null;
+    }
+    const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+    if (!(await clientScope.permits('client', invoice.client_id))) {
+      return permissionError(
+        'Permission denied: you do not have access to this client.',
+        `${KEY_PREFIX}.clientScopeDenied`,
+      );
+    }
     return loadDelegationSummary(knex, tenant, parsedId.data, user);
   },
 );
@@ -349,7 +388,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
 
     const parsed = withdrawInputSchema.safeParse(input);
     if (!parsed.success) {
-      return actionError('Provide a reason to withdraw this invoice from AlgaPay.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Provide a reason to withdraw this invoice from AlgaPay.', `${KEY_PREFIX}.withdrawReasonRequired`);
     }
 
     const { invoiceId, reason } = parsed.data;
@@ -365,9 +404,22 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
         .table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
-        .first<{ invoice_id: string; invoice_number: string | null }>('invoice_id', 'invoice_number');
+        .first<{ invoice_id: string; client_id: string; invoice_number: string | null }>(
+          'invoice_id',
+          'client_id',
+          'invoice_number',
+        );
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
         return;
       }
 
@@ -423,7 +475,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           connection_id: delegation.connection_id,
           delegation_id: delegation.delegation_id,
         })
-        .whereIn('status', ['pending', 'in_flight'])
+        .whereIn('status', ['pending', 'in_flight', 'held_for_credit'])
         .orderBy('created_at', 'asc');
 
       const prevCoord = normalizeCoordinationState(delegation.coordination_state);
@@ -434,7 +486,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
 
       const publishCommands = openCommands.filter((c) => c.operation === 'payment_request.publish');
       const unsentPublish = publishCommands.find(
-        (c) => c.status === 'pending' && c.attempt_count === 0,
+        (c) => (c.status === 'pending' || c.status === 'held_for_credit') && c.attempt_count === 0,
       );
       const sentOrInFlightPublish = publishCommands.some(
         (c) => c.status === 'in_flight' || c.attempt_count > 0,
@@ -463,15 +515,14 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
       }
 
       if (delegation.remote_request_id === null && unsentPublish && !sentOrInFlightPublish) {
-        await tenantDb(trx, tenant)
-          .table<AlgapayCommandOutboxRow>('algapay_command_outbox')
-          .where({ connection_id: delegation.connection_id, command_id: unsentPublish.command_id })
-          .update({
+        // Withdrawal stops publication. Keep accepted credit work recoverable.
+        if (unsentPublish.status !== 'held_for_credit') {
+          await syncTx.updateCommand(tenant, delegation.connection_id, unsentPublish.command_id, {
             status: 'cancelled',
             last_error_code: 'withdrawn_before_publish',
             completed_at: now,
-            updated_at: now,
-          } as never);
+          });
+        }
 
         const nextCoord: AlgapayDelegationCoordinationStateJson = {
           ...prevCoord,
@@ -490,6 +541,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
             state: 'withdrawn',
             effective_amount_minor: 0,
             pending_amount_minor: null,
+            hosted_url: null,
             coordination_state: nextCoord,
           },
         );
@@ -509,6 +561,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
             invoice_id: invoiceId,
             if_match_revision: Number(delegation.revision ?? 0),
             reason: sanitizedReason,
+            requires_zero_balance: false,
             initiator_reference: initiatorRef,
           },
           nextAttemptAt: now,
@@ -527,6 +580,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           delegation.delegation_id,
           {
             pending_amount_minor: 0,
+            hosted_url: null,
             coordination_state: nextCoord,
           },
         );
@@ -550,6 +604,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           before_state: delegation.state,
           before_revision: delegation.revision,
           reason: sanitizedReason,
+          initiator_reference: initiatorRef ?? null,
         },
       });
     });
@@ -562,7 +617,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, invoiceId, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },
@@ -588,7 +643,8 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
     if (!parsed.success) {
       return actionError(
         `Invalid renewal request. Standard collection authority may be renewed for 1 to ${ALGAPAY_DEFAULT_AUTHORITY_HOURS} hours.`,
-        `${KEY_PREFIX}.invalidInput`,
+        `${KEY_PREFIX}.renewalHoursInvalid`,
+        { hours: ALGAPAY_DEFAULT_AUTHORITY_HOURS },
       );
     }
 
@@ -610,9 +666,22 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
         .table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
-        .first<{ invoice_id: string; invoice_number: string | null }>('invoice_id', 'invoice_number');
+        .first<{ invoice_id: string; client_id: string; invoice_number: string | null }>(
+          'invoice_id',
+          'client_id',
+          'invoice_number',
+        );
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
         return;
       }
 
@@ -657,9 +726,10 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
         openCommands,
       });
       if (!check.allowed) {
+        const renewalKey = check.message ? RENEWAL_REFUSAL_KEYS[check.message] : 'renewalBlocked';
         errorResult = actionError(
           check.message ?? 'AlgaPay collection authority cannot be renewed right now.',
-          `${KEY_PREFIX}.${check.code ?? 'renewalBlocked'}`,
+          renewalKey && `${KEY_PREFIX}.${renewalKey}`,
         );
         return;
       }
@@ -729,7 +799,7 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, invoiceId, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },
@@ -753,7 +823,7 @@ export const refreshAlgaPayInvoiceDelegationStatusAction = withAuth(
 
     const parsedId = invoiceIdSchema.safeParse(invoiceId);
     if (!parsedId.success) {
-      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInvoice`);
     }
 
     const { knex } = await createTenantKnex();
@@ -762,6 +832,25 @@ export const refreshAlgaPayInvoiceDelegationStatusAction = withAuth(
     let errorResult: AlgaPayDelegationActionError | null = null;
 
     await withTransaction(knex, async (trx) => {
+      const invoice = await tenantDb(trx, tenant)
+        .table('invoices')
+        .where({ invoice_id: parsedId.data })
+        .forUpdate()
+        .first<{ invoice_id: string; client_id: string }>('invoice_id', 'client_id');
+      if (!invoice) {
+        errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
+        return;
+      }
+
       const delegation = await tenantDb(trx, tenant)
         .table<AlgapayInvoiceDelegationRow>('algapay_invoice_delegations')
         .where({ invoice_id: parsedId.data })
@@ -805,7 +894,7 @@ export const refreshAlgaPayInvoiceDelegationStatusAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, parsedId.data, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },
@@ -831,7 +920,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
     if (!parsed.success) {
       return actionError(
         'Provide a brief resolution note before marking this discrepancy reconciled.',
-        `${KEY_PREFIX}.invalidInput`,
+        `${KEY_PREFIX}.resolutionNoteRequired`,
       );
     }
 
@@ -849,12 +938,22 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         .forUpdate()
         .first<{
           invoice_id: string;
+          client_id: string;
           invoice_number: string | null;
           total_amount: number | string | null;
           credit_applied: number | string | null;
-        }>('invoice_id', 'invoice_number', 'total_amount', 'credit_applied');
+        }>('invoice_id', 'client_id', 'invoice_number', 'total_amount', 'credit_applied');
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
         return;
       }
 
@@ -867,6 +966,15 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         errorResult = actionError(
           'This invoice is not delegated to AlgaPay.',
           `${KEY_PREFIX}.notDelegated`,
+        );
+        return;
+      }
+
+      // Acknowledging here would amend the request up to the restored balance.
+      if (await hasAlgaPayExternalRefundHold(trx, tenant, invoiceId)) {
+        errorResult = actionError(
+          'Resolve the refund made outside Alga in the AlgaPay review queue before reconciling this invoice.',
+          `${KEY_PREFIX}.externalRefundReviewRequired`,
         );
         return;
       }
@@ -956,6 +1064,14 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         {};
       let followUpAction: string = 'none';
 
+      if (normalizedState === 'withdrawn' && localBalanceDue > 0) {
+        errorResult = actionError(
+          'Verify the withdrawal and payment history in AlgaPay. Collect the remaining balance offline, record the payment on this invoice, then mark the discrepancy reconciled.',
+          `${KEY_PREFIX}.withdrawnBalanceRequiresOfflinePayment`,
+        );
+        return;
+      }
+
       if (isTerminal) {
         nextPendingAction = null;
         nextPendingAmount = null;
@@ -1022,6 +1138,8 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
                 invoice_id: invoiceId,
                 if_match_revision: Number(delegation.revision ?? 0),
                 reason: 'reconciled_settled_outside_algapay',
+                requires_zero_balance: true,
+                local_change_version: nextChangeVersion,
                 ...(actorRef ? { initiator_reference: actorRef } : {}),
               },
               nextAttemptAt: now,
@@ -1060,6 +1178,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
                 if_match_revision: Number(delegation.revision ?? 0),
                 local_change_version: nextChangeVersion,
                 amount: localBalanceDue,
+                expected_amount_paid: await readPostedAlgaPayAmount(trx, tenant, invoiceId),
                 reason: 'reconciled_balance_adjustment',
               },
               nextAttemptAt: now,
@@ -1098,12 +1217,17 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         last_local_mutation_at: nowIso,
       };
 
+      const staleHostedLink =
+        nextPendingAction !== null ||
+        nextStatePatch.state === 'withdrawn' ||
+        (effectiveAmount !== null && localBalanceDue !== effectiveAmount);
       await syncTx.updateDelegationReconciliation(
         tenant,
         delegation.connection_id,
         delegation.delegation_id,
         {
           ...nextStatePatch,
+          ...(staleHostedLink ? { hosted_url: null } : {}),
           pending_amount_minor: nextPendingAmount,
           coordination_state: nextCoord,
         },
@@ -1140,7 +1264,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, invoiceId, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },

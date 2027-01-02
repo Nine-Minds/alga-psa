@@ -7,6 +7,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { Code } from '@alga-psa/ui/components/Code';
 import { Check, Copy, ExternalLink } from "lucide-react";
 import {
   CLIENT_TICKET_EMAIL_TEMPLATES,
@@ -35,6 +36,11 @@ function tokenFor(variable: VariableDef): string {
   return variable.type === "raw-html"
     ? `{{{${path}}}}`
     : `{{${path}}}`;
+}
+
+function localizedVariable(template: string, variable: VariableDef, t: (key: string) => string): VariableDef {
+  if (template !== 'scheduled-report') return variable;
+  return { ...variable, description: t(`notifications.templateVariables.scheduledReport.${variable.path}`) };
 }
 
 function matchesSearch(variable: VariableDef, search: string): boolean {
@@ -87,8 +93,8 @@ function VariableRow({
   };
 
   return (
-    <div className="group border-b border-[rgb(var(--color-border-200))] py-3 last:border-0">
-      <div className="flex items-start gap-2">
+    <div className="group border-b border-[rgb(var(--color-border-200))] py-tile-y last:border-0">
+      <div className="flex items-start gap-toolbar">
         <button
           id={`${rowId}-insert`}
           type="button"
@@ -96,10 +102,10 @@ function VariableRow({
           onClick={() => onInsert?.(token)}
           title={onInsert ? t('notifications.templateVariables.actions.insert') : undefined}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="break-all text-xs font-semibold text-primary-700 dark:text-primary-300">
+          <div className="flex flex-wrap items-center gap-toolbar">
+            <Code className="break-all text-xs font-semibold text-primary-700 dark:text-primary-300">
               {variable.path}
-            </code>
+            </Code>
             <Badge
               size="sm"
               variant={
@@ -114,14 +120,14 @@ function VariableRow({
               </Badge>
             )}
           </div>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-[rgb(var(--color-text-600))]">
+          <p className="mt-fact line-clamp-2 text-xs leading-5 text-[rgb(var(--color-text-600))]">
             {variable.description}
           </p>
-          <p className="mt-1 hidden break-words text-xs text-[rgb(var(--color-text-500))] group-hover:block group-focus-within:block">
-            {t('notifications.templateVariables.example')} <span className="font-mono">{variable.example}</span>
+          <p className="mt-fact hidden break-words text-xs text-[rgb(var(--color-text-500))] group-hover:block group-focus-within:block">
+            {t('notifications.templateVariables.example')} {variable.example}
           </p>
           {appliesTo && (
-            <p className="mt-1 text-[11px] text-[rgb(var(--color-text-500))]">
+            <p className="mt-fact text-[11px] text-[rgb(var(--color-text-500))]">
               {t('notifications.templateVariables.usedBy', { templates: appliesTo.join(', ') })}
             </p>
           )}
@@ -130,8 +136,7 @@ function VariableRow({
           id={`${rowId}-copy`}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 w-7 shrink-0 p-0"
+          size="icon-xs"
           onClick={copy}
           aria-label={t('notifications.templateVariables.actions.copy', { path: variable.path })}
         >
@@ -158,26 +163,27 @@ export function TemplateVariablePanel({
   const entry = templateVariableRegistry[templateName];
   const variables = useMemo(
     () =>
-      entry?.variables.filter((variable) => matchesSearch(variable, search)) ??
+      entry?.variables.map(variable => localizedVariable(templateName, variable, t))
+        .filter((variable) => matchesSearch(variable, search)) ??
       [],
-    [entry, search],
+    [entry, search, templateName, t],
   );
 
   return (
     <aside className="flex min-h-0 flex-col rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-      <div className="border-b border-[rgb(var(--color-border-200))] p-3">
-        <div className="flex items-center justify-between gap-2">
+      <div className="border-b border-[rgb(var(--color-border-200))] p-inset">
+        <div className="flex items-center justify-between gap-toolbar">
           <div>
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
               {t('notifications.templateVariables.panelTitle')}
             </h3>
-            <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
               {onInsert
                 ? t('notifications.templateVariables.insertHelp')
                 : t('notifications.templateVariables.availableHelp')}
             </p>
             {CLIENT_TICKET_EMAIL_TEMPLATES.has(templateName) && (
-              <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
                 {t('notifications.templateVariables.clientSafeHelp')}
               </p>
             )}
@@ -187,22 +193,22 @@ export function TemplateVariablePanel({
           </Badge>
         </div>
         {entry?.contractInferred && (
-          <div className="mt-2 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-1.5 text-xs text-[rgb(var(--badge-warning-text))]">
+          <div className="mt-head rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-inset text-xs text-[rgb(var(--badge-warning-text))]">
             {t('notifications.templateVariables.inferredContract')}
           </div>
         )}
-        <div className="relative mt-3">
+        <div className="relative mt-block">
           <SearchInput
             id={`template-variable-search-${templateName}`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.search.placeholder')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
           />
         </div>
       </div>
-      <div className="max-h-[34rem] min-h-0 overflow-y-auto px-3">
+      <div className="max-h-[34rem] min-h-0 overflow-y-auto px-inset-x">
         {variables.map((variable) => (
           <VariableRow
             key={variable.path}
@@ -212,7 +218,7 @@ export function TemplateVariablePanel({
           />
         ))}
         {variables.length === 0 && (
-          <p className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]">
+          <p className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">
             {t('notifications.templateVariables.empty')}
           </p>
         )}
@@ -244,7 +250,8 @@ export function VariableReferenceDialog({
       templateVariableRegistry,
     )) {
       if (category !== "all" && entry.category !== category) continue;
-      for (const variable of entry.variables) {
+      for (const original of entry.variables) {
+        const variable = localizedVariable(templateName, original, t);
         if (!matchesSearch(variable, search)) continue;
         const key = `${entry.category}\u0000${variable.path}\u0000${variable.description}`;
         const existing = groups.get(key);
@@ -262,15 +269,15 @@ export function VariableReferenceDialog({
         left.category.localeCompare(right.category) ||
         left.variable.path.localeCompare(right.variable.path),
     );
-  }, [category, search]);
+  }, [category, search, t]);
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-3">
+    <div className="flex w-full items-center justify-between gap-toolbar">
       <a
         href={DOCUMENTATION_URL}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1 text-sm text-primary-700 hover:underline dark:text-primary-300"
+        className="inline-flex items-center gap-toolbar text-sm text-primary-700 hover:underline dark:text-primary-300"
       >
         {t('notifications.templateVariables.actions.guide')} <ExternalLink className="h-3.5 w-3.5" />
       </a>
@@ -296,14 +303,14 @@ export function VariableReferenceDialog({
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('notifications.templateVariables.description')}
         </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
+        <div className="mt-block grid gap-block sm:grid-cols-[1fr_14rem]">
           <SearchInput
             id="global-template-variable-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.globalSearch.placeholder')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
           />
           <CustomSelect
             id="global-template-variable-category"
@@ -318,7 +325,7 @@ export function VariableReferenceDialog({
             ]}
           />
         </div>
-        <div className="mt-4 max-h-[58vh] overflow-y-auto rounded-lg border border-[rgb(var(--color-border-200))] px-4">
+        <div className="mt-block max-h-[58vh] overflow-y-auto rounded-lg border border-[rgb(var(--color-border-200))] px-tile-x">
           {grouped.map(
             ({ category: rowCategory, variable, templates }, index) => (
               <div
@@ -326,20 +333,21 @@ export function VariableReferenceDialog({
               >
                 {(index === 0 ||
                   grouped[index - 1].category !== rowCategory) && (
-                  <div className="sticky top-0 z-10 -mx-4 border-y border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))] first:border-t-0">
+                  <div className="sticky top-0 z-10 -mx-tile-x border-y border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-tile-x py-list-row text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))] first:border-t-0">
                     {t(`notifications.templateVariables.enums.categories.${rowCategory}`)}
                   </div>
                 )}
                 <VariableRow
                   variable={variable}
                   rowId={`global-variable-${index}-${variable.path.replace(/[^a-zA-Z0-9]+/g, "-")}`}
-                  appliesTo={templates}
+                  appliesTo={templates.map(name => name === 'scheduled-report'
+                    ? t('notifications.templateVariables.scheduledReport.title') : name)}
                 />
               </div>
             ),
           )}
           {grouped.length === 0 && (
-            <p className="py-10 text-center text-sm text-[rgb(var(--color-text-500))]">
+            <p className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">
               {t('notifications.templateVariables.empty')}
             </p>
           )}

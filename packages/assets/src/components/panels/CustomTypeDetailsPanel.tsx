@@ -88,16 +88,16 @@ export const CustomTypeDetailsPanel: React.FC<CustomTypeDetailsPanelProps> = ({ 
   }
 
   const title = t('customTypeDetailsPanel.title', {
-    defaultValue: '{{name}} Details',
+    defaultValue: '{{name}} details',
     name: entry.name,
   });
   const content = (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-board-card">
       {rows.map(({ field, value }) => (
         <div
           key={field.key}
           id={`custom-type-field-${field.key}`}
-          className="flex items-start gap-2 min-h-[24px]"
+          className="flex items-start gap-toolbar min-h-6"
         >
           <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{field.label}:</span>
           <span className="text-sm text-gray-900 flex-1 break-words">

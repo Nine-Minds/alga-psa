@@ -148,15 +148,15 @@ export function AssetIdentityMeta({
   typeIcon,
 }: {
   asset: Asset;
-  typeLabel?: string;
+  typeLabel: string;
   typeIcon?: React.ReactNode;
 }) {
   const ext = assetExtension(asset);
-  const parts = [asset.asset_tag, typeLabel ?? asset.asset_type, osLabel(ext?.os_type, ext?.os_version)]
+  const parts = [asset.asset_tag, typeLabel, osLabel(ext?.os_type, ext?.os_version)]
     .filter(Boolean);
   if (!parts.length && !typeIcon) return null;
   return (
-    <div className="flex items-center gap-1 text-xs text-[rgb(var(--color-text-400))] min-w-0">
+    <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-400))] min-w-0">
       {typeIcon ? <span className="flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3">{typeIcon}</span> : null}
       <span className="truncate">{parts.join(' · ')}</span>
     </div>

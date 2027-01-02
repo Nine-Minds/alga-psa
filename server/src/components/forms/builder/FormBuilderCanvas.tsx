@@ -9,6 +9,7 @@ import React from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Eye, GripVertical, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormBuilderTranslation } from './i18n';
 import type {
   BasicFormField,
@@ -30,7 +31,7 @@ export interface FormBuilderCanvasProps {
   /** The element the author asked to rename from the keyboard. */
   renamingKey: string | null;
   onRenamingKeyChange: (key: string | null) => void;
-  labels: { selectPlaceholder: string; datePlaceholder: string; unsupportedField?: string };
+  labels: { selectPlaceholder: string; unsupportedField?: string };
   /** Brings the template gallery back, for a form the author started blank. */
   onShowTemplates: () => void;
 }
@@ -143,7 +144,7 @@ export function FormBuilderCanvas({
   return (
     <div
       id="service-request-form-canvas"
-      className="min-h-full p-6"
+      className="min-h-full p-card"
       onClick={() => {
         onSelect(null);
         onInsertIndexChange(null);
@@ -162,7 +163,7 @@ export function FormBuilderCanvas({
         renderLabelText={renderLabelText}
       >
         {elements.length === 0 ? (
-          <div className="space-y-2 rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-6 text-center">
+          <div className="space-y-head rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('formBuilder.canvas.emptyHint')}
             </p>
@@ -243,7 +244,7 @@ function CanvasElement({
           onStartRename();
         }
       }}
-      className={`relative rounded-md p-2 transition-colors focus:outline-none ${
+      className={`relative rounded-md p-inset transition-colors focus:outline-none ${
         isSelected
           ? 'ring-2 ring-[rgb(var(--color-primary-400))]'
           : 'ring-1 ring-transparent hover:ring-[rgb(var(--color-border-300))]'
@@ -263,23 +264,21 @@ function CanvasElement({
         <GripVertical className="h-4 w-4" />
       </span>
       {ruleCount > 0 || hasValidation ? (
-        <span className="absolute right-2 top-1 flex items-center gap-1">
+        <span className="absolute right-2 top-1 flex items-center gap-toolbar">
           {ruleCount > 0 ? (
-            <span
+            <Badge variant="default-muted" size="sm"
               title={t('formBuilder.canvas.ruleChip', { count: ruleCount })}
-              className="inline-flex items-center gap-0.5 rounded bg-[rgb(var(--color-border-100))] px-1 py-0.5 text-[10px] text-[rgb(var(--color-text-600))]"
             >
               <Eye className="h-3 w-3" />
               {ruleCount}
-            </span>
+            </Badge>
           ) : null}
           {hasValidation ? (
-            <span
+            <Badge variant="default-muted" size="sm"
               title={t('formBuilder.canvas.validationChip')}
-              className="inline-flex items-center rounded bg-[rgb(var(--color-border-100))] px-1 py-0.5 text-[10px] text-[rgb(var(--color-text-600))]"
             >
               <ShieldCheck className="h-3 w-3" />
-            </span>
+            </Badge>
           ) : null}
         </span>
       ) : null}

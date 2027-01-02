@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useRouter } from 'next/navigation';
 import { OnboardingWizard } from '@alga-psa/onboarding/components';
 import { getTenantSettings } from '@alga-psa/tenancy/actions';
@@ -63,13 +64,20 @@ export default function OnboardingPage() {
           // the current user's session, NOT from saved tenant-wide data which could contain
           // another user's info if they previously used the wizard
           const { firstName: _f, lastName: _l, email: _e, ...savedNonUserData } = data;
+          const { currencyCode: savedDefaultCurrencyCode, ...initialNonCurrencyData } = initialDataResult.data;
+          const progressCurrencyCode =
+            typeof savedNonUserData.currencyCode === 'string' && savedNonUserData.currencyCode.trim().length > 0
+              ? savedNonUserData.currencyCode
+              : undefined;
+          const resolvedCurrencyCode = progressCurrencyCode ?? savedDefaultCurrencyCode;
           data = {
             ...savedNonUserData,        // Saved progress (client info, team members, etc.)
-            ...initialDataResult.data,  // Current user's identity always takes precedence
+            ...initialNonCurrencyData,  // Current user's identity always takes precedence
+            ...(resolvedCurrencyCode ? { currencyCode: resolvedCurrencyCode } : {}),
           };
         }
       } else {
-        // For returning users, just prefill company name and address from tenant data
+        // For returning users, prefill company name, address, and saved default currency from tenant data
         const initialDataResult = await getOnboardingInitialData();
         if (initialDataResult.success && initialDataResult.data) {
           const {
@@ -83,6 +91,7 @@ export default function OnboardingPage() {
             companyCountryCode,
             companyCountryName,
             companyAddressPrefilled,
+            currencyCode,
           } = initialDataResult.data;
           data = {
             ...data,
@@ -96,6 +105,7 @@ export default function OnboardingPage() {
             companyCountryCode,
             companyCountryName,
             companyAddressPrefilled,
+            ...(currencyCode ? { currencyCode } : {}),
           };
         }
       }
@@ -117,8 +127,8 @@ export default function OnboardingPage() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-gray-600">{t('pages.loading.onboarding')}</p>
+          <Spinner size="md" />
+          <p className="mt-block text-gray-600">{t('pages.loading.onboarding')}</p>
         </div>
       </div>
     );

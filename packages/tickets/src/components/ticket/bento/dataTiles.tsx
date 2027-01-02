@@ -5,7 +5,7 @@ import { Calendar, CalendarCheck, Phone, CreditCard, Plus } from 'lucide-react';
 import { fromZonedTime } from 'date-fns-tz';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
-import { TeamsCallLink, useCallLinkContext } from '@alga-psa/ui/components/CallLink';
+import { TeamsCallLink, ZoomPhoneCallLink, useCallLinkContext } from '@alga-psa/ui/components/CallLink';
 import {
   BentoDateChip,
   BentoRow,
@@ -111,7 +111,7 @@ export function ScheduledWorkTile({
               id={`${id}-schedule-link`}
               type="button"
               onClick={onSchedule}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
+              className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-fact"
             >
               <Plus className="h-3 w-3" /> {t('bento.tiles.scheduleTime', 'Schedule time')}
             </button>
@@ -119,14 +119,14 @@ export function ScheduledWorkTile({
             <a
               id={`${id}-schedule-link`}
               href="/msp/technician-dispatch"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
+              className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-fact"
             >
               <Plus className="h-3 w-3" /> {t('bento.tiles.scheduleTime', 'Schedule time')}
             </a>
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {[...upcoming.slice(0, 2), ...(upcoming.length === 0 ? past : [])].map((entry) => (
             <ScheduleRow
               key={entry.entryId}
@@ -168,7 +168,7 @@ function ScheduleRow({
       </div>
     </>
   );
-  const rowClass = `flex items-center gap-3 ${entry.isUpcoming ? '' : 'opacity-60'}`;
+  const rowClass = `flex items-center gap-toolbar ${entry.isUpcoming ? '' : 'opacity-60'}`;
 
   if (!onOpen) {
     return <div id={id} className={rowClass}>{body}</div>;
@@ -180,7 +180,7 @@ function ScheduleRow({
       type="button"
       onClick={onOpen}
       title={t('bento.tiles.openScheduleEntry', 'Open schedule entry')}
-      className={`${rowClass} w-full rounded-md -mx-1 px-1 py-0.5 hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]`}
+      className={`${rowClass} w-full rounded-md -mx-fact px-fact py-title hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]`}
     >
       {body}
     </button>
@@ -316,7 +316,7 @@ export function CallsEmailsTile({
   initialData?: Promise<TicketInteractionSummary[]>;
 }) {
   const { t } = useTranslation('features/tickets');
-  const { teamsPhoneConnected } = useCallLinkContext();
+  const { teamsPhoneConnected, zoomPhoneConnected } = useCallLinkContext();
   const { getTicketInteractions } = useTicketDataSource().tiles;
   const { data, error, loading } = useTileData(
     () => getTicketInteractions(ticketId, { limit: 5 }),
@@ -326,7 +326,7 @@ export function CallsEmailsTile({
   );
 
   const showViewAll = Boolean(viewAllHref && data && data.length > 0);
-  const showCall = Boolean(teamsPhoneConnected && callPhoneNumber);
+  const showCall = Boolean((teamsPhoneConnected || zoomPhoneConnected) && callPhoneNumber);
 
   return (
     <BentoTile
@@ -336,7 +336,7 @@ export function CallsEmailsTile({
       error={error}
       action={
         showViewAll || showCall || onLogInteraction ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {showViewAll ? (
               <a
                 id={`${id}-view-all`}
@@ -346,16 +346,27 @@ export function CallsEmailsTile({
                 {t('bento.tiles.viewAll', 'View all')}
               </a>
             ) : null}
-            {showCall ? (
+            {showCall && teamsPhoneConnected ? (
               <TeamsCallLink
                 id={`${id}-call`}
                 phoneNumber={callPhoneNumber}
                 callIntent={{ ticketId }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
               >
                 <Phone className="h-3 w-3" />
                 {t('bento.tiles.call', 'Call')}
               </TeamsCallLink>
+            ) : null}
+            {showCall && zoomPhoneConnected ? (
+              <ZoomPhoneCallLink
+                id={`${id}-call-zoom-phone`}
+                phoneNumber={callPhoneNumber}
+                callIntent={{ ticketId }}
+                className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+              >
+                <Phone className="h-3 w-3" />
+                {teamsPhoneConnected ? 'Zoom Phone' : t('bento.tiles.call', 'Call')}
+              </ZoomPhoneCallLink>
             ) : null}
             {onLogInteraction ? (
               <button
@@ -415,7 +426,7 @@ function InteractionRow({
           id={`${id}-open`}
           type="button"
           onClick={onClick}
-          className="flex w-full items-baseline gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-500))] rounded-sm"
+          className="flex w-full items-baseline gap-toolbar text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-500))] rounded-sm"
         >
           <span className="min-w-0 truncate text-[rgb(var(--color-text-700))]">{label}</span>
           <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))] whitespace-nowrap">{date}</span>
@@ -476,9 +487,9 @@ export function BillingSummary({
       {loading ? (
         <TileSkeleton id={`${id}-loading`} />
       ) : !rollup || rollup.entryCount === 0 ? (
-        <BentoTileEmptyScope><BentoTileEmpty id={`${id}-empty`}>{t('bento.tiles.nothingBillable', 'Nothing billable yet')}</BentoTileEmpty></BentoTileEmptyScope>
+        <BentoTileEmptyScope><BentoTileEmpty id={`${id}-empty`} flush>{t('bento.tiles.nothingBillable', 'Nothing billable yet')}</BentoTileEmpty></BentoTileEmptyScope>
       ) : (
-        <div className="text-sm space-y-1.5">
+        <div className="text-sm space-y-fact">
           <div className="flex justify-between">
             <span className="text-[rgb(var(--color-text-500))]">{t('bento.tiles.billable', 'Billable')}</span>
             <span className="font-medium text-[rgb(var(--color-text-800))]">{formatMinutes(rollup.billableMinutes)}</span>
@@ -492,7 +503,7 @@ export function BillingSummary({
             </span>
           </div>
           {rollup.contractName ? (
-            <div className="flex justify-between gap-2">
+            <div className="flex justify-between gap-toolbar">
               <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">{t('bento.tiles.contract', 'Contract')}</span>
               <span className="font-medium text-[rgb(var(--color-text-800))] truncate" title={rollup.contractName}>
                 {rollup.contractName}
@@ -504,7 +515,7 @@ export function BillingSummary({
           ) : null}
         </div>
       )}
-      {footer ? <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">{footer}</div> : null}
+      {footer ? <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-fact">{footer}</div> : null}
     </div>
   );
 }

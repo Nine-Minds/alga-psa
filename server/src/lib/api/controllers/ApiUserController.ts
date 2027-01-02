@@ -22,15 +22,14 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
 import { 
   hasPermission 
 } from '../../auth/rbac';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { assertSeatTechnicianWrite, assertUserRoleFloor, createSystemContext, isUserRoleFloorRejected, setUserRoles, tenantDb } from '@alga-psa/db';
 import { ApiRequest, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError, withApiKeyAuth, withQueryValidation } from '../middleware/apiMiddleware';
 import { ZodError, z } from 'zod';
@@ -67,7 +66,7 @@ export class ApiUserController extends ApiBaseController {
         async (req: ApiRequest, validatedQuery: any): Promise<NextResponse> => {
           try {
             const tenantId = req.context!.tenant;
-            return await runWithTenant(tenantId, async () => {
+            return await runWithApiContext(req.context!, async () => {
               const serviceContext = req.context?.kind === 'system'
                 ? createSystemContext(tenantId)
                 : { userId: req.context!.userId, tenant: tenantId, user: req.context!.user };
@@ -131,7 +130,7 @@ export class ApiUserController extends ApiBaseController {
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -194,7 +193,7 @@ export class ApiUserController extends ApiBaseController {
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -300,7 +299,7 @@ export class ApiUserController extends ApiBaseController {
         const targetUserId = pathParts[usersIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions - users can change their own password, admins can change any
           const knex = await getConnection(tenantId!);
           const canChangeAny = await hasApiContextPermission(
@@ -385,7 +384,7 @@ export class ApiUserController extends ApiBaseController {
         const targetUserId = pathParts[usersIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -471,7 +470,7 @@ export class ApiUserController extends ApiBaseController {
         const targetUserId = pathParts[usersIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const knex = await getConnection(tenantId!);
           const hasAccess = await hasApiContextPermission(
@@ -503,7 +502,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -543,7 +542,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -583,7 +582,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -636,6 +635,9 @@ export class ApiUserController extends ApiBaseController {
 
             // Replace the role set, re-deriving contacts.is_client_admin from it.
             // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+            await assertMspRoleGrantsWithinActorPermissions(
+              apiRequest.context!.userId, apiRequest.context!.tenant, trx, role_ids, targetUserId,
+            );
             await setUserRoles(trx, apiRequest.context!.tenant, targetUserId, role_ids);
           });
           
@@ -739,7 +741,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -806,7 +808,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -845,7 +847,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -873,7 +875,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -919,7 +921,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -959,7 +961,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -987,7 +989,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -1018,7 +1020,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -1053,7 +1055,7 @@ export class ApiUserController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 

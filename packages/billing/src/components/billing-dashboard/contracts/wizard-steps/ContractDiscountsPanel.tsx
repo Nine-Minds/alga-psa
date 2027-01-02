@@ -4,9 +4,16 @@ import React, { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { ContractDraftDiscount } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { validateDiscountInput } from '../../../../lib/billing/discountAuthoring';
 
@@ -99,7 +106,7 @@ export function ContractDiscountsPanel({
   return (
     <section
       aria-labelledby="contract-wizard-discounts-heading"
-      className="space-y-3 border-t pt-6"
+      className="space-y-field border-t pt-block"
     >
       <h3 id="contract-wizard-discounts-heading" className="text-base font-semibold">
         {t('contractDiscounts.title', { defaultValue: 'Discounts' })}
@@ -114,14 +121,14 @@ export function ContractDiscountsPanel({
       {discounts.map((discount) => (
         <div
           key={discount.draft_key}
-          className="flex items-center justify-between gap-3 border-b pb-2 text-sm"
+          className="flex items-center justify-between gap-toolbar border-b pb-line text-sm"
         >
           <span>
             {discount.discount_name} · {formatValue(discount)} ·{' '}
             {discount.start_date}
             {discount.end_date ? ` → ${discount.end_date}` : ''}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id={`edit-wizard-discount-${discount.draft_key}-button`}
               type="button"
@@ -144,7 +151,7 @@ export function ContractDiscountsPanel({
         </div>
       ))}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-field md:grid-cols-2">
         <Input
           id="wizard-discount-name"
           label={t('contractDiscounts.fields.name', { defaultValue: 'Name' })}
@@ -157,7 +164,7 @@ export function ContractDiscountsPanel({
         <div>
           <label
             htmlFor="wizard-discount-kind"
-            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
           >
             {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
           </label>
@@ -177,33 +184,41 @@ export function ContractDiscountsPanel({
             ]}
           />
         </div>
-        <Input
-          id="wizard-discount-value"
-          label={
-            kind === 'percentage'
-              ? t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })
-              : t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })
-          }
-          type="text"
-          inputMode="decimal"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder={kind === 'percentage' ? '10' : '50.00'}
-        />
-        <Input
-          id="wizard-discount-start-date"
-          label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
-          type="date"
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-        />
-        <Input
-          id="wizard-discount-end-date"
-          label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
-          type="date"
-          value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
-        />
+        {kind === 'percentage' ? (
+          <NumericInput
+            id="wizard-discount-value"
+            label={t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })}
+            min={0}
+            max={100}
+            value={textToNumber(value)}
+            onChange={(percent) => setValue(numberToText(percent))}
+          />
+        ) : (
+          <CurrencyInput
+            id="wizard-discount-value"
+            label={t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
+            currencyCode={currencyCode || 'USD'}
+            min={0}
+            value={textToNumber(value)}
+            onChange={(amount) => setValue(numberToText(amount))}
+          />
+        )}
+        <FormField label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}>
+          <DatePicker
+            id="wizard-discount-start-date"
+            clearable
+            value={dateFromString(startDate)}
+            onChange={(date) => setStartDate(dateToString(date))}
+          />
+        </FormField>
+        <FormField label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}>
+          <DatePicker
+            id="wizard-discount-end-date"
+            clearable
+            value={dateFromString(endDate)}
+            onChange={(date) => setEndDate(dateToString(date))}
+          />
+        </FormField>
       </div>
 
       {error && (
@@ -212,12 +227,7 @@ export function ContractDiscountsPanel({
         </Alert>
       )}
 
-      <div className="flex gap-2">
-        <Button id="add-wizard-discount-button" type="button" onClick={save}>
-          {editingKey
-            ? t('contractDiscounts.actions.save', { defaultValue: 'Save' })
-            : t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
-        </Button>
+      <div className="flex gap-toolbar">
         {editingKey && (
           <Button
             id="cancel-wizard-discount-edit-button"
@@ -227,6 +237,18 @@ export function ContractDiscountsPanel({
           >
             {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
+        )}
+        {editingKey ? (
+          <Button id="add-wizard-discount-button" type="button" onClick={save}>
+            {t('common:actions.saveChanges')}
+          </Button>
+        ) : (
+          <CreateButton
+            id="add-wizard-discount-button"
+            type="button"
+            onClick={save}
+            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+          />
         )}
       </div>
     </section>

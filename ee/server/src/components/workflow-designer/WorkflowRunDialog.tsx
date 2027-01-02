@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -19,6 +21,8 @@ import { mapWorkflowServerError } from './workflowServerErrors';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   getWorkflowSchemaAction,
   getLatestWorkflowRunAction,
@@ -148,7 +152,7 @@ const RUN_EVENT_KEY = (workflowId: string) => `workflow-run-event:${workflowId}`
 const SAMPLE_TEMPLATES: Array<{ id: string; label: string; payload: Record<string, unknown> }> = [
   {
     id: 'email',
-    label: 'Inbound Email',
+    label: 'Inbound email',
     payload: {
       emailData: {
         id: 'email_123',
@@ -164,7 +168,7 @@ const SAMPLE_TEMPLATES: Array<{ id: string; label: string; payload: Record<strin
   },
   {
     id: 'webhook',
-    label: 'Webhook Event',
+    label: 'Webhook event',
     payload: {
       eventId: 'evt_123',
       eventType: 'customer.created',
@@ -400,13 +404,14 @@ const normalizeSchemaType = (schema?: JsonSchema): string | undefined => {
   return schema.type;
 };
 
-const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
-  ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select User' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select User' },
-  clientid: { resource: 'client', fixedValueHint: 'Select Client' },
+// No hint text here: each picker has a translated placeholder of its own.
+const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string }> = {
+  ticketid: { resource: 'ticket' },
+  actorcontactid: { resource: 'contact' },
+  contactid: { resource: 'contact' },
+  createdbyuserid: { resource: 'user' },
+  actoruserid: { resource: 'user' },
+  clientid: { resource: 'client' },
 };
 
 const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonSchema => {
@@ -476,7 +481,6 @@ const resolveRunDialogPickerField = (
     nullable: Array.isArray(schema.type) ? schema.type.includes('null') : false,
     editor: {
       kind: 'picker',
-      fixedValueHint: fallback.fixedValueHint,
       picker: {
         resource: fallback.resource,
       },
@@ -532,15 +536,17 @@ const CollapsibleSection: React.FC<{
   const [isOpen, setIsOpen] = useState(!defaultCollapsed);
   return (
     <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-      <button
-        type="button"
-        className="flex items-center justify-between w-full px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))] transition-colors"
+      <Button
+        id={`workflow-run-section-toggle-${title}`}
+        variant="ghost"
+        size="row"
+        className="justify-between"
         onClick={() => setIsOpen((prev) => !prev)}
       >
         <span>{title}</span>
         <ChevronRight className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-      </button>
-      {isOpen && <div className="px-3 pb-3 space-y-3">{children}</div>}
+      </Button>
+      {isOpen && <div className="px-inset-x pb-block space-y-block">{children}</div>}
     </div>
   );
 };
@@ -656,7 +662,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
   // The form's own label for a payload field ("Ticket › Message"), so problems name what people see.
   const labelForPayloadPath = (path: Array<string | number>): string => {
-    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' });
+    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'payload' });
     return labelRunPayloadPath(
       path,
       (key, parentPath) => {
@@ -741,8 +747,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       return {
         value: entry.event_type,
         label: (
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-fact">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <span className="font-medium text-gray-900">{entry.name}</span>
               <span className="text-[11px] text-gray-400">{entry.event_type}</span>
               <Badge className={`text-[10px] ${isSystemEntry ? 'bg-blue-500/15 text-blue-600' : 'bg-emerald-500/15 text-emerald-600'}`}>
@@ -1128,7 +1134,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         ? t('runDialog.schema.selectedEventWarningPrefix', {
             defaultValue: 'Selected event ({{selectedEventType}}) may not match this workflow\'s trigger ({{triggerEventName}}). ',
             selectedEventType,
-            triggerEventName: triggerEventName ?? 'none',
+            triggerEventName: triggerEventName ?? t('runDialog.schema.noTriggerEvent', { defaultValue: 'none' }),
           })
         : '';
 
@@ -1316,7 +1322,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         reportPayloadIssues: true
       });
       if (!result?.runId) {
-        throw new Error('The server did not return a run id for the started run.');
+        throw new Error(t('runDialog.startFailure.missingRunId', {
+          defaultValue: 'The server did not return a run id for the started run.',
+        }));
       }
       if (result.payloadValidation) {
         // Say which fields to fix, and show each problem next to its field.
@@ -1338,7 +1346,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       }
       const runHref = buildWorkflowRunHref(result.runId);
       toast.success(() => (
-        <span id="run-dialog-started-toast" className="flex items-center gap-2">
+        <span id="run-dialog-started-toast" className="flex items-center gap-toolbar">
           <span>{t('runDialog.toasts.runStarted', { defaultValue: 'Run started.' })}</span>
           <Link
             id="run-dialog-started-view-run"
@@ -1509,7 +1517,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     const fieldKey = path[path.length - 1];
     const label = resolved.title ?? (typeof fieldKey === 'string'
       ? t(`runDialog.fieldLabels.${fieldKey}`, { defaultValue: humanizeRunDialogFieldLabel(fieldKey) })
-      : t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' }));
+      : t('runDialog.payload.payloadLabel', { defaultValue: 'payload' }));
     const isRequired = typeof fieldKey === 'string' && requiredSet.has(fieldKey);
     const fieldPath = pathToString(path);
     if (isImplicitRunContextFieldPath(path)) {
@@ -1558,7 +1566,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       const additionalValueRequired = new Set(additionalValueSchema.required ?? []);
       const dynamicEntries = Object.entries(objectValue).filter(([key]) => !knownPropertyKeys.has(key));
       return (
-        <div className="border border-gray-200 rounded p-3 space-y-3">
+        <div className="border border-gray-200 rounded p-tile space-y-field">
           <button
             type="button"
             className="flex items-center justify-between text-sm font-semibold text-gray-800 w-full"
@@ -1586,7 +1594,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             <div key={`${fieldPath || 'root'}-err`} className="text-xs text-destructive">{err.message}</div>
           ))}
           {!isCollapsed && (
-            <div className="space-y-3">
+            <div className="space-y-field">
               {knownPropertyEntries.map(([key, propSchema]) => (
                 <div key={`${fieldPath}.${key}`}>
                   {renderField(
@@ -1598,12 +1606,12 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                 </div>
               ))}
               {hasAdditionalProperties && (
-                <div className="rounded border border-gray-100 bg-gray-50 p-2 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded border border-gray-100 bg-gray-50 p-inset space-y-head">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <div className="text-xs font-medium text-gray-700">
                       {t('runDialog.form.mapEntriesTitle', { defaultValue: 'Map entries' })}
                     </div>
-                    <Button
+                    <CreateButton
                       id={`run-form-object-add-${fieldPath || 'root'}`}
                       variant="outline"
                       size="sm"
@@ -1629,9 +1637,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                           return setValueAtPath(prev, path, nextObject);
                         });
                       }}
-                    >
-                      {t('runDialog.actions.addField', { defaultValue: 'Add field' })}
-                    </Button>
+                      label={t('runDialog.actions.addField', { defaultValue: 'Add field' })}
+                    />
                   </div>
                   <div className="text-[11px] text-gray-500">
                     {t('runDialog.form.mapEntriesDescription', {
@@ -1644,9 +1651,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     </div>
                   )}
                   {dynamicEntries.map(([entryKey, entryValue]) => (
-                    <div key={`${fieldPath}.dynamic.${entryKey}`} className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-2 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <code className="text-xs bg-gray-100 px-1 py-0.5 rounded break-all">{entryKey}</code>
+                    <div key={`${fieldPath}.dynamic.${entryKey}`} className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head">
+                      <div className="flex items-center justify-between gap-toolbar">
+                        <Code boxed className="text-xs break-all">{entryKey}</Code>
                         <Button
                           id={`run-form-object-remove-${fieldPath || 'root'}-${entryKey}`}
                           variant="outline"
@@ -1678,11 +1685,11 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     if (type === 'array') {
       const items = Array.isArray(value) ? value : [];
       return (
-        <div className="border border-gray-200 rounded p-3 space-y-2">
+        <div className="border border-gray-200 rounded p-tile space-y-head">
           {commonHeader}
           {resolved.description && <div className="text-xs text-gray-500">{resolved.description}</div>}
           {items.map((item, index) => (
-            <div key={`${fieldPath}.${index}`} className="flex gap-2 items-start">
+            <div key={`${fieldPath}.${index}`} className="flex gap-toolbar items-start">
               <div className="flex-1">
                 {renderField(resolved.items ?? {}, item, [...path, index], new Set())}
               </div>
@@ -1699,7 +1706,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`run-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -1707,9 +1714,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               updateFormValue((prev) => setValueAtPath(prev, path, next));
             }}
-          >
-            {t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }
@@ -1720,7 +1726,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       : null;
     const descriptionText = dateTriggerHelp ?? resolved.description;
     const description = descriptionText ? (
-      <div id={`run-form-${fieldPath}-help`} className="text-xs text-gray-500 mt-1">{descriptionText}</div>
+      <div id={`run-form-${fieldPath}-help`} className="text-xs text-gray-500 mt-fact">{descriptionText}</div>
     ) : null;
     const fillGap = recordFillGaps[payloadPathKey(path)];
 
@@ -1734,7 +1740,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       // Likewise a ticket narrows status pickers to that ticket's board.
       const scoped = applyDerivedTicketBoardScope(clientScoped.field, clientScoped.rootInputMapping, selectedTicketId);
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           <WorkflowActionInputFixedPicker
             field={scoped.field}
@@ -1773,7 +1779,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         label: String(entry)
       }));
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           <CustomSelect
             id={`run-form-${fieldPath}`}
@@ -1794,9 +1800,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
     if (type === 'boolean') {
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               checked={Boolean(value)}
               onCheckedChange={(checked) => updateFormValue((prev) => setValueAtPath(prev, path, checked))}
@@ -1831,7 +1837,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       };
 
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           {dateFormat === 'date-time' ? (
             <DateTimePicker
@@ -1864,22 +1870,29 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     // a test run; offer one instead of asking people to make one up.
     const isSyntheticId = !isNumeric && resolveConcreteFieldSchema(schema, rootSchema).format === 'uuid';
     return (
-      <div className="space-y-1">
+      <div className="space-y-fact">
         {commonHeader}
-        <div className="flex items-center gap-2">
-          <Input
-            id={`run-form-${fieldPath}`}
-            type={isNumeric ? 'number' : 'text'}
-            value={value == null ? '' : String(value)}
-            placeholder={isSyntheticId
-              ? t('runDialog.payload.uuidPlaceholder', { defaultValue: 'An id (UUID), e.g. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90' })
-              : undefined}
-            onChange={(event) => {
-              const raw = event.target.value;
-              const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-              updateFormValue((prev) => setValueAtPath(prev, path, parsed));
-            }}
-          />
+        <div className="flex items-center gap-toolbar">
+          {isNumeric ? (
+            <NumericInput
+              id={`run-form-${fieldPath}`}
+              maxDecimals={type === 'integer' || concreteType === 'integer' ? 0 : 20}
+              value={value == null ? undefined : Number(value)}
+              onChange={(next) => updateFormValue((prev) => setValueAtPath(prev, path, next ?? null))}
+            />
+          ) : (
+            <Input
+              id={`run-form-${fieldPath}`}
+              value={value == null ? '' : String(value)}
+              placeholder={isSyntheticId
+                ? t('runDialog.payload.uuidPlaceholder', { defaultValue: 'An id (UUID), e.g. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90' })
+                : undefined}
+              onChange={(event) => {
+                const next = event.target.value === '' ? null : event.target.value;
+                updateFormValue((prev) => setValueAtPath(prev, path, next));
+              }}
+            />
+          )}
           {isSyntheticId && (
             <Button
               id={`run-form-generate-id-${fieldPath}`}
@@ -1927,10 +1940,6 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     () => (activeSchema ? [] : SAMPLE_TEMPLATES.filter((template) => !eventTemplateIds.includes(template.id))),
     [activeSchema, eventTemplateIds]
   );
-  const segmentedButtonClass = (active: boolean) =>
-    active
-      ? 'border-[rgb(var(--color-primary-600))] bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))]'
-      : 'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
   const utilityButtonClass =
     'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
 
@@ -1938,10 +1947,10 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('runDialog.title', { defaultValue: 'Run Workflow' })}
+      title={t('runDialog.title', { defaultValue: 'Run workflow' })}
       className="max-w-4xl"
       footer={(
-        <div className="space-y-3">
+        <div className="space-y-block">
           {runStartFailure && (
             <Alert id="run-dialog-start-failure" variant="destructive">
               <AlertTitle>{runStartFailure.title}</AlertTitle>
@@ -1951,25 +1960,25 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   <Link
                     id="run-dialog-start-failure-view-run"
                     href={buildWorkflowRunHref(runStartFailure.runId)}
-                    className="mt-1 inline-block font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2"
+                    className="mt-fact inline-block font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2"
                   >
                     {t('runDialog.actions.viewFailedRun', { defaultValue: 'View failed run' })}
                   </Link>
                 )}
                 {runStartFailure.technicalDetail && (
-                  <details className="mt-2 text-xs text-[rgb(var(--color-text-600))]">
+                  <details className="mt-head text-xs text-[rgb(var(--color-text-600))]">
                     <summary id="run-dialog-start-failure-details" className="cursor-pointer select-none">
                       {t('runDialog.startFailure.technicalDetails', { defaultValue: 'Technical details' })}
                     </summary>
-                    <code className="mt-1 block whitespace-pre-wrap break-all font-mono">
+                    <p className="mt-fact whitespace-pre-wrap break-words">
                       {runStartFailure.technicalDetail}
-                    </code>
+                    </p>
                   </details>
                 )}
               </AlertDescription>
             </Alert>
           )}
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-toolbar">
           {isStartingRun && (
             <span
               id="run-dialog-start-progress"
@@ -1992,7 +2001,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               ? t('runDialog.actions.starting', { defaultValue: 'Starting...' })
               : runStartFailure
                 ? t('runDialog.actions.tryAgain', { defaultValue: 'Try again' })
-                : t('runDialog.actions.startRun', { defaultValue: 'Start Run' })}
+                : t('runDialog.actions.startRun', { defaultValue: 'Start run' })}
           </Button>
           </div>
         </div>
@@ -2011,9 +2020,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             : ''}
         </DialogDescription>
 
-        <div className="space-y-4">
+        <div className="space-y-field">
           {!publishedVersion && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 shadow-sm space-y-2">
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-950 shadow-sm space-y-head">
               <div className="font-semibold">
                 {t('runDialog.noPublishedVersion.title', { defaultValue: 'No published version' })}
               </div>
@@ -2023,7 +2032,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                 })}
               </div>
               {canPublish && onPublishDraft && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-toolbar">
                   <Button
                     id="run-dialog-publish-draft"
                     size="sm"
@@ -2037,7 +2046,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               )}
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
             <Input
               id="run-dialog-workflow"
               label={t('runDialog.fields.workflowLabel', { defaultValue: 'Workflow' })}
@@ -2074,9 +2083,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             />
           </div>
 
-          <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & Events' })}>
-          <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-3 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & events' })}>
+          <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-tile space-y-field">
+            <div className="flex flex-wrap items-center justify-between gap-toolbar">
               <div>
                 <div className="text-sm font-medium text-gray-800">
                   {t('runDialog.eventCatalog.title', { defaultValue: 'Event catalog' })}
@@ -2096,9 +2105,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
               <div>
-                <label htmlFor="run-dialog-event-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                <label htmlFor="run-dialog-event-search" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
                 </label>
                 <SearchInput
@@ -2109,7 +2118,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
                     defaultValue: 'Search by name, type, or category',
                   })}
-                  className="w-full h-9 text-sm"
+                  className="w-full text-sm"
                 />
               </div>
               <CustomSelect
@@ -2127,7 +2136,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             {selectedEventEntry && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <div className="flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
                 <Badge className={`text-[10px] ${selectedEventEntry.tenant ? 'bg-emerald-500/15 text-emerald-600' : 'bg-blue-500/15 text-blue-600'}`}>
                   {selectedEventEntry.tenant
                     ? t('runDialog.eventCatalog.tenantEvent', { defaultValue: 'Tenant event' })
@@ -2138,7 +2147,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <span className="text-xs text-gray-500">
                 {t('runDialog.schema.sourceLabel', { defaultValue: 'Schema source' })}
               </span>
@@ -2177,7 +2186,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             {schemaSource === 'schemaRef' && (
-              <div className="mt-2">
+              <div className="mt-head">
                 <SearchableSelect
                   id="run-dialog-schema-ref"
                   label={t('runDialog.schema.schemaRefLabel', { defaultValue: 'Schema ref' })}
@@ -2189,7 +2198,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   emptyMessage={t('runDialog.schema.noSchemasFound', { defaultValue: 'No schemas found' })}
                 />
                 {customSchemaRef && !customSchema && (
-                  <div className="mt-2 text-xs text-destructive">
+                  <div className="mt-help text-xs text-destructive">
                     {t('runDialog.schema.unknownSchemaRef', { defaultValue: 'Unknown schema ref.' })}
                   </div>
                 )}
@@ -2197,8 +2206,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             )}
 
             {schemaWarning && (
-              <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 shadow-sm space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-xs text-amber-950 shadow-sm space-y-head">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <span>{schemaWarning}</span>
                   {eventSchema && schemaSource !== 'event' && (
                     <Button
@@ -2226,7 +2235,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   </div>
                 )}
                 {schemaDiffSummary && (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <Button
                       id="run-dialog-toggle-schema-diff"
                       variant="ghost"
@@ -2238,17 +2247,17 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                         : t('runDialog.schema.viewSchemaDiff', { defaultValue: 'View schema diff' })}
                     </Button>
                     {showSchemaDiff && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-600">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar text-[11px] text-gray-600">
                         <div>
                           <div className="font-semibold text-gray-700">{t('runDialog.schema.onlyInEvent', { defaultValue: 'Only in event schema' })}</div>
                           <div>{schemaDiffSummary.onlyInEvent.length ? schemaDiffSummary.onlyInEvent.join(', ') : emptyValueLabel}</div>
-                          <div className="mt-2 font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInEvent', { defaultValue: 'Required only in event' })}</div>
+                          <div className="mt-head font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInEvent', { defaultValue: 'Required only in event' })}</div>
                           <div>{schemaDiffSummary.requiredOnlyInEvent.length ? schemaDiffSummary.requiredOnlyInEvent.join(', ') : emptyValueLabel}</div>
                         </div>
                         <div>
                           <div className="font-semibold text-gray-700">{t('runDialog.schema.onlyInWorkflow', { defaultValue: 'Only in workflow schema' })}</div>
                           <div>{schemaDiffSummary.onlyInPayload.length ? schemaDiffSummary.onlyInPayload.join(', ') : emptyValueLabel}</div>
-                          <div className="mt-2 font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInWorkflow', { defaultValue: 'Required only in workflow' })}</div>
+                          <div className="mt-head font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInWorkflow', { defaultValue: 'Required only in workflow' })}</div>
                           <div>{schemaDiffSummary.requiredOnlyInPayload.length ? schemaDiffSummary.requiredOnlyInPayload.join(', ') : emptyValueLabel}</div>
                         </div>
                         {schemaDiffSummary.typeMismatches.length > 0 && (
@@ -2260,8 +2269,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                                   {t('runDialog.schema.typeMismatchLine', {
                                     defaultValue: '{{field}}: event {{eventType}} vs workflow {{payloadType}}',
                                     field: item.field,
-                                    eventType: item.eventType ?? 'unknown',
-                                    payloadType: item.payloadType ?? 'unknown',
+                                    eventType: item.eventType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
+                                    payloadType: item.payloadType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
                                   })}
                                 </div>
                               ))}
@@ -2278,7 +2287,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           </CollapsibleSection>
 
           {draftVersion && publishedVersion && draftVersion !== publishedVersion + 1 && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 shadow-sm flex items-center justify-between gap-3">
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-xs text-amber-950 shadow-sm flex items-center justify-between gap-toolbar">
               <span className="font-medium">
                 {t('runDialog.draftWarning', {
                   defaultValue: 'Draft version differs from published (v{{version}}).',
@@ -2299,7 +2308,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {concurrencyLimit && (
-            <div className="rounded border border-blue-500/30 bg-blue-500/10 p-2 text-xs text-blue-600">
+            <div className="rounded border border-blue-500/30 bg-blue-500/10 p-inset text-xs text-blue-600">
               {t('runDialog.concurrencyLimit', {
                 defaultValue: 'Concurrency limit: {{count}} run(s) at a time.',
                 count: concurrencyLimit,
@@ -2308,11 +2317,11 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {isSystem && (
-            <div className="rounded border border-orange-200 bg-orange-50 p-2 text-xs text-orange-700 space-y-2">
+            <div className="rounded border border-orange-200 bg-orange-50 p-inset text-xs text-orange-700 space-y-head">
               <div>{t('runDialog.systemWorkflowWarning', {
                 defaultValue: 'This is a system workflow. Running it may affect core automation.',
               })}</div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Switch checked={confirmSystemRun} onCheckedChange={setConfirmSystemRun} />
                 <span>{t('runDialog.systemWorkflowConfirm', {
                   defaultValue: 'I understand and want to run it.',
@@ -2321,29 +2330,25 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              id="run-dialog-mode-json"
-              variant={mode === 'json' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'json')}
-              onClick={() => setMode('json')}
-            >
-              {t('runDialog.actions.jsonEditor', { defaultValue: 'JSON Editor' })}
-            </Button>
-            <Button
-              id="run-dialog-mode-form"
-              variant={mode === 'form' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'form')}
-              onClick={() => setMode('form')}
-            >
-              {t('runDialog.actions.formBuilder', { defaultValue: 'Form Builder' })}
-            </Button>
-          </div>
+          <ViewSwitcher<'json' | 'form'>
+            currentView={mode}
+            onChange={setMode}
+            options={[
+              {
+                value: 'json',
+                label: t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' }),
+                id: 'run-dialog-mode-json',
+              },
+              {
+                value: 'form',
+                label: t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' }),
+                id: 'run-dialog-mode-form',
+              },
+            ]}
+          />
 
-          <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload Tools' })} defaultCollapsed={true}>
-            <div className="flex flex-wrap items-center gap-2">
+          <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload tools' })} defaultCollapsed={true}>
+            <div className="flex flex-wrap items-center gap-toolbar">
               <Button
                 id="run-dialog-reset-defaults"
                 variant="outline"
@@ -2373,7 +2378,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </Button>
             </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {exampleOptions.map((example) => (
               <Button
                 key={example.label}
@@ -2388,7 +2393,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           </div>
 
           {eventTemplates.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <div className="w-full text-xs text-gray-500">
                 {t('runDialog.templates.eventTemplates', { defaultValue: 'Event templates' })}
               </div>
@@ -2401,9 +2406,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   onClick={() => applyTemplate(template.payload, { markTouched: true })}
                 >
                   {template.id === 'email'
-                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound Email' })
+                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound email' })
                     : template.id === 'webhook'
-                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook Event' })
+                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook event' })
                       : template.label}
                 </Button>
               ))}
@@ -2411,7 +2416,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {generalTemplates.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <div className="w-full text-xs text-gray-500">
                 {t('runDialog.templates.sampleTemplates', { defaultValue: 'Sample templates' })}
               </div>
@@ -2424,16 +2429,16 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   onClick={() => applyTemplate(template.payload, { markTouched: true })}
                 >
                   {template.id === 'email'
-                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound Email' })
+                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound email' })
                     : template.id === 'webhook'
-                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook Event' })
+                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook event' })
                       : template.label}
                 </Button>
               ))}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
             <Input
               id="run-dialog-preset-name"
               label={t('runDialog.presets.presetNameLabel', { defaultValue: 'Preset name' })}
@@ -2449,13 +2454,13 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           </div>
 
           {presets.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-xs text-gray-500">
                 {t('runDialog.presets.savedPresets', { defaultValue: 'Saved presets' })}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-toolbar">
                 {presets.map((preset) => (
-                  <Badge key={preset.name} className="bg-gray-100 text-gray-700 flex items-center gap-2">
+                  <Badge key={preset.name} className="bg-gray-100 text-gray-700 flex items-center">
                     <button type="button" onClick={() => handleLoadPreset(preset)}>{preset.name}</button>
                     <button type="button" onClick={() => handleDeletePreset(preset)}>×</button>
                   </Badge>
@@ -2476,7 +2481,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           ))}
 
           {submitAttempted && displayedSchemaErrors.length > 0 && (
-            <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive space-y-1">
+            <div className="rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive space-y-fact">
               <div className="font-semibold">
                 {t('runDialog.validation.summaryTitle', {
                   defaultValue: 'Some fields need attention before this run can start',
@@ -2484,7 +2489,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </div>
               <div>
                 {t('runDialog.validation.summaryDescription', {
-                  defaultValue: 'Fix the fields below, switch to Form Builder, or use a sample payload button.',
+                  defaultValue: 'Fix the fields below, switch to Form builder, or use a sample payload button.',
                 })}
               </div>
               {displayedSchemaErrors.slice(0, 6).map((err, index) => (
@@ -2502,13 +2507,13 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {payloadTouched && (
-            <div id="run-dialog-draft" className="flex flex-wrap items-center justify-between gap-2 text-xs text-[rgb(var(--color-text-500))]">
+            <div id="run-dialog-draft" className="flex flex-wrap items-center justify-between gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
               <span>
                 {restoredDraft
                   ? t('runDialog.draft.restored', { defaultValue: 'Your last test payload for this workflow is back. It stays here until you start over.' })
                   : t('runDialog.draft.kept', { defaultValue: 'This payload is kept if you close the dialog.' })}
               </span>
-              <Button id="run-dialog-start-over" type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={handleStartOver}>
+              <Button id="run-dialog-start-over" type="button" variant="ghost" size="xs" onClick={handleStartOver}>
                 {t('runDialog.draft.startOver', { defaultValue: 'Start over' })}
               </Button>
             </div>
@@ -2516,7 +2521,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
           {mode === 'json' ? (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('runDialog.payload.payloadJsonLabel', { defaultValue: 'Payload (JSON)' })}
               </label>
               <TextArea
@@ -2526,12 +2531,12 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                 rows={12}
                 className={runPayloadError ? 'border-destructive' : ''}
               />
-              {runPayloadError && <div className="text-xs text-destructive mt-1">{runPayloadError}</div>}
+              {runPayloadError && <div className="text-xs text-destructive mt-help">{runPayloadError}</div>}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-block">
               {activeSchema && recordFillHints.length > 0 && (
-                <div id="run-dialog-record-fill-hint" className="space-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
+                <div id="run-dialog-record-fill-hint" className="space-y-title text-xs text-[rgb(var(--color-text-500))]">
                   {recordFillHints.map((hint) => (
                     <p key={hint.key} id={`run-dialog-record-fill-hint-${hint.key}`}>
                       {t('runDialog.form.recordFillHintField', {

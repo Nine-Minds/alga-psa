@@ -7,8 +7,8 @@
  * principal, grants and the page data loaders are mocked. Child components are stubs that render the
  * "Submit service request" button exactly when they receive a submit href.
  */
-import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import React, { useEffect, useState } from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,10 +51,23 @@ vi.mock('@alga-psa/surveys/actions/survey-actions/surveyDashboardActions', () =>
 }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: async () => [], isTagActionError: () => false }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ user_id: 'u1' }) }));
-vi.mock('@alga-psa/auth/actions', () => ({ getContactPortalPermissions: async () => ({}) }));
+vi.mock('@alga-psa/auth/actions', () => ({
+  getContactPortalPermissions: async () => ({}),
+  checkCurrentUserPermission: async () => false,
+}));
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({ checkCurrentUserPermission: async () => false }));
+vi.mock('@alga-psa/inventory/actions', () => ({ hasInventoryReadAccess: async () => false }));
+vi.mock('@alga-psa/assets/actions/assetAuditActions', () => ({ hasAssetAuditReadAccess: async () => false }));
+vi.mock('@alga-psa/assets/actions/softwareActions', () => ({ getClientSoftwareSummary: async () => ({}) }));
+vi.mock('@alga-psa/clients/actions/clientPulseActions', () => ({ getClientPulse: async () => ({}) }));
+vi.mock('@alga-psa/clients/actions/clientTimelineActions', () => ({ listClientTimeline: async () => ({ events: [] }) }));
+vi.mock('@enterprise/lib/actions/integrations/huduDataActions', () => ({ getHuduClientContext: async () => ({ connected: false, mapped: false }) }));
+vi.mock('@alga-psa/clients/lib/credentialsVaultProbe', () => ({ probeCredentialsVaultTierOk: async () => false }));
+vi.mock('@enterprise/lib/actions/coManagedSeatTrialRecovery', () => ({ hasSeatTrialRecoveryAction: async () => false }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ isActionPermissionError: () => false }));
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: async () => ({ client_id: 'c1', client_name: 'Acme' }),
+  canManageEntraSync: async () => false,
   getContactsByClient: async () => [],
   getContactByContactNameId: async () => ({
     contact_name_id: 'p1',
@@ -67,9 +80,33 @@ vi.mock('@alga-psa/clients/actions', () => ({
   getContactTicketsSummary: async () => null,
   getInteractionsForEntity: async () => [],
 }));
+function ClientDetailsStub({
+  submitServiceRequestHref,
+}: {
+  submitServiceRequestHref?: string | PromiseLike<string | undefined>;
+}) {
+  const [href, setHref] = useState<string | undefined>(
+    typeof submitServiceRequestHref === 'string' ? submitServiceRequestHref : undefined,
+  );
+  useEffect(() => {
+    if (typeof submitServiceRequestHref === 'string' || submitServiceRequestHref === undefined) {
+      setHref(submitServiceRequestHref);
+      return;
+    }
+    let active = true;
+    void Promise.resolve(submitServiceRequestHref).then((v) => {
+      if (active) setHref(v);
+    });
+    return () => { active = false; };
+  }, [submitServiceRequestHref]);
+  return href ? <a href={href}>Submit service request</a> : null;
+}
+
+vi.mock('@alga-psa/clients/components/clients/ClientDetails', () => ({
+  default: ClientDetailsStub,
+}));
 vi.mock('@alga-psa/clients', () => ({
-  ClientDetails: ({ submitServiceRequestHref }: { submitServiceRequestHref?: string }) =>
-    submitServiceRequestHref ? <a href={submitServiceRequestHref}>Submit service request</a> : null,
+  ClientDetails: ClientDetailsStub,
   ContactBentoLayout: ({ submitServiceRequestHref }: { submitServiceRequestHref?: string }) =>
     submitServiceRequestHref ? <a href={submitServiceRequestHref}>Submit service request</a> : null,
 }));
@@ -99,9 +136,11 @@ describe('currentUserCanSubmitOnBehalf (alga-2026-0003313)', () => {
     expect(await currentUserCanSubmitOnBehalf()).toBe(true);
 
     await renderClientPage();
-    expect(screen.getByText(BUTTON)).toHaveAttribute(
-      'href',
-      expect.stringContaining('/msp/service-requests/submit?clientId=c1')
+    await waitFor(() =>
+      expect(screen.getByText(BUTTON)).toHaveAttribute(
+        'href',
+        expect.stringContaining('/msp/service-requests/submit?clientId=c1')
+      )
     );
     cleanup();
     await renderContactPage();

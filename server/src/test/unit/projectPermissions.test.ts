@@ -3,11 +3,25 @@ import type { IUser, IUserWithRoles, IRoleWithPermissions, IPermission, IRole, I
 import * as projectActions from '@alga-psa/projects/actions/projectActions';
 import ProjectModel from '@alga-psa/projects/models/project';
 
+const fixtures = vi.hoisted(() => ({
+  project: undefined as Pick<IProject, 'project_id' | 'assigned_to' | 'client_id'> | undefined,
+  client: {
+    client_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    client_name: 'Test Client',
+    client_type: 'company',
+    is_inactive: false,
+  },
+}));
+
 // Mock the Project model methods
 vi.mock('@alga-psa/projects/models/project', () => ({
   default: {
     getAll: vi.fn(),
+    getAllRecords: vi.fn(),
     getById: vi.fn(),
+    getByIdRecord: vi.fn(),
+    getByIds: vi.fn(),
+    enrichDisplayData: vi.fn(async (_trx: any, _tenant: string, rows: IProject[]) => rows),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -132,10 +146,10 @@ vi.mock('@alga-psa/core', () => ({
 vi.mock('@alga-psa/db', async () => {
   const { createAfterCommitDouble } = await import('../../../../packages/db/test-utils/afterCommitDouble');
   // Generic chainable, awaitable query-builder fake: every chained call
-  // returns the builder, awaiting it resolves to an empty result set. The
+  // returns the builder. Only project identities and client selection have rows. The
   // authorization kernel path issues real-looking queries (team_members,
   // user_roles, ...) through the trx, so the fake must be callable.
-  const makeBuilder = () => {
+  const makeBuilder = (rows: object[]) => {
     const builder: any = {};
     const chainMethods = [
       'where', 'andWhere', 'orWhere', 'whereIn', 'whereNotIn', 'whereNull', 'whereNotNull',
@@ -145,8 +159,9 @@ vi.mock('@alga-psa/db', async () => {
     for (const method of chainMethods) {
       builder[method] = () => builder;
     }
-    builder.first = () => Promise.resolve(undefined);
+    builder.first = () => Promise.resolve(rows[0]);
     builder.pluck = () => Promise.resolve([]);
+    builder.columnInfo = () => Promise.resolve({ tenant: {}, project_id: {}, description: {} });
     // count() now feeds either a direct await (resolves to the rows array) or a
     // chained .first() (resolves to the single count row), so return a hybrid
     // thenable rather than a bare Promise.
@@ -159,12 +174,16 @@ vi.mock('@alga-psa/db', async () => {
     builder.update = () => Promise.resolve(0);
     builder.del = () => Promise.resolve(0);
     builder.delete = () => Promise.resolve(0);
-    builder.then = (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject);
-    builder.catch = (reject: any) => Promise.resolve([]).catch(reject);
+    builder.then = (resolve: any, reject: any) => Promise.resolve(rows).then(resolve, reject);
+    builder.catch = (reject: any) => Promise.resolve(rows).catch(reject);
     return builder;
   };
 
-  const fakeKnex: any = (_table: string) => makeBuilder();
+  const fakeKnex: any = (table: string) => {
+    if (table === 'projects' && fixtures.project) return makeBuilder([fixtures.project]);
+    if (table === 'clients as c') return makeBuilder([fixtures.client]);
+    return makeBuilder([]);
+  };
   fakeKnex.raw = () => Promise.resolve({ rows: [] });
   fakeKnex.fn = { now: () => new Date() };
   fakeKnex.transaction = (callback: any) => callback(fakeKnex);
@@ -256,7 +275,10 @@ describe('Project Permissions', () => {
       role_id: '2',
       role_name: 'Admin',
       description: 'Administrator role with all project permissions',
-      permissions: [viewProjectPermission, editProjectPermission, createProjectPermission, deleteProjectPermission],
+      permissions: [
+        viewProjectPermission, editProjectPermission, createProjectPermission, deleteProjectPermission,
+        { ...viewProjectPermission, permission_id: '5', resource: 'client' },
+      ],
       tenant: '550e8400-e29b-41d4-a716-446655440000',
       msp: true,
       client: false
@@ -318,7 +340,7 @@ describe('Project Permissions', () => {
     mockProject = {
       tenant: '550e8400-e29b-41d4-a716-446655440000',
       project_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      client_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      client_id: fixtures.client.client_id,
       project_name: 'Test Project',
       description: 'This is a test project',
       start_date: new Date(),
@@ -330,9 +352,18 @@ describe('Project Permissions', () => {
       is_inactive: false
     };
 
+    fixtures.project = {
+      project_id: mockProject.project_id,
+      assigned_to: mockProject.assigned_to,
+      client_id: mockProject.client_id,
+    };
+
     // Mock ProjectModel methods
     vi.mocked(ProjectModel.getAll).mockResolvedValue([mockProject]);
+    vi.mocked(ProjectModel.getAllRecords).mockResolvedValue([mockProject]);
     vi.mocked(ProjectModel.getById).mockResolvedValue(mockProject);
+    vi.mocked(ProjectModel.getByIdRecord).mockResolvedValue(mockProject);
+    vi.mocked(ProjectModel.getByIds).mockResolvedValue([mockProject]);
     vi.mocked(ProjectModel.create).mockResolvedValue(mockProject);
     vi.mocked(ProjectModel.update).mockResolvedValue(mockProject);
     vi.mocked(ProjectModel.delete).mockResolvedValue(undefined);
@@ -342,14 +373,14 @@ describe('Project Permissions', () => {
     vi.mocked(getCurrentUser).mockResolvedValue(regularUser);
     const projects = await projectActions.getProjects();
     expect(projects).toHaveLength(1);
-    expect(projects[0]).toEqual({ ...mockProject, client_logo_url: null });
+    expect(projects[0]).toEqual(mockProject);
   });
 
   it('should allow admin user to view projects', async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(adminUser);
     const projects = await projectActions.getProjects();
     expect(projects).toHaveLength(1);
-    expect(projects[0]).toEqual({ ...mockProject, client_logo_url: null });
+    expect(projects[0]).toEqual(mockProject);
   });
 
   it('should throw an error if user does not have view permission', async () => {
@@ -397,7 +428,7 @@ describe('Project Permissions', () => {
 
   const newProjectData: Omit<IProject, 'project_id' | 'created_at' | 'updated_at'> = {
     tenant: '550e8400-e29b-41d4-a716-446655440000',
-    client_id: 'COMP-1',
+    client_id: fixtures.client.client_id,
     project_name: 'New Project',
     description: 'This is a new project',
     start_date: new Date(),

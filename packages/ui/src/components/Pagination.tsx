@@ -1,5 +1,6 @@
 'use client';
 
+import { CARD_PAGE_SIZES } from '../lib/cardPageSizes';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { usePagination } from '../hooks/usePagination';
@@ -10,6 +11,8 @@ import { useTranslation } from '../lib/i18n/client';
 interface PaginationProps {
     id: string;
     totalItems: number;
+    totalItemsExact?: boolean;
+    hasMorePages?: boolean;
     itemsPerPage: number;
     currentPage?: number;
     onPageChange: (page: number) => void;
@@ -28,11 +31,14 @@ interface PaginationProps {
  * - compact: Icon-only buttons with page info
  * - full: Text buttons with page info
  * - numbered: Page number buttons with ellipsis for many pages
- * - clients: Full featured pagination with page numbers and items per page selector
+ * - clients: Full featured pagination with page numbers and items per page selector. It has no
+ *   background or padding: it stands on the page, or on what the caller puts around it.
  */
 const Pagination = ({
     id,
     totalItems,
+    totalItemsExact = true,
+    hasMorePages,
     itemsPerPage,
     currentPage: externalCurrentPage,
     onPageChange,
@@ -56,45 +62,41 @@ const Pagination = ({
         (itemsPerPageOptions && itemsPerPageOptions.length > 0)
             ? itemsPerPageOptions
             :
-        [
-            {
-                value: '9',
-                label: t('pagination.itemsPerPageOption', { count: 9, defaultValue: '9 items/page' }),
-            },
-            {
-                value: '18',
-                label: t('pagination.itemsPerPageOption', { count: 18, defaultValue: '18 items/page' }),
-            },
-            {
-                value: '27',
-                label: t('pagination.itemsPerPageOption', { count: 27, defaultValue: '27 items/page' }),
-            },
-            {
-                value: '36',
-                label: t('pagination.itemsPerPageOption', { count: 36, defaultValue: '36 items/page' }),
-            },
-        ];
+        CARD_PAGE_SIZES.map((count) => ({
+            value: String(count),
+            label: t('pagination.itemsPerPageOption', { count, defaultValue: '{{count}} items/page' }),
+        }));
 
     // Use the pagination hook for logic
     const {
         currentPage: internalCurrentPage,
         totalPages,
-        handlePageChange
+        handlePageChange,
+        setCurrentPage
     } = usePagination(totalItems, itemsPerPage);
 
     // Determine which current page to use (controlled vs uncontrolled)
     const currentPage = externalCurrentPage !== undefined ? externalCurrentPage : internalCurrentPage;
+    const visibleTotalPages = totalItemsExact ? totalPages : currentPage + 1;
+    const pageLabel = totalItemsExact
+        ? t('pagination.pageOf', { current: currentPage, total: totalPages, defaultValue: `Page ${currentPage} of ${totalPages}` })
+        : t('pagination.pageNumber', { current: currentPage, defaultValue: `Page ${currentPage}` });
+    const countLabel = totalItemsExact
+        ? t('pagination.totalRecordsInline', { count: totalItems, defaultValue: `(${totalItems} total records)` })
+        : t('pagination.totalCountIncomplete', { defaultValue: 'Total count incomplete' });
 
     // Handle page change and call the provided callback
     const handleChange = (page: number) => {
-        handlePageChange(page);
-        onPageChange(page);
+        const nextPage = Math.max(1, page);
+        if (totalItemsExact) handlePageChange(nextPage);
+        else setCurrentPage(nextPage);
+        onPageChange(nextPage);
     };
 
-    const pageButtonBaseClassName = 'inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-[13px] font-medium transition-colors';
+    const pageButtonBaseClassName = 'inline-flex h-control min-w-control items-center justify-center rounded-lg border px-2 text-[13px] font-medium transition-colors';
     const pageButtonIdleClassName = 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] hover:text-[rgb(var(--color-text-800))]';
     const pageButtonActiveClassName = 'chip-primary border-[rgb(var(--color-primary-400))]';
-    const pageEllipsisClassName = 'inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-[13px] font-medium text-[rgb(var(--color-text-400))]';
+    const pageEllipsisClassName = 'inline-flex h-control min-w-control items-center justify-center rounded-lg px-2 text-[13px] font-medium text-[rgb(var(--color-text-400))]';
 
     // Generate page number buttons with ellipsis for many pages
     const renderPageButtons = () => {
@@ -104,13 +106,13 @@ const Pagination = ({
 
         // Calculate the range of pages to display
         let startPage = Math.max(1, currentPage - sidePages);
-        let endPage = Math.min(totalPages, currentPage + sidePages);
+        let endPage = Math.min(visibleTotalPages, currentPage + sidePages);
 
         // Adjust if we're near the beginning or end
         if (currentPage <= sidePages) {
-            endPage = Math.min(totalPages, maxVisiblePages);
-        } else if (currentPage >= totalPages - sidePages) {
-            startPage = Math.max(1, totalPages - maxVisiblePages + 1);
+            endPage = Math.min(visibleTotalPages, maxVisiblePages);
+        } else if (currentPage >= visibleTotalPages - sidePages) {
+            startPage = Math.max(1, visibleTotalPages - maxVisiblePages + 1);
         }
 
         // Add first page and ellipsis if needed
@@ -147,8 +149,8 @@ const Pagination = ({
         }
 
         // Add ellipsis and last page if needed
-        if (endPage < totalPages) {
-            if (endPage < totalPages - 1) {
+        if (totalItemsExact && endPage < visibleTotalPages) {
+            if (endPage < visibleTotalPages - 1) {
                 buttons.push(
                     <span key="ellipsis-end" className={pageEllipsisClassName}>
                         ...
@@ -157,11 +159,11 @@ const Pagination = ({
             }
             buttons.push(
                 <button
-                    key={totalPages}
-                    onClick={() => handleChange(totalPages)}
+                    key={visibleTotalPages}
+                    onClick={() => handleChange(visibleTotalPages)}
                     className={`${pageButtonBaseClassName} ${pageButtonIdleClassName}`}
                 >
-                    {totalPages}
+                    {visibleTotalPages}
                 </button>
             );
         }
@@ -174,18 +176,20 @@ const Pagination = ({
     const lastItemIndex = Math.min(currentPage * itemsPerPage, totalItems);
 
     // Don't render pagination if there's only one page AND no page size selector
-    if (totalPages <= 1 && (!onItemsPerPageChange || !showItemsPerPage)) {
+    if (totalItemsExact && totalPages <= 1 && (!onItemsPerPageChange || !showItemsPerPage)) {
         return null;
     }
 
+    const strip = variant === 'clients' ? '' : 'bg-[rgb(var(--color-card))] px-4 py-3';
+
     // If only one page but page size selector is available, show simplified version
-    if (totalPages <= 1 && onItemsPerPageChange && showItemsPerPage) {
+    if (totalItemsExact && totalPages <= 1 && onItemsPerPageChange && showItemsPerPage) {
         return (
             <ReflectionContainer
                 id={id}
                 label={t('pagination.reflectionLabel', 'Pagination')}
             >
-                <div className={`flex items-center justify-end gap-3 bg-[rgb(var(--color-card))] px-4 py-3 ${className}`}>
+                <div className={`flex flex-wrap items-center justify-end gap-3 ${strip} ${className}`}>
                     <p className="text-[13px] text-[rgb(var(--color-text-500))]">
                         {t('pagination.totalItems', {
                             count: totalItems,
@@ -212,35 +216,36 @@ const Pagination = ({
                 id={id}
                 label={t('pagination.reflectionLabel', 'Pagination')}
             >
-                <div className={`flex items-center justify-end gap-3 bg-[rgb(var(--color-card))] px-4 py-3 ${className}`}>
+                <div className={`flex flex-wrap items-center justify-end gap-3 ${strip} ${className}`}>
                     <p className="text-[13px] text-[rgb(var(--color-text-500))]">
-                        {t('pagination.range', {
+                        {totalItemsExact ? t('pagination.range', {
                             from: firstItemIndex,
                             to: lastItemIndex,
                             total: totalItems,
                             itemLabel: resolvedItemLabel,
                             defaultValue: `${firstItemIndex} - ${lastItemIndex} of ${totalItems} ${resolvedItemLabel}`
-                        })}
+                        }) : t('pagination.totalCountIncomplete', { defaultValue: 'Total count incomplete' })}
                     </p>
 
                     <div
-                        className="mr-3 inline-flex items-center gap-1.5 rounded-lg"
+                        className="mr-3 inline-flex flex-wrap items-center gap-toolbar rounded-lg"
+                        data-page-buttons=""
                         aria-label={t('pagination.ariaLabel', 'Pagination')}
                     >
                         <button 
                             id={`${id}-prev-btn`}
                             onClick={() => handleChange(currentPage - 1)} 
                             disabled={currentPage === 1}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronLeft size={16} />
                         </button>
-                        {renderPageButtons()}
-                        <button 
+                        {totalItemsExact ? renderPageButtons() : null}
+                        <button
                             id={`${id}-next-btn`}
                             onClick={() => handleChange(currentPage + 1)} 
-                            disabled={currentPage === totalPages}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronRight size={16} />
                         </button>
@@ -268,23 +273,23 @@ const Pagination = ({
             >
                 <div className={`flex items-center justify-center bg-[rgb(var(--color-card))] px-4 py-3 ${className}`}>
                     <div
-                        className="inline-flex items-center gap-1.5 rounded-lg"
+                        className="inline-flex items-center gap-toolbar rounded-lg"
                         aria-label={t('pagination.ariaLabel', 'Pagination')}
                     >
                         <button 
                             id={`${id}-prev-btn`}
                             onClick={() => handleChange(currentPage - 1)} 
                             disabled={currentPage === 1}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronLeft size={16} />
                         </button>
-                        {renderPageButtons()}
+                        {totalItemsExact ? renderPageButtons() : null}
                         <button 
                             id={`${id}-next-btn`}
                             onClick={() => handleChange(currentPage + 1)} 
-                            disabled={currentPage === totalPages}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
+                            className="inline-flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <ChevronRight size={16} />
                         </button>
@@ -308,28 +313,18 @@ const Pagination = ({
                                 id={`${id}-prev-btn`}
                                 onClick={() => handleChange(currentPage - 1)}
                                 disabled={currentPage === 1}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <ChevronLeft size={16} />
                             </button>
                             <span className="text-[13px] text-[rgb(var(--color-text-500))]">
-                                {t('pagination.pageOf', {
-                                    current: currentPage,
-                                    total: totalPages,
-                                    defaultValue: `Page ${currentPage} of ${totalPages}`
-                                })}
-                                {showTotalItems
-                                    ? ` ${t('pagination.totalRecordsInline', {
-                                        count: totalItems,
-                                        defaultValue: `(${totalItems} total records)`
-                                    })}`
-                                    : ''}
+                                {pageLabel}{showTotalItems || !totalItemsExact ? ` ${countLabel}` : ''}
                             </span>
                             <button
                                 id={`${id}-next-btn`}
                                 onClick={() => handleChange(currentPage + 1)}
-                                disabled={currentPage === totalPages}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
+                                className="flex h-control w-control items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 <ChevronRight size={16} />
                             </button>
@@ -346,22 +341,12 @@ const Pagination = ({
                                 {t('pagination.previous', 'Previous')}
                             </button>
                             <span className="text-[13px] text-[rgb(var(--color-text-500))]">
-                                {t('pagination.pageOf', {
-                                    current: currentPage,
-                                    total: totalPages,
-                                    defaultValue: `Page ${currentPage} of ${totalPages}`
-                                })}
-                                {showTotalItems
-                                    ? ` ${t('pagination.totalRecordsInline', {
-                                        count: totalItems,
-                                        defaultValue: `(${totalItems} total records)`
-                                    })}`
-                                    : ''}
+                                {pageLabel}{showTotalItems || !totalItemsExact ? ` ${countLabel}` : ''}
                             </span>
                             <button
                                 id={`${id}-next-btn`}
                                 onClick={() => handleChange(currentPage + 1)}
-                                disabled={currentPage === totalPages}
+                                disabled={totalItemsExact && currentPage === totalPages || hasMorePages === false}
                                 className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-1.5 text-[13px] font-medium text-[rgb(var(--color-text-600))] transition-colors hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-50))] hover:text-[rgb(var(--color-text-800))] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                                 {t('pagination.next', 'Next')}

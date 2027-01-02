@@ -2,7 +2,8 @@
 
 import {
   ActivityType,
-  Activity
+  Activity,
+  type IUserWithRoles
 } from "@alga-psa/types";
 import { createTenantKnex, tenantDb } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth";
@@ -10,17 +11,68 @@ import { revalidatePath } from "next/cache";
 import { withTransaction } from '@alga-psa/db';
 import { prepareTicketAssigneeChange } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
 } from '@shared/lib/tickets/ticketLifecycleEvents';
-import { ticketUpdateStamp } from '@shared/lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@shared/lib/ticketActivity';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { assertTaskEditAllowed } from '@alga-psa/projects/lib/projectTaskWriteAuthorization';
+import { moveProjectTaskStatus, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
+import {
+  assertWorkflowTaskOpen,
+  loadAuthorizedWorkflowTask,
+  resolveWorkflowTaskSubject,
+  updateAuthorizedWorkflowTask,
+} from '@shared/workflow/persistence/workflowTaskAccess';
+import { reassignWorkflowTaskInTransaction } from '../lib/workflowTaskReassignment';
 
 function formatLiveUpdateDisplayName(user: any): string {
   return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Workflow';
+}
+
+/** Priority and assignee edits, under the same checks as the project board. */
+async function editProjectTask(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string,
+  patch: { priority_id: string } | { assigned_to: string }
+): Promise<void> {
+  await assertTaskEditAllowed(trx, tenant, user, taskId, patch);
+  await updateProjectTask(trx, tenant, { userId: user.user_id }, { taskId, patch });
+}
+
+/** Load a workflow task for a change, or refuse as if it did not exist. */
+async function lockWorkflowTask(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string
+) {
+  const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+  return loadAuthorizedWorkflowTask<any>(trx, tenant, subject, taskId, { forUpdate: true });
+}
+
+/** Closing is the only status change these pickers may make to a workflow task. */
+async function closeWorkflowTask(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string,
+  status: string
+): Promise<void> {
+  const task = await lockWorkflowTask(trx, tenant, user, taskId);
+  if (status !== 'completed' && status !== 'cancelled') {
+    throw new Error(`Invalid workflow task status '${status}'`);
+  }
+  assertWorkflowTaskOpen(task, status);
+  await updateAuthorizedWorkflowTask(trx, tenant, task, {
+    status,
+    ...(status === 'completed' ? { completed_at: new Date(), completed_by: user.user_id } : {}),
+  });
 }
 
 /**
@@ -54,30 +106,20 @@ export const updateActivityStatus = withAuth(async (
           break;
           
         case ActivityType.PROJECT_TASK:
-          // For project tasks, we need to get the status mapping ID
-          const statusMapping = await tenantScopedTable("project_status_mappings")
-            .modify((queryBuilder) => {
-              scopedDb.tenantJoin(
-                queryBuilder,
-                "statuses",
-                "project_status_mappings.status_id",
-                "statuses.status_id"
-              );
-            })
-            .where("statuses.name", newStatus)
-            .select("project_status_mappings.project_status_mapping_id")
-            .first();
-            
-          if (!statusMapping) {
+          // The name counts only among the statuses this task can have.
+          const statusOption = (await loadProjectTaskStatusOptions(trx, tenant, activityId))
+            .find((option) => option.name === newStatus);
+
+          if (!statusOption) {
             throw new Error(`Status '${newStatus}' not found for project tasks`);
           }
-          
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              project_status_mapping_id: statusMapping.project_status_mapping_id,
-              updated_at: new Date()
-            });
+
+          await assertTaskEditAllowed(trx, tenant, user as IUserWithRoles, activityId, { project_status_mapping_id: statusOption.id });
+          await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
+            taskId: activityId,
+            statusMappingId: statusOption.id,
+            keepPlace: true,
+          });
           break;
           
         case ActivityType.TICKET:
@@ -91,14 +133,16 @@ export const updateActivityStatus = withAuth(async (
             throw new Error(`Status '${newStatus}' not found for tickets`);
           }
           
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-            .update({
-              status_id: status.status_id,
-              ...ticketStatusClockPatch(trx, status.status_id),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          // applyTicketPatch loads the ticket row it stamps, so the record-level update decision is made first.
+          await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: activityId, action: 'update' });
+          // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { status_id: status.status_id },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           break;
           
         case ActivityType.TIME_ENTRY:
@@ -111,12 +155,7 @@ export const updateActivityStatus = withAuth(async (
           break;
           
         case ActivityType.WORKFLOW_TASK:
-          await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              status: newStatus,
-              updated_at: new Date()
-            });
+          await closeWorkflowTask(trx, tenant, user as IUserWithRoles, activityId, newStatus);
           break;
           
         default:
@@ -153,7 +192,8 @@ export const updateActivityStatus = withAuth(async (
  *
  * For tickets: statusId is tickets.status_id (from statuses table)
  * For project tasks: statusId is project_status_mappings.project_status_mapping_id
- * For schedule/workflow tasks: statusId is treated as a free-form status string
+ * For schedule entries: statusId is treated as a free-form status string
+ * For workflow tasks: statusId is 'completed' or 'cancelled'
  *
  * @param activityId The ID of the activity to update
  * @param activityType The type of the activity
@@ -175,14 +215,15 @@ export const updateActivityStatusById = withAuth(async (
       switch (activityType) {
         case ActivityType.TICKET: {
           const transitionBefore = await captureTicketTransitionSnapshot(trx, tenant, activityId);
-          const updatedRows = await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-            .update({
-              status_id: statusId,
-              ...ticketStatusClockPatch(trx, statusId),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch
+          const patched = await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { status_id: statusId },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
+          const updatedRows = patched ? 1 : 0;
           await publishTicketTransitionsAfterCommit(trx, {
             tenant,
             before: transitionBefore,
@@ -192,12 +233,12 @@ export const updateActivityStatusById = withAuth(async (
         }
 
         case ActivityType.PROJECT_TASK:
-          return await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({
-              project_status_mapping_id: statusId,
-              updated_at: new Date(),
-            });
+          await assertTaskEditAllowed(trx, tenant, user as IUserWithRoles, activityId, { project_status_mapping_id: statusId });
+          return await moveProjectTaskStatus(trx, tenant, { userId: user.user_id }, {
+            taskId: activityId,
+            statusMappingId: statusId,
+            keepPlace: true,
+          });
 
         case ActivityType.SCHEDULE:
           return await tenantScopedTable("schedule_entries")
@@ -205,9 +246,7 @@ export const updateActivityStatusById = withAuth(async (
             .update({ status: statusId, updated_at: new Date() });
 
         case ActivityType.WORKFLOW_TASK:
-          return await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({ status: statusId, updated_at: new Date() });
+          return await closeWorkflowTask(trx, tenant, user as IUserWithRoles, activityId, statusId);
 
         default:
           throw new Error(`Status update by ID not supported for activity type: ${activityType}`);
@@ -234,6 +273,112 @@ export const updateActivityStatusById = withAuth(async (
     throw error;
   }
 });
+
+/** The statuses a task can have: its phase's own, or else its project's defaults. */
+async function loadProjectTaskStatusOptions(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskId: string
+): Promise<ActivityStatusOption[]> {
+  const scopedDb = tenantDb(trx, tenant);
+  const tenantScopedTable = (table: string) => scopedDb.table(table);
+
+  // Need the task's project and phase to scope mappings correctly
+  const task = await tenantScopedTable("project_tasks")
+    .modify((queryBuilder) => {
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "project_phases",
+        "project_tasks.phase_id",
+        "project_phases.phase_id",
+        { type: "left" }
+      );
+    })
+    .where("project_tasks.task_id", taskId)
+    .select(
+      "project_phases.project_id as project_id",
+      "project_tasks.phase_id as phase_id"
+    )
+    .first();
+
+  if (!task) return [];
+
+  // First, check for phase-specific mappings
+  const phaseMappings = await scopedDb.table("project_status_mappings as psm")
+    .modify((queryBuilder) => {
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "statuses as s",
+        "psm.status_id",
+        "s.status_id",
+        { type: "left" }
+      );
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "standard_statuses as ss",
+        "psm.standard_status_id",
+        "ss.standard_status_id",
+        { type: "left" }
+      );
+    })
+    .where("psm.project_id", task.project_id)
+    .where("psm.phase_id", task.phase_id)
+    .select(
+      "psm.project_status_mapping_id as id",
+      trx.raw(
+        "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
+      ),
+      trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
+      "psm.display_order as order_number"
+    )
+    .orderBy("psm.display_order");
+
+  if (phaseMappings.length > 0) {
+    return phaseMappings.map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      isClosed: !!m.is_closed,
+      orderNumber: m.order_number ?? undefined,
+    }));
+  }
+
+  // Fall back to project-default mappings (phase_id IS NULL)
+  const projectMappings = await scopedDb.table("project_status_mappings as psm")
+    .modify((queryBuilder) => {
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "statuses as s",
+        "psm.status_id",
+        "s.status_id",
+        { type: "left" }
+      );
+      scopedDb.tenantJoin(
+        queryBuilder,
+        "standard_statuses as ss",
+        "psm.standard_status_id",
+        "ss.standard_status_id",
+        { type: "left" }
+      );
+    })
+    .where("psm.project_id", task.project_id)
+    .whereNull("psm.phase_id")
+    .select(
+      "psm.project_status_mapping_id as id",
+      trx.raw(
+        "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
+      ),
+      trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
+      "psm.display_order as order_number"
+    )
+    .orderBy("psm.display_order");
+
+  return projectMappings.map((m: any) => ({
+    id: m.id,
+    name: m.name,
+    isClosed: !!m.is_closed,
+    orderNumber: m.order_number ?? undefined,
+  }));
+}
 
 /**
  * Server action to fetch the statuses available for a given activity.
@@ -286,101 +431,7 @@ export const getActivityStatusOptions = withAuth(async (
     }
 
     if (activityType === ActivityType.PROJECT_TASK) {
-      // Need the task's project and phase to scope mappings correctly
-      const task = await tenantScopedTable("project_tasks")
-        .modify((queryBuilder) => {
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "project_phases",
-            "project_tasks.phase_id",
-            "project_phases.phase_id",
-            { type: "left" }
-          );
-        })
-        .where("project_tasks.task_id", activityId)
-        .select(
-          "project_phases.project_id as project_id",
-          "project_tasks.phase_id as phase_id"
-        )
-        .first();
-
-      if (!task) return [];
-
-      // First, check for phase-specific mappings
-      const phaseMappings = await scopedDb.table("project_status_mappings as psm")
-        .modify((queryBuilder) => {
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "statuses as s",
-            "psm.status_id",
-            "s.status_id",
-            { type: "left" }
-          );
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "standard_statuses as ss",
-            "psm.standard_status_id",
-            "ss.standard_status_id",
-            { type: "left" }
-          );
-        })
-        .where("psm.project_id", task.project_id)
-        .where("psm.phase_id", task.phase_id)
-        .select(
-          "psm.project_status_mapping_id as id",
-          trx.raw(
-            "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
-          ),
-          trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
-          "psm.display_order as order_number"
-        )
-        .orderBy("psm.display_order");
-
-      if (phaseMappings.length > 0) {
-        return phaseMappings.map((m: any) => ({
-          id: m.id,
-          name: m.name,
-          isClosed: !!m.is_closed,
-          orderNumber: m.order_number ?? undefined,
-        }));
-      }
-
-      // Fall back to project-default mappings (phase_id IS NULL)
-      const projectMappings = await scopedDb.table("project_status_mappings as psm")
-        .modify((queryBuilder) => {
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "statuses as s",
-            "psm.status_id",
-            "s.status_id",
-            { type: "left" }
-          );
-          scopedDb.tenantJoin(
-            queryBuilder,
-            "standard_statuses as ss",
-            "psm.standard_status_id",
-            "ss.standard_status_id",
-            { type: "left" }
-          );
-        })
-        .where("psm.project_id", task.project_id)
-        .whereNull("psm.phase_id")
-        .select(
-          "psm.project_status_mapping_id as id",
-          trx.raw(
-            "COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as name"
-          ),
-          trx.raw("COALESCE(s.is_closed, ss.is_closed, false) as is_closed"),
-          "psm.display_order as order_number"
-        )
-        .orderBy("psm.display_order");
-
-      return projectMappings.map((m: any) => ({
-        id: m.id,
-        name: m.name,
-        isClosed: !!m.is_closed,
-        orderNumber: m.order_number ?? undefined,
-      }));
+      return loadProjectTaskStatusOptions(trx, tenant, activityId);
     }
 
     // Other activity types don't support inline status editing yet
@@ -453,12 +504,13 @@ export const updateActivityPriority = withAuth(async (
             throw new Error(`Priority '${newPriority}' not found for tickets`);
           }
 
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({
-              ...(await resolveTicketPriorityWrite(trx, tenant, activityId, ticketPriority.priority_id)),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { ...(await resolveTicketPriorityWrite(trx, tenant, activityId, ticketPriority.priority_id)) },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           break;
 
         case ActivityType.PROJECT_TASK:
@@ -473,21 +525,16 @@ export const updateActivityPriority = withAuth(async (
             throw new Error(`Priority '${newPriority}' not found for project tasks`);
           }
 
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({
-              priority_id: projectTaskPriority.priority_id,
-              updated_at: new Date()
-            });
+          await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: projectTaskPriority.priority_id });
           break;
 
         case ActivityType.WORKFLOW_TASK:
-          await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({
-              priority: newPriority,
-              updated_at: new Date()
-            });
+          await updateAuthorizedWorkflowTask(
+            trx,
+            tenant,
+            await lockWorkflowTask(trx, tenant, user as IUserWithRoles, activityId),
+            { priority: newPriority }
+          );
           break;
 
         default:
@@ -542,21 +589,17 @@ export const updateActivityPriorityById = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET:
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({
-              ...(await resolveTicketPriorityWrite(trx, tenant, activityId, priorityId)),
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { ...(await resolveTicketPriorityWrite(trx, tenant, activityId, priorityId)) },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           break;
 
         case ActivityType.PROJECT_TASK:
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({
-              priority_id: priorityId,
-              updated_at: new Date()
-            });
+          await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: priorityId });
           break;
 
         default:
@@ -628,44 +671,25 @@ export const reassignActivity = withAuth(async (
           break;
           
         case ActivityType.PROJECT_TASK:
-          await tenantScopedTable("project_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              assigned_to: newAssigneeId,
-              updated_at: new Date()
-            });
+          await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { assigned_to: newAssigneeId });
           break;
           
         case ActivityType.TICKET: {
           // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
           const recordAssigneeChange = await prepareTicketAssigneeChange(trx, tenant, activityId);
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({ 
-              assigned_to: newAssigneeId,
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
+          await applyTicketPatch(trx, {
+            tenant,
+            ticketId: activityId,
+            patch: { assigned_to: newAssigneeId },
+            actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+            source: TICKET_ACTIVITY_SOURCE.UI,
+          });
           await recordAssigneeChange(newAssigneeId);
           break;
         }
           
         case ActivityType.WORKFLOW_TASK:
-          // For workflow tasks, we need to update the assigned_users array
-          const workflowTask = await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .first();
-            
-          if (!workflowTask) {
-            throw new Error(`Workflow task not found: ${activityId}`);
-          }
-          
-          // Replace the assigned users with the new assignee
-          await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              assigned_users: [newAssigneeId],
-              updated_at: new Date()
-            });
+          await reassignWorkflowTaskInTransaction(trx, tenant, user as IUserWithRoles, activityId, newAssigneeId);
           break;
           
         default:

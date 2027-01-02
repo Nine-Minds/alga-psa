@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BarChart3, PieChart, TrendingUp } from 'lucide-react';
 
@@ -102,7 +103,7 @@ const ChartSkeleton = ({
   return (
     <div className="animate-pulse border rounded-lg overflow-hidden bg-[rgb(var(--color-card))]">
       {/* Chart Header */}
-      <div className="p-4 border-b bg-[rgb(var(--color-border-50))]">
+      <div className="p-tile border-b bg-[rgb(var(--color-border-50))]">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             {getChartIcon()}
@@ -119,7 +120,7 @@ const ChartSkeleton = ({
       </div>
       
       {/* Chart Content */}
-      <div className="p-4">
+      <div className="p-tile">
         <div className="relative" style={{ height }}>
           {renderChart()}
           
@@ -145,7 +146,7 @@ const ChartSkeleton = ({
           {/* Loading overlay */}
           <div className="absolute inset-0 bg-[rgb(var(--color-card))]/60 dark:bg-black/60 flex items-center justify-center">
             <div className="text-center">
-              <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mb-2"></div>
+              <Spinner size="xs" className="mb-head" />
               <p className="text-gray-500 text-sm">{title === undefined
                 ? t('skeletons.chart.loading')
                 : t('skeletons.chart.loadingNamed', { title })}</p>
@@ -155,7 +156,7 @@ const ChartSkeleton = ({
         
         {/* Legend */}
         {showLegend && (
-          <div className="mt-4 flex items-center justify-center space-x-6">
+          <div className="mt-block flex items-center justify-center space-x-block">
             {Array.from({ length: 3 }, (_, i) => (
               <div key={i} className="flex items-center space-x-2">
                 <div className={`w-3 h-3 rounded ${i === 0 ? 'skeleton-fill-strong' : i === 1 ? 'skeleton-fill-strong' : 'skeleton-fill-strong'}`}></div>

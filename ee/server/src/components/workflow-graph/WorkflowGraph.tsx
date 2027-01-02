@@ -24,6 +24,7 @@ import 'reactflow/dist/style.css';
 import { buildWorkflowGraph, type WorkflowGraphNodeData } from './buildWorkflowGraph';
 import { getStepTypeColor, getStepTypeIcon } from '../workflow-designer/pipeline/PipelineComponents';
 import { Link2, Play, Plus, Trash2 } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 type WorkflowGraphProps<TStep> = {
   steps: TStep[];
@@ -126,21 +127,21 @@ const StepNode: React.FC<NodeProps<WorkflowGraphNodeData>> = ({ data, selected }
         position={Position.Bottom}
         style={{ opacity: 0, pointerEvents: 'none' }}
       />
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-toolbar">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <div className={`flex-shrink-0 ${colors.icon}`}>{icon}</div>
             <div className="text-sm font-medium text-gray-900 truncate">{data.label}</div>
           </div>
-          <div className={`text-xs text-gray-500 truncate mt-1 ${subtitleMono ? 'font-mono' : ''}`}>
+          <div className={`text-xs text-gray-500 truncate mt-fact ${subtitleMono ? 'font-code' : ''}`}>
             {data.subtitle ?? stepType}
           </div>
         </div>
         <div className="flex items-start gap-1">
           {hasRequiredInputStatus && (
             hasUnmappedRequiredInputs ? (
-              <div
-                className="text-[10px] px-1.5 py-0.5 rounded-full border whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30"
+              <Badge size="sm"
+                className="whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30"
                 title={t('graph.mapping.unmappedTitle', {
                   defaultValue: '{{count}} required inputs still need a value',
                   count: unmappedRequiredInputCount,
@@ -150,7 +151,7 @@ const StepNode: React.FC<NodeProps<WorkflowGraphNodeData>> = ({ data, selected }
                   defaultValue: '{{count}} required missing',
                   count: unmappedRequiredInputCount,
                 })}
-              </div>
+              </Badge>
             ) : (
               <div
                 className="inline-flex items-center text-emerald-700/80"
@@ -404,12 +405,12 @@ export default function WorkflowGraph<TStep extends { id: string; type: string }
   if (buildError) {
     return (
       <div className={`w-full h-full flex items-center justify-center ${className ?? ''}`}>
-        <div className="max-w-xl rounded border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+        <div className="max-w-xl rounded border border-destructive/30 bg-destructive/10 p-tile text-sm text-destructive">
           <div className="font-semibold">
             {t('graph.errors.renderErrorTitle', { defaultValue: 'Graph render error' })}
           </div>
-          <div className="mt-1 font-mono text-[11px] break-words">{buildError}</div>
-          <div className="mt-2 text-xs">
+          <div className="mt-title text-[11px] break-words">{buildError}</div>
+          <div className="mt-fact text-xs">
             {t('graph.errors.switchToList', { defaultValue: 'Switch to List view to continue editing.' })}
           </div>
         </div>
@@ -421,7 +422,7 @@ export default function WorkflowGraph<TStep extends { id: string; type: string }
     if (!editable) {
       return (
         <div className={`w-full h-full flex flex-col items-center justify-center text-center ${className ?? ''}`}>
-          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-success/15 border-2 border-success mb-4">
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-success/15 border-2 border-success mb-head">
             <Play className="h-5 w-5 text-success ml-0.5" />
           </div>
           <p className="text-sm text-gray-500">
@@ -442,7 +443,7 @@ export default function WorkflowGraph<TStep extends { id: string; type: string }
                 : ''
             } ${className ?? ''}`}
           >
-            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-success/15 border-2 border-success mb-4">
+            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-success/15 border-2 border-success mb-head">
               <Play className="h-5 w-5 text-success ml-0.5" />
             </div>
             <p className="text-sm text-gray-500">

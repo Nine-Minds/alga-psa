@@ -1,14 +1,14 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getComponentSchema } from '../schema/componentSchema';
-import type { DesignerInspectorTab } from '../schema/inspectorSchema';
+import { INSPECTOR_TAB_LABELS, type DesignerInspectorTab } from '../schema/inspectorSchema';
 import type { DesignerNode } from '../state/designerStore';
 import { useInvoiceDesignerStore } from '../state/designerStore';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import { isEmptyValue, isFieldSetOnNode, isRuleVisible, readFieldValue, resolveDefaultNodeProps } from './fieldState';
 
 // Size lives in the shell's Size control rather than a schema panel.
-const SIZE_SUMMARY_FIELDS: Array<{ key: 'width' | 'height' | 'minWidth' | 'maxWidth' | 'minHeight' | 'maxHeight'; label: string }> = [
+export const SIZE_SUMMARY_FIELDS: Array<{ key: 'width' | 'height' | 'minWidth' | 'maxWidth' | 'minHeight' | 'maxHeight'; label: string }> = [
   { key: 'width', label: 'Width' },
   { key: 'height', label: 'Height' },
   { key: 'minWidth', label: 'Min width' },
@@ -17,11 +17,11 @@ const SIZE_SUMMARY_FIELDS: Array<{ key: 'width' | 'height' | 'minWidth' | 'maxWi
   { key: 'maxHeight', label: 'Max height' },
 ];
 
-const CONTAINER_LAYOUT_SUMMARY_FIELDS: Array<{ key: 'display' | 'flexDirection' | 'alignItems' | 'justifyContent'; label: string }> = [
+export const CONTAINER_LAYOUT_SUMMARY_FIELDS: Array<{ key: 'display' | 'flexDirection' | 'alignItems' | 'justifyContent'; label: string }> = [
   { key: 'display', label: 'Mode' },
   { key: 'flexDirection', label: 'Direction' },
-  { key: 'alignItems', label: 'Align Items' },
-  { key: 'justifyContent', label: 'Justify Content' },
+  { key: 'alignItems', label: 'Align items' },
+  { key: 'justifyContent', label: 'Justify content' },
 ];
 
 const formatSummaryValue = (value: unknown): string => {
@@ -87,21 +87,21 @@ export const NodeOverridesSummary: React.FC<NodeOverridesSummaryProps> = ({ node
   }, [node, parent, documentKind, t]);
 
   return (
-    <div className="space-y-1" data-automation-id="designer-overrides-summary">
+    <div className="space-y-fact" data-automation-id="designer-overrides-summary">
       <p className="text-[11px] text-slate-500 dark:text-slate-400">
         {entries.length === 0
           ? t('designer.inspector.overrides.none', { defaultValue: 'Uses defaults only.' })
           : t('designer.inspector.overrides.title', { defaultValue: 'Set on this block ({{count}}):', count: entries.length })}
       </p>
       {entries.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-toolbar">
           {entries.map((entry) => (
             <button
               key={entry.id}
               type="button"
               id={`designer-override-${entry.id.replace(/[^a-zA-Z0-9]+/g, '-')}`}
-              className="max-w-full truncate rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
-              title={t('designer.inspector.overrides.jump', { defaultValue: 'Edit in the {{tab}} tab', tab: entry.tab })}
+              className="max-w-full truncate rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] px-fact py-title text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+              title={t('designer.inspector.overrides.jump', { defaultValue: 'Edit in the {{tab}} tab', tab: t(`designer.inspector.tabs.${entry.tab}`, { defaultValue: INSPECTOR_TAB_LABELS[entry.tab] }) })}
               onClick={() => onJumpToTab(entry.tab)}
             >
               <span className="font-medium">{entry.label}:</span> {entry.value}

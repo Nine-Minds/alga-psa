@@ -268,11 +268,13 @@ export async function createBoardCore(
       manager_user_id: boardData.manager_user_id,
       sla_policy_id: boardData.sla_policy_id,
       inbound_reply_reopen_enabled: boardData.inbound_reply_reopen_enabled,
+      inbound_reply_reopen_email_conversations_enabled: boardData.inbound_reply_reopen_email_conversations_enabled,
       inbound_reply_reopen_cutoff_hours: boardData.inbound_reply_reopen_cutoff_hours,
       inbound_reply_reopen_status_id: boardData.inbound_reply_reopen_status_id,
       inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(boardData.enable_live_ticket_timer),
       client_portal_visible: boardData.client_portal_visible ?? undefined,
+      use_client_default_contact_group: boardData.use_client_default_contact_group,
       is_pinned: boardData.is_pinned,
     },
     {
@@ -333,6 +335,9 @@ export async function updateBoardCore(
   if (!currentBoard) {
     throw boardNotFoundError();
   }
+
+  // Ignoring an unavailable setting can leave a valid update with no fields to write.
+  if (Object.keys(boardData).length === 0) return normalizeBoardStopwatchSetting(currentBoard);
 
   // Deactivation hides the board from every co-management read just as
   // deletion would; refuse it while a live relationship depends on it.
@@ -647,8 +652,7 @@ export async function deleteBoardCore(
 
   // 3d. Co-management depends on this board while its relationship is live: the
   // MSP's escalation queue for a customer workspace, or a customer board the MSP
-  // oversees. Deleting it (even with force) would orphan that access. The counters
-  // issue no co-managed query for a tenant that does not participate.
+  // oversees. Deleting it (even with force) would orphan that access.
   const coManagedEscalations = await countLiveCoManagedEscalationsForBoard(trx, { tenant, entityId: boardId });
   if (coManagedEscalations > 0) {
     return {
@@ -1123,7 +1127,7 @@ export async function switchBoardTypeCore(
   } else {
     // The tenant's ITIL priorities, then this board's own copy of the standard categories. No SLA
     // policy is created or assigned: that happens only when an ITIL board is created (D1/D6).
-    await ItilStandardsService.copyItilPrioritiesToTenant(trx, tenant, actor.userId);
+    await ItilStandardsService.copyItilPrioritiesToTenant(trx, tenant, actor.userId, boardId);
     await ItilStandardsService.copyItilCategoriesToTenant(trx, tenant, actor.userId, boardId);
   }
 

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { AlgaPayMerchantMappingView } from '../../../services/algapay/connectionService';
 
 interface AlgaPayMerchantSelectorCardProps {
@@ -70,8 +71,8 @@ export function AlgaPayMerchantSelectorCard({
 
   return (
     <Card id="algapay-merchant-selector-card">
-      <CardHeader className="p-4 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
           <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
           <span>
             {t('payments.merchants.title', { defaultValue: 'Default merchant' })}
@@ -85,11 +86,11 @@ export function AlgaPayMerchantSelectorCard({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-4 pt-2 space-y-3">
+      <CardContent className="space-y-block">
         {mappings.length === 1 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <div className="min-w-0 space-y-fact">
+              <div className="flex items-center gap-toolbar min-w-0">
                 <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate">
                   {mappings[0].merchantDisplayName ||
                     t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
@@ -100,7 +101,7 @@ export function AlgaPayMerchantSelectorCard({
                   </Badge>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+              <div className="flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                 {mappings[0].merchantCountry && <span>{mappings[0].merchantCountry}</span>}
                 {mappings[0].supportedCurrencies.length > 0 && (
                   <>
@@ -121,7 +122,7 @@ export function AlgaPayMerchantSelectorCard({
               aria-label={t('payments.merchants.selectorAriaLabel', {
                 defaultValue: 'Select default AlgaPay merchant',
               })}
-              className="space-y-2"
+              className="space-y-field"
             >
               {mappings.map((mapping, index) => {
                 const optionId = `algapay-merchant-option-${index}`;
@@ -132,7 +133,7 @@ export function AlgaPayMerchantSelectorCard({
                   <label
                     key={optionId}
                     htmlFor={optionId}
-                    className={`flex items-start justify-between gap-3 rounded-md border p-3 transition-colors ${
+                    className={`flex items-start justify-between gap-toolbar rounded-md border p-tile transition-colors ${
                       disabled
                         ? 'cursor-not-allowed border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] opacity-75'
                         : isSelected
@@ -140,18 +141,17 @@ export function AlgaPayMerchantSelectorCard({
                           : 'cursor-pointer border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:border-[rgb(var(--color-border-300))]'
                     }`}
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <input
+                    <div className="flex items-start gap-toolbar min-w-0">
+                      <Radio
                         id={optionId}
-                        type="radio"
                         name="algapay-default-merchant"
                         checked={isSelected}
                         disabled={disabled}
                         onChange={() => setSelectedMappingId(mapping.mappingId)}
-                        className="mt-1 h-4 w-4 accent-[rgb(var(--color-primary-500))]"
+                        className="mt-fact"
                       />
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <div className="min-w-0 space-y-fact">
+                        <div className="flex flex-wrap items-center gap-toolbar min-w-0">
                           <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate">
                             {mapping.merchantDisplayName ||
                               t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
@@ -162,7 +162,7 @@ export function AlgaPayMerchantSelectorCard({
                             </Badge>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+                        <div className="flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                           {mapping.merchantCountry && <span>{mapping.merchantCountry}</span>}
                           {mapping.supportedCurrencies.length > 0 && (
                             <>
@@ -192,7 +192,7 @@ export function AlgaPayMerchantSelectorCard({
                   }
                 }}
               >
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 {t('payments.merchants.saveDefault', { defaultValue: 'Set as default merchant' })}
               </Button>
             </div>

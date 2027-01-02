@@ -68,6 +68,7 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
   };
 
   const selectedStatus = statuses.find(s => s.project_status_mapping_id === value);
+  const placeholder = t('taskStatusSelect.selectStatus', 'Select status');
 
   // Get display name (prefer custom_name if set)
   const getDisplayName = (status: ProjectStatus) => {
@@ -101,8 +102,8 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
       <RadixSelect.Trigger
         id={selectId}
         className={`
-          inline-flex items-center justify-between gap-1
-          rounded-md px-2.5 py-1 h-7 max-w-full overflow-hidden
+          inline-flex items-center justify-between gap-toolbar
+          rounded-md px-inset-x h-control max-w-full overflow-hidden
           text-xs font-medium transition-colors
           cursor-pointer
           border-0
@@ -115,8 +116,8 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
         aria-label={t('taskStatusSelect.ariaLabel', 'Task status')}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <RadixSelect.Value className="truncate min-w-0">
-          {selectedStatus ? getDisplayName(selectedStatus) : t('taskStatusSelect.selectStatus', 'Select status')}
+        <RadixSelect.Value className="truncate min-w-0" placeholder={placeholder}>
+          {selectedStatus ? getDisplayName(selectedStatus) : placeholder}
         </RadixSelect.Value>
         <RadixSelect.Icon>
           <ChevronDown className={`w-3 h-3 ${textColorClass}`} />
@@ -135,13 +136,13 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
           onCloseAutoFocus={(e) => e.preventDefault()}
           onEscapeKeyDown={(e) => e.stopPropagation()}
         >
-          <RadixSelect.Viewport className="p-1 max-h-[200px] overflow-y-auto">
+          <RadixSelect.Viewport className="p-fact max-h-[200px] overflow-y-auto">
             {visibleStatuses.map((status) => (
               <RadixSelect.Item
                 key={status.project_status_mapping_id}
                 value={status.project_status_mapping_id}
                 className="
-                  relative flex items-center gap-2 px-2 py-1.5 text-sm rounded
+                  relative flex items-center gap-toolbar p-inset text-sm rounded
                   cursor-pointer hover:bg-gray-100 focus:bg-gray-100
                   focus:outline-none select-none
                   data-[highlighted]:bg-gray-100

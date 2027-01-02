@@ -20,6 +20,7 @@ import {
   requestChangesTimeSheetSchema,
   bulkApproveTimeSheetSchema,
   reverseApprovalSchema,
+  rejectTimeSheetSchema,
   timeSheetSearchSchema,
   timeSheetExportQuerySchema,
   createScheduleEntrySchema,
@@ -32,12 +33,8 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
-import { 
-  runWithTenant 
-} from '../../db';
-import { 
-  getConnection 
-} from '../../db/db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
+import { getConnection } from '../../db/db';
 import { AuthenticatedApiRequest, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import {
   canAssignUser,
@@ -179,7 +176,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const id = pathParts[pathParts.length - 1];
 
         // Get time sheet with details within tenant context
-        const timeSheet = await runWithTenant(tenantId!, async () => {
+        const timeSheet = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getWithDetails(id, {
             userId: user.user_id,
             user,
@@ -268,7 +265,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const id = parsedId.data;
 
         const ctx = { userId: apiAuthContext.userId, viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null, user, tenant: tenantId! };
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           const timeSheet = await this.timeSheetService.getById(id, ctx);
           if (!timeSheet) {
             return null;
@@ -325,21 +322,23 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasApiContextPermission(
+        const hasSubmitPermission = await hasApiContextPermission(
           apiAuthContext,
           'time_sheet',
-          'update',
+          'submit',
           db
         );
 
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update time sheets');
+        if (!hasSubmitPermission) {
+          throw new ForbiddenError('Permission denied: Cannot submit time sheets');
         }
 
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const submitIndex = pathParts.findIndex(part => part === 'submit');
-        const id = pathParts[submitIndex - 1];
+        const params = await (req as any).params;
+        const parsedId = uuidSchema.safeParse(params?.id);
+        if (!parsedId.success) {
+          throw new ValidationError('Invalid time sheet id', parsedId.error.issues);
+        }
+        const id = parsedId.data;
 
         // Parse and validate request body
         const body = await req.json();
@@ -354,9 +353,10 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Submit time sheet within tenant context
-        const timeSheet = await runWithTenant(tenantId!, async () => {
+        const timeSheet = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.submitTimeSheet(id, submitData, {
-            userId: user.user_id,
+            userId: apiAuthContext.userId,
+            viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
             user,
             tenant: tenantId!,
           });
@@ -436,7 +436,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Approve time sheet within tenant context
-        const timeSheet = await runWithTenant(tenantId!, async () => {
+        const timeSheet = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.approveTimeSheet(id, approveData, apiRequest.context);
         });
 
@@ -514,7 +514,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Request changes within tenant context
-        const timeSheet = await runWithTenant(tenantId!, async () => {
+        const timeSheet = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.requestChanges(id, requestChangesData, apiRequest.context);
         });
 
@@ -563,15 +563,15 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasManagePermission = await hasApiContextPermission(
+        const hasReversePermission = await hasApiContextPermission(
           apiAuthContext,
           'time_sheet',
-          'manage',
+          'reverse',
           db
         );
 
-        if (!hasManagePermission) {
-          throw new ForbiddenError('Permission denied: Cannot manage time sheets');
+        if (!hasReversePermission) {
+          throw new ForbiddenError('Permission denied: Cannot reverse time sheet approvals');
         }
 
         // Extract ID from path
@@ -592,7 +592,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Reverse approval within tenant context
-        const timeSheet = await runWithTenant(tenantId!, async () => {
+        const timeSheet = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.reverseApproval(id, reverseData, {
             userId: user.user_id,
             user,
@@ -604,6 +604,38 @@ export class ApiTimeSheetController extends ApiBaseController {
       } catch (error) {
         return handleApiError(error);
       }
+    };
+  }
+
+  reject() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiKey = req.headers.get('x-api-key');
+        if (!apiKey) throw new UnauthorizedError('API key required');
+        let tenantId = req.headers.get('x-tenant-id');
+        const keyRecord = tenantId
+          ? await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId)
+          : await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
+        if (!keyRecord) throw new UnauthorizedError('Invalid API key');
+        tenantId = tenantId ?? keyRecord.tenant;
+        // buildAuthenticatedApiContext asserts the key resolves to an acceptable API principal.
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, apiAuthContext.user, apiAuthContext);
+        const db = await getConnection(tenantId);
+        if (!await hasApiContextPermission(apiAuthContext, 'time_sheet', 'approve', db)) {
+          throw new ForbiddenError('Permission denied: Cannot reject time sheets');
+        }
+        const id = (req.url.split('/').at(-2) ?? '');
+        let data;
+        try { data = rejectTimeSheetSchema.parse(await req.json()); }
+        catch (error) {
+          if (error instanceof ZodError) throw new ValidationError('Invalid rejection data', error.issues);
+          if (error instanceof SyntaxError) throw new ValidationError('Invalid rejection data: expected a JSON body');
+          throw error;
+        }
+        const sheet = await runWithApiContext(apiAuthContext, async () => this.timeSheetService.rejectTimeSheet(id, data.notes, apiRequest.context));
+        return createSuccessResponse(sheet);
+      } catch (error) { return handleApiError(error); }
     };
   }
 
@@ -669,7 +701,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Bulk approve within tenant context
-        const results = await runWithTenant(tenantId!, async () => {
+        const results = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.bulkApprove(bulkApproveData, apiRequest.context);
         });
 
@@ -684,77 +716,14 @@ export class ApiTimeSheetController extends ApiBaseController {
   }
 
   /**
-   * Get time sheet comments
+   * Get the comments of one time sheet (GET /time-sheets/{id}/comments)
    */
   getComments() {
-    return async (req: NextRequest): Promise<NextResponse> => {
-      try {
-        // Authenticate
-        const apiKey = req.headers.get('x-api-key');
-        
-        if (!apiKey) {
-          throw new UnauthorizedError('API key required');
-        }
-
-        // Extract tenant ID
-        let tenantId = req.headers.get('x-tenant-id');
-        let keyRecord;
-
-        if (tenantId) {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
-        } else {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
-          if (keyRecord) {
-            tenantId = keyRecord.tenant;
-          }
-        }
-        
-        if (!keyRecord) {
-          throw new UnauthorizedError('Invalid API key');
-        }
-
-        // Get user
-        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
-    const user = apiAuthContext.user;
-
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
-
-        // Check permissions
-        const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasApiContextPermission(
-          apiAuthContext,
-          'time_sheet',
-          'read',
-          db
-        );
-
-        if (!hasReadPermission) {
-          throw new ForbiddenError('Permission denied: Cannot read time sheet comments');
-        }
-
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const commentsIndex = pathParts.findIndex(part => part === 'comments');
-        const id = pathParts[commentsIndex - 1];
-
-        // Get comments within tenant context
-        const comments = await runWithTenant(tenantId!, async () => {
-          return await this.timeSheetService.getTimeSheetComments(id, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
-        });
-
-        return createSuccessResponse(comments);
-      } catch (error) {
-        return handleApiError(error);
-      }
-    };
+    return this.perSheetRead((id, ctx) => this.timeSheetService.getCommentsForCaller(id, ctx));
   }
 
   /**
-   * Add comment to time sheet
+   * Add a comment to one time sheet (POST /time-sheets/{id}/comments)
    */
   addComment() {
     return async (req: NextRequest): Promise<NextResponse> => {
@@ -789,23 +758,25 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
-        // Check permissions
+        // Commenting on one's own sheet needs no more than reading it; the service gates everyone else.
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasApiContextPermission(
+        const hasReadPermission = await hasApiContextPermission(
           apiAuthContext,
           'time_sheet',
-          'update',
+          'read',
           db
         );
 
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update time sheets');
+        if (!hasReadPermission) {
+          throw new ForbiddenError('Permission denied: Cannot read time sheets');
         }
 
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const commentsIndex = pathParts.findIndex(part => part === 'comments');
-        const id = pathParts[commentsIndex - 1];
+        const params = await (req as any).params;
+        const parsedId = uuidSchema.safeParse(params?.id);
+        if (!parsedId.success) {
+          throw new ValidationError('Invalid time sheet id', parsedId.error.issues);
+        }
+        const id = parsedId.data;
 
         // Parse and validate request body
         const body = await req.json();
@@ -820,9 +791,10 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Add comment within tenant context
-        const comment = await runWithTenant(tenantId!, async () => {
+        const comment = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.addComment(id, commentData, {
-            userId: user.user_id,
+            userId: apiAuthContext.userId,
+            viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
             user,
             tenant: tenantId!,
           });
@@ -899,7 +871,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Search within tenant context
-        const timeSheets = await runWithTenant(tenantId!, async () => {
+        const timeSheets = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.search(searchParams as any, {
             userId: user.user_id,
             user,
@@ -978,7 +950,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Export within tenant context: every row matching the filters, not page 1 of list()
-        const rows = await runWithTenant(tenantId!, async () => {
+        const rows = await runWithApiContext(apiAuthContext, async () => {
           return this.timeSheetService.exportTimeSheets(exportParams, {
             userId: user.user_id,
             user,
@@ -1059,7 +1031,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get statistics within tenant context
-        const stats = await runWithTenant(tenantId!, async () => {
+        const stats = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getStatistics({
             userId: user.user_id,
             user,
@@ -1126,7 +1098,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get time periods within tenant context
-        const periods = await runWithTenant(tenantId!, async () => {
+        const periods = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getTimePeriods({
             userId: user.user_id,
             user,
@@ -1195,7 +1167,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const id = pathParts[pathParts.length - 1];
 
         // Get time period within tenant context
-        const period = await runWithTenant(tenantId!, async () => {
+        const period = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getTimePeriod(id, {
             userId: user.user_id,
             user,
@@ -1272,7 +1244,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Get current time period within tenant context
-        const period = await runWithTenant(tenantId!, async () => {
+        const period = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getCurrentTimePeriod({
             userId: user.user_id,
             user,
@@ -1353,7 +1325,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Create time period within tenant context
-        const period = await runWithTenant(tenantId!, async () => {
+        const period = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.createTimePeriod(periodData, {
             userId: user.user_id,
             user,
@@ -1434,7 +1406,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Update time period within tenant context
-        const period = await runWithTenant(tenantId!, async () => {
+        const period = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.updateTimePeriod(id, periodData, {
             userId: user.user_id,
             user,
@@ -1509,7 +1481,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const id = idResult.data;
 
         // No request body is read
-        const period = await runWithTenant(tenantId!, async () => {
+        const period = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.closeTimePeriod(id, {
             userId: user.user_id,
             user,
@@ -1582,7 +1554,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const id = idResult.data;
 
         // No request body is read
-        const period = await runWithTenant(tenantId!, async () => {
+        const period = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.reopenTimePeriod(id, {
             userId: user.user_id,
             user,
@@ -1651,7 +1623,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const id = pathParts[pathParts.length - 1];
 
         // Delete time period within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.deleteTimePeriod(id, {
             userId: user.user_id,
             user,
@@ -1715,7 +1687,7 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw new ForbiddenError('Permission denied: Cannot read time period settings');
         }
 
-        const settings = await runWithTenant(tenantId!, async () => {
+        const settings = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getTimePeriodSettings({
             userId: user.user_id,
             user,
@@ -1782,7 +1754,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         // Extract ID from path
         const id = new URL(req.url).pathname.split('/').pop()!;
 
-        const settings = await runWithTenant(tenantId!, async () => {
+        const settings = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getTimePeriodSettingsById(id, {
             userId: user.user_id,
             user,
@@ -1859,7 +1831,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Create settings within tenant context
-        const settings = await runWithTenant(tenantId!, async () => {
+        const settings = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.createTimePeriodSettings(settingsData, {
             userId: user.user_id,
             user,
@@ -1939,7 +1911,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Update settings within tenant context
-        const settings = await runWithTenant(tenantId!, async () => {
+        const settings = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.updateTimePeriodSettings(id, settingsData, {
             userId: user.user_id,
             user,
@@ -2006,7 +1978,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         // Extract ID from path
         const id = new URL(req.url).pathname.split('/').pop()!;
 
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.deleteTimePeriodSettings(id, {
             userId: user.user_id,
             user,
@@ -2099,7 +2071,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         if (!options.paginate) {
           const { filters } = parseQuery(scheduleEntryListQuerySchema);
-          const entries = await runWithTenant(tenantId!, async () => {
+          const entries = await runWithApiContext(apiAuthContext, async () => {
             return await this.timeSheetService.getScheduleEntries(serviceContext, filters);
           });
           return createSuccessResponse(entries);
@@ -2109,7 +2081,7 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Paginated after visibility is resolved, so total excludes hidden entries.
         // LEVERAGE: pattern paginated-list-outside-base — ApiBaseController.list() paginates via service.list(); schedule entries need a bespoke paged service method.
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getScheduleEntriesPage(
             serviceContext, filters, { page, limit });
         });
@@ -2172,7 +2144,7 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw error;
         }
 
-        const calendars = await runWithTenant(tenantId!, async () => {
+        const calendars = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.listCalendars(
             { userId: user.user_id, user, tenant: tenantId! },
             query
@@ -2240,7 +2212,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const pathParts = new URL(req.url).pathname.split('/');
         const id = pathParts[pathParts.length - 1];
 
-        const entry = await runWithTenant(tenantId!, async () => {
+        const entry = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getScheduleEntry(id, {
             userId: user.user_id,
             user,
@@ -2333,7 +2305,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Create schedule entry within tenant context
-        const entry = await runWithTenant(tenantId!, async () => {
+        const entry = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.createScheduleEntry(scheduleData, {
             userId: user.user_id,
             user,
@@ -2408,7 +2380,7 @@ export class ApiTimeSheetController extends ApiBaseController {
           throw error;
         }
 
-        const existing = await runWithTenant(tenantId!, async () => {
+        const existing = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getScheduleEntryForAccess(id, {
             userId: user.user_id,
             user,
@@ -2447,7 +2419,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Update schedule entry within tenant context
-        const entry = await runWithTenant(tenantId!, async () => {
+        const entry = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.updateScheduleEntry(id, scheduleData, {
             userId: user.user_id,
             user,
@@ -2511,7 +2483,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         const pathParts = req.url.split('/');
         const id = pathParts[pathParts.length - 1];
 
-        const existing = await runWithTenant(tenantId!, async () => {
+        const existing = await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.getScheduleEntryForAccess(id, {
             userId: user.user_id,
             user,
@@ -2542,7 +2514,7 @@ export class ApiTimeSheetController extends ApiBaseController {
         }
 
         // Delete schedule entry within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           return await this.timeSheetService.deleteScheduleEntry(id, {
             userId: user.user_id,
             user,

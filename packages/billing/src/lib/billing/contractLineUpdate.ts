@@ -11,11 +11,26 @@ import {
 import type { IContractLine } from '@alga-psa/types';
 import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
-import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
+import {
+    describeContractLineDeactivationRefusal,
+    getContractLineDeactivationRefusal,
+} from '@shared/billingClients/contractLineDeactivationGuard';
+import {
+    retireContractLineServicePeriods,
+    retirePeriodsOfInactiveLine,
+} from '@shared/billingClients/contractLineBillingRetirement';
+import { lockTenantBilling } from './billingMutationLock';
+import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
 import { updateContractTemplateLineInTransaction } from '../../repositories/contractTemplateLineRepository';
+import { isRecurringUnitRevisionError } from './recurringUnitRevisionError';
 import { validateContractLineWindow, normalizeContractLineDate } from './contractLineWindow';
 import { clientCadenceFrequencyActionError } from './clientCadenceFrequencyActionError';
 
@@ -77,7 +92,7 @@ export class ProtectedContractLineCadenceError extends Error {
     constructor() {
         super(
             'This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. '
-            + "Its billing frequency can still be confirmed as the client's billing period.",
+            + 'Its billing frequency can still be confirmed as the billing cycle it bills on.',
         );
         this.name = 'ProtectedContractLineCadenceError';
     }
@@ -193,11 +208,12 @@ export async function updateContractLineInTransaction(
     tenant: string,
     planId: string,
     updateData: Partial<IContractLine>,
+    mode: 'auto' | 'live' = 'auto',
 ): Promise<ContractLineUpdateOutcome> {
     // Template lines live in contract_template_lines, not contract_lines. Without this
     // branch the live lookup below reports the template line as not found and any
     // line-level edit (timing, cadence, rounding) is lost.
-    const existingTemplateLine = await tenantDb(trx, tenant).table('contract_template_lines')
+    const existingTemplateLine = mode === 'auto' && await tenantDb(trx, tenant).table('contract_template_lines')
         .where({ template_line_id: planId })
         .first('template_id', 'template_line_id');
     if (existingTemplateLine) {
@@ -247,7 +263,8 @@ export async function updateContractLineInTransaction(
         return { line: templateLine, updatedFields: result.updatedFields, isTemplate: true, presentationOnly: false };
     }
 
-    // Fetch the existing plan to check its type
+    // Match membership writes before taking a tuple lock or firing the PostgreSQL trigger.
+    await lockTenantBilling(trx, tenant);
     await tenantDb(trx, tenant).table('contract_lines')
         .where('contract_line_id', planId).forUpdate().first('contract_line_id');
     const existingPlan = await ContractLine.findById(trx, planId);
@@ -256,6 +273,7 @@ export async function updateContractLineInTransaction(
         throw new Error(`Contract Line with ID ${planId} not found.`);
     }
     await assertContractLineIsAuthorable(trx, tenant, planId);
+    await retirePeriodsOfInactiveLine(trx, tenant, existingPlan);
 
     // Invoice text only: write it and stop. It must not re-resolve recurring
     // policy or touch the line window.
@@ -296,6 +314,10 @@ export async function updateContractLineInTransaction(
     }
     if ('end_date' in safeUpdateData) {
         safeUpdateData.end_date = normalizeContractLineDate(safeUpdateData.end_date);
+    }
+    if (safeUpdateData.is_active === false && existingPlan.is_active !== false) {
+        const refusal = await getContractLineDeactivationRefusal(trx, tenant, planId);
+        if (refusal) throw new Error(describeContractLineDeactivationRefusal(refusal, 'deactivate'));
     }
     const protectedPeriods = await getProtectedContractLinePeriods(trx, tenant, planId, true);
     const persistedStart = normalizeContractLineDate(existingPlan.start_date);
@@ -341,7 +363,7 @@ export async function updateContractLineInTransaction(
     // and its frequency is left byte-identical.
     const clientBillingCycle =
         'cadence_owner' in safeUpdateData || 'billing_frequency' in safeUpdateData
-            ? await getOwnerClientBillingCycleForContract(trx, tenant, existingPlan.contract_id)
+            ? await getContractLineBillingCycle(trx, tenant, existingPlan.contract_id, { contractLineId: planId })
             : null;
     const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         // Post-update type: a type change to Hourly/Usage resets inherited advance.
@@ -372,6 +394,7 @@ export async function updateContractLineInTransaction(
     // Proceed with the update using the potentially modified data
     // Ensure ContractLine.update handles empty updateData gracefully if all fields were removed
     const plan = await ContractLine.update(trx, planId, safeUpdateData);
+    if (safeUpdateData.is_active === false) await retireContractLineServicePeriods(trx, tenant, planId);
     const enrichedPlan: IContractLine = normalizeLiveRecurringStorage(plan);
 
     return { line: enrichedPlan, updatedFields: Object.keys(safeUpdateData), isTemplate: false, presentationOnly: false };
@@ -380,8 +403,16 @@ export async function updateContractLineInTransaction(
 export type ContractLineActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineActionErrorFrom(error: unknown): ContractLineActionError | null {
+    if (isBundledServiceRateNotAllowedError(error)) {
+      return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+    }
+
     if (error instanceof Error && error.message.startsWith('Permission denied:')) {
         return permissionError(error.message, getActionErrorMessageKey(error));
+    }
+
+    if (isRecurringUnitRevisionError(error)) {
+        return actionError(error.message);
     }
 
     if (error instanceof Error) {
@@ -400,7 +431,7 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         if (isClientCadenceFrequencyNotAllowedError(error)) {
             return clientCadenceFrequencyActionError(error);
         }
-        if (error.message.startsWith('Cannot update fixed')) {
+        if (error.message.startsWith('Cannot update fixed') || error.message.startsWith('Cannot deactivate this contract line')) {
             return actionError(error.message);
         }
         if (error.message.includes('must be zero or greater')) {
@@ -435,7 +466,11 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
     if (dbError?.code === '23505') {
         return actionError('This contract line change conflicts with an existing record. Please refresh and try again.', 'msp/contract-lines:errors.line.conflict');
     }
-    if (dbError?.code === '23514') {
+    if (
+        dbError?.code === '23514' ||
+        error instanceof FixedMemberRatePairError ||
+        (error as { name?: string } | null)?.name === 'FixedMemberRatePairError'
+    ) {
         return actionError('One of the contract line values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.line.notAllowed');
     }
 

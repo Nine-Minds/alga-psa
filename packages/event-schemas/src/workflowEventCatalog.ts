@@ -30,6 +30,9 @@
  *   20261207070035_seed_service_request_submitted_workflow_event
  *   20261210213931_upsert_asset_checkout_workflow_events
  *   20261211180100_upsert_checkout_approval_workflow_events
+ *   20261218070100_upsert_marketplace_issue_opened_workflow_event
+ *   20261218080100_upsert_marketplace_renewal_window_workflow_event
+ *   20261230100200_seed_external_link_workflow_events
  *
  * Adding a catalogued event: add the row here, add the seed migration, add the
  * schema to `workflowEventPayloadSchemas`, and add an entry to the emitter
@@ -130,6 +133,8 @@ export const WORKFLOW_EVENT_CATALOG = {
   INVOICE_SENT: { schemaRef: 'payload.InvoiceSent.v1' },
   INVOICE_STATUS_CHANGED: { schemaRef: 'payload.InvoiceStatusChanged.v1' },
   INVOICE_WRITTEN_OFF: { schemaRef: 'payload.InvoiceWrittenOff.v1' },
+  MARKETPLACE_ISSUE_OPENED: { schemaRef: 'payload.MarketplaceIssueOpened.v1' },
+  MARKETPLACE_RENEWAL_WINDOW_DUE: { schemaRef: 'payload.MarketplaceRenewalWindowDue.v1' },
   MEDIA_PROCESSING_FAILED: { schemaRef: 'payload.MediaProcessingFailed.v1' },
   MEDIA_PROCESSING_SUCCEEDED: { schemaRef: 'payload.MediaProcessingSucceeded.v1' },
   NOTE_CREATED: { schemaRef: 'payload.NoteCreated.v1' },
@@ -155,6 +160,14 @@ export const WORKFLOW_EVENT_CATALOG = {
   PROJECT_TASK_DEPENDENCY_BLOCKED: { schemaRef: 'payload.ProjectTaskDependencyBlocked.v1' },
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: { schemaRef: 'payload.ProjectTaskDependencyUnblocked.v1' },
   PROJECT_TASK_STATUS_CHANGED: { schemaRef: 'payload.ProjectTaskStatusChanged.v1' },
+  PROJECT_TASK_UNASSIGNED: { schemaRef: 'payload.ProjectTaskUnassigned.v1' },
+  PROJECT_TASK_CHECKLIST_UPDATED: { schemaRef: 'payload.ProjectTaskChecklistUpdated.v1' },
+  PROJECT_EXTERNAL_LINK_ADDED: { schemaRef: 'payload.ProjectExternalLinkAdded.v1' },
+  PROJECT_EXTERNAL_LINK_UPDATED: { schemaRef: 'payload.ProjectExternalLinkUpdated.v1' },
+  PROJECT_EXTERNAL_LINK_REMOVED: { schemaRef: 'payload.ProjectExternalLinkRemoved.v1' },
+  PROJECT_TASK_EXTERNAL_LINK_ADDED: { schemaRef: 'payload.ProjectTaskExternalLinkAdded.v1' },
+  PROJECT_TASK_EXTERNAL_LINK_UPDATED: { schemaRef: 'payload.ProjectTaskExternalLinkUpdated.v1' },
+  PROJECT_TASK_EXTERNAL_LINK_REMOVED: { schemaRef: 'payload.ProjectTaskExternalLinkRemoved.v1' },
   PROJECT_UPDATED: { schemaRef: 'payload.ProjectUpdated.v1' },
   RECURRING_BILLING_RUN_COMPLETED: { schemaRef: 'payload.RecurringBillingRunCompleted.v1' },
   RECURRING_BILLING_RUN_FAILED: { schemaRef: 'payload.RecurringBillingRunFailed.v1' },
@@ -179,6 +192,9 @@ export const WORKFLOW_EVENT_CATALOG = {
   TICKET_ASSIGNED: { schemaRef: 'payload.TicketAssigned.v1' },
   TICKET_CUSTOMER_REPLIED: { schemaRef: 'payload.TicketCustomerReplied.v1' },
   TICKET_ESCALATED: { schemaRef: 'payload.TicketEscalated.v1' },
+  TICKET_EXTERNAL_LINK_ADDED: { schemaRef: 'payload.TicketExternalLinkAdded.v1' },
+  TICKET_EXTERNAL_LINK_UPDATED: { schemaRef: 'payload.TicketExternalLinkUpdated.v1' },
+  TICKET_EXTERNAL_LINK_REMOVED: { schemaRef: 'payload.TicketExternalLinkRemoved.v1' },
   TICKET_INTERNAL_NOTE_ADDED: { schemaRef: 'payload.TicketInternalNoteAdded.v1' },
   TICKET_MERGED: { schemaRef: 'payload.TicketMerged.v1' },
   TICKET_MESSAGE_ADDED: { schemaRef: 'payload.TicketMessageAdded.v1' },
@@ -228,6 +244,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   INVENTORY_COUNT_APPROVED: { schemaRef: 'payload.InventoryCountApproved.v1' },
   CLIENT_ANNIVERSARY_UPCOMING: { schemaRef: 'payload.ClientAnniversaryUpcoming.v1' },
   TICKET_COMMENT_ADDED: { schemaRef: 'payload.TicketCommentAdded.v1' },
+  TICKET_CONVERSATION_MESSAGE_ADDED: { schemaRef: 'payload.TicketConversationMessageAdded.v1' },
   TICKET_ADDITIONAL_AGENT_ASSIGNED: { schemaRef: 'payload.TicketAdditionalAgentAssigned.v1' },
   APPOINTMENT_REQUEST_CREATED: { schemaRef: 'payload.AppointmentRequestCreated.v1' },
   APPOINTMENT_REQUEST_APPROVED: { schemaRef: 'payload.AppointmentRequestApproved.v1' },

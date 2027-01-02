@@ -1,7 +1,9 @@
 'use client';
 
 import React, { createContext, useContext } from 'react';
+import { cn } from '../lib/utils';
 import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 
 /**
  * Where an action trigger is being rendered. The host that places an injected
@@ -22,21 +24,37 @@ export function useActionSurface(): ActionSurfaceKind {
   return useContext(ActionSurfaceContext);
 }
 
-export interface ActionTriggerProps {
+export type ActionTriggerProps = {
   id: string;
-  icon?: React.ReactNode;
-  label: React.ReactNode;
   onClick: () => void;
   disabled?: boolean;
-  title?: string;
-}
+} & (
+  | { label: React.ReactNode; icon?: React.ReactNode; title?: string; create?: false }
+  /** It starts something new, "Add task": a `CreateButton`, which draws the plus itself. */
+  | { label: string; icon?: never; title?: never; create: true }
+);
 
 /** A feature's entry-point trigger, styled by the surrounding ActionSurface. */
 export const ActionTrigger = React.forwardRef<HTMLButtonElement, ActionTriggerProps>(function ActionTrigger(
-  { id, icon, label, onClick, disabled, title },
+  { id, onClick, disabled, ...action },
   ref,
 ) {
   const kind = useActionSurface();
+  if (action.create) {
+    return (
+      <CreateButton
+        ref={ref}
+        id={id}
+        label={action.label}
+        variant={kind === 'tile' ? 'link' : 'soft'}
+        size="sm"
+        onClick={onClick}
+        disabled={disabled}
+        className={cn('[&_svg]:h-3.5 [&_svg]:w-3.5', kind === 'tile' ? 'text-xs font-medium text-[rgb(var(--color-primary-600))]' : '')}
+      />
+    );
+  }
+  const { icon, label, title } = action;
   if (kind === 'tile') {
     return (
       <button
@@ -63,7 +81,7 @@ export const ActionTrigger = React.forwardRef<HTMLButtonElement, ActionTriggerPr
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className="flex items-center gap-1.5 [&_svg]:h-3.5 [&_svg]:w-3.5"
+      className="flex items-center [&_svg]:h-3.5 [&_svg]:w-3.5"
     >
       {icon}
       {label}

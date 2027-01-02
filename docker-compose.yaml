@@ -46,10 +46,11 @@ x-environment: &shared-environment
   # ---- HOCUSPOCUS ----
   HOCUSPOCUS_PORT: ${HOCUSPOCUS_PORT}
   HOCUSPOCUS_URL: ${HOCUSPOCUS_URL}
+  HOCUSPOCUS_JWT_SECRET: ${HOCUSPOCUS_JWT_SECRET:-}
   REQUIRE_HOCUSPOCUS: ${REQUIRE_HOCUSPOCUS:-false}
 
   # ---- EMAIL ----
-  EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+  EMAIL_ENABLE: ${EMAIL_ENABLE:-}
   EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
   EMAIL_HOST: ${EMAIL_HOST}
   EMAIL_PORT: ${EMAIL_PORT:-587}
@@ -195,6 +196,8 @@ services:
       - app-network
     environment:
       <<: *shared-environment
+      # initializeApp owns SIGTERM/SIGINT; without this Next.js exits first.
+      NEXT_MANUAL_SIG_HANDLE: "true"
     volumes:
       - type: bind
         source: ./secrets/db_password_server

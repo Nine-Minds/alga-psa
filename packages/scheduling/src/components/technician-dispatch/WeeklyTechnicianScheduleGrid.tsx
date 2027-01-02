@@ -66,23 +66,21 @@ const TechnicianSidebar = ({
           <Button
             id="select-all-button"
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={onSelectAll}
-            className="text-xs px-2 py-1 h-7"
           >
-            <Layers className="h-4 w-4 mr-1" />
-            {t('schedule.compareAll', { defaultValue: 'Compare All' })}
+            <Layers className="h-4 w-4" />
+            {t('schedule.compareAll', { defaultValue: 'Compare all' })}
           </Button>
           <Button
             id="reset-selections-button"
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={onResetSelections}
-            className="text-xs px-2 py-1 h-7"
             disabled={!primaryTechnicianId && comparisonTechnicianIds.length === 0}
           >
-            <XCircle className="h-4 w-4 mr-1" />
-            {t('schedule.clearAll', { defaultValue: 'Clear All' })}
+            <XCircle className="h-4 w-4" />
+            {t('schedule.clearAll', { defaultValue: 'Clear all' })}
           </Button>
         </div>
       </div>
@@ -107,17 +105,17 @@ const TechnicianSidebar = ({
                 <Button
                   id={`view-week-${tech.user_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => {
                     if (onSetFocus) {
                       onSetFocus(tech.user_id);
                     }
                   }}
-                  tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View Week' })}
+                  tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View week' })}
                   tooltip={true}
                   aria-label={tech.is_inactive
                     ? t('schedule.viewWeekAriaInactive', {
-                        defaultValue: 'View week for {{name}} (Inactive)',
+                        defaultValue: 'View week for {{name}} (inactive)',
                         name: `${tech.first_name} ${tech.last_name}`,
                       })
                     : t('schedule.viewWeekAria', {
@@ -132,15 +130,15 @@ const TechnicianSidebar = ({
                 <Button
                   id={`compare-tech-${tech.user_id}`}
                   variant={isComparing ? "default" : "ghost"}
-                  size="sm"
+                  size="icon"
                   onClick={() => onComparisonChange(tech.user_id, !isComparing)}
                   tooltipText={isComparing
-                    ? t('schedule.stopComparing', { defaultValue: 'Stop Comparing' })
+                    ? t('schedule.stopComparing', { defaultValue: 'Stop comparing' })
                     : t('schedule.compare', { defaultValue: 'Compare' })}
                   tooltip={true}
                   aria-label={tech.is_inactive
                     ? t('schedule.compareAriaInactive', {
-                        defaultValue: 'Compare {{name}} (Inactive)',
+                        defaultValue: 'Compare {{name}} (inactive)',
                         name: `${tech.first_name} ${tech.last_name}`,
                       })
                     : t('schedule.compareAria', {
@@ -179,6 +177,7 @@ const WeeklyTechnicianScheduleGrid: React.FC<WeeklyTechnicianScheduleGridProps> 
   onSelectAll,
   canEdit,
 }) => {
+  const { t } = useTranslation('msp/dispatch');
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
   const [hasScrolled, setHasScrolled] = useState(false);
@@ -584,7 +583,7 @@ const WeeklyTechnicianScheduleGrid: React.FC<WeeklyTechnicianScheduleGridProps> 
           }}
           titleAccessor={(event: any) => {
             const scheduleEvent = event as IScheduleEntry;
-            return scheduleEvent?.title || 'Untitled Event';
+            return scheduleEvent?.title || t('events.fallbacks.untitledEvent', { defaultValue: 'Untitled event' });
           }}
           view="week"
           views={["week"]}

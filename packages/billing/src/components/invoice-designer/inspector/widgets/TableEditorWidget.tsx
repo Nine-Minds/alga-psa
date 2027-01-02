@@ -3,9 +3,12 @@ import { humanizeCollectionBindingLabel } from '../../../../lib/invoice-template
 import React, { useCallback, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { exportWorkspaceToTemplateAst } from '../../ast/workspaceAst';
 import type { DesignerNode } from '../../state/designerStore';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../../state/designerStore';
@@ -200,14 +203,14 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
       options.push({
         value: transforms.sourceBindingId,
         label: t('invoiceDesigner.tableEditor.bindings.transformsSource', {
-          defaultValue: '{{binding}} (Transforms source)',
+          defaultValue: '{{binding}} (transforms source)',
           binding: transforms.sourceBindingId,
         }),
       });
       options.push({
         value: transforms.outputBindingId,
         label: t('invoiceDesigner.tableEditor.bindings.transformsOutput', {
-          defaultValue: '{{binding}} (Transforms output)',
+          defaultValue: '{{binding}} (transforms output)',
           binding: transforms.outputBindingId,
         }),
       });
@@ -485,16 +488,16 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
       ? tableHeaderFontWeight
       : 'semibold';
 
-  const panelClass = 'rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-2';
+  const panelClass = 'rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset shadow-sm space-y-head';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       {/* Header with quick-add */}
-      <div className="space-y-2">
-        <div className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-2">
+      <div className="space-y-head">
+        <div className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset shadow-sm space-y-head">
           <div>
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {t('invoiceDesigner.tableEditor.sourceBinding.title', { defaultValue: 'Source Binding' })}
+              {t('invoiceDesigner.tableEditor.sourceBinding.title', { defaultValue: 'Source binding' })}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.tableEditor.sourceBinding.description', {
@@ -520,14 +523,18 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
 
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-            {t('invoiceDesigner.tableEditor.columns.title', { defaultValue: 'Table Columns' })}
+            {t('invoiceDesigner.tableEditor.columns.title', { defaultValue: 'Table columns' })}
           </p>
-          <Button id="designer-add-column" variant="outline" size="xs" onClick={handleAddColumn}>
-            {t('invoiceDesigner.tableEditor.columns.add', { defaultValue: '+ Column' })}
-          </Button>
+          <CreateButton
+            id="designer-add-column"
+            variant="outline"
+            size="xs"
+            onClick={handleAddColumn}
+            label={t('invoiceDesigner.tableEditor.columns.add', { defaultValue: 'Add column' })}
+          />
         </div>
         {!isGroupedTransformsOutput && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
               {t('invoiceDesigner.tableEditor.columns.quickAdd', { defaultValue: 'Quick add:' })}
             </span>
@@ -536,7 +543,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 key={preset.id}
                 id={`designer-add-column-preset-${preset.id}`}
                 type="button"
-                className="inline-flex h-6 items-center rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-500 transition-colors"
+                className="inline-flex h-6 items-center rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-inset-x text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-500 transition-colors"
                 onClick={() => handleAddPresetColumn(preset.id)}
               >
                 {preset.label}
@@ -549,11 +556,11 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
       {/* Table style */}
       <div className={panelClass}>
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-          {t('invoiceDesigner.tableEditor.style.title', { defaultValue: 'Table Style' })}
+          {t('invoiceDesigner.tableEditor.style.title', { defaultValue: 'Table style' })}
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-field">
           <div>
-            <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+            <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
               {t('invoiceDesigner.tableEditor.style.borderPreset', { defaultValue: 'Border preset' })}
             </label>
             <CustomSelect
@@ -572,7 +579,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             />
           </div>
           <div>
-            <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+            <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
               {t('invoiceDesigner.tableEditor.style.headerWeight', { defaultValue: 'Header weight' })}
             </label>
             <CustomSelect
@@ -590,12 +597,10 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+        <div className="flex flex-wrap items-center gap-x-toolbar gap-y-fact">
+          <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+            <Checkbox
               id="designer-table-border-outer"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.outer}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -604,11 +609,9 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             />
             {t('invoiceDesigner.tableEditor.style.borderOuter', { defaultValue: 'Outer' })}
           </label>
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+          <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+            <Checkbox
               id="designer-table-border-rows"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.rowDividers}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -617,11 +620,9 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             />
             {t('invoiceDesigner.tableEditor.style.borderRows', { defaultValue: 'Rows' })}
           </label>
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+          <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+            <Checkbox
               id="designer-table-border-columns"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.columnDividers}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -635,18 +636,18 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
 
       {/* Column list */}
       {columns.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] p-empty text-center text-xs text-slate-500 dark:text-slate-400">
           {t('invoiceDesigner.tableEditor.columns.empty', {
             defaultValue: 'No columns defined. Add at least one column.',
           })}
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-field">
         {columns.map((column, index) => (
-          <div key={column.id} className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-1.5">
-            <div className="flex items-center justify-between gap-1">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <div key={column.id} className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset shadow-sm space-y-fact">
+            <div className="flex items-center justify-between gap-toolbar">
+              <div className="flex min-w-0 flex-1 items-center gap-toolbar">
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                   {index + 1}
                 </span>
@@ -664,17 +665,17 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                   </span>
                 </button>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-toolbar shrink-0">
                 <Button
                   id={`designer-move-column-up-${column.id}`}
                   variant="outline"
-                  size="icon"
+                  size="icon-xs"
                   aria-label={t('invoiceDesigner.tableEditor.columns.moveUp', {
                     defaultValue: 'Move {{column}} up',
                     column: column.header || column.id,
                   })}
                   disabled={index === 0}
-                  className="h-6 w-6 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                   onClick={() => handleMoveColumn(column.id, -1)}
                 >
                   ↑
@@ -682,13 +683,13 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`designer-move-column-down-${column.id}`}
                   variant="outline"
-                  size="icon"
+                  size="icon-xs"
                   aria-label={t('invoiceDesigner.tableEditor.columns.moveDown', {
                     defaultValue: 'Move {{column}} down',
                     column: column.header || column.id,
                   })}
                   disabled={index === columns.length - 1}
-                  className="h-6 w-6 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                   onClick={() => handleMoveColumn(column.id, 1)}
                 >
                   ↓
@@ -696,12 +697,12 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`designer-remove-column-${column.id}`}
                   variant="outline"
-                  size="icon"
+                  size="icon-xs"
                   aria-label={t('invoiceDesigner.tableEditor.columns.remove', {
                     defaultValue: 'Remove {{column}}',
                     column: column.header || column.id,
                   })}
-                  className="h-6 w-6 text-slate-400 hover:text-destructive hover:bg-destructive/10"
+                  className="text-slate-400 hover:text-destructive hover:bg-destructive/10"
                   onClick={() => handleRemoveColumn(column.id)}
                 >
                   ×
@@ -712,7 +713,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             {expandedColumnId === column.id && (
               <>
             <div>
-              <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+              <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
                 {t('invoiceDesigner.tableEditor.columns.header', { defaultValue: 'Header' })}
               </label>
               <Input
@@ -739,7 +740,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               />
             </div>
             <div>
-              <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+              <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
                 {t('invoiceDesigner.tableEditor.columns.bindingKey', { defaultValue: 'Binding key' })}
               </label>
               <Input
@@ -750,15 +751,15 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 onChange={(event) => updateColumn(column.id, { key: event.target.value }, false)}
                 onBlur={(event) => updateColumn(column.id, { key: event.target.value }, true)}
                 placeholder="item.field"
-                className="text-xs font-mono"
+                className="text-xs font-code"
               />
               {bindingKeySuggestions.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-1">
+                <div className="mt-help flex flex-wrap gap-toolbar">
                   {bindingKeySuggestions.slice(0, 8).map((suggestion) => (
                     <button
                       key={`${column.id}-${suggestion}`}
                       type="button"
-                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-fact py-title text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                       onClick={() => updateColumn(column.id, { key: suggestion }, true)}
                     >
                       {suggestion}
@@ -772,23 +773,24 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               return (
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+                    <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
                       {t('invoiceDesigner.tableEditor.columns.stackedLines', { defaultValue: 'Stacked lines' })}
                     </label>
-                    <div className="flex items-center gap-1">
-                      <button
+                    <div className="flex items-center gap-toolbar">
+                      <CreateButton
                         id={`add-stacked-line-${column.id}`}
                         type="button"
-                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        variant="outline"
+                        size="xs"
+                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 [&_svg]:h-3 [&_svg]:w-3"
                         onClick={() => handleAddColumnLine(column.id)}
-                      >
-                        {t('invoiceDesigner.tableEditor.columns.addLine', { defaultValue: '+ Line' })}
-                      </button>
+                        label={t('invoiceDesigner.tableEditor.columns.addLine', { defaultValue: 'Add line' })}
+                      />
                       {hasLines && (
                         <button
                           id={`clear-stacked-lines-${column.id}`}
                           type="button"
-                          className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-fact py-title text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                           onClick={() => updateColumnLines(column.id, undefined, true)}
                         >
                           {t('invoiceDesigner.tableEditor.columns.clearLines', { defaultValue: 'Single line' })}
@@ -796,17 +798,17 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                       )}
                     </div>
                   </div>
-                  <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">
+                  <p className="mb-label text-[10px] text-slate-400 dark:text-slate-500">
                     {t('invoiceDesigner.tableEditor.columns.stackedLinesHint', {
                       defaultValue: 'Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.',
                     })}
                   </p>
                   {hasLines && (
-                    <div className="space-y-1">
+                    <div className="space-y-fact">
                       {(column.lines as Array<Record<string, unknown>>).map((line, lineIndex) => {
                         const lineId = String(line.id);
                         return (
-                          <div key={lineId} className="flex items-center gap-1">
+                          <div key={lineId} className="flex items-center gap-toolbar">
                             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-400 tabular-nums">
                               {lineIndex + 1}
                             </span>
@@ -828,7 +830,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                                 updateColumnLines(column.id, next, true);
                               }}
                               placeholder="item.field"
-                              className="text-xs font-mono"
+                              className="text-xs font-code"
                             />
                             <button
                               id={`remove-stacked-line-${column.id}-${lineId}`}
@@ -856,9 +858,9 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               suggestions={suggestValueLabels(column.key)}
               onChange={(next) => updateColumn(column.id, { valueLabels: next }, true)}
             />
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-field">
               <div>
-                <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+                <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
                   {t('invoiceDesigner.tableEditor.columns.type', { defaultValue: 'Type' })}
                 </label>
                 <CustomSelect
@@ -876,7 +878,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 />
               </div>
               <div>
-                <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
+                <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
                   {t('invoiceDesigner.tableEditor.columns.align', { defaultValue: 'Align' })}
                 </label>
                 <CustomSelect
@@ -898,7 +900,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               <div className="col-span-2">
                 <label
                   htmlFor={`column-width-${column.id}`}
-                  className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5"
+                  className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label"
                 >
                   {t('invoiceDesigner.tableEditor.columns.width', { defaultValue: 'Width' })}
                 </label>
@@ -933,16 +935,16 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
 
       {/* Collapsible key reference */}
       <details className="text-[11px]">
-        <summary className="text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-300 py-1">
+        <summary className="text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-300 py-fact">
           {t('invoiceDesigner.tableEditor.reference.title', { defaultValue: 'Field key reference' })}
         </summary>
-        <div className="mt-1 space-y-0.5">
+        <div className="mt-fact space-y-title">
           {bindingKeySuggestions.map((suggestion) => (
             <div
               key={`binding-${suggestion}`}
-              className="flex items-center justify-between rounded px-2 py-0.5 bg-slate-50 dark:bg-[rgb(var(--color-background))]"
+              className="flex items-center justify-between rounded px-inset-x py-title bg-slate-50 dark:bg-[rgb(var(--color-background))]"
             >
-              <code className="text-[11px] text-slate-600 dark:text-slate-400">{suggestion}</code>
+              <Code className="text-[11px] text-slate-600 dark:text-slate-400">{suggestion}</Code>
               <span className="text-[10px] text-slate-400 dark:text-slate-500">
                 {suggestion.startsWith('item.aggregates.')
                   ? t('invoiceDesigner.tableEditor.reference.transformAggregate', { defaultValue: 'Transform aggregate' })
@@ -956,8 +958,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
           ))}
           {!isGroupedTransformsOutput &&
             columnPresets.map((preset) => (
-              <div key={`legend-${preset.id}`} className="flex items-center justify-between rounded px-2 py-0.5 bg-slate-50 dark:bg-[rgb(var(--color-background))]">
-                <code className="text-[11px] text-slate-600 dark:text-slate-400">{preset.key}</code>
+              <div key={`legend-${preset.id}`} className="flex items-center justify-between rounded px-inset-x py-title bg-slate-50 dark:bg-[rgb(var(--color-background))]">
+                <Code className="text-[11px] text-slate-600 dark:text-slate-400">{preset.key}</Code>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500">{preset.description}</span>
               </div>
             ))}

@@ -1,3 +1,4 @@
+import { findAdjustmentCreditNotes } from './accountingSync/adjustmentDocumentExportGuard';
 import { expandAccountingExportCharges } from './accountingExportChargeExpansion';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { AccountingExportRepository } from '../repositories/accountingExportRepository';
@@ -14,7 +15,13 @@ import {
   projectAccountingExportRecurringPeriods,
   type AccountingExportRecurringPeriodInput
 } from './accountingExportServicePeriods';
-import { AUTOMATIC_DISCOUNT_MAPPING_ID, DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
+import {
+  AUTOMATIC_DISCOUNT_MAPPING_ID,
+  DISCOUNT_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+  PROVIDER_TAX_MAPPING_ID
+} from '@alga-psa/types';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 
 /** Adapter lookup for provider-specific rules; AccountingAdapterRegistry satisfies it. */
 export type AccountingExportAdapterLookup = {
@@ -34,6 +41,7 @@ type ChargeProjection = {
   service_id?: string | null;
   tax_region?: string | null;
   net_amount?: number | string | null;
+  tax_amount?: number | string | null;
   description?: string | null;
   is_discount?: boolean | null;
   is_taxable?: boolean | null;
@@ -58,6 +66,7 @@ type InvoiceProjection = {
   invoice_id: string;
   client_id?: string | null;
   tax_source?: string | null;
+  tax_provider?: string | null;
   invoice_type?: string | null;
 };
 
@@ -259,13 +268,30 @@ export class AccountingExportValidation {
       }
     }
 
-    const invoices =
+    const invoiceRows =
       invoiceIds.size > 0
         ? await db.table<InvoiceProjection>('invoices')
-            .select('invoice_id', 'client_id', 'tax_source', 'invoice_type')
+            .select('invoice_id', 'client_id', 'tax_source', 'tax_provider', 'invoice_type')
             .whereIn('invoice_id', Array.from(invoiceIds))
         : [];
-    const invoiceTaxSourceById = new Map(invoices.map((row) => [row.invoice_id, row.tax_source]));
+    const adjustmentCreditNotes = await findAdjustmentCreditNotes(
+      knex, tenant, invoiceRows.filter(invoice => invoice.invoice_type === 'credit_note').map(invoice => invoice.invoice_id)
+    );
+    for (const invoiceId of adjustmentCreditNotes) {
+      const lineId = firstLineByInvoice.get(invoiceId);
+      if (lineId) {
+        await repo.addError({
+          batch_id: batchId,
+          line_id: lineId,
+          code: 'adjustment_credit_note_not_exportable',
+          message: 'AlgaPay adjustment credit notes are excluded from document export.',
+        });
+      }
+    }
+    // Keep blocked documents out of adapter tax checks as well as delivery.
+    lines = lines.filter(line => !line.document_id || !adjustmentCreditNotes.has(line.document_id));
+    const invoices = invoiceRows.filter(invoice => !adjustmentCreditNotes.has(invoice.invoice_id));
+    const invoiceById = new Map(invoices.map((row) => [row.invoice_id, row]));
     const clientIds = new Set<string>();
     if (isQuickBooks || isQuickBooksDesktop) {
       for (const invoice of invoices) {
@@ -399,6 +425,10 @@ export class AccountingExportValidation {
     const missingTaxRegions = new Set<string>();
     const invalidTaxRegions = new Set<string>();
     const taxMappingByRegion = new Map<string, MappingResolution | null>();
+    let providerTaxChecked = false;
+    let providerTaxMapping: MappingResolution | null = null;
+    let providerTaxMissingReported = false;
+    let providerTaxInvalidReported = false;
     const missingClientRefs = new Set<string>();
     const checkedServiceMappings = new Set<string>();
     const missingServiceMappings = new Set<string>();
@@ -608,60 +638,117 @@ export class AccountingExportValidation {
         checkedServiceMappings.add(serviceMappingKey);
       }
 
-      const invoiceTaxSource = line.document_id ? invoiceTaxSourceById.get(line.document_id) : null;
+      const invoice = line.document_id ? invoiceById.get(line.document_id) : undefined;
+      const invoiceTaxSource = invoice?.tax_source ?? null;
       const invoiceDelegatesTax =
         invoiceTaxSource === 'external' || invoiceTaxSource === 'pending_external';
+      const isProviderInvoice = isTaxProviderInvoice(invoice);
 
-      if ((isQuickBooks || adapterType === 'quickbooks_desktop') && charge.tax_region && !invoiceDelegatesTax) {
-        const cacheKey = `${charge.tax_region}:${batch.target_realm ?? 'default'}`;
-        if (!checkedTaxRegions.has(cacheKey)) {
-          const taxMapping = await resolver.resolveTaxCodeMapping({
-            tenantId: tenant,
-            adapterType,
-            taxRegionId: charge.tax_region,
-            targetRealm: batch.target_realm
-          });
-          if (!taxMapping && !missingTaxRegions.has(cacheKey)) {
+      if ((isQuickBooks || adapterType === 'quickbooks_desktop') && !invoiceDelegatesTax) {
+        if (isProviderInvoice) {
+          const lineNeedsProviderTaxMapping =
+            (!charge.is_discount && charge.is_taxable !== false) || Number(charge.tax_amount ?? 0) !== 0;
+
+          if (lineNeedsProviderTaxMapping) {
+            if (!providerTaxChecked) {
+              providerTaxMapping = await resolver.resolveProviderTaxCodeMapping({
+                tenantId: tenant,
+                adapterType,
+                targetRealm: batch.target_realm
+              });
+              providerTaxChecked = true;
+            }
+
+            if (!providerTaxMapping && !providerTaxMissingReported) {
+              await repo.addError({
+                batch_id: batchId,
+                line_id: line.line_id,
+                code: 'missing_tax_mapping',
+                message: 'No QuickBooks tax code mapping for tax provider invoices. Configure the provider tax mapping before exporting.',
+                metadata: mergeErrorMetadata(line, {
+                  alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+                  alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+                  tax_provider: invoice?.tax_provider ?? null
+                })
+              });
+              providerTaxMissingReported = true;
+            }
+
+            if (
+              providerTaxMapping &&
+              charge.is_taxable !== false &&
+              !providerTaxInvalidReported &&
+              (await getAllowedLineTaxCodes())?.has(providerTaxMapping.external_entity_id) === false
+            ) {
+              const mappedName =
+                readExternalDisplayName(providerTaxMapping.metadata) ?? providerTaxMapping.external_entity_id;
+              await repo.addError({
+                batch_id: batchId,
+                line_id: line.line_id,
+                code: 'invalid_tax_mapping',
+                message: `Provider tax is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.`,
+                metadata: mergeErrorMetadata(line, {
+                  alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+                  alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+                  tax_provider: invoice?.tax_provider ?? null,
+                  external_entity_id: providerTaxMapping.external_entity_id,
+                  external_display_name: mappedName
+                })
+              });
+              providerTaxInvalidReported = true;
+            }
+          }
+        } else if (charge.tax_region) {
+          const cacheKey = `${charge.tax_region}:${batch.target_realm ?? 'default'}`;
+          if (!checkedTaxRegions.has(cacheKey)) {
+            const taxMapping = await resolver.resolveTaxCodeMapping({
+              tenantId: tenant,
+              adapterType,
+              taxRegionId: charge.tax_region,
+              targetRealm: batch.target_realm
+            });
+            if (!taxMapping && !missingTaxRegions.has(cacheKey)) {
+              await repo.addError({
+                batch_id: batchId,
+                line_id: line.line_id,
+                code: 'missing_tax_mapping',
+                message: `No tax code mapping for region ${charge.tax_region}`,
+                metadata: mergeErrorMetadata(line, {
+                  tax_region: charge.tax_region
+                })
+              });
+              missingTaxRegions.add(cacheKey);
+            }
+            taxMappingByRegion.set(cacheKey, taxMapping);
+            checkedTaxRegions.add(cacheKey);
+          }
+
+          // Taxability is a property of the charge, not of the region, so this
+          // runs for every line even after the region's mapping has been
+          // resolved once. A non-taxable line is exempt from the check: the
+          // exporter sends NON for it on an AST realm whatever the mapping says.
+          const resolvedTaxMapping = taxMappingByRegion.get(cacheKey) ?? null;
+          if (
+            resolvedTaxMapping &&
+            charge.is_taxable !== false &&
+            !invalidTaxRegions.has(cacheKey) &&
+            (await getAllowedLineTaxCodes())?.has(resolvedTaxMapping.external_entity_id) === false
+          ) {
+            const mappedName =
+              readExternalDisplayName(resolvedTaxMapping.metadata) ?? resolvedTaxMapping.external_entity_id;
             await repo.addError({
               batch_id: batchId,
               line_id: line.line_id,
-              code: 'missing_tax_mapping',
-              message: `No tax code mapping for region ${charge.tax_region}`,
+              code: 'invalid_tax_mapping',
+              message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.`,
               metadata: mergeErrorMetadata(line, {
-                tax_region: charge.tax_region
+                tax_region: charge.tax_region,
+                external_entity_id: resolvedTaxMapping.external_entity_id,
+                external_display_name: mappedName
               })
             });
-            missingTaxRegions.add(cacheKey);
+            invalidTaxRegions.add(cacheKey);
           }
-          taxMappingByRegion.set(cacheKey, taxMapping);
-          checkedTaxRegions.add(cacheKey);
-        }
-
-        // Taxability is a property of the charge, not of the region, so this
-        // runs for every line even after the region's mapping has been
-        // resolved once. A non-taxable line is exempt from the check: the
-        // exporter sends NON for it on an AST realm whatever the mapping says.
-        const resolvedTaxMapping = taxMappingByRegion.get(cacheKey) ?? null;
-        if (
-          resolvedTaxMapping &&
-          charge.is_taxable !== false &&
-          !invalidTaxRegions.has(cacheKey) &&
-          (await getAllowedLineTaxCodes())?.has(resolvedTaxMapping.external_entity_id) === false
-        ) {
-          const mappedName =
-            readExternalDisplayName(resolvedTaxMapping.metadata) ?? resolvedTaxMapping.external_entity_id;
-          await repo.addError({
-            batch_id: batchId,
-            line_id: line.line_id,
-            code: 'invalid_tax_mapping',
-            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.`,
-            metadata: mergeErrorMetadata(line, {
-              tax_region: charge.tax_region,
-              external_entity_id: resolvedTaxMapping.external_entity_id,
-              external_display_name: mappedName
-            })
-          });
-          invalidTaxRegions.add(cacheKey);
         }
       }
     }

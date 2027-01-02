@@ -12,6 +12,7 @@ export interface OAuthState {
   tenant: string;
   userId?: string;
   providerId?: string;
+  credentialGeneration?: string | null;
   redirectUri: string;
   timestamp: number;
   nonce: string;
@@ -88,7 +89,8 @@ export function generateGoogleAuthUrl(
   scopes: string[] = [
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/pubsub'
-  ]
+  ],
+  encodedState?: string
 ): string {
   const baseUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
   
@@ -97,7 +99,7 @@ export function generateGoogleAuthUrl(
     response_type: 'code',
     redirect_uri: redirectUri,
     scope: scopes.join(' '),
-    state: encodeState(state),
+    state: encodedState ?? encodeState(state),
     access_type: 'offline', // Request refresh token
     prompt: 'consent' // Force consent to ensure we get refresh token
   });

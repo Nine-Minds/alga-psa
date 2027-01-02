@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Share2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -27,34 +27,31 @@ const CalendarSharingSettings: React.FC = () => {
   }, []);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('sharing.settings.title', { defaultValue: 'Calendar sharing' })}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('sharing.settings.description', {
-            defaultValue: 'Choose which colleagues and teams can see your schedule, and whether they can book time for you.',
-          })}
-        </p>
+    <SettingsSection
+      title={t('sharing.settings.title', { defaultValue: 'Calendar sharing' })}
+      description={t('sharing.settings.description', {
+        defaultValue: 'Choose which colleagues and teams can see your schedule, and whether they can book time for you.',
+      })}
+    >
+      <SettingsRow>
         <Button
           id="profile-share-my-calendar"
           variant="outline"
           onClick={() => setIsOpen(true)}
           disabled={!currentUserId}
         >
-          <Share2 className="h-4 w-4 mr-2" />
+          <Share2 className="h-4 w-4" />
           {t('sidebar.actions.shareMyCalendar', { defaultValue: 'Share my calendar' })}
         </Button>
-        {currentUserId && isOpen && (
-          <ShareCalendarDialog
-            isOpen={isOpen}
-            onClose={() => setIsOpen(false)}
-            currentUserId={currentUserId}
-          />
-        )}
-      </CardContent>
-    </Card>
+      </SettingsRow>
+      {currentUserId && isOpen && (
+        <ShareCalendarDialog
+          isOpen={isOpen}
+          onClose={() => setIsOpen(false)}
+          currentUserId={currentUserId}
+        />
+      )}
+    </SettingsSection>
   );
 };
 

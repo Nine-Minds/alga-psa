@@ -37,6 +37,20 @@ interface EntraRunDetail {
 
 export default function EntraSyncHistoryPanel() {
   const { t } = useTranslation('msp/integrations');
+  const runTypeLabels: Record<string, string> = {
+    initial: t('integrations.entra.syncHistory.runTypes.initial', { defaultValue: 'Initial sync' }),
+    'all-tenants': t('integrations.entra.syncHistory.runTypes.allTenants', { defaultValue: 'All tenants' }),
+    'single-tenant': t('integrations.entra.syncHistory.runTypes.singleTenant', { defaultValue: 'Single tenant' }),
+    preflight: t('integrations.entra.syncHistory.runTypes.preflight', { defaultValue: 'Preflight check' }),
+  };
+  const statusLabels: Record<string, string> = {
+    queued: t('integrations.entra.syncHistory.statuses.queued', { defaultValue: 'Queued' }),
+    running: t('integrations.entra.syncHistory.statuses.running', { defaultValue: 'Running' }),
+    completed: t('integrations.entra.syncHistory.statuses.completed', { defaultValue: 'Completed' }),
+    partial: t('integrations.entra.syncHistory.statuses.partial', { defaultValue: 'Partly completed' }),
+    failed: t('integrations.entra.syncHistory.statuses.failed', { defaultValue: 'Failed' }),
+    skipped: t('integrations.entra.syncHistory.statuses.skipped', { defaultValue: 'Skipped' }),
+  };
   const formatDateTime = React.useCallback((value: string | null): string => {
     if (!value) return t('integrations.entra.syncHistory.run.inProgress');
     const parsed = Date.parse(value);
@@ -89,14 +103,14 @@ export default function EntraSyncHistoryPanel() {
     } | null;
 
     if (!response.ok || !payload?.success || !payload.data) {
-      throw new Error(payload?.error || `Failed to load run ${runId}.`);
+      throw new Error(payload?.error || t('integrations.entra.syncHistory.errors.loadDetailFailed'));
     }
 
     setDetailsByRunId((current) => ({
       ...current,
       [runId]: payload.data as EntraRunDetail,
     }));
-  }, [detailsByRunId]);
+  }, [detailsByRunId, t]);
 
   const toggleExpanded = React.useCallback(async (runId: string) => {
     if (expandedRunId === runId) {
@@ -110,11 +124,11 @@ export default function EntraSyncHistoryPanel() {
     } catch (detailError) {
       setError(detailError instanceof Error ? detailError.message : t('integrations.entra.syncHistory.errors.loadDetailFailed'));
     }
-  }, [expandedRunId, loadDetails]);
+  }, [expandedRunId, loadDetails, t]);
 
   return (
-    <div className="rounded-lg border border-border/70 bg-background p-4" id="entra-sync-history-panel">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="rounded-lg border border-border/70 bg-background p-tile" id="entra-sync-history-panel">
+      <div className="mb-block flex items-center justify-between gap-toolbar">
         <p className="text-sm font-semibold">{t('integrations.entra.syncHistory.title')}</p>
         <Button id="entra-sync-history-refresh" type="button" size="sm" variant="ghost" onClick={loadHistory} disabled={loading}>
           {t('integrations.entra.syncHistory.actions.refresh')}
@@ -125,18 +139,21 @@ export default function EntraSyncHistoryPanel() {
       {!loading && runs.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('integrations.entra.syncHistory.empty')}</p>
       ) : null}
-      {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="mt-head text-sm text-destructive">{error}</p> : null}
 
       {runs.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {runs.map((run) => {
             const details = detailsByRunId[run.runId];
             return (
-              <div key={run.runId} className="rounded-md border border-border/60 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div key={run.runId} className="rounded-md border border-border/60 p-inset">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <div className="text-sm">
                     <p className="font-medium">
-                      {t('integrations.entra.syncHistory.run.header', { runType: run.runType, status: run.status })}
+                      {t('integrations.entra.syncHistory.run.header', {
+                        runType: runTypeLabels[run.runType] ?? run.runType,
+                        status: statusLabels[run.status] ?? run.status,
+                      })}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {t('integrations.entra.syncHistory.run.timing', {
@@ -167,7 +184,7 @@ export default function EntraSyncHistoryPanel() {
                 </div>
 
                 {expandedRunId === run.runId && details ? (
-                  <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+                  <div className="mt-block space-y-head border-t border-border/60 pt-block">
                     {typeof details.run?.summary?.skipped === 'number' ? (
                       <p className="text-xs text-muted-foreground">
                         {t('integrations.entra.syncHistory.details.summarySkipped', {
@@ -183,28 +200,43 @@ export default function EntraSyncHistoryPanel() {
                         })}
                       </p>
                     ) : null}
+                    {typeof details.run?.summary?.conflict === 'number' && details.run.summary.conflict > 0 ? (
+                      <p className="text-xs text-muted-foreground" id={`entra-sync-run-conflict-${run.runId}`}>
+                        {t('integrations.entra.syncHistory.details.summaryConflict', {
+                          count: details.run.summary.conflict,
+                        })}
+                      </p>
+                    ) : null}
+                    {typeof details.run?.summary?.dismissed === 'number' && details.run.summary.dismissed > 0 ? (
+                      <p className="text-xs text-muted-foreground" id={`entra-sync-run-dismissed-${run.runId}`}>
+                        {t('integrations.entra.syncHistory.details.summaryDismissed', {
+                          count: details.run.summary.dismissed,
+                        })}
+                      </p>
+                    ) : null}
                     {details.tenantResults.length === 0 ? (
                       <p className="text-xs text-muted-foreground">{t('integrations.entra.syncHistory.details.noResults')}</p>
                     ) : (
                       details.tenantResults.map((tenant, index) => (
                         <div
                           key={`${run.runId}-${tenant.managedTenantId || index}`}
-                          className="rounded border border-border/50 p-2 text-xs"
+                          className="rounded border border-border/50 p-inset text-xs"
                         >
                           <p className="font-medium">
                             {t('integrations.entra.syncHistory.details.tenantHeader', {
                               tenant: tenant.managedTenantId || t('integrations.entra.syncHistory.details.unknownTenant'),
-                              status: tenant.status,
+                              status: statusLabels[tenant.status] ?? tenant.status,
                             })}
                           </p>
                           <p className="text-muted-foreground">
-                            {`${t('integrations.entra.syncHistory.details.stats', {
+                            {t('integrations.entra.syncHistory.details.stats', {
                               created: tenant.created,
                               linked: tenant.linked,
                               updated: tenant.updated,
                               ambiguous: tenant.ambiguous,
                               inactivated: tenant.inactivated,
-                            })}, skipped ${tenant.skipped ?? 0}`}
+                              skipped: tenant.skipped ?? 0,
+                            })}
                           </p>
                           {tenant.errorMessage ? (
                             <p className="text-destructive">{tenant.errorMessage}</p>

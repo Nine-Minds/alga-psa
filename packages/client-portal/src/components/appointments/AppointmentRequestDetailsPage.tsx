@@ -2,20 +2,21 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Calendar, Clock, User, FileText, AlertCircle, ExternalLink, Download } from 'lucide-react';
+import { Calendar, Clock, User, FileText, AlertCircle, ExternalLink, Download } from 'lucide-react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { format } from 'date-fns';
 import { fromZonedTime } from 'date-fns-tz';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { getAppointmentRequestDetails, cancelAppointmentRequest } from '@alga-psa/client-portal/actions';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 import type { OnlineMeetingAppointmentArtifact } from './types';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 /** Safely convert a PG DATE (may be JS Date object) or string to YYYY-MM-DD */
 function normalizeDateValue(value: unknown): string | null {
@@ -76,7 +77,7 @@ export function AppointmentRequestDetailsPage() {
     {
       title:
         appointment?.service_name ||
-        t('details.title', 'Appointment Request Details'),
+        t('details.title', 'Appointment details'),
     },
     [appointment?.service_name, t],
   );
@@ -89,11 +90,11 @@ export function AppointmentRequestDetailsPage() {
       if (result.success && result.data) {
         setAppointment(result.data as unknown as AppointmentRequestDetails);
       } else {
-        setError(result.error || t('errors.loadFailed', 'Failed to load appointment details'));
+        setError(result.error || t('errors.loadFailed', 'Failed to load appointments. Please try again.'));
       }
     } catch (err) {
       console.error('Error loading appointment:', err);
-      setError(t('errors.loadFailed', 'Failed to load appointment details'));
+      setError(t('errors.loadFailed', 'Failed to load appointments. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -111,7 +112,7 @@ export function AppointmentRequestDetailsPage() {
     try {
       const result = await cancelAppointmentRequest({ appointment_request_id: appointmentRequestId });
       if (result.success) {
-        toast.success(t('messages.cancelSuccess', 'Appointment request cancelled'));
+        toast.success(t('messages.cancelSuccess', 'Appointment cancelled successfully.'));
         if (result.teamsMeetingWarning) {
           toast(t('cancel.teamsMeetingCleanupNotice', {
             defaultValue: 'The linked Microsoft Teams meeting is being cancelled; attendees will see it removed from their calendars shortly.',
@@ -120,17 +121,17 @@ export function AppointmentRequestDetailsPage() {
         setShowCancelConfirmation(false);
         loadAppointment();
       } else {
-        toast.error(result.error || t('messages.cancelFailed', 'Failed to cancel appointment'));
+        toast.error(result.error || t('messages.cancelFailed', 'Failed to cancel appointment. Please try again.'));
       }
     } catch (err) {
-      handleError(err, t('messages.cancelFailed', 'Failed to cancel appointment'));
+      handleError(err, t('messages.cancelFailed', 'Failed to cancel appointment. Please try again.'));
     }
   };
 
   const getStatusBadge = (status: AppointmentRequestDetails['status']) => {
     const variants: Record<AppointmentRequestDetails['status'], { variant: 'default' | 'primary' | 'success' | 'warning' | 'error'; label: string }> = {
-      pending: { variant: 'warning', label: t('status.pending', 'Pending') },
-      approved: { variant: 'success', label: t('status.approved', 'Approved') },
+      pending: { variant: 'warning', label: t('status.pending', 'Pending approval') },
+      approved: { variant: 'success', label: t('status.approved', 'Confirmed') },
       declined: { variant: 'error', label: t('status.declined', 'Declined') },
       cancelled: { variant: 'default', label: t('status.cancelled', 'Cancelled') }
     };
@@ -146,7 +147,7 @@ export function AppointmentRequestDetailsPage() {
     }
 
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-block flex flex-wrap gap-toolbar">
         {artifacts.map((artifact) => {
           if (artifact.artifact_type === 'transcript' && !artifact.document_id) {
             return null;
@@ -169,9 +170,9 @@ export function AppointmentRequestDetailsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4" />
                 ) : (
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4" />
                 )}
                 {label}
               </a>
@@ -185,24 +186,24 @@ export function AppointmentRequestDetailsPage() {
   const formatRequestedDateTime = (dateValue: unknown, timeValue: unknown, tz?: string | null) => {
     const dateStr = normalizeDateValue(dateValue);
     const timeStr = normalizeTimeValue(timeValue);
-    if (!dateStr || !timeStr) return 'N/A';
+    if (!dateStr || !timeStr) return t('notAvailable', { defaultValue: 'N/A' });
     try {
       const dt = fromZonedTime(`${dateStr}T${timeStr}:00`, tz || 'UTC');
-      if (isNaN(dt.getTime())) return 'N/A';
+      if (isNaN(dt.getTime())) return t('notAvailable', { defaultValue: 'N/A' });
       return formatDate(dt, {
         weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
         hour: '2-digit', minute: '2-digit'
       });
     } catch {
-      return 'N/A';
+      return t('notAvailable', { defaultValue: 'N/A' });
     }
   };
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[400px]">
+      <div className="flex justify-center items-center min-h-96">
         <Spinner size="sm" />
-        <span className="ml-3 text-gray-600">{tCommon('common.loading', 'Loading...')}</span>
+        <span className="ml-block text-gray-600">{tCommon('common.loading', 'Loading...')}</span>
       </div>
     );
   }
@@ -210,18 +211,10 @@ export function AppointmentRequestDetailsPage() {
   if (error || !appointment) {
     return (
       <div className="w-full">
-        <Button
-          id="back-to-appointments-button"
-          variant="soft"
-          onClick={handleClose}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          {t('backToAppointments', 'Back to Appointments')}
-        </Button>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3 text-red-600">
+          <CardContent>
+            <div className="flex items-center gap-toolbar text-red-600">
+              <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
               <AlertCircle className="h-6 w-6" />
               <p>{error || t('errors.notFound', 'Appointment request not found')}</p>
             </div>
@@ -240,94 +233,91 @@ export function AppointmentRequestDetailsPage() {
     : undefined;
 
   return (
-    <div className="w-full space-y-4">
-      <Button
-        id="back-to-appointments-button"
-        variant="soft"
-        onClick={handleClose}
-      >
-        <ArrowLeft className="h-4 w-4 mr-2" />
-        {t('backToAppointments', 'Back to Appointments')}
-      </Button>
-
+    <RecordPage edge="shell">
+      <RecordHeading
+        back={<BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />}
+        title={appointment.service_name}
+        badges={getStatusBadge(appointment.status)}
+        actions={(appointment.status === 'pending' || appointment.status === 'approved') && (
+          <Button
+            id="cancel-appointment-button"
+            variant="destructive"
+            onClick={() => setShowCancelConfirmation(true)}
+          >
+            {t('details.cancelButton', 'Cancel appointment')}
+          </Button>
+        )}
+      />
       <Card>
-        <CardContent className="p-6">
-          <div className="space-y-6">
-            {/* Header with status */}
-            <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-                {appointment.service_name}
-              </h1>
-              {getStatusBadge(appointment.status)}
-            </div>
-
+        <CardContent>
+          <div className="space-y-block">
             {/* Status Banner */}
-            <div className={`p-4 rounded-lg ${
+            <div className={`p-tile rounded-lg ${
               appointment.status === 'approved' ? 'bg-success/10 border border-success/30' :
               appointment.status === 'declined' ? 'bg-error/10 border border-error/30' :
               appointment.status === 'cancelled' ? 'bg-[rgb(var(--color-border-100))] border border-[rgb(var(--color-border-200))]' :
               'bg-warning/10 border border-warning/30'
             }`}>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <span className="text-sm font-medium">
-                  {appointment.status === 'approved' && t('details.statusApproved', 'Your appointment has been approved')}
-                  {appointment.status === 'pending' && t('details.statusPending', 'Your appointment request is being reviewed')}
-                  {appointment.status === 'declined' && t('details.statusDeclined', 'Your appointment request was declined')}
-                  {appointment.status === 'cancelled' && t('details.statusCancelled', 'This appointment request was cancelled')}
+                  {appointment.status === 'approved' && t('details.statusApproved', 'This appointment has been confirmed')}
+                  {appointment.status === 'pending' && t('details.statusPending', 'This appointment is pending approval')}
+                  {appointment.status === 'declined' && t('details.statusDeclined', 'This appointment request was declined')}
+                  {appointment.status === 'cancelled' && t('details.statusCancelled', 'This appointment was cancelled')}
                 </span>
               </div>
               {appointment.status === 'declined' && appointment.declined_reason && (
-                <div className="mt-2 text-sm text-red-800">
+                <div className="mt-fact text-sm text-red-800">
                   <strong>{t('details.reason', 'Reason')}:</strong> {appointment.declined_reason}
                 </div>
               )}
             </div>
 
             {/* Appointment Details */}
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+            <div className="space-y-block">
+              <div className="flex items-start gap-toolbar">
+                <FileText className="h-5 w-5 text-gray-500 mt-title" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
-                    {t('details.reference', 'Reference Number')}
+                    {t('details.reference', 'Reference')}
                   </div>
-                  <div className="text-sm font-mono text-gray-900">
+                  <div className="text-sm font-identifier text-gray-900">
                     {appointment.appointment_request_id.slice(0, 8).toUpperCase()}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3">
-                <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
+              <div className="flex items-start gap-toolbar">
+                <Calendar className="h-5 w-5 text-gray-500 mt-title" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
-                    {t('details.dateTime', 'Date & Time')}
+                    {t('details.dateTime', 'Date & time')}
                   </div>
                   <div className="text-sm text-gray-900">
                     {formatRequestedDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
                   </div>
-                  <div className="text-sm text-gray-600 mt-1 flex items-center gap-1">
+                  <div className="text-sm text-gray-600 mt-fact flex items-center gap-toolbar">
                     <Clock className="h-4 w-4" />
-                    {appointment.requested_duration} {t('table.minutes', 'minutes')}
+                    {appointment.requested_duration} {t('table.minutes', 'min')}
                   </div>
                 </div>
               </div>
 
               {appointment.online_meeting_url && (
-                <div className="flex items-start gap-3">
-                  <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
+                <div className="flex items-start gap-toolbar">
+                  <ExternalLink className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.teamsMeeting', 'Teams Meeting')}
+                      {t('details.teamsMeeting', 'Teams meeting')}
                     </div>
                     <Button
                       id="join-teams-meeting-client-portal"
                       type="button"
                       onClick={() => window.open(appointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
-                      className="mt-2"
+                      className="mt-head"
                     >
-                      <ExternalLink className="h-4 w-4 mr-2" />
-                      {t('details.joinTeamsMeeting', 'Join Teams Meeting')}
+                      <ExternalLink className="h-4 w-4" />
+                      {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                     </Button>
                     {renderOnlineMeetingArtifacts()}
                   </div>
@@ -335,11 +325,11 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {preferredTechnicianName && (
-                <div className="flex items-start gap-3">
-                  <User className="h-5 w-5 text-gray-500 mt-0.5" />
+                <div className="flex items-start gap-toolbar">
+                  <User className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.technician', 'Preferred Technician')}
+                      {t('details.technician', 'Assigned technician')}
                     </div>
                     <div className="text-sm text-gray-900">
                       {preferredTechnicianName}
@@ -349,11 +339,11 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {appointment.ticket_title && (
-                <div className="flex items-start gap-3">
-                  <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                <div className="flex items-start gap-toolbar">
+                  <FileText className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
-                      {t('details.linkedTicket', 'Linked Ticket')}
+                      {t('details.linkedTicket', 'Linked ticket')}
                     </div>
                     <div className="text-sm text-gray-900">{appointment.ticket_title}</div>
                   </div>
@@ -361,8 +351,8 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {appointment.description && (
-                <div className="flex items-start gap-3">
-                  <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                <div className="flex items-start gap-toolbar">
+                  <FileText className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.description', 'Description')}
@@ -375,14 +365,14 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {/* Timestamps */}
-              <div className="pt-4 border-t border-gray-200">
+              <div className="pt-block border-t border-gray-200">
                 {appointment.created_at && (() => {
                   try {
                     const date = new Date(appointment.created_at);
                     if (!isNaN(date.getTime())) {
                       return (
                         <div className="text-xs text-gray-500">
-                          {t('details.created', 'Requested')}: {format(date, 'MMM d, yyyy h:mm a')}
+                          {t('details.created', 'Requested')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                         </div>
                       );
                     }
@@ -394,8 +384,12 @@ export function AppointmentRequestDetailsPage() {
                     const date = new Date(appointment.approved_at);
                     if (!isNaN(date.getTime())) {
                       return (
-                        <div className="text-xs text-gray-500 mt-1">
-                          {t('details.approved', 'Approved')}: {format(date, 'MMM d, yyyy h:mm a')} by {approverName}
+                        <div className="text-xs text-gray-500 mt-fact">
+                          {t('details.approvedBy', {
+                            date: formatDate(date, { dateStyle: 'medium', timeStyle: 'short' }),
+                            name: approverName,
+                            defaultValue: 'Approved: {{date}} by {{name}}',
+                          })}
                         </div>
                       );
                     }
@@ -404,19 +398,6 @@ export function AppointmentRequestDetailsPage() {
                 })()}
               </div>
             </div>
-
-            {/* Actions */}
-            {(appointment.status === 'pending' || appointment.status === 'approved') && (
-              <div className="pt-4 border-t border-gray-200 flex justify-end">
-                <Button
-                  id="cancel-appointment-button"
-                  variant="destructive"
-                  onClick={() => setShowCancelConfirmation(true)}
-                >
-                  {t('details.cancelButton', 'Cancel Request')}
-                </Button>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -426,13 +407,13 @@ export function AppointmentRequestDetailsPage() {
         isOpen={showCancelConfirmation}
         onClose={() => setShowCancelConfirmation(false)}
         onConfirm={handleCancelAppointment}
-        title={t('cancel.title', 'Cancel Appointment Request')}
+        title={t('cancel.title', 'Cancel appointment')}
         message={appointment.online_meeting_url
           ? t('cancel.messageWithTeamsWarning', 'Are you sure you want to cancel this appointment request? This action cannot be undone. This will also delete the Microsoft Teams meeting.')
           : t('cancel.message', 'Are you sure you want to cancel this appointment request? This action cannot be undone.')}
-        confirmLabel={t('cancel.confirm', 'Yes, Cancel')}
+        confirmLabel={t('cancel.confirm', 'Yes, cancel')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}
       />
-    </div>
+    </RecordPage>
   );
 }

@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Åtkomst nekad: du får inte använda dessa bilder i uppgiftsbeskrivningen.",
       "createProject": "Åtkomst nekad: Du saknar behörighet att skapa projekt",
       "readProject": "Åtkomst nekad: Du saknar behörighet att läsa projekt",
       "updateProject": "Åtkomst nekad: Du saknar behörighet att uppdatera projekt",
@@ -23,6 +24,9 @@
     },
     "project": {
       "notFound": "Projektet hittades inte",
+      "restrictedFields": "Inga projektändringar sparades. Dina behörigheter begränsar de här fälten ({{fields}}). Öppna redigeraren igen för att uppdatera din åtkomst.",
+      "contactReassignmentRestricted": "Inga projektändringar sparades. Be någon som kan redigera projektkontakten att tilldela projektet på nytt.",
+      "contactClientMismatch": "Ta bort projektkontakten eller välj en aktiv kontakt som du har åtkomst till för den valda kunden.",
       "validationFailed": "Det gick inte att validera projektet. Kontrollera projektets detaljer och försök igen.",
       "invalidValue": "Ett av de valda projektvärdena är ogiltigt. Ladda om sidan och försök igen.",
       "referenceMissing": "En av de valda projektposterna finns inte längre. Ladda om sidan och försök igen.",
@@ -81,7 +85,8 @@
     "material": {
       "referenceMissing": "Valet av projekt, kund, produkt eller lagerenhet är inte längre giltigt. Ladda om sidan och försök igen.",
       "missingField": "Ett obligatoriskt materialfält saknas.",
-      "missingFieldNamed": "Ett obligatoriskt materialfält saknas: {{field}}."
+      "missingFieldNamed": "Ett obligatoriskt materialfält saknas: {{field}}.",
+      "serialUnitNeedsInventory": "Den här produkten spåras med serienummer. För att lägga till den behöver du läsbehörighet för lagret, så att du kan välja en enhet."
     },
     "statusUpdate": {
       "noRecipient": "Ingen e-postadress är konfigurerad för projektets kundkontakt.",

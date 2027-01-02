@@ -49,7 +49,14 @@ function errorMessage(error: unknown): string {
 export async function marketingFanoutWorkflow(
   input: MarketingFanoutWorkflowInput,
 ): Promise<MarketingFanoutSummary> {
-  const tenantIds = await discoveryActivities.listMarketingTenantIds();
+  const tenantIds = await discoveryActivities.listMarketingTenantIds({
+    jobName: input.jobName,
+  });
+  if (tenantIds.length === 0) {
+    log.info('Marketing fan-out found no tenants with due work', { jobName: input.jobName });
+    return { jobName: input.jobName, total: 0, succeeded: 0, failed: 0, results: [] };
+  }
+
   const results = new Array<MarketingFanoutTenantResult>(tenantIds.length);
   let nextTenantIndex = 0;
 

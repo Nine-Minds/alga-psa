@@ -22,12 +22,14 @@ import {
   useClientPortalHeader,
 } from './ClientPortalPageContext';
 import { resolveClientPortalTitleKey } from './clientPortalRouteTitles';
+import type { PortalNotice } from '../../lib/clientPortalNoticesPortalDb';
 
 interface ClientPortalLayoutProps {
   children: ReactNode;
   productCode?: ProductCode;
   appointmentsEnabled?: boolean;
   initialSidebarCollapsed?: boolean;
+  notices?: PortalNotice[];
 }
 
 function LayoutShell({
@@ -35,11 +37,13 @@ function LayoutShell({
   productCode,
   appointmentsEnabled,
   initialSidebarCollapsed,
+  notices,
 }: {
   children: ReactNode;
   productCode: ProductCode;
   appointmentsEnabled: boolean;
   initialSidebarCollapsed: boolean;
+  notices: PortalNotice[];
 }) {
   const [userData, setUserData] = useState<IUserWithRoles | null>(null);
   const [permissions, setPermissions] = useState({
@@ -50,6 +54,9 @@ function LayoutShell({
     hasAccountAccess: false,
     hasProjectAccess: false,
     hasDocumentAccess: false,
+    hasWarrantyReportAccess: false,
+    hasAuditReportAccess: false,
+    hasServiceSummaryReportAccess: false,
     isLicenseDistributor: false,
     hasClientAssetScope: false,
   });
@@ -91,6 +98,9 @@ function LayoutShell({
             hasAccountAccess: perms.hasAccountAccess,
             hasProjectAccess: perms.hasProjectAccess,
             hasDocumentAccess: perms.hasDocumentAccess,
+            hasWarrantyReportAccess: perms.hasWarrantyReportAccess,
+            hasAuditReportAccess: perms.hasAuditReportAccess,
+            hasServiceSummaryReportAccess: perms.hasServiceSummaryReportAccess,
             isLicenseDistributor: perms.isLicenseDistributor,
             hasClientAssetScope: perms.hasClientAssetScope,
           });
@@ -124,6 +134,9 @@ function LayoutShell({
           hasVisibilityGroupAccess: permissions.hasVisibilityGroupAccess,
           hasProjectAccess: permissions.hasProjectAccess,
           hasDocumentAccess: permissions.hasDocumentAccess,
+          hasWarrantyReportAccess: permissions.hasWarrantyReportAccess,
+          hasAuditReportAccess: permissions.hasAuditReportAccess,
+          hasServiceSummaryReportAccess: permissions.hasServiceSummaryReportAccess,
           isLicenseDistributor: permissions.isLicenseDistributor,
           hasClientAssetScope: permissions.hasClientAssetScope,
         }}
@@ -137,6 +150,7 @@ function LayoutShell({
           breadcrumb={header.breadcrumb ?? defaultBreadcrumb}
           title={header.title ?? defaultTitle}
           primaryAction={header.primaryAction}
+          notices={notices}
           userMenu={
             <ClientPortalUserMenu
               userData={userData}
@@ -146,7 +160,7 @@ function LayoutShell({
             />
           }
         />
-        <main className="flex-1 w-full px-6 py-6 flex flex-col min-h-0">
+        <main className="flex-1 w-full px-page-edge pt-page-top pb-page-edge flex flex-col min-h-0">
           {children}
         </main>
       </div>
@@ -159,6 +173,7 @@ export default function ClientPortalLayout({
   productCode = 'psa',
   appointmentsEnabled = true,
   initialSidebarCollapsed = false,
+  notices = [],
 }: ClientPortalLayoutProps) {
   return (
     <DrawerProvider>
@@ -167,6 +182,7 @@ export default function ClientPortalLayout({
           productCode={productCode}
           appointmentsEnabled={appointmentsEnabled}
           initialSidebarCollapsed={initialSidebarCollapsed}
+          notices={notices}
         >
           {children}
         </LayoutShell>

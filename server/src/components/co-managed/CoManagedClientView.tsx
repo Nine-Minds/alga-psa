@@ -49,10 +49,10 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
   const needsRecovery = Boolean(selected && !selected.ended &&
     (selected.canRetry || selected.canCancel || ['queued', 'provisioning', 'failed', 'cleanup_requested', 'pending_acceptance'].includes(selected.state)));
   return (
-    <div id={`${idPrefix}-view`} className="space-y-4">
+    <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="space-y-3 pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <CardContent className="space-y-field">
+        <div className="flex flex-wrap items-center justify-between gap-field">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>
             <h3 className="text-lg font-semibold">
@@ -61,9 +61,9 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
                 : phase.kind === 'attention'
                   ? t('coManaged.client.inconsistent', { defaultValue: 'Co-managed record needs attention' })
                   : phase.kind === 'selection_required' && phase.multiple
-                    ? t('coManaged.client.selectionRequired', { defaultValue: 'Select a co-managed relationship' })
+                    ? t('coManaged.client.selectionRequired', { defaultValue: 'Multiple co-managed relationships' })
                     : notEnabledHeading === 'trialEnables'
-                      ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day Seat trial enables it for this client.' })
+                      ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day seat trial enables it for this client.' })
                       : t('coManaged.client.notEnabled', { defaultValue: 'Co-managed IT not enabled' })}
             </h3>
             {endedOn && <p id={`${idPrefix}-ended-on`} className="text-sm text-[rgb(var(--color-text-600))]">{endedOn}</p>}
@@ -73,7 +73,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
               </p>
             )}
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             {(hasLiveRelationship || hasRetainedRelationship) && (view.selectionRequired ? view.relationships.length > 0 : view.relationships.length > 1) && (
               <div className="min-w-64">
                 <CustomSelect
@@ -82,7 +82,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
                   value={relationshipId ?? view.selectedRelationshipId ?? ''}
                   options={view.relationships.map((entry) => ({
                     value: entry.relationshipId,
-                    label: entry.workspaceName || t('coManaged.provisioning.workspace', { defaultValue: 'Workspace' }),
+                    label: entry.workspaceName || t('coManaged.provisioning.workspace', { defaultValue: 'Workspace name' }),
                   }))}
                   onValueChange={openRelationship}
                 />
@@ -90,15 +90,15 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
             )}
             {onReload && (
               <Button id={`${idPrefix}-refresh`} variant="outline" size="sm" onClick={() => void onReload()}>
-                {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh' })}
+                {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh workspaces' })}
               </Button>
             )}
           </div>
         </div>
         {selected && (
-          <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+          <dl className="grid gap-field sm:grid-cols-2 text-sm">
             <div>
-              <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Seats' })}</dt>
+              <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Technician seats' })}</dt>
               <dd className="font-medium">
                 {selected.ended || selected.state === 'cancelled'
                   ? t('coManaged.client.seatsReleased', { defaultValue: 'Seats released' })
@@ -121,11 +121,11 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
               <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.client.invitation', { defaultValue: 'Administrator invitation' })}</dt>
               <dd className="font-medium">
                 {selected.invitationExpired
-                  ? t('coManaged.provisioning.invitationExpired', { defaultValue: 'Invitation expired' })
+                  ? t('coManaged.provisioning.invitationExpired', { defaultValue: 'Administrator invitation expired. Send a new link to the same administrator.' })
                   : selected.deliveryFailed
-                    ? t('coManaged.provisioning.deliveryFailed', { defaultValue: 'Delivery failed' })
+                    ? t('coManaged.provisioning.deliveryFailed', { defaultValue: 'Invitation delivery failed; retry to send it.' })
                     : selected.state === 'pending_acceptance'
-                      ? t('coManaged.provisioning.invitationSent', { defaultValue: 'Invitation sent' })
+                      ? t('coManaged.provisioning.invitationSent', { defaultValue: 'Administrator invitation sent' })
                       : '—'}
               </dd>
             </div>
@@ -144,7 +144,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
       {selected && needsRecovery && (
         <Card aria-labelledby={`${idPrefix}-recovery-title`}>
           <CardHeader><CardTitle id={`${idPrefix}-recovery-title`}>{t('coManaged.client.progress', { defaultValue: 'Setup progress' })}</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-block">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {selected.state === 'pending_acceptance'
                 ? t('coManaged.client.awaitingAcceptance', { defaultValue: 'The customer administrator must accept before access is granted.' })

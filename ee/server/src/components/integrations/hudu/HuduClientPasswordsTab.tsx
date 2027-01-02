@@ -15,6 +15,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { BookOpen, Copy, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   getHuduClientContext,
   getHuduCompanyPasswords,
@@ -150,11 +151,11 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
   };
 
   return (
-    <div id="hudu-passwords-tab" className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+    <div id="hudu-passwords-tab" className="space-y-block">
+      <div className="flex items-center justify-between gap-block">
         <div
           id="hudu-passwords-tab-attribution"
-          className="flex items-center gap-2 text-sm text-gray-500"
+          className="flex items-center gap-toolbar text-sm text-gray-500"
         >
           <BookOpen className="h-4 w-4 shrink-0" />
           <span>{t('integrations.hudu.passwordsTab.source', { defaultValue: 'Source: Hudu' })}</span>
@@ -164,7 +165,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
               href={companyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+              className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
             >
               {t('integrations.hudu.passwordsTab.openInHudu', { defaultValue: 'Open in Hudu' })}
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -178,7 +179,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.passwordsTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>
@@ -245,7 +246,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
       {!isLoading && !contextError && passwords?.state === 'ok' && (
         <Card id="hudu-passwords-tab-list">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-toolbar text-base">
               <KeyRound className="h-4 w-4 shrink-0" />
               {t('integrations.hudu.passwordsTab.title', { defaultValue: 'Passwords' })}
               <Badge id="hudu-passwords-tab-count" variant="secondary">
@@ -268,8 +269,8 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                   const value = revealedValues[key];
                   const errorKey = revealErrors[key];
                   return (
-                    <li key={item.id} className="flex items-start justify-between gap-4 py-2">
-                      <div className="flex min-w-0 flex-col gap-1">
+                    <li key={item.id} className="flex items-start justify-between gap-block py-list-row">
+                      <div className="flex min-w-0 flex-col gap-fact">
                         <span
                           id={`hudu-passwords-tab-name-${item.id}`}
                           className="font-medium text-gray-900"
@@ -285,20 +286,20 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                           </span>
                         )}
                         {value !== undefined && (
-                          <div className="flex items-center gap-2">
-                            <code
+                          <div className="flex items-center gap-toolbar">
+                            <Code boxed
                               id={`hudu-passwords-tab-value-${item.id}`}
-                              className="rounded bg-gray-100 px-2 py-1 font-mono text-sm text-gray-900"
+                              className="text-sm"
                             >
                               {value}
-                            </code>
+                            </Code>
                             <Button
                               id={`hudu-passwords-tab-copy-${item.id}`}
                               variant="ghost"
                               size="sm"
                               onClick={() => handleCopy(item.id)}
                             >
-                              <Copy className="mr-1 h-3.5 w-3.5" />
+                              <Copy className="h-3.5 w-3.5" />
                               {t('integrations.hudu.passwordsTab.copy', { defaultValue: 'Copy' })}
                             </Button>
                           </div>
@@ -313,14 +314,14 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                           </span>
                         )}
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-toolbar">
                         {item.hudu_url && (
                           <a
                             id={`hudu-passwords-tab-open-${item.id}`}
                             href={item.hudu_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
+                            className="inline-flex items-center gap-toolbar text-sm text-[rgb(var(--color-primary-600))] hover:underline"
                           >
                             {t('integrations.hudu.passwordsTab.openInHudu', {
                               defaultValue: 'Open in Hudu',
@@ -336,7 +337,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                             onClick={() => handleReveal(item.id)}
                             disabled={revealingIds[key] === true}
                           >
-                            <Eye className="mr-1 h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5" />
                             {t('integrations.hudu.passwordsTab.reveal', { defaultValue: 'Reveal' })}
                           </Button>
                         ) : (
@@ -346,7 +347,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                             size="sm"
                             onClick={() => handleHide(item.id)}
                           >
-                            <EyeOff className="mr-1 h-3.5 w-3.5" />
+                            <EyeOff className="h-3.5 w-3.5" />
                             {t('integrations.hudu.passwordsTab.hide', { defaultValue: 'Hide' })}
                           </Button>
                         )}

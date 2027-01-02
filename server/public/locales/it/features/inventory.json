@@ -24,10 +24,7 @@
     "run": "Esegui",
     "runReport": "Esegui report",
     "running": "Esecuzione…",
-    "save": "Salva",
     "saveFailed": "Salvataggio non riuscito",
-    "saving": "Salvataggio…",
-    "search": "Cerca",
     "status": "Stato",
     "to": "A",
     "today": "Oggi",
@@ -176,6 +173,7 @@
         "cutoverRisk": "cutover {{date}} — {{backordered}} di {{ordered}} in arretrato",
         "cutoverStaging": "cutover {{date}} — {{staged}} di {{ordered}} in preparazione",
         "vanShortage": "carenza di {{service}} con {{jobs}} installazioni oggi",
+        "vanShortageNoJobs": "carenza di {{service}}",
         "overdueLoaner": "prestito {{service}} scaduto da {{days}}g",
         "ghostTech": "chiusi {{count}} ticket hardware, nessuna parte fatturata",
         "rmaVendor": "deve un credito — nessuna risposta da {{days}} giorni",
@@ -340,9 +338,12 @@
       },
       "margin": {
         "title": "Margine MTD",
+        "atRiskTitle": "Margine a rischio",
         "vsLastMonth": "vs mese prec.",
         "meta": "{{margin}} margine · {{revenue}} ricavi · {{cogs}} COGS",
         "priceCreep": "{{count}} preventivo/i e {{sos}} ancora al vecchio costo — {{amount}} di margine a rischio.",
+        "priceCreepQuotes": "{{count}} preventivo/i ancora al vecchio costo — {{amount}} di margine a rischio.",
+        "priceCreepSos": "{{sos}} ancora al vecchio costo — {{amount}} di margine a rischio.",
         "noSos": "nessun SO aperto"
       },
       "rma": {
@@ -360,8 +361,10 @@
       "subtitle": "{{count}} cutover pianificato/i",
       "eyebrow": "Questa settimana",
       "scope": "{{qty}}× {{name}} — {{staged}} preparati · {{backordered}} in arretrato",
+      "scopeStaged": "{{qty}}× {{name}} — {{staged}} preparati",
       "itemFallback": "articolo",
       "scopeFallback": "{{staged}} preparati · {{backordered}} in arretrato",
+      "scopeStagedFallback": "{{staged}} preparati",
       "feeder": "Alimentato da {{po}} {{vendor}}, ETA {{eta}} — {{slack}}g di margine.",
       "vendorFallback": "fornitore",
       "noEta": "nessuna ETA",
@@ -525,10 +528,6 @@
       "recordInvalid": "Uno dei record di prestito selezionati non è più valido. Aggiorna la pagina e riprova.",
       "returnLocationRequired": "Scegli un'ubicazione di reso.",
       "sharedMailboxContact": "Le caselle condivise non possono detenere un prestito. Scegli una persona o lascia Contatto vuoto."
-    },
-    "openingBalance": {
-      "conflict": "L'importazione è in conflitto con record di giacenza esistenti. Valida di nuovo il file e riprova.",
-      "recordInvalid": "Uno dei record di giacenza iniziale selezionati non è più valido. Valida di nuovo il file e riprova."
     },
     "permissions": {
       "inventoryRead": "Autorizzazione negata: è richiesta l'autorizzazione di lettura per la giacenza",
@@ -718,6 +717,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Il costo del fornitore non può essere negativo.",
+      "currencyRequired": "Scegli una valuta per questa voce del listino prezzi.",
       "duplicate": "Questa offerta del fornitore esiste già. Aggiorna la pagina e modifica l'offerta esistente.",
       "recordInvalid": "Il fornitore o il prodotto selezionati non sono più validi. Aggiorna la pagina e riprova.",
       "vendorAndProductRequired": "Scegli sia un fornitore sia un prodotto prima di salvare l'offerta."
@@ -819,39 +819,70 @@
     "actions": {
       "import": "Importa",
       "importRows": "Importa {{count}} righe",
-      "importing": "Importazione…",
       "validate": "Convalida",
       "validating": "Convalida…"
     },
     "andMore": "…e altri {{count}}",
     "andMoreValidRows": "…e altre {{count}} righe valide",
-    "apply": {
-      "receipt": "{{count}} ricezione",
-      "receipts": "{{count}} ricezioni",
-      "success": "Importati {{receipts}} ({{units}}, {{value}}) come \"{{label}}\".",
-      "unit": "{{count}} unità",
-      "units": "{{count}} unità"
-    },
     "chooseFileFirst": "Scegli prima un file CSV.",
     "dialogTitle": "Importa saldi iniziali",
     "errors": {
-      "headingPlural": "{{count}} errori — non verrà importato nulla finché ogni riga non è corretta:",
-      "headingSingular": "{{count}} errore — non verrà importato nulla finché ogni riga non è corretta:"
+      "heading": "Righe che non possono essere importate: {{count}}"
     },
     "fields": {
       "batchLabel": "Etichetta del lotto",
       "csvFile": "File CSV",
       "enableTracking": "Abilita il tracciamento della giacenza per i prodotti non ancora tracciati"
     },
-    "importFailed": "Importazione non riuscita — nulla è stato scritto.",
     "intro": {
       "downloadTemplate": "Scarica il modello",
       "forColumns": "per le colonne previste.",
-      "text": "Imposta la giacenza del primo giorno da un CSV. Ogni riga viene registrata come una ricezione reale nel registro contrassegnata con l'etichetta del lotto — le righe con un numero di serie diventano unità individuali, quelle senza diventano quantità sfuse."
+      "text": "Imposta la giacenza del primo giorno da un CSV. Ogni riga viene registrata come una ricezione reale nel registro contrassegnata con l'etichetta del lotto — le righe con un numero di serie diventano unità individuali, quelle senza diventano quantità sfuse.",
+      "repeat": "Un prodotto viene aggiunto a un’ubicazione una sola volta per etichetta del lotto e un numero di serie una sola volta, quindi puoi importare di nuovo lo stesso file senza rischi."
     },
     "openButton": "Importa saldi iniziali",
     "readFileFailed": "Impossibile leggere il file.",
     "rowPrefix": "Riga {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Il file deve avere una riga di intestazione",
+      "tooManyRows": "Un file può contenere al massimo {{max}} righe",
+      "columnMissing": "Colonna mancante: {{column}}",
+      "rowTooLong": "Questa riga è troppo lunga per essere importata",
+      "productMissing": "SKU o prodotto è obbligatorio",
+      "locationMissing": "L’ubicazione è obbligatoria",
+      "quantityInvalid": "La quantità deve essere un numero intero positivo",
+      "serialQuantity": "Una riga con un numero di serie deve avere quantità 1 o nessuna",
+      "quantityMissing": "La quantità è obbligatoria per una riga senza numero di serie",
+      "costInvalid": "Il costo unitario deve essere zero o un importo positivo",
+      "locationNotFound": "Ubicazione di magazzino non trovata, oppure non puoi aggiungervi giacenza",
+      "productNotFound": "Prodotto non trovato",
+      "alreadyImported": "Questo prodotto ha già un saldo iniziale in questa ubicazione con questa etichetta del lotto",
+      "alreadyImportedOther": "Con questa etichetta del lotto sono già stati aggiunti {{imported}} in questa ubicazione, e la riga indica {{quantity}}. La giacenza resta invariata. Importa una quantità mancante con un’etichetta del lotto diversa",
+      "serialExists": "Esiste già un’unità con questo numero di serie",
+      "macExists": "Esiste già un’unità con questo indirizzo MAC",
+      "trackingMissing": "Il tracciamento della giacenza non è configurato per questo prodotto",
+      "trackingOff": "Il tracciamento della giacenza è disattivato per questo prodotto",
+      "serialNeeded": "Questo prodotto è tracciato per numero di serie e la riga non ne ha uno",
+      "serialNotAllowed": "Questo prodotto non è tracciato per numero di serie",
+      "mixedKinds": "Alcune righe di questo prodotto hanno un numero di serie e altre no. Usa un solo tipo per tutto il prodotto",
+      "duplicatePair": "Stesso prodotto e stessa ubicazione della riga {{row}}. Nessuna di queste righe viene importata: indica il totale su una sola riga",
+      "duplicateSerial": "Stesso prodotto e stesso numero di serie della riga {{row}}",
+      "duplicateMac": "Stesso indirizzo MAC della riga {{row}}",
+      "willAdd": "L’ubicazione ha già {{quantity}} in giacenza. L’importazione si aggiungerà",
+      "conflict": "La riga è in conflitto con un’unità esistente. Importala di nuovo.",
+      "referenceMissing": "Il prodotto o l’ubicazione di questa riga non esiste più. Importa di nuovo il file.",
+      "invalidValue": "Uno dei valori di questa riga non è valido.",
+      "created": "Giacenza aggiunta"
+    },
+    "skipInvalid": {
+      "label": "Ignora righe non valide",
+      "off": "Attiva questa opzione per importare solo le righe valide, oppure correggi il file e sceglilo di nuovo.",
+      "on": "Le righe elencate sopra vengono escluse. Correggile e importa di nuovo il file: le righe già importate non vengono aggiunte due volte."
+    },
+    "skipped": {
+      "heading": "Righe già importate che verranno ignorate: {{count}}"
+    },
+    "skippedHelp": "La giacenza già importata non è stata aggiunta di nuovo. Per aggiungere un altro lotto degli stessi prodotti, importalo con un’etichetta del lotto diversa.",
     "summary": {
       "bulkQuantity": "Quantità sfusa:",
       "locations": "Ubicazioni:",
@@ -886,7 +917,8 @@
       "component": "Componente",
       "componentPlaceholder": "Seleziona un prodotto…",
       "sku": "SKU",
-      "unit": "Unità"
+      "unit": "Unità",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Impossibile caricare i componenti",
     "loadKitsFailed": "Impossibile caricare i kit",
@@ -899,7 +931,8 @@
     "actions": {
       "addComponent": "Aggiungi componente",
       "createKit": "Crea kit",
-      "createSalesOrder": "Crea ordine di vendita",
+      "newKit": "Nuovo kit",
+      "createSalesOrder": "Nuovo ordine di vendita",
       "productSettings": "Apri impostazioni prodotto",
       "updateQuantity": "Aggiorna quantità",
       "viewSalesOrders": "Visualizza ordini di vendita"
@@ -1066,8 +1099,6 @@
       "overdueSuffix": " · {{n}} scaduti"
     },
     "filter": {
-      "label": "Mostra",
-      "all": "Tutte le unità in prestito",
       "overdue": "Solo scadute"
     },
     "empty": {
@@ -1096,6 +1127,7 @@
   },
   "locations": {
     "addLocation": "Aggiungi ubicazione",
+    "newLocation": "Nuova ubicazione",
     "addressLabel": "Indirizzo (opzionale)",
     "assignedPlaceholder": "Di chi è questa ubicazione?",
     "cityPlaceholder": "Città",
@@ -1245,6 +1277,7 @@
       "submit": "Invia"
     },
     "addPurchaseOrder": "Aggiungi ordine di acquisto",
+    "newPurchaseOrder": "Nuovo ordine di acquisto",
     "allVendors": "Tutti i fornitori",
     "amountOnOrder": "{{amount}} in ordine",
     "mixedCurrencyOnOrder": "{{count}} ordini di acquisto in ordine in più valute",
@@ -1393,9 +1426,6 @@
       "repaired": "Riparato"
     },
     "ageAtVendor": "{{days}}g presso il fornitore",
-    "filters": {
-      "statusActive": "Visualizzazione dei casi RMA con stato {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Riferimento RMA",
@@ -1534,7 +1564,7 @@
       "confirmShipment": "Conferma spedizione",
       "confirming": "Conferma…",
       "createBackorderPo": "Crea bozza di PO per arretrato",
-      "createDropShipPo": "Crea PO drop-ship",
+      "createDropShipPo": "Aggiungi PO drop-ship",
       "createPo": "Crea PO",
       "creating": "Creazione…",
       "document": "Documento",
@@ -1552,6 +1582,7 @@
       "printLabel": "Stampa etichetta"
     },
     "addSalesOrder": "Aggiungi ordine di vendita",
+    "newSalesOrder": "Nuovo ordine di vendita",
     "allocationMode": {
       "hard": "Rigida",
       "soft": "Flessibile"
@@ -1650,8 +1681,8 @@
       "unitPriceIn": "Prezzo unitario ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Visualizzazione degli ordini di vendita che usano {{kit}}.",
-      "invoiceableActive": "Visualizzazione degli ordini di vendita con articoli evasi e non fatturati."
+      "invoiceable": "Evaso, non fatturato",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Da preventivo",
     "fulfillDialog": {
@@ -1668,6 +1699,7 @@
       "selectedMany": "{{count}} unità selezionate",
       "selectedOne": "{{count}} unità selezionata",
       "shortStockNote": "La giacenza insufficiente avvisa ma non blocca mai — coerente con la fatturazione automatica dei materiali.",
+      "nonStockNote": "Questo articolo non traccia le giacenze, quindi nessuno stock viene consumato.",
       "softAllocatedOther": "Allocato in modo flessibile a un altro ordine",
       "sourceLocation": "Ubicazione di origine",
       "title": "Evadi — {{name}}"
@@ -2020,7 +2052,7 @@
       "open": "Apri",
       "void": "Annulla"
     },
-    "addBill": "Aggiungi fattura",
+    "addBill": "Nuova fattura",
     "allStatuses": "Tutti gli stati",
     "billCreated": "Fattura creata (bozza).",
     "billLoadError": "Impossibile caricare la fattura.",
@@ -2118,6 +2150,7 @@
   },
   "vendors": {
     "addVendor": "Aggiungi fornitore",
+    "newVendor": "Nuovo fornitore",
     "columns": {
       "contact": "Contatto",
       "email": "Email",
@@ -2225,6 +2258,33 @@
       "approved": "Richiesta approvata.",
       "rejected": "Richiesta rifiutata.",
       "failed": "Impossibile aggiornare questa richiesta in questo momento."
+    }
+  },
+  "inventoryValue": {
+    "title": "Valore di magazzino",
+    "subtitle": "Giacenze valorizzate al costo, per prodotto e ubicazione.",
+    "empty": "Nessuna giacenza.",
+    "loading": "Caricamento del valore di magazzino…",
+    "runFailed": "Impossibile eseguire il report sul valore di magazzino.",
+    "totalsRow": "Totale",
+    "perUnitCost": "Per unità",
+    "unassignedLocation": "Nessuna ubicazione",
+    "totalForCurrency": "Valore di magazzino ({{currency}})",
+    "unitsOnHand": "{{count}} in giacenza",
+    "serializedYes": "Sì",
+    "serializedNo": "No",
+    "actions": {
+      "csv": "Scarica CSV"
+    },
+    "columns": {
+      "product": "Prodotto",
+      "sku": "SKU",
+      "location": "Ubicazione",
+      "serialized": "Serializzato",
+      "quantity": "In giacenza",
+      "unitCost": "Costo unitario",
+      "value": "Valore al costo",
+      "currency": "Valuta"
     }
   }
 }

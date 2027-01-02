@@ -115,9 +115,9 @@ export function TemplateReviewContractStep({
       : t('templateReview.fallback.none', { defaultValue: '—' });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <h3 className="text-lg font-semibold">
-        {t('templateReview.heading', { defaultValue: 'Review Template' })}
+        {t('templateReview.heading', { defaultValue: 'Review template' })}
       </h3>
       <p className="text-sm text-[rgb(var(--color-text-500))]">
         {t('templateReview.description', {
@@ -126,17 +126,17 @@ export function TemplateReviewContractStep({
         })}
       </p>
 
-      <div className="max-h-[420px] overflow-y-auto pr-2 space-y-4">
+      <div className="max-h-[420px] overflow-y-auto pr-toolbar space-y-block">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {t('templateReview.sections.basics', { defaultValue: 'Template Basics' })}
+              {t('templateReview.sections.basics', { defaultValue: 'Template basics' })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-head text-sm">
             <div className="flex items-center justify-between">
               <span className="text-[rgb(var(--color-text-500))]">
-                {t('templateReview.fields.templateName', { defaultValue: 'Template Name' })}
+                {t('templateReview.fields.templateName', { defaultValue: 'Template name' })}
               </span>
               <span className="font-medium text-[rgb(var(--color-text-900))]">
                 {data.contract_name || t('templateReview.fallback.none', { defaultValue: '—' })}
@@ -144,7 +144,7 @@ export function TemplateReviewContractStep({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[rgb(var(--color-text-500))]">
-                {t('templateReview.fields.billingFrequency', { defaultValue: 'Billing Frequency' })}
+                {t('templateReview.fields.billingFrequency', { defaultValue: 'Billing frequency' })}
               </span>
               <span className="font-medium text-[rgb(var(--color-text-900))]">{formattedBillingFrequency}</span>
             </div>
@@ -153,21 +153,21 @@ export function TemplateReviewContractStep({
             defaultValue: "Applies when lines bill on the contract's own cadence.",
           })}
           {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
-            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
           }) : null}
         </p>
 
             <div className="flex items-center justify-between">
               <span className="text-[rgb(var(--color-text-500))]">
-                {t('templateReview.fields.baseCurrency', { defaultValue: 'Base Currency' })}
+                {t('templateReview.fields.baseCurrency', { defaultValue: 'Base currency' })}
               </span>
               <span className="font-medium text-[rgb(var(--color-text-900))]">
                 {data.currency_code || t('templateReview.fallback.none', { defaultValue: '—' })}
               </span>
             </div>
             <div>
-              <span className="text-[rgb(var(--color-text-500))] block mb-1">
-                {t('templateReview.fields.internalNotes', { defaultValue: 'Internal Notes' })}
+              <span className="text-[rgb(var(--color-text-500))] block mb-fact">
+                {t('templateReview.fields.internalNotes', { defaultValue: 'Internal notes' })}
               </span>
               <p className="text-[rgb(var(--color-text-900))]">
                 {data.description?.trim()
@@ -180,19 +180,19 @@ export function TemplateReviewContractStep({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              {t('templateReview.sections.fixedFeeServices', { defaultValue: 'Fixed Fee Services' })}
+            <CardTitle className="text-base flex items-center gap-toolbar">
+              {t('templateReview.sections.fixedFeeServices', { defaultValue: 'Fixed fee services' })}
               <Badge variant="outline">{fixedServices.length}</Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          <CardContent className="space-y-block text-sm">
             {fixedServices.length === 0 ? (
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('templateReview.empty.fixed', { defaultValue: 'No fixed fee services selected.' })}
               </p>
             ) : (
               <>
-                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-3 mb-2 pb-2 border-b border-[rgb(var(--color-border-200))]">
+                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-block mb-head pb-line border-b border-[rgb(var(--color-border-200))]">
                   <span>
                     {t('templateReview.fixed.cadenceOwnerLabel', { defaultValue: 'Cadence owner:' })}{' '}
                     {data.cadence_owner === 'contract'
@@ -218,13 +218,13 @@ export function TemplateReviewContractStep({
                       : t('templateReview.common.disabled', { defaultValue: 'Disabled' })}
                   </span>
                 </div>
-                <div className="text-xs text-[rgb(var(--color-text-500))] space-y-1">
+                <div className="text-xs text-[rgb(var(--color-text-500))] space-y-fact">
                   <p>{recurringPreview.cadenceOwnerSummary}</p>
                   <p>{recurringPreview.firstInvoiceSummary}</p>
                   <p>{recurringPreview.partialPeriodSummary}</p>
                   <p className="font-medium">{recurringPreview.materializedPeriodsHeading}</p>
                   <p>{recurringPreview.materializedPeriodsSummary}</p>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {recurringPreview.materializedPeriods.map((period) => (
                       <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                         <span>
@@ -244,20 +244,20 @@ export function TemplateReviewContractStep({
                 {fixedServices.map((service, index) => (
                   <div
                     key={`${service.service_id}-${index}`}
-                    className="border border-[rgb(var(--color-border-200))] rounded-md p-3 bg-[rgb(var(--color-border-50))]"
+                    className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))]"
                   >
                     <p className="font-medium text-[rgb(var(--color-text-900))]">
                       {service.service_name ||
-                        t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed Service' })}
+                        t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed service' })}
                     </p>
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {service.pricing_basis === 'unit'
                         ? t('templateReview.common.recurringQuantity', { defaultValue: 'Recurring quantity:' })
                         : t('templateReview.common.quantity', { defaultValue: 'Quantity:' })}{' '}
                       {service.quantity ?? (service.pricing_basis === 'unit' ? 0 : 1)}
                     </div>
                     {service.pricing_basis === 'unit' && (
-                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.fixed.unitRateLabel', { defaultValue: 'Unit rate:' })}{' '}
                         {service.unit_rate != null
                           ? money(service.unit_rate)
@@ -275,12 +275,12 @@ export function TemplateReviewContractStep({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="text-base flex items-center gap-toolbar">
               {t('templateReview.sections.products', { defaultValue: 'Products' })}
               <Badge variant="outline">{productServices.length}</Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          <CardContent className="space-y-block text-sm">
             {productServices.length === 0 ? (
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('templateReview.empty.products', { defaultValue: 'No products selected.' })}
@@ -289,13 +289,13 @@ export function TemplateReviewContractStep({
               productServices.map((product, index) => (
                 <div
                   key={`${product.service_id}-${index}`}
-                  className="border border-[rgb(var(--color-border-200))] rounded-md p-3 bg-[rgb(var(--color-border-50))]"
+                  className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))]"
                 >
                   <p className="font-medium text-[rgb(var(--color-text-900))]">
                     {product.service_name ||
-                      t('templateReview.fallback.unnamedProduct', { defaultValue: 'Unnamed Product' })}
+                      t('templateReview.fallback.unnamedProduct', { defaultValue: 'Unnamed product' })}
                   </p>
-                  <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                  <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                     {t('templateReview.common.quantity', { defaultValue: 'Quantity:' })}{' '}
                     {product.quantity ?? 1}
                   </div>
@@ -307,12 +307,12 @@ export function TemplateReviewContractStep({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              {t('templateReview.sections.hourlyServices', { defaultValue: 'Hourly Services' })}
+            <CardTitle className="text-base flex items-center gap-toolbar">
+              {t('templateReview.sections.hourlyServices', { defaultValue: 'Hourly services' })}
               <Badge variant="outline">{hourlyServices.length}</Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          <CardContent className="space-y-block text-sm">
             {hourlyServices.length === 0 ? (
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('templateReview.empty.hourly', { defaultValue: 'No hourly services selected.' })}
@@ -321,7 +321,7 @@ export function TemplateReviewContractStep({
               <>
                 {/* Always shown: the template's hourly lines bill under these terms whether or not
                     the author typed anything, and an explicit 0 is "none", not "unset". */}
-                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-3 mb-2 pb-2 border-b border-[rgb(var(--color-border-200))]">
+                <div className="text-xs text-[rgb(var(--color-text-500))] flex flex-wrap gap-block mb-head pb-line border-b border-[rgb(var(--color-border-200))]">
                   <span id="template-review-hourly-minimum">
                     {t('templateReview.hourly.minimumBillableTimeLabel', {
                       defaultValue: 'Minimum billable time:',
@@ -346,14 +346,14 @@ export function TemplateReviewContractStep({
                 {hourlyServices.map((service, index) => (
                   <div
                     key={`${service.service_id}-${index}`}
-                    className="border border-[rgb(var(--color-border-200))] rounded-md p-3 bg-[rgb(var(--color-border-50))]"
+                    className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))]"
                   >
                     <p className="font-medium text-[rgb(var(--color-text-900))]">
                       {service.service_name ||
-                        t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed Service' })}
+                        t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed service' })}
                     </p>
                     {formatBucketSummary(service.bucket_overlay, 'hours') && (
-                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.common.bucket', { defaultValue: 'Bucket:' })}{' '}
                         {formatBucketSummary(service.bucket_overlay, 'hours')}
                       </div>
@@ -368,12 +368,12 @@ export function TemplateReviewContractStep({
         {prepaidBlockLines.length > 0 && (
           <Card id="template-review-prepaid-blocks">
             <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                {t('templateReview.sections.prepaidBlocks', { defaultValue: 'Prepaid Block Lines' })}
+              <CardTitle className="text-base flex items-center gap-toolbar">
+                {t('templateReview.sections.prepaidBlocks', { defaultValue: 'Prepaid block lines' })}
                 <Badge variant="outline">{prepaidBlockLines.length}</Badge>
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm">
+            <CardContent className="space-y-block text-sm">
               {prepaidBlockLines.map((line, index) => {
                 const parsed = draftToInput(line.block, undefined);
                 const config = 'input' in parsed ? parsed.input : null;
@@ -381,20 +381,20 @@ export function TemplateReviewContractStep({
                   <div
                     key={index}
                     id={`template-review-prepaid-block-${index}`}
-                    className="border border-[rgb(var(--color-border-200))] rounded-md p-3 bg-[rgb(var(--color-border-50))]"
+                    className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))]"
                   >
                     <p className="font-medium text-[rgb(var(--color-text-900))]">
                       {line.name?.trim() ||
-                        t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid Block' })}
+                        t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                     </p>
-                    <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {line.services
                         .filter((service) => service.service_id)
                         .map((service) => service.service_name || service.service_id)
                         .join(', ')}
                     </p>
                     {config && config.issue_mode === 'cadence' && (
-                      <p id={`template-review-prepaid-block-${index}-summary`} className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <p id={`template-review-prepaid-block-${index}-summary`} className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.prepaid.cadenceSummaryNeutral', {
                           hours: minutesToHoursText(config.block_minutes),
                           price: money(config.block_price),
@@ -404,7 +404,7 @@ export function TemplateReviewContractStep({
                       </p>
                     )}
                     {config && config.issue_mode !== 'cadence' && (
-                      <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.prepaid.blockSummaryNeutral', {
                           hours: minutesToHoursText(config.block_minutes),
                           price: money(config.block_price),
@@ -421,12 +421,12 @@ export function TemplateReviewContractStep({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              {t('templateReview.sections.usageBasedServices', { defaultValue: 'Usage-Based Services' })}
+            <CardTitle className="text-base flex items-center gap-toolbar">
+              {t('templateReview.sections.usageBasedServices', { defaultValue: 'Usage-based services' })}
               <Badge variant="outline">{usageServices.length}</Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          <CardContent className="space-y-block text-sm">
             {usageServices.length === 0 ? (
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('templateReview.empty.usage', { defaultValue: 'No usage-based services selected.' })}
@@ -435,20 +435,20 @@ export function TemplateReviewContractStep({
               usageServices.map((service, index) => (
                 <div
                   key={`${service.service_id}-${index}`}
-                  className="border border-[rgb(var(--color-border-200))] rounded-md p-3 bg-[rgb(var(--color-border-50))]"
+                  className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))]"
                 >
                   <p className="font-medium text-[rgb(var(--color-text-900))]">
                     {service.service_name ||
-                      t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed Service' })}
+                      t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed service' })}
                   </p>
                   {service.unit_of_measure && (
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {t('templateReview.usage.unitLabel', { defaultValue: 'Unit:' })}{' '}
                       {service.unit_of_measure}
                     </div>
                   )}
                   {formatBucketSummary(service.bucket_overlay, 'usage', service.unit_of_measure) && (
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {t('templateReview.common.bucket', { defaultValue: 'Bucket:' })}{' '}
                       {formatBucketSummary(service.bucket_overlay, 'usage', service.unit_of_measure)}
                     </div>

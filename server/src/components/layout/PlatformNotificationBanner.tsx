@@ -53,24 +53,24 @@ export function PlatformNotificationBanner({ initialNotices }: {
   };
 
   return (
-    <div className="mx-3 mt-2 flex flex-col gap-2">
+    <div className="mx-page-edge mt-page-top flex flex-col gap-head">
       {notifications.map((notification) => (
         <Alert key={notification.notification_id} variant={toAlertVariant(notification.variant)}>
           <AlertDescription>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-toolbar">
               <div
                 className="flex-1 text-sm"
                 dangerouslySetInnerHTML={{ __html: notification.banner_content }}
               />
               <Link href={`/msp/platform-updates/${notification.notification_id}`} prefetch={false}>
                 <Button id={`platform-notif-learn-more-${notification.notification_id}`} size="sm" variant="outline" className="text-xs whitespace-nowrap">
-                  {t('banners.platformNotification.learnMore', { defaultValue: 'Learn More' })}
+                  {t('banners.platformNotification.learnMore', { defaultValue: 'Learn more' })}
                 </Button>
               </Link>
               <Button
                 id={`platform-notif-dismiss-${notification.notification_id}`}
                 variant="icon"
-                size="icon"
+                size="icon-bare"
                 onClick={() => handleDismiss(notification.notification_id)}
                 aria-label={t('banners.platformNotification.dismiss', {
                   defaultValue: 'Dismiss notification',

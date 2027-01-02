@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -91,7 +91,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
       onClose={onClose}
       title={box ? st('title', 'Pack box {{identifier}}', { identifier: box.identifier }) : ''}
     >
-      <DialogContent className="space-y-3">
+      <DialogContent className="space-y-block">
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Reserved items you pack are staged: their stock is held for this project and can no longer be taken for anything else.')}
         </p>
@@ -103,7 +103,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
               const max = packableQuantity(line, box!.container_id);
               const checked = (picked[line.staging_line_id] ?? 0) > 0;
               return (
-                <div key={line.staging_line_id} className="flex items-center gap-3 p-2">
+                <div key={line.staging_line_id} className="flex items-center gap-toolbar p-inset">
                   <Checkbox
                     id={`staging-pack-line-${line.staging_line_id}`}
                     checked={checked}
@@ -119,17 +119,17 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
                     </div>
                   </div>
                   {!isSingletonLine(line) && (
-                    <Input
+                    <NumericInput
                       id={`staging-pack-qty-${line.staging_line_id}`}
-                      type="number"
+                      maxDecimals={0}
                       className="w-20"
                       min={1}
                       max={max}
                       disabled={!checked}
                       value={picked[line.staging_line_id] || max}
-                      onChange={(event) => {
-                        const value = Math.min(max, Math.max(0, Math.floor(Number(event.target.value) || 0)));
-                        setPicked((prev) => ({ ...prev, [line.staging_line_id]: value }));
+                      onChange={(value) => {
+                        // 0 stands for "not packed"; only the checkbox says that.
+                        if (value) setPicked((prev) => ({ ...prev, [line.staging_line_id]: value }));
                       }}
                       aria-label={st('quantityFor', 'Quantity of {{item}}', { item: stagingLineTitle(line) })}
                     />
@@ -151,7 +151,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-pack-submit" onClick={handlePack} disabled={isSaving || candidates.length === 0}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Pack')}
         </Button>
       </DialogFooter>

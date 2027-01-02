@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AUTO_GENERATED_MAIL_HEADERS,
   detectAutomatedInboundMessage,
+  detectOwnNotificationStamp,
   extractRelevantInboundHeaders,
+  isAutomaticMail,
 } from '../automatedMessage';
 
 function withHeaders(headers: Record<string, string>) {
@@ -82,6 +84,55 @@ describe('detectAutomatedInboundMessage', () => {
       detectAutomatedInboundMessage(withHeaders({ 'X-Auto-Response-Suppress': 'All' })).reason
     ).toBe('x-auto-response-suppress');
     expect(detectAutomatedInboundMessage(withHeaders({ 'X-Autoreply': 'yes' })).reason).toBe('x-autoreply');
+  });
+});
+
+describe('isAutomaticMail', () => {
+  const group = { 'List-Id': '<l.example.com>', Precedence: 'list' };
+  const automatic: Array<[string, Record<string, string>]> = [
+    ['Auto-Submitted', { 'Auto-Submitted': 'auto-replied' }],
+    ['a null Return-Path', { 'Return-Path': '<>' }],
+    ['a delivery report', { 'Content-Type': 'multipart/report; report-type=delivery-status' }],
+    ['a read report', { 'Content-Type': 'multipart/report; report-type=disposition-notification' }],
+  ];
+
+  it.each(automatic)('accepts %s, with or without list headers', (_label, headers) => {
+    expect(isAutomaticMail(detectAutomatedInboundMessage({ headers }))).toBe(true);
+    expect(isAutomaticMail(detectAutomatedInboundMessage({ headers: { ...group, ...headers } }))).toBe(true);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['List-Id', { 'List-Id': '<l.example.com>' }],
+    ['Precedence', { Precedence: 'bulk' }],
+    ['X-Auto-Response-Suppress', { 'X-Auto-Response-Suppress': 'All' }],
+    ['X-Autoreply', { 'X-Autoreply': 'yes' }],
+    ['X-Loop', { 'X-Loop': 'v' }],
+    ['Auto-Submitted: no', { 'Auto-Submitted': 'no' }],
+  ])('rejects %s alone', (_label, headers) => {
+    expect(isAutomaticMail(detectAutomatedInboundMessage({ headers }))).toBe(false);
+  });
+});
+
+describe('detectOwnNotificationStamp', () => {
+  it.each([
+    ['Auto-Submitted: auto-generated', { 'Auto-Submitted': 'auto-generated' }, 'auto-submitted'],
+    ['both of our outbound headers', { ...AUTO_GENERATED_MAIL_HEADERS }, 'auto-submitted'],
+    ['only X-Auto-Response-Suppress', { 'X-Auto-Response-Suppress': 'OOF, AutoReply' }, 'x-auto-response-suppress'],
+    [
+      'X-Auto-Response-Suppress on group-delivered mail',
+      { Precedence: 'list', 'List-Id': '<l.example.com>', 'X-Auto-Response-Suppress': 'OOF, AutoReply' },
+      'x-auto-response-suppress',
+    ],
+  ])('reports %s', (_label, headers, header) => {
+    expect(detectOwnNotificationStamp(withHeaders(headers))).toEqual({ present: true, header });
+  });
+
+  it.each([
+    ['no headers', undefined],
+    ['Auto-Submitted: no', { 'Auto-Submitted': 'no' }],
+    ['group headers only', { Precedence: 'list', 'List-Id': '<l.example.com>' }],
+  ])('reports nothing for %s', (_label, headers) => {
+    expect(detectOwnNotificationStamp({ headers })).toEqual({ present: false, header: null });
   });
 });
 

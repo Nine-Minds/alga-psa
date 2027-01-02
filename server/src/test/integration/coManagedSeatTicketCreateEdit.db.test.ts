@@ -324,6 +324,25 @@ describe.each(Object.entries(editVia))('a seat technician edits a ticket through
     expect(await ticketRow(ticketId)).toMatchObject({ client_id: fixture.clientId, title: expect.not.stringMatching(/^Moved away$/) });
   }, HOOK_TIMEOUT);
 
+  // The ticket screen's client-change save also clears the billing profile (a profile belongs to one client). That reset
+  // must add no refusal of its own: the seat technician's client change is refused by placement either way, with the same
+  // error, and the ticket (profile included) is left as it was.
+  it('is refused a change of client the same way whether or not the save clears the billing profile', async () => {
+    const outcomes = [];
+    for (const patch of [
+      { client_id: otherClientId, contact_name_id: null, location_id: null },
+      { client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null },
+    ]) {
+      const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
+      const outcome = await edit(technician, ticketId, patch);
+      expect(outcome).toMatchObject({ ok: false });
+      expect(await ticketRow(ticketId)).toMatchObject({ client_id: fixture.clientId, billing_profile_id: profileA });
+      outcomes.push((outcome as { message: string }).message);
+    }
+    expect(outcomes[1]).toBe(outcomes[0]);
+    expect(outcomes[1]).not.toMatch(/billing profile/);
+  }, HOOK_TIMEOUT);
+
   it('is refused a move to a board outside the arrangement, and may move to another board in scope', async () => {
     const ticketId = await insertTicket(db, fixture);
     const refused = await edit(technician, ticketId, { board_id: outsideBoard.boardId, status_id: outsideBoard.statusId });
@@ -366,12 +385,37 @@ describe.each(Object.entries(editVia))('control: an MSP administrator through %s
     expect(await edit(mspUser, ticketId, { client_id: otherClientId, contact_name_id: otherContactId })).toMatchObject({ ok: true });
     expect(await ticketRow(ticketId)).toMatchObject({ client_id: otherClientId, contact_name_id: otherContactId });
   }, HOOK_TIMEOUT);
+
+  it('moves a ticket that has a billing profile to another client with the ticket screen\'s client-change save, clearing the profile', async () => {
+    const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
+    const outcome = await edit(mspUser, ticketId, { client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ ok: true });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+  }, HOOK_TIMEOUT);
 });
 
-// A real narrowing bundle (not a seat) that keeps an MSP user off the ticket's board. Legacy `updateTicket` and the REST
-// service judged the stored row not at all (the REST controller's own hook does that), and still do; the ticket screen
-// save has always refused. The seat work adds nothing for this user on any of them: the outcomes are origin/main's.
-describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board gets the outcomes they always did', () => {
+// An MSP user with ticket permissions and no billing permission (not a seat technician): the billing gate governs seat
+// technicians only, so the client-change save, which also clears the previous client's billing profile, still succeeds.
+describe.each(Object.entries(editVia))('control: an MSP user without billing permission changes a ticket\'s client through %s', (_via, edit) => {
+  it('moves a ticket that has a billing profile to another client, and the profile is cleared', async () => {
+    const role = await db('user_roles').where({ tenant: tenant(), user_id: technician.user_id }).first();
+    const userId = randomUUID();
+    await db('users').insert({ tenant: tenant(), user_id: userId, username: `s21-nobill-${userId.slice(0, 8)}`, first_name: 'Ticket',
+      last_name: 'Only', hashed_password: 'not-used', user_type: 'internal', email: `s21-nobill-${userId.slice(0, 8)}@example.com` });
+    await db('user_roles').insert({ tenant: tenant(), user_id: userId, role_id: role.role_id });
+    const ticketOnlyUser = await principal(userId);
+
+    const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
+    const outcome = await edit(ticketOnlyUser, ticketId, { client_id: otherClientId, contact_name_id: null, location_id: null, billing_profile_id: null });
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ ok: true });
+    expect(await ticketRow(ticketId)).toMatchObject({ client_id: otherClientId, contact_name_id: null, billing_profile_id: null });
+  }, HOOK_TIMEOUT);
+});
+
+// A real narrowing bundle (not a seat) that keeps an MSP user off the ticket's board. The ticket screen save and the
+// form update action (`updateTicket`) both judge the stored row and refuse. The REST service method does not: its
+// controller hook judges the stored row, and the seat work adds nothing for this user.
+describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board', () => {
   let bundleId: string;
   beforeAll(async () => {
     const created = await createAuthorizationBundle(db, { tenant: tenant(), name: `S21 board narrowing ${randomUUID()}`, actorUserId: mspUser.user_id });
@@ -394,7 +438,7 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board 
   }, HOOK_TIMEOUT);
 
   it.each([
-    ['the ticket form update action', editVia['the ticket form update action'], true],
+    ['the ticket form update action', editVia['the ticket form update action'], false],
     ['the REST service', editVia['the REST service'], true],
     ['the ticket screen save', editVia['the ticket screen save'], false],
   ] as const)('%s', async (_name, edit, succeeds) => {
@@ -404,15 +448,13 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board 
   }, HOOK_TIMEOUT);
 });
 
-// Statement count for a non-seat update. The ticket screen save is held by hotPathQueryBudget's `ticket.update` step
-// (16 statements, unchanged). For legacy `updateTicket` and the REST service the seat gate stops at the cached tenant
-// probe and the subject's facts for a user no resolver governs: it never loads the policy snapshot (bundle rules) or
-// evaluates the stored row, which is what the earlier full-authorization version did.
-describe('control: the seat gate adds no authorization evaluation for a non-seat update', () => {
-  it.each([
-    ['the ticket form update action', editVia['the ticket form update action']],
-    ['the REST service', editVia['the REST service']],
-  ] as const)('%s loads no policy snapshot, only the tenant probe', async (_name, edit) => {
+// Statement count for a non-seat REST update. The ticket screen save is held by hotPathQueryBudget's `ticket.update`
+// step (16 statements, unchanged). For the REST service the seat gate stops at the cached tenant probe and the
+// subject's facts for a user no resolver governs: it never loads the policy snapshot (bundle rules) or evaluates the
+// stored row. `updateTicket` is not covered here: it evaluates the full record policy for every caller.
+describe('control: the seat gate adds no authorization evaluation for a non-seat REST update', () => {
+  it('the REST service loads no policy snapshot, only the tenant probe', async () => {
+    const edit = editVia['the REST service'];
     const ticketId = await insertTicket(db, fixture);
     const statements: string[] = [];
     const record = (query: { sql: string }) => statements.push(query.sql);

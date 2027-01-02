@@ -58,28 +58,28 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
   }
 
   return (
-    <Card className="p-4">
-      <div className="flex justify-between items-start mb-4">
+    <Card className="p-card">
+      <div className="flex justify-between items-start mb-head">
         <div>
           <h4 className="font-medium text-gray-900">{serviceName}</h4>
-          <p className="text-sm text-gray-500">{t('billing.bucketHistory.title', { defaultValue: 'Usage History' })}</p>
+          <p className="text-sm text-gray-500">{t('billing.bucketHistory.title', { defaultValue: 'Usage history' })}</p>
         </div>
         <div className="flex items-center text-sm">
           {trend.direction === 'up' && (
             <>
-              <TrendingUp className="h-4 w-4 text-red-500 mr-1" />
+              <TrendingUp className="h-4 w-4 text-red-500 mr-toolbar" />
               <span className="text-red-600">+{trend.percentage.toFixed(1)}%</span>
             </>
           )}
           {trend.direction === 'down' && (
             <>
-              <TrendingDown className="h-4 w-4 text-green-500 mr-1" />
+              <TrendingDown className="h-4 w-4 text-green-500 mr-toolbar" />
               <span className="text-green-600">-{trend.percentage.toFixed(1)}%</span>
             </>
           )}
           {trend.direction === 'stable' && (
             <>
-              <Minus className="h-4 w-4 text-gray-500 mr-1" />
+              <Minus className="h-4 w-4 text-gray-500 mr-toolbar" />
               <span className="text-gray-600">{t('billing.bucketHistory.trendStable', { defaultValue: 'Stable' })}</span>
             </>
           )}
@@ -87,7 +87,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       </div>
 
       {/* Bar chart */}
-      <div className="space-y-2">
+      <div className="space-y-fact">
         {sortedData.map((period, index) => {
           const percentage = Math.round(period.percentage_used);
           const barColor = percentage >= 90 ? 'bg-destructive' :
@@ -97,7 +97,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
 
           return (
             <div key={`${period.period_start}-${period.period_end}`} className="relative">
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center gap-toolbar mb-fact">
                 <span className="text-xs text-gray-600 w-20">
                   {formatDayMonth(period.period_start)}
                 </span>
@@ -108,7 +108,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
                     }`}
                     style={{ width: `${Math.min(percentage, 100)}%` }}
                   >
-                    <div className="absolute inset-0 flex items-center justify-end pr-2">
+                    <div className="absolute inset-0 flex items-center justify-end pr-toolbar">
                       <span className="text-xs font-medium text-white">
                         {percentage}%
                       </span>
@@ -130,10 +130,10 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       </div>
 
       {/* Summary */}
-      <div className="mt-4 pt-3 border-t">
-        <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="mt-block pt-block border-t">
+        <div className="grid grid-cols-3 gap-toolbar text-center">
           <div>
-            <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg Usage' })}</p>
+            <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg usage' })}</p>
             <p className="text-sm font-medium">
               {Math.round(
                 sortedData.reduce((sum, d) => sum + d.percentage_used, 0) / sortedData.length

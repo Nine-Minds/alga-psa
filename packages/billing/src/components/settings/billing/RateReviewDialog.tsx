@@ -18,6 +18,7 @@ import {
   type RateReviewPreview,
   type RateReviewApplyResult,
 } from '../../../actions/rateReviewActions';
+import { IgnoredMemberRateList } from '../../billing-dashboard/contracts/IgnoredMemberRateList';
 
 export interface RateReviewDialogProps {
   isOpen: boolean;
@@ -65,6 +66,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Opt-in per row, off until ticked.
+  const [clearIgnored, setClearIgnored] = useState<Set<string>>(new Set());
   const [isApplying, setIsApplying] = useState(false);
   const [result, setResult] = useState<RateReviewApplyResult | null>(null);
 
@@ -77,6 +80,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       const response = await previewRateReclassification({});
       if ('rows' in response) {
         setPreview(response);
+        setClearIgnored(new Set());
         setSelected(
           new Set(
             response.rows
@@ -137,7 +141,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: '',
         dataIndex: 'contractLineId',
-        width: '40px',
+        keep: 'always',
+        kind: 'selection',
         render: (_value: unknown, record: RateReviewRow, index: number) => (
           <Checkbox
             id={`rate-review-row-select-${index}`}
@@ -152,23 +157,31 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.contract', { defaultValue: 'Contract' }),
         dataIndex: 'contractName',
+        kind: 'name',
+        keep: 'always',
         render: (_value: unknown, record: RateReviewRow) => record.contractName ?? '—',
       },
       {
         title: t('rateReview.columns.currentRate', { defaultValue: 'Current rate' }),
         dataIndex: 'storedRateCents',
+        kind: 'number',
+        keep: 3,
         render: (_value: unknown, record: RateReviewRow) =>
           record.storedRateCents === null ? '—' : money(record.storedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.catalogRate', { defaultValue: 'Catalog rate' }),
         dataIndex: 'resolvedRateCents',
+        kind: 'number',
+        keep: 2,
         render: (_value: unknown, record: RateReviewRow) =>
           record.resolvedRateCents === null ? '—' : money(record.resolvedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.proposed', { defaultValue: 'Proposed' }),
         dataIndex: 'proposed',
+        kind: 'status',
+        keep: 1,
         render: (_value: unknown, record: RateReviewRow) => (
           <Badge
             variant={
@@ -186,6 +199,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.confidence', { defaultValue: 'Confidence' }),
         dataIndex: 'reason',
+        kind: 'text',
+        keep: 4,
         render: (_value: unknown, record: RateReviewRow) => confidenceLabel(record, t),
       },
     ],
@@ -199,6 +214,9 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       .map((row) => ({
         contractLineId: row.contractLineId,
         target: row.proposed as 'inherited' | 'custom',
+        ...(clearIgnored.has(row.contractLineId)
+          ? { clearIgnoredRates: row.ignoredRates }
+          : {}),
       }));
     if (decisions.length === 0) return;
 
@@ -228,8 +246,12 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
     }
   };
 
+  const changedRatesCount =
+    result?.refused.filter((row) => row.code === 'ignored_rates_changed').length ?? 0;
+  const otherRefusedCount = (result?.refused.length ?? 0) - changedRatesCount;
+
   const footer = (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button id="rate-review-close" type="button" variant="outline" onClick={onClose}>
         {t('rateReview.close', { defaultValue: 'Close' })}
       </Button>
@@ -258,7 +280,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       className="max-w-4xl"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <Alert variant="info">
             <AlertDescription>
               {t('rateReview.intro', {
@@ -281,11 +303,18 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                   applied: result.applied.length,
                   defaultValue: 'Applied {{applied}} change(s).',
                 })}
-                {result.refused.length > 0
+                {otherRefusedCount > 0
                   ? ` ${t('rateReview.refused', {
-                      refused: result.refused.length,
+                      refused: otherRefusedCount,
                       defaultValue:
                         '{{refused}} row(s) were refused because they changed since the preview.',
+                    })}`
+                  : ''}
+                {changedRatesCount > 0
+                  ? ` ${t('rateReview.ignoredRates.changed', {
+                      refused: changedRatesCount,
+                      defaultValue:
+                        '{{refused}} row(s) were refused because their ignored service prices changed since the preview. Nothing was changed on them.',
                     })}`
                   : ''}
               </AlertDescription>
@@ -293,11 +322,11 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
           )}
 
           {isLoading ? (
-            <div className="flex justify-center py-6">
+            <div className="flex justify-center py-empty">
               <LoadingIndicator />
             </div>
           ) : preview ? (
-            <div className="space-y-6">
+            <div className="space-y-block">
               <p className="text-sm text-muted-foreground">
                 {t('rateReview.summary', {
                   total: preview.summary.total,
@@ -317,9 +346,9 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                   })}
                 </p>
               ) : (
-                <div className="space-y-6">
+                <div className="space-y-block">
                   {groups.map(([serviceName, rows], groupIndex) => (
-                    <div key={serviceName} className="space-y-2">
+                    <div key={serviceName} className="space-y-head">
                       <p className="text-sm font-medium text-foreground">{serviceName}</p>
                       <DataTable
                         id={`rate-review-grid-${groupIndex}`}
@@ -327,6 +356,36 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                         columns={columns}
                         pagination={false}
                       />
+                      {rows.filter((row) => (row.ignoredRates?.length ?? 0) > 0).map((row) => (
+                        <div key={row.contractLineId} className="space-y-text text-sm">
+                          <p>
+                            {t('rateReview.ignoredRates.intro', {
+                              contract: row.contractName ?? '—',
+                              defaultValue:
+                                '{{contract}}: once this line follows the catalog, billing ignores these custom prices on services in the bundle. Clearing them does not change the invoice.',
+                            })}
+                          </p>
+                          <IgnoredMemberRateList
+                            rates={row.ignoredRates}
+                            formatCents={(cents) => money(cents, row.currency)}
+                          />
+                          <Checkbox
+                            id={`rate-review-clear-ignored-${row.contractLineId}`}
+                            label={t('rateReview.ignoredRates.alsoClear', { defaultValue: 'Also clear these prices' })}
+                            checked={clearIgnored.has(row.contractLineId)}
+                            disabled={!selected.has(row.contractLineId)}
+                            onChange={(event) => {
+                              const checked = event.target.checked;
+                              setClearIgnored((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(row.contractLineId);
+                                else next.delete(row.contractLineId);
+                                return next;
+                              });
+                            }}
+                          />
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>

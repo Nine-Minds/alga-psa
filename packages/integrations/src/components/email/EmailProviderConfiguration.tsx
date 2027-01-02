@@ -6,10 +6,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import {
@@ -49,6 +49,7 @@ import {
 import { isMicrosoftConsumerEnterpriseEdition } from '../../lib/microsoftConsumerVisibility';
 import { getMicrosoftConsumerSetupStatus } from '@alga-psa/integrations/actions';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 const IMAP_RESYNC_FAST_POLL_INTERVAL_MS = 5_000;
 const IMAP_RESYNC_FAST_POLL_DURATION_MS = 120_000;
@@ -440,16 +441,16 @@ function EmailProviderConfigurationContent({
   const openEditDrawer = (provider: PublicEmailProvider) => {
     openDrawer(
       (
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-xl font-semibold">{t('configuration.editDrawer.title', {
-              defaultValue: 'Edit Email Provider',
-            })}</h2>
-            <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
-              defaultValue: 'Update configuration for {{providerName}}',
-              providerName: provider.providerName,
-            })}</p>
-          </div>
+        <div className="space-y-block">
+          <DrawerHeader
+            title={t('configuration.editDrawer.title', {
+              defaultValue: 'Edit email provider',
+            })}
+          />
+          <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
+            defaultValue: 'Update configuration for {{providerName}}',
+            providerName: provider.providerName,
+          })}</p>
           {provider.providerType === 'microsoft' && (
             <MicrosoftProviderForm
               tenant={tenant}
@@ -482,7 +483,7 @@ function EmailProviderConfigurationContent({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
+      <div className="flex items-center justify-center p-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('configuration.loading', {
@@ -506,18 +507,15 @@ function EmailProviderConfigurationContent({
     );
     // Standard providers view with wizard-based add flow
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">{t('configuration.header.title', {
-              defaultValue: 'Email Provider Configuration',
-            })}</h2>
-            <p className="text-muted-foreground">
-              {t('configuration.header.description', {
-                defaultValue: 'Configure Gmail, Microsoft 365, or IMAP providers to receive and process inbound emails as tickets',
-              })}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
+      <SettingsSections>
+        <SettingsSection
+          wide
+          title={t('configuration.header.title', { defaultValue: 'Email provider configuration' })}
+          description={t('configuration.header.description', {
+            defaultValue: 'Configure Gmail, Microsoft 365, or IMAP providers to receive and process inbound emails as tickets',
+          })}
+        >
+            <p className="text-sm text-muted-foreground">
               {t('configuration.header.counts', {
                 defaultValue: 'Gmail: {{gmail}} · Microsoft: {{microsoft}} · IMAP: {{imap}}',
                 gmail: providerCounts.google || 0,
@@ -525,184 +523,131 @@ function EmailProviderConfigurationContent({
                 imap: providerCounts.imap || 0,
               })}
             </p>
-          </div>
-          <Button
-            id="add-provider-btn"
-            onClick={() => setWizardOpen(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('configuration.actions.addProvider', {
-              defaultValue: 'Add Email Provider',
-            })}
-          </Button>
-        </div>
 
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-        <EmailProviderList
-          providers={visibleProviders}
-          reconnectingProviderIds={reconnectingProviderIds}
-          onEdit={openEditDrawer}
-          onDelete={handleProviderDeleted}
-          onTestConnection={handleTestConnection}
-          onRefresh={loadProviders}
-          onRefreshWatchSubscription={handleRefreshWatchSubscription}
-          onRetryRenewal={handleRetryRenewal}
-          onReconnectOAuth={handleReconnectOAuth}
-          onResyncProvider={handleResyncProvider}
-          onRunDiagnostics={handleRunDiagnostics}
-          onReconnect={handleReconnect}
-          onAddClick={() => setWizardOpen(true)}
-        />
+          <EmailProviderList
+            providers={visibleProviders}
+            reconnectingProviderIds={reconnectingProviderIds}
+            onEdit={openEditDrawer}
+            onDelete={handleProviderDeleted}
+            onTestConnection={handleTestConnection}
+            onRefresh={loadProviders}
+            onRefreshWatchSubscription={handleRefreshWatchSubscription}
+            onRetryRenewal={handleRetryRenewal}
+            onReconnectOAuth={handleReconnectOAuth}
+            onResyncProvider={handleResyncProvider}
+            onRunDiagnostics={handleRunDiagnostics}
+            onReconnect={handleReconnect}
+            onAddClick={() => setWizardOpen(true)}
+          />
 
+            <SettingsRow>
+              <CreateButton
+                id="add-provider-btn"
+                onClick={() => setWizardOpen(true)}
+                label={t('configuration.actions.addProvider', { defaultValue: 'Add email provider' })}
+              />
+            </SettingsRow>
+        </SettingsSection>
 
-        {/* Help Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('configuration.setup.title', {
-              defaultValue: 'Setup Instructions',
-            })}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <h4 className="font-medium mb-2">{t('configuration.setup.microsoft.title', {
-                defaultValue: 'Microsoft 365 Setup',
-              })}</h4>
-              <p className="text-sm text-muted-foreground">
-                {t('configuration.setup.microsoft.ownApp', {
-                  defaultValue: 'Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.',
-                })}
-              </p>
-              {isEnterpriseEdition && (
-                <div className="space-y-2 pt-1">
-                  <p className="text-sm text-muted-foreground">
-                    {t('configuration.setup.microsoft.providersPointer', { defaultValue: 'Microsoft app setup is managed in Providers.' })}
-                  </p>
-                  <Button
-                    id="open-microsoft-providers-settings-button"
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0"
-                    onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
-                  >
-                    {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
-                  </Button>
-                </div>
+        <SettingsSection
+          title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}
+          description={t('configuration.setup.description', { defaultValue: 'What to prepare at Microsoft or Google before you add a mailbox here.' })}
+        >
+          <SettingsPart title={t('configuration.setup.microsoft.title', { defaultValue: 'Microsoft 365 setup' })}>
+            <p className="text-sm text-muted-foreground">
+              {t('configuration.setup.microsoft.ownApp', {
+                defaultValue: 'Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.',
+              })}
+            </p>
+            {isEnterpriseEdition && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {t('configuration.setup.microsoft.providersPointer', { defaultValue: 'Microsoft app setup is managed in Providers.' })}
+                </p>
+                <Button
+                  id="open-microsoft-providers-settings-button"
+                  type="button"
+                  variant="link"
+                  size="inline"
+                  onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
+                >
+                  {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
+                </Button>
+              </>
+            )}
+          </SettingsPart>
+          <SettingsPart title={t('configuration.setup.gmail.title', { defaultValue: 'Gmail setup' })}>
+            <p className="text-sm text-muted-foreground">
+              {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
+                <>
+                  1. {t('configuration.setup.gmail.enterpriseSteps.enterAddress', {
+                    defaultValue: 'Enter your Gmail address and provider name',
+                  })}<br/>
+                  2. {t('configuration.setup.gmail.enterpriseSteps.connect', {
+                    defaultValue: 'Click "Connect Gmail" to authorize access',
+                  })}<br/>
+                  3. {t('configuration.setup.gmail.enterpriseSteps.preferences', {
+                    defaultValue: 'Configure email processing preferences',
+                  })}<br/>
+                  4. {t('configuration.setup.gmail.enterpriseSteps.save', {
+                    defaultValue: 'Save to complete setup',
+                  })}
+                </>
+              ) : (
+                <>
+                  1. {t('configuration.setup.gmail.standardSteps.project', {
+                    defaultValue: 'Create a project in Google Cloud Console',
+                  })}<br/>
+                  2. {t('configuration.setup.gmail.standardSteps.oauth', {
+                    defaultValue: 'Enable Gmail API and create OAuth2 credentials',
+                  })}<br/>
+                  3. {t('configuration.setup.gmail.standardSteps.pubsub', {
+                    defaultValue: 'Set up Pub/Sub topic for push notifications',
+                  })}<br/>
+                  4. {t('configuration.setup.gmail.standardSteps.consent', {
+                    defaultValue: 'Configure the OAuth consent screen and add test users',
+                  })}
+                </>
               )}
-            </div>
-            <div>
-              <h4 className="font-medium mb-2">{t('configuration.setup.gmail.title', {
-                defaultValue: 'Gmail Setup',
-              })}</h4>
-              <p className="text-sm text-muted-foreground">
-                {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
-                  <>
-                    1. {t('configuration.setup.gmail.enterpriseSteps.enterAddress', {
-                      defaultValue: 'Enter your Gmail address and provider name',
-                    })}<br/>
-                    2. {t('configuration.setup.gmail.enterpriseSteps.connect', {
-                      defaultValue: 'Click "Connect Gmail" to authorize access',
-                    })}<br/>
-                    3. {t('configuration.setup.gmail.enterpriseSteps.preferences', {
-                      defaultValue: 'Configure email processing preferences',
-                    })}<br/>
-                    4. {t('configuration.setup.gmail.enterpriseSteps.save', {
-                      defaultValue: 'Save to complete setup',
-                    })}
-                  </>
-                ) : (
-                  <>
-                    1. {t('configuration.setup.gmail.standardSteps.project', {
-                      defaultValue: 'Create a project in Google Cloud Console',
-                    })}<br/>
-                    2. {t('configuration.setup.gmail.standardSteps.oauth', {
-                      defaultValue: 'Enable Gmail API and create OAuth2 credentials',
-                    })}<br/>
-                    3. {t('configuration.setup.gmail.standardSteps.pubsub', {
-                      defaultValue: 'Set up Pub/Sub topic for push notifications',
-                    })}<br/>
-                    4. {t('configuration.setup.gmail.standardSteps.consent', {
-                      defaultValue: 'Configure the OAuth consent screen and add test users',
-                    })}
-                  </>
-                )}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </p>
+          </SettingsPart>
+        </SettingsSection>
+      </SettingsSections>
     );
   };
 
-  // Vertical layout wrapper with left nav
+  const sections = [
+    { id: 'nav-providers', section: 'providers', label: t('configuration.nav.providers', { defaultValue: 'Providers' }) },
+    { id: 'nav-defaults', section: 'defaults', label: t('configuration.nav.defaults', { defaultValue: 'Defaults' }) },
+    { id: 'nav-inbound-rules', section: 'rules', label: t('configuration.nav.inboundRules', { defaultValue: 'Inbound rules' }) },
+    { id: 'nav-inbound-quarantine', section: 'quarantine', label: t('quarantine.openQueue', { defaultValue: 'Quarantined email' }) },
+  ] as const;
+
+  // A column at the left; in a narrow window it is a row above, so the fields keep their width.
+  // The column grows to its longest word, so no language runs past its button.
   return (
-    <div className="flex gap-6">
-      {/* Vertical tabs area with subtle separator bar and no card */}
-      <div className="w-56 shrink-0 pr-4 mr-4 border-r border-[rgb(var(--color-border-200))]">
-        <nav className="flex flex-col gap-1">
+    <div className="flex flex-col gap-head lg:flex-row lg:gap-block">
+      <nav className="flex shrink-0 flex-wrap gap-fact lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-block">
+        {sections.map(({ id, section, label }) => (
           <Button
-            id="nav-providers"
-            variant="ghost"
-            className={`justify-start w-full px-2 py-2 rounded-md ${
-              activeSection === 'providers'
-                ? 'text-[rgb(var(--color-primary-700))] font-semibold underline decoration-[rgb(var(--color-primary-600))] decoration-2 underline-offset-4 bg-primary-500/10'
-                : 'text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-50))]'
-            }`}
-            onClick={() => setActiveSection('providers')}
+            key={id}
+            id={id}
+            variant={activeSection === section ? 'soft' : 'ghost'}
+            aria-current={activeSection === section ? 'true' : undefined}
+            onClick={() => setActiveSection(section)}
+            className="lg:w-full lg:justify-start lg:text-left"
           >
-            {t('configuration.nav.providers', {
-              defaultValue: 'Providers',
-            })}
+            {label}
           </Button>
-          <Button
-            id="nav-defaults"
-            variant="ghost"
-            className={`justify-start w-full px-2 py-2 rounded-md ${
-              activeSection === 'defaults'
-                ? 'text-[rgb(var(--color-primary-700))] font-semibold underline decoration-[rgb(var(--color-primary-600))] decoration-2 underline-offset-4 bg-primary-500/10'
-                : 'text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-50))]'
-            }`}
-            onClick={() => setActiveSection('defaults')}
-          >
-            {t('configuration.nav.defaults', {
-              defaultValue: 'Defaults',
-            })}
-          </Button>
-          <Button
-            id="nav-inbound-rules"
-            variant="ghost"
-            className={`justify-start w-full px-2 py-2 rounded-md ${
-              activeSection === 'rules'
-                ? 'text-[rgb(var(--color-primary-700))] font-semibold underline decoration-[rgb(var(--color-primary-600))] decoration-2 underline-offset-4 bg-primary-500/10'
-                : 'text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-50))]'
-            }`}
-            onClick={() => setActiveSection('rules')}
-          >
-            {t('configuration.nav.inboundRules', {
-              defaultValue: 'Inbound Rules',
-            })}
-          </Button>
-          <Button
-            id="nav-inbound-quarantine"
-            variant="ghost"
-            className={`justify-start w-full px-2 py-2 rounded-md ${
-              activeSection === 'quarantine'
-                ? 'text-[rgb(var(--color-primary-700))] font-semibold underline decoration-[rgb(var(--color-primary-600))] decoration-2 underline-offset-4 bg-primary-500/10'
-                : 'text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-50))]'
-            }`}
-            onClick={() => setActiveSection('quarantine')}
-          >
-            {t('quarantine.openQueue', {
-              defaultValue: 'Quarantined email',
-            })}
-          </Button>
-        </nav>
-      </div>
-      <div className="flex-1 min-w-0">
+        ))}
+      </nav>
+      <div className="min-w-0 flex-1">
         {activeSection === 'providers' ? (
           <>
             {renderProvidersContent()}
@@ -725,21 +670,17 @@ function EmailProviderConfigurationContent({
             />
           </>
         ) : activeSection === 'defaults' ? (
-          <div className="space-y-4">
-            <InboundTicketDefaultsManager onDefaultsChange={() => {
-              // Refresh providers and notify forms to reload defaults lists
-              loadProviders();
-              window.dispatchEvent(new CustomEvent('inbound-defaults-updated'));
-            }} />
-          </div>
+          <InboundTicketDefaultsManager onDefaultsChange={() => {
+            // Refresh providers and notify forms to reload defaults lists
+            loadProviders();
+            window.dispatchEvent(new CustomEvent('inbound-defaults-updated'));
+          }} />
         ) : activeSection === 'quarantine' ? (
           // Refused inbound mail for every mailbox (alga-2026-0003119). The same queue is also
           // served at /msp/settings/email/quarantine for the ticket banner and notification links.
           <InboundQuarantineQueue />
         ) : (
-          <div className="space-y-4">
-            <InboundEmailRulesManager />
-          </div>
+          <InboundEmailRulesManager />
         )}
       </div>
     </div>

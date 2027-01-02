@@ -3,6 +3,8 @@
 /**
  * The drawer-only "Open full ticket in new tab" button is the first item of the header action row,
  * opens /msp/tickets/<id> in a new tab, and is absent on the full ticket page.
+ * On the page the row holds no title and scrolls away: the top bar names the ticket. In a drawer the
+ * drawer's title bar holds the number and the buttons.
  *
  * TicketDetails is a ~4.8k-line container, so every child component, server action and context
  * hook is replaced with an inert stub (see `autoMock`); only the print button + dialog wiring and
@@ -14,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { usePageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import TicketDetails from './TicketDetails';
 
 const h = vi.hoisted(() => {
@@ -70,7 +73,10 @@ vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), replaceDrawer: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ useCatalogShortcut: () => undefined }));
-vi.mock('@alga-psa/ui/context', () => ({ useSchedulingCallbacks: () => ({}) }));
+vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
+  useSchedulingCallbacks: () => ({}),
+}));
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({}),
 }));
@@ -103,7 +109,9 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuSeparator: () => <hr />,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', h.autoMock());
-vi.mock('@alga-psa/ui/components/Drawer', h.autoMock());
+vi.mock('@alga-psa/ui/components/Drawer', h.autoMock({
+  DrawerHeader: ({ title, badges, actions }: any) => <header><h2>{title}</h2>{badges}<div>{actions}</div></header>,
+}));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', h.autoMock());
 vi.mock('@alga-psa/ui/components/DeleteEntityDialog', h.autoMock());
 vi.mock('@alga-psa/ui/components/TextArea', h.autoMock());
@@ -112,6 +120,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', h.autoMock());
 vi.mock('@alga-psa/ui/components/Label', h.autoMock());
 vi.mock('@alga-psa/ui/components/BackNav', h.autoMock());
 vi.mock('@alga-psa/ui/presence/PresenceBar', h.autoMock());
+vi.mock('@alga-psa/ui/editor', h.autoMock());
 vi.mock('@alga-psa/ui/editor/hasEditorContent', h.autoMock({ hasEditorContent: () => false }));
 
 // ---- other packages ----
@@ -141,7 +150,7 @@ vi.mock('../../actions/ticketLayoutPreference', h.autoMock({ getTicketLayoutPref
 vi.mock('../../actions/recurringTicketActions', h.autoMock());
 
 // ---- sibling components ----
-vi.mock('./TicketInfo', h.autoMock());
+vi.mock('./TicketInfo', h.autoMock({ default: ({ ticket }: any) => <h1>{ticket.title}</h1> }));
 vi.mock('./TicketNotificationSuppressionControl', h.autoMock());
 vi.mock('./TicketProperties', h.autoMock());
 vi.mock('./TicketDocumentsSection', h.autoMock());
@@ -159,7 +168,6 @@ vi.mock('../TicketOriginBadge', h.autoMock());
 vi.mock('../BundleStatusPropagationDialog', h.autoMock());
 vi.mock('./ClosedMasterChoiceFields', h.autoMock());
 vi.mock('./TicketResolutionDialog', h.autoMock());
-
 
 function renderDetails(props: Record<string, unknown> = {}) {
   const ticket = { ticket_id: 'ticket-42', ticket_number: 'T-42', title: 'Screen is cracked', tenant: 'tenant-1' } as any;
@@ -199,5 +207,38 @@ describe('TicketDetails drawer popout button', () => {
     await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
     expect(document.getElementById('ticket-popout-button')).toBeNull();
     expect(screen.queryByTestId('ticket-popout-button')).toBeNull();
+  });
+});
+
+describe('TicketDetails first row', () => {
+  afterEach(() => { cleanup(); });
+
+  it('on the page: scrolls away and does not repeat the title', async () => {
+    renderDetails({ isInDrawer: false });
+    await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
+
+    // The title stands in the card alone, as the one heading of the page.
+    const title = screen.getByText('Screen is cracked');
+    expect(title.tagName).toBe('H1');
+    const row = document.getElementById('td-print-work-tag-button')!.closest('.pb-page-head')!;
+    expect(row.contains(title)).toBe(false);
+    expect(row.className).not.toContain('sticky');
+  });
+
+  it('in a drawer: is the title bar of the drawer, with the number and without the title', async () => {
+    renderDetails({ isInDrawer: true });
+    await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
+
+    const bar = document.getElementById('td-print-work-tag-button')!.closest('header')!;
+    expect(bar.querySelector('h2')!.textContent).toBe('#T-42');
+    expect(bar.contains(screen.getByText('Screen is cracked'))).toBe(false);
+    expect(document.querySelector('.pb-page-head')).toBeNull();
+  });
+
+  it('names the ticket in the top bar by its number and its title', () => {
+    const TopBar = () => <output>{JSON.stringify(usePageCrumb())}</output>;
+    render(<TopBar />);
+    renderDetails();
+    expect(JSON.parse(document.querySelector('output')!.textContent!)).toMatchObject({ number: 'T-42', record: 'Screen is cracked' });
   });
 });

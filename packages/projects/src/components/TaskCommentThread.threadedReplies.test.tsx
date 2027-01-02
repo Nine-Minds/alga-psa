@@ -221,6 +221,34 @@ describe('TaskCommentThread threaded replies', () => {
     expect(screen.getByRole('button', { name: 'Expand' })).toBeInTheDocument();
   });
 
+  it('puts each external link on the comment it belongs to, and links of the task on none', async () => {
+    taskStore.comments = [buildTaskComment(), buildTaskComment({ taskCommentId: 'reply-1', parentCommentId: 'root' })];
+    const link = (link_id: string, entity_type: string, entity_id: string) => ({
+      link_id, entity_type, entity_id, system: 'jira', external_id: link_id, realm: null, title: null, external_status: null,
+      display: { label: 'Jira', icon: 'Kanban', href: `https://acme.atlassian.net/browse/${link_id}` },
+    }) as any;
+
+    render(<TaskCommentThread taskId="task-1" projectId="project-1" externalLinks={[
+      link('OPS-1', 'project_task', 'task-1'),
+      link('OPS-2', 'project_task_comment', 'root'),
+      link('OPS-3', 'project_task_comment', 'reply-1'),
+      link('OPS-4', 'project_task_comment', 'reply-1'),
+      // A link outlives its comment.
+      link('OPS-5', 'project_task_comment', 'deleted'),
+      // The same id on another kind of record is not this comment.
+      link('OPS-6', 'project_task', 'root'),
+    ]} />);
+
+    await screen.findByTestId('task-comment-reply-1');
+    const chips = Array.from(document.querySelectorAll('a[href*="/browse/"]')).map((chip) => chip.id);
+    expect(chips).toHaveLength(3);
+    expect(chips).toEqual([
+      expect.stringMatching(/root-external-link-OPS-2$/),
+      expect.stringMatching(/reply-1-external-link-OPS-3$/),
+      expect.stringMatching(/reply-1-external-link-OPS-4$/),
+    ]);
+  });
+
   it('T066: omits the internal visibility toggle from the task reply composer', async () => {
     const user = userEvent.setup();
 
@@ -231,7 +259,7 @@ describe('TaskCommentThread threaded replies', () => {
     await user.click(screen.getByRole('button', { name: 'Reply to comment' }));
 
     expect(screen.getByTestId('task-comment-editor')).toBeInTheDocument();
-    expect(screen.queryByText('Mark as Internal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mark as internal')).not.toBeInTheDocument();
   });
 
   it('T068: legacy flat task comments render without thread bars or indentation', async () => {

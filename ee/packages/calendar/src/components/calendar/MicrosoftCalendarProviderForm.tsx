@@ -5,11 +5,13 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -29,6 +31,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { MICROSOFT_CALENDAR_OAUTH_SCOPES } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
+import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 // Deep link to the Microsoft app registration section of the Providers page.
 const MICROSOFT_PROVIDERS_SETTINGS_URL = '/msp/settings?tab=integrations&category=providers&provider=microsoft';
 
@@ -41,18 +44,29 @@ const microsoftCalendarProviderSchema = z.object({
 
 type MicrosoftCalendarProviderFormData = z.infer<typeof microsoftCalendarProviderSchema>;
 
+/**
+ * Supplied by the host (integrations owns consent-URL state signing and the
+ * consent-profile lookup). When absent the "Approve calendar access" link is hidden.
+ */
+export type GetMicrosoftAdminConsentUrl = (input: {
+  profileId: string;
+  tenantHint?: string;
+}) => Promise<{ success: boolean; error?: string; url?: string }>;
+
 interface MicrosoftCalendarProviderFormProps {
   tenant: string | null | undefined;
   provider?: CalendarProviderConfig;
   onSuccess?: () => void;
   onCancel?: () => void;
+  getAdminConsentUrl?: GetMicrosoftAdminConsentUrl;
 }
 
 export function MicrosoftCalendarProviderForm({ 
   tenant, 
   provider,
   onSuccess,
-  onCancel 
+  onCancel,
+  getAdminConsentUrl,
 }: MicrosoftCalendarProviderFormProps) {
   const [oauthStatus, setOAuthStatus] = useState<'idle' | 'authorizing' | 'success' | 'error'>('idle');
   const [oauthError, setOAuthError] = useState<string | null>(null);
@@ -64,6 +78,13 @@ export function MicrosoftCalendarProviderForm({
   // consent (error=consent_required, AADSTS65001, AADSTS90094).
   const [pendingAdminConsent, setPendingAdminConsent] = useState(false);
   const [redirectUri, setRedirectUri] = useState<string | null>(null);
+  // Whose Microsoft app Calendar is bound to once ready: the AlgaPSA-supplied
+  // app ('platform') or a tenant-owned one ('tenant_app').
+  const [providerSetupSource, setProviderSetupSource] = useState<'platform' | 'tenant_app' | null>(null);
+  const [platformOffered, setPlatformOffered] = useState(false);
+  const [setupProfileId, setSetupProfileId] = useState<string | null>(null);
+  const [canManageProviderSettings, setCanManageProviderSettings] = useState(false);
+  const [consentLinkError, setConsentLinkError] = useState<string | null>(null);
   const { toast } = useToast();
   const [providerSetupReasonCode, setProviderSetupReasonCode] = useState<
     | 'unsupported_consumer'
@@ -106,9 +127,14 @@ export function MicrosoftCalendarProviderForm({
         setProviderSetupReady(Boolean(res.success && res.ready));
         setProviderSetupReasonCode(res.success ? res.reasonCode || null : null);
         setRedirectUri(res.success ? res.redirectUri || null : null);
+        setProviderSetupSource(res.success && res.ready ? res.source || null : null);
+        setPlatformOffered(Boolean(res.success && res.platformOffered));
+        setSetupProfileId(res.success ? res.profileId || null : null);
+        setCanManageProviderSettings(Boolean(res.success && res.canManageProviderSettings));
       } catch {
         setProviderSetupReady(false);
         setProviderSetupReasonCode(null);
+        setProviderSetupSource(null);
       } finally {
         setProviderSetupLoading(false);
       }
@@ -117,16 +143,26 @@ export function MicrosoftCalendarProviderForm({
     loadProviderSetupStatus();
   }, []);
 
+  // The popup this form opened; only messages from it are trusted.
+  const popupRef = useRef<Window | null>(null);
+
   // Listen for OAuth callback messages
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'oauth-callback' && event.data?.provider === 'microsoft' && event.data?.resource === 'calendar') {
+      if (
+        isTrustedOpenerMessage(event, {
+          origin: window.location.origin,
+          popup: popupRef.current,
+          provider: 'microsoft',
+          resource: 'calendar',
+        })
+      ) {
         if (event.data.success) {
           setOAuthStatus('success');
           setOAuthError(null);
           setPendingAdminConsent(false);
-          if (event.data.data?.calendarProviderId) {
-            setCalendarProviderId(event.data.data.calendarProviderId);
+          if (event.data.providerId) {
+            setCalendarProviderId(event.data.providerId);
           }
           if (onSuccess) {
             onSuccess();
@@ -161,6 +197,22 @@ export function MicrosoftCalendarProviderForm({
         variant: 'destructive',
       });
     }
+  };
+
+  const openPlatformAdminConsent = async () => {
+    setConsentLinkError(null);
+    if (!setupProfileId || !getAdminConsentUrl) return;
+    const result = await getAdminConsentUrl({ profileId: setupProfileId });
+    if (!result.success || !result.url) {
+      setConsentLinkError(result.error || t('calendar.providers.microsoft.adminConsentPending.linkFailed', { defaultValue: 'Could not create the Microsoft approval link.' }));
+      return;
+    }
+    const popup = window.open(result.url, 'microsoft-calendar-admin-consent', 'popup,width=520,height=680');
+    if (!popup) {
+      window.location.assign(result.url);
+      return;
+    }
+    popup.focus?.();
   };
 
   const handleAuthorize = async () => {
@@ -214,6 +266,7 @@ export function MicrosoftCalendarProviderForm({
         'width=600,height=700,scrollbars=yes,resizable=yes'
       );
 
+      popupRef.current = popup;
       if (!popup) {
         throw new Error(t('calendar.providers.common.oauth.popupBlocked', { defaultValue: 'Popup blocked. Please allow popups for this site.' }));
       }
@@ -287,24 +340,24 @@ export function MicrosoftCalendarProviderForm({
   const getOAuthBadgeLabel = () => {
     if (oauthStatus === 'success') return t('calendar.providers.common.oauth.badge.authorized', { defaultValue: 'Authorized' });
     if (oauthStatus === 'authorizing') return t('calendar.providers.common.oauth.badge.authorizing', { defaultValue: 'Authorizing' });
-    if (oauthStatus === 'error') return t('calendar.providers.common.oauth.badge.error', { defaultValue: 'Authorization Error' });
-    return t('calendar.providers.common.oauth.badge.notAuthorized', { defaultValue: 'Not Authorized' });
+    if (oauthStatus === 'error') return t('calendar.providers.common.oauth.badge.error', { defaultValue: 'Authorization error' });
+    return t('calendar.providers.common.oauth.badge.notAuthorized', { defaultValue: 'Not authorized' });
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-block">
       {/* Basic Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('calendar.providers.microsoft.config.title', { defaultValue: 'Microsoft Outlook Calendar Configuration' })}</CardTitle>
+          <CardTitle>{t('calendar.providers.microsoft.config.title', { defaultValue: 'Microsoft Outlook Calendar configuration' })}</CardTitle>
           <CardDescription>
             {t('calendar.providers.microsoft.config.description', { defaultValue: 'Connect your Microsoft Outlook Calendar to sync schedule entries' })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="microsoft-provider-name-input">{t('calendar.providers.microsoft.fields.providerName', { defaultValue: 'Provider Name *' })}</Label>
+        <CardContent className="space-y-field">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
+              <Label htmlFor="microsoft-provider-name-input">{t('calendar.providers.microsoft.fields.providerName', { defaultValue: 'Provider name *' })}</Label>
               <Input
                 id="microsoft-provider-name-input"
                 {...form.register('providerName')}
@@ -316,7 +369,7 @@ export function MicrosoftCalendarProviderForm({
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="microsoft-calendar-id-input">{t('calendar.providers.microsoft.fields.calendarId', { defaultValue: 'Calendar ID *' })}</Label>
               <Input
                 id="microsoft-calendar-id-input"
@@ -331,8 +384,8 @@ export function MicrosoftCalendarProviderForm({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="microsoft-sync-direction-select">{t('calendar.providers.microsoft.fields.syncDirection', { defaultValue: 'Sync Direction *' })}</Label>
+          <div className="space-y-label">
+            <Label htmlFor="microsoft-sync-direction-select">{t('calendar.providers.microsoft.fields.syncDirection', { defaultValue: 'Sync direction *' })}</Label>
             <CustomSelect
               id="microsoft-sync-direction-select"
               value={form.watch('syncDirection')}
@@ -348,7 +401,7 @@ export function MicrosoftCalendarProviderForm({
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="microsoft-provider-active-switch"
               checked={form.watch('isActive')}
@@ -362,32 +415,57 @@ export function MicrosoftCalendarProviderForm({
       {/* OAuth Section */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('calendar.providers.microsoft.oauth.title', { defaultValue: 'Microsoft OAuth Authorization' })}</CardTitle>
+          <CardTitle>{t('calendar.providers.microsoft.oauth.title', { defaultValue: 'Microsoft OAuth authorization' })}</CardTitle>
           <CardDescription>
             {t('calendar.providers.microsoft.oauth.description', { defaultValue: 'Authorize access to your Microsoft Outlook Calendar' })}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {pendingAdminConsent && (
               <Alert id="microsoft-calendar-admin-consent-pending">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.microsoft.adminConsentPending.title', { defaultValue: 'Administrator approval is pending.' })}</div>
                     <div className="text-sm text-muted-foreground">
-                      {t('calendar.providers.microsoft.adminConsentPending.body', {
-                        defaultValue: 'A Microsoft 365 administrator still has to approve the app registration bound to Calendar. Ask them to grant admin consent for the permissions listed below, then return here to connect Outlook Calendar.',
-                      })}
+                      {providerSetupSource === 'platform'
+                        ? t('calendar.providers.microsoft.adminConsentPending.bodySupplied', {
+                            defaultValue: 'A Microsoft administrator for your organization must approve calendar access for the Microsoft application AlgaPSA supplies. Once they have approved it, return here to connect Outlook Calendar.',
+                          })
+                        : t('calendar.providers.microsoft.adminConsentPending.body', {
+                            defaultValue: 'A Microsoft 365 administrator still has to approve the app registration bound to Calendar. Ask them to grant admin consent for the permissions listed below, then return here to connect Outlook Calendar.',
+                          })}
                     </div>
-                    <Button
-                      id="microsoft-calendar-admin-consent-providers-link"
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
-                    >
-                      {t('calendar.providers.microsoft.adminConsentPending.openSettings', { defaultValue: 'Open Microsoft Provider Settings' })}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-toolbar">
+                      {canManageProviderSettings && providerSetupSource === 'platform' && setupProfileId && getAdminConsentUrl && (
+                        <Button
+                          id="microsoft-calendar-admin-consent-approve"
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void openPlatformAdminConsent()}
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          {t('calendar.providers.microsoft.adminConsentPending.approve', { defaultValue: 'Approve calendar access' })}
+                        </Button>
+                      )}
+                      {canManageProviderSettings && providerSetupSource !== 'platform' && (
+                        <Button
+                          id="microsoft-calendar-admin-consent-providers-link"
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
+                        >
+                          {t('calendar.providers.microsoft.adminConsentPending.openSettings', { defaultValue: 'Open Microsoft provider settings' })}
+                        </Button>
+                      )}
+                    </div>
+                    {consentLinkError && (
+                      <Alert variant="destructive" id="microsoft-calendar-admin-consent-link-error">
+                        <AlertDescription>{consentLinkError}</AlertDescription>
+                      </Alert>
+                    )}
                   </div>
                 </AlertDescription>
               </Alert>
@@ -395,7 +473,7 @@ export function MicrosoftCalendarProviderForm({
             {!providerSetupLoading && !providerSetupReady && (
               <Alert>
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.microsoft.configAlert.title', { defaultValue: 'Microsoft provider settings are not configured.' })}</div>
                     <div className="text-sm text-muted-foreground">
                       {providerSetupReasonCode
@@ -406,26 +484,41 @@ export function MicrosoftCalendarProviderForm({
                           })
                         : t('calendar.providers.microsoft.configAlert.body', { defaultValue: 'Configure Providers first in Settings → Integrations → Providers, then return here to connect Outlook Calendar.' })}
                     </div>
+                    {platformOffered && (
+                      <div id="microsoft-calendar-supplied-app-offer" className="text-sm text-muted-foreground">
+                        {t('calendar.providers.microsoft.configAlert.suppliedApp', { defaultValue: 'In providers you can set up Microsoft with the application AlgaPSA supplies. No Entra app registration is required.' })}
+                      </div>
+                    )}
                     <Button
                       id="configure-microsoft-calendar-providers-link"
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
+                      onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
                     >
-                      {t('calendar.providers.microsoft.configAlert.openSettings', { defaultValue: 'Open Providers Settings' })}
+                      {t('calendar.providers.microsoft.configAlert.openSettings', { defaultValue: 'Open Providers settings' })}
                     </Button>
                   </div>
                 </AlertDescription>
               </Alert>
             )}
-            <div id="microsoft-calendar-setup-guidance" className="space-y-3 rounded-lg border p-4">
+            {!providerSetupLoading && providerSetupSource === 'platform' ? (
+              <div id="microsoft-calendar-setup-guidance" className="space-y-field rounded-lg border p-tile">
+                <div className="font-medium">{t('calendar.providers.microsoft.setup.title', { defaultValue: 'Before you connect' })}</div>
+                <p className="text-sm text-muted-foreground">
+                  {t('calendar.providers.microsoft.setup.suppliedIntro', { defaultValue: 'Outlook Calendar connects with the Microsoft application supplied by AlgaPSA. You will be asked to sign in with your Microsoft account.' })}
+                </p>
+              </div>
+            ) : !providerSetupLoading && (providerSetupReady || !platformOffered) && (
+            // Not ready while the supplied app is offered: the not-configured alert's
+            // provider-setup link is the next step, so no Entra instructions here.
+            <div id="microsoft-calendar-setup-guidance" className="space-y-field rounded-lg border p-tile">
               <div className="font-medium">{t('calendar.providers.microsoft.setup.title', { defaultValue: 'Before you connect' })}</div>
               <p className="text-sm text-muted-foreground">
                 {t('calendar.providers.microsoft.setup.intro', { defaultValue: 'In your Microsoft Entra app registration, add this redirect URI and grant these delegated permissions.' })}
               </p>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-fact">
+                <div className="flex items-center justify-between gap-toolbar">
                   <Label>{t('calendar.providers.microsoft.setup.redirectUri', { defaultValue: 'Redirect URI' })}</Label>
                   <Button
                     id="microsoft-calendar-redirect-uri-copy"
@@ -438,13 +531,13 @@ export function MicrosoftCalendarProviderForm({
                     {t('calendar.providers.microsoft.setup.copy', { defaultValue: 'Copy' })}
                   </Button>
                 </div>
-                <div id="microsoft-calendar-redirect-uri" className="break-all rounded-md bg-muted/40 p-2 font-mono text-xs">
+                <div id="microsoft-calendar-redirect-uri" className={`break-all rounded-md bg-muted/40 p-inset text-xs ${redirectUri ? 'font-identifier' : ''}`}>
                   {redirectUri || t('calendar.providers.microsoft.setup.unavailable', { defaultValue: 'Unavailable' })}
                 </div>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label>{t('calendar.providers.microsoft.setup.permissions', { defaultValue: 'Delegated permissions (Microsoft Graph)' })}</Label>
-                <ul id="microsoft-calendar-scopes" className="space-y-1 rounded-md bg-muted/40 p-2 font-mono text-xs">
+                <ul id="microsoft-calendar-scopes" className="space-y-fact rounded-md bg-muted/40 p-inset font-identifier text-xs">
                   {MICROSOFT_CALENDAR_OAUTH_SCOPES.map((scope) => (
                     <li key={scope}>{scope.replace('https://graph.microsoft.com/', '')}</li>
                   ))}
@@ -457,24 +550,24 @@ export function MicrosoftCalendarProviderForm({
                 id="microsoft-calendar-setup-providers-link"
                 type="button"
                 variant="link"
-                size="sm"
-                className="h-auto p-0"
+                size="inline"
                 onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
               >
                 {t('calendar.providers.microsoft.setup.openProviders', { defaultValue: 'Open Microsoft provider settings' })}
               </Button>
             </div>
-            <div className={`p-4 rounded-lg transition-colors ${
+            )}
+            <div className={`p-tile rounded-lg transition-colors ${
               oauthStatus === 'success' ? 'bg-success/10 border-2 border-success/30' : 'bg-muted/50'
             }`}>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection Status' })}</h4>
+                <div className="flex items-center gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
+                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</h4>
                     <Badge
                       id="microsoft-oauth-status-badge"
                       variant={getOAuthBadgeVariant()}
-                      className="flex items-center gap-1"
+                      className="flex items-center"
                     >
                       {oauthStatus === 'success' && <CheckCircle className="h-3 w-3" />}
                       {oauthStatus === 'authorizing' && <Clock className="h-3 w-3" />}
@@ -492,19 +585,19 @@ export function MicrosoftCalendarProviderForm({
                 >
                   {oauthStatus === 'authorizing' && (
                     <>
-                      <Clock className="h-4 w-4 mr-2 animate-spin" />
+                      <Clock className="h-4 w-4 animate-spin" />
                       {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
                     </>
                   )}
                   {oauthStatus === 'success' && (
                     <>
-                      <CheckCircle className="h-4 w-4 mr-2" />
+                      <CheckCircle className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
                     </>
                   )}
                   {(oauthStatus === 'idle' || oauthStatus === 'error') && (
                     <>
-                      <ExternalLink className="h-4 w-4 mr-2" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
                     </>
                   )}
@@ -529,7 +622,7 @@ export function MicrosoftCalendarProviderForm({
       )}
 
       {/* Form Actions */}
-      <div className="flex justify-end space-x-2">
+      <DialogFooter>
         {onCancel && (
           <Button id="microsoft-provider-cancel-button" type="button" variant="outline" onClick={onCancel}>
             {t('calendar.providers.common.actions.cancel', { defaultValue: 'Cancel' })}
@@ -541,12 +634,12 @@ export function MicrosoftCalendarProviderForm({
           disabled={isSubmitting || oauthStatus === 'authorizing'}
         >
           {isSubmitting
-            ? t('calendar.providers.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
-              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create Provider' })}
+              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update provider' })
+              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create provider' })}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

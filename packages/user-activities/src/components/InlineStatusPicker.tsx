@@ -11,6 +11,7 @@ import {
   type ActivityStatusOption,
 } from '@alga-psa/user-activities/actions';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InlineStatusPickerProps {
@@ -55,12 +56,12 @@ export function InlineStatusPicker({ activity, onStatusChange }: InlineStatusPic
         setOpen(false);
         onStatusChange?.();
       } catch (err) {
-        console.error('Error updating status:', err);
+        handleError(err, t('drawer.adHoc.toggleDoneError', { defaultValue: 'Failed to update item.' }));
       } finally {
         setUpdating(false);
       }
     },
-    [activity.id, activity.type, updating, onStatusChange]
+    [activity.id, activity.type, updating, onStatusChange, t]
   );
 
   // Non-editable types: render a plain badge
@@ -74,9 +75,9 @@ export function InlineStatusPicker({ activity, onStatusChange }: InlineStatusPic
         <button
           type="button"
           className={cn(
-            'inline-flex items-center gap-1 rounded hover:bg-muted/60',
+            'inline-flex items-center gap-toolbar rounded hover:bg-muted/60',
             'focus:outline-none focus:ring-1 focus:ring-primary-500',
-            'transition-colors px-1 py-0.5',
+            'transition-colors px-fact py-title',
             updating && 'opacity-60 pointer-events-none'
           )}
           onClick={(e) => e.stopPropagation()}
@@ -90,16 +91,16 @@ export function InlineStatusPicker({ activity, onStatusChange }: InlineStatusPic
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[220px] p-1"
+        className="w-[220px] p-fact"
         align="start"
         onClick={(e) => e.stopPropagation()}
       >
         {loading ? (
-          <div className="px-2 py-1.5 text-sm text-muted-foreground">{t('pickers.status.loading', { defaultValue: 'Loading...' })}</div>
+          <div className="px-inset-x py-list-row text-sm text-muted-foreground">{t('pickers.status.loading', { defaultValue: 'Loading...' })}</div>
         ) : options.length === 0 ? (
-          <div className="px-2 py-1.5 text-sm text-muted-foreground">{t('pickers.status.empty', { defaultValue: 'No statuses available' })}</div>
+          <div className="px-inset-x py-list-row text-sm text-muted-foreground">{t('pickers.status.empty', { defaultValue: 'No statuses available' })}</div>
         ) : (
-          <div className="space-y-0.5 max-h-[280px] overflow-y-auto">
+          <div className="space-y-title max-h-[280px] overflow-y-auto">
             {options.map((opt) => {
               const isSelected = opt.id === currentId;
               return (
@@ -107,7 +108,7 @@ export function InlineStatusPicker({ activity, onStatusChange }: InlineStatusPic
                   key={opt.id}
                   type="button"
                   className={cn(
-                    'w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded',
+                    'w-full flex items-center gap-toolbar px-inset-x py-list-row text-sm rounded',
                     'hover:bg-muted/60 focus:outline-none focus:bg-muted/60',
                     isSelected && 'bg-muted/40'
                   )}

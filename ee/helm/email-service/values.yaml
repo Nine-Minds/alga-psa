@@ -56,6 +56,31 @@ imap:
   startupStaggerMs: 2000
   reconnectJitterPct: 0.5
 
+# AI provider for the thanks-only reply check (boards with acknowledgment suppression on).
+# Use the same values as the server. Empty values are not rendered. Keys are read
+# only from existing Kubernetes secrets. For Vertex ADC, mount the credential with
+# extraVolumes/extraVolumeMounts and point GOOGLE_APPLICATION_CREDENTIALS at it in extraEnv.
+ai:
+  chatProvider: ""          # AI_CHAT_PROVIDER: openrouter, vertex or gateway
+  openrouterChatModel: ""
+  gatewayUrl: ""
+  gatewayModel: ""
+  gatewayRolloutAll: ""     # "true" routes every tenant through the gateway
+  gatewayBypass: ""
+  vertexProjectId: ""
+  vertexLocation: ""
+  vertexChatModel: ""
+  vertexOpenapiBaseUrl: ""
+  openrouterApiKeySecretKeyRef:
+    name: ""
+    key: "OPENROUTER_API_KEY"
+  gatewayServiceSecretKeyRef:
+    name: ""
+    key: "AI_GATEWAY_SERVICE_SECRET"
+  googleCloudAccessTokenSecretKeyRef:
+    name: ""
+    key: "GOOGLE_CLOUD_ACCESS_TOKEN"
+
 webhook:
   url: ""
   secretKeyRef:
@@ -106,6 +131,8 @@ vaultAgent:
   role: email-service
   secretPath: secret/data/alga-psa/email-service
   sharedSecretPath: secret/data/alga-psa/shared
+  # Read the agent's own renewed token from a file instead of a fixed VAULT_TOKEN.
+  injectToken: false
 
 livenessProbe:
   # Unconditional 200; never depends on Redis or the DB.

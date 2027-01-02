@@ -1,5 +1,6 @@
 'use server';
 
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
@@ -18,6 +19,10 @@ import {
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
+  recordBundleMembershipChanges,
+  recordTicketUpdateActivity,
+  buildCuratedTicketDiff,
+  hasCuratedChanges,
   type TicketActivityActorInfo,
   type TicketActivitySource,
 } from '@alga-psa/shared/lib/ticketActivity';
@@ -40,6 +45,14 @@ import {
   TicketCloseValidationError,
 } from '../lib/validateTicketClosure';
 import type { CloseRuleFailure } from '../lib/closeRuleConstants';
+import {
+  findDefaultOpenTicketStatusId as findDefaultOpenTicketStatusIdShared,
+  maybeReopenBundleMasterFromChildReply as maybeReopenBundleMasterFromChildReplyShared,
+  reopenBundleMasterOnly as reopenBundleMasterOnlyShared,
+  type ReopenBundleMasterOptions,
+  type ReopenBundleMasterResult,
+} from '@alga-psa/shared/lib/tickets/bundleReopen';
+import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 import {
   buildTicketStatusChangedPayload,
   buildTicketTransitionEvents,
@@ -77,16 +90,7 @@ export async function findDefaultOpenTicketStatusId(
   trx: Knex.Transaction,
   tenant: string
 ): Promise<string | null> {
-  const row = await tenantScopedTable(trx, 'statuses', tenant)
-    .select('status_id')
-    .where({ is_closed: false })
-    .andWhere(function () {
-      this.where('item_type', 'ticket').orWhere('status_type', 'ticket');
-    })
-    .orderBy('is_default', 'desc')
-    .orderBy('order_number', 'asc')
-    .first();
-  return row?.status_id ?? null;
+  return findDefaultOpenTicketStatusIdShared(trx, tenant);
 }
 
 export type BundleResolutionComment = {
@@ -157,6 +161,7 @@ export async function getBundleMasterClosedContext(
         'c.author_type'
       )
       .where({ 'c.ticket_id': masterTicketId, 'c.is_internal': false })
+      .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
       .andWhere(function resolutionMarkers() {
         this.where('c.is_resolution', true).orWhereRaw("c.metadata->>'closes_ticket' = 'true'");
       })
@@ -177,90 +182,15 @@ export async function getBundleMasterClosedContext(
   };
 }
 
-export type ReopenBundleMasterOptions = {
-  actor: TicketActivityActorInfo;
-  source: TicketActivitySource | string;
-  trigger: string;
-  /** Overrides the activity event type. Defaults to TICKET_BUNDLE_REOPENED. */
-  eventType?: string;
-  openStatusId?: string | null;
-  details?: Record<string, unknown>;
-};
+export type { ReopenBundleMasterOptions, ReopenBundleMasterResult };
 
-export type ReopenBundleMasterResult = {
-  reopened: boolean;
-  previousStatusId: string | null;
-  newStatusId: string | null;
-  reopenedAt: string | null;
-};
-
-/**
- * Reopens exactly the master row. Deliberately bypasses updateTicketWithCache:
- * its sync_updates block propagates status/closed_at/closed_by to every child,
- * which would silently reopen already-closed siblings. The row update and
- * activity write are lifted verbatim from the original child-reply reopen so
- * that path keeps its behaviour.
- */
 export async function reopenBundleMasterOnly(
   trx: Knex.Transaction,
   tenant: string,
   masterTicketId: string,
   options: ReopenBundleMasterOptions
 ): Promise<ReopenBundleMasterResult> {
-  const openStatusId =
-    options.openStatusId ?? (await findDefaultOpenTicketStatusId(trx, tenant));
-  if (!openStatusId) {
-    return { reopened: false, previousStatusId: null, newStatusId: null, reopenedAt: null };
-  }
-
-  const master = await tenantScopedTable(trx, 'tickets', tenant)
-    .select('ticket_id', 'status_id')
-    .where({ ticket_id: masterTicketId })
-    .first();
-  if (!master) {
-    return { reopened: false, previousStatusId: null, newStatusId: null, reopenedAt: null };
-  }
-
-  const previousStatusId: string | null = master.status_id ?? null;
-  const reopenedAt = nowIso();
-  const actorUserId = options.actor.userId ?? null;
-
-  // Keep the denormalized `is_closed` column on tickets in sync with the
-  // open status we're moving to — mirrors how updateTicketWithCache flips
-  // is_closed when the status transitions across the closed boundary.
-  // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-  await tenantScopedTable(trx, 'tickets', tenant)
-    .where({ ticket_id: masterTicketId })
-    .update({
-      status_id: openStatusId,
-      ...ticketStatusClockPatch(trx, openStatusId),
-      is_closed: false,
-      closed_at: null,
-      closed_by: null,
-      updated_by: actorUserId,
-      updated_at: reopenedAt,
-    });
-
-  await writeTicketActivity(trx, {
-    tenant,
-    ticketId: masterTicketId,
-    eventType: options.eventType ?? TICKET_ACTIVITY_EVENT.BUNDLE_REOPENED,
-    entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-    entityId: masterTicketId,
-    actor: options.actor,
-    source: options.source,
-    occurredAt: reopenedAt,
-    changes: {
-      status_id: { old: previousStatusId, new: openStatusId },
-      closed_at: { old: null, new: null },
-    },
-    details: {
-      reopen_trigger: options.trigger,
-      ...(options.details ?? {}),
-    },
-  });
-
-  return { reopened: true, previousStatusId, newStatusId: openStatusId, reopenedAt };
+  return reopenBundleMasterOnlyShared(trx, tenant, masterTicketId, options);
 }
 
 export async function maybeReopenBundleMasterFromChildReply(
@@ -273,64 +203,13 @@ export async function maybeReopenBundleMasterFromChildReply(
     suppressInternalNotifications?: boolean;
   }
 ): Promise<{ reopened: boolean; masterTicketId: string | null }> {
-  const child = await tenantScopedTable(trx, 'tickets', tenant)
-    .select('ticket_id', 'master_ticket_id')
-    .where({ ticket_id: childTicketId })
-    .first();
-
-  const masterTicketId = child?.master_ticket_id ?? null;
-  if (!masterTicketId) {
-    return { reopened: false, masterTicketId: null };
-  }
-
-  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
-    .select('reopen_on_child_reply')
-    .where({ master_ticket_id: masterTicketId })
-    .first();
-
-  if (!settings?.reopen_on_child_reply) {
-    return { reopened: false, masterTicketId };
-  }
-
-  const master = await tenantDb(trx, tenant)
-    .tenantJoin(
-      tenantScopedTable(trx, 'tickets as t', tenant),
-      'statuses as s',
-      't.status_id',
-      's.status_id',
-      { type: 'left' }
-    )
-    .select('t.ticket_id', 't.status_id', 's.is_closed')
-    .where({ 't.ticket_id': masterTicketId })
-    .first();
-
-  if (!master || !master.is_closed) {
-    return { reopened: false, masterTicketId };
-  }
-
-  const masterBefore = await captureTicketTransitionSnapshot(trx, tenant, masterTicketId);
-
-  const result = await reopenBundleMasterOnly(trx, tenant, masterTicketId, {
-    actor: {
-      actorType: TICKET_ACTIVITY_ACTOR.SYSTEM,
-      userId: updatedByUserId ?? null,
-    },
-    source: TICKET_ACTIVITY_SOURCE.SYSTEM,
-    trigger: 'child_reply',
-    eventType: TICKET_ACTIVITY_EVENT.BUNDLE_REOPENED,
-    details: { child_ticket_id: childTicketId },
-  });
-
-  if (result.reopened && masterBefore) {
-    await publishTicketTransitionsAfterCommit(trx, {
-      tenant,
-      before: masterBefore,
-      actorUserId: updatedByUserId ?? undefined,
-      statusChangedPayloadExtras: notificationSuppression,
-    });
-  }
-
-  return { reopened: result.reopened, masterTicketId };
+  return maybeReopenBundleMasterFromChildReplyShared(
+    trx,
+    tenant,
+    childTicketId,
+    updatedByUserId,
+    notificationSuppression
+  );
 }
 
 export type MirrorCommentSource = {
@@ -354,6 +233,58 @@ export type MirrorCommentSource = {
  * `metadata.email_recipients` and never mails those addresses again.
  */
 export async function mirrorCommentToChild(
+  trx: Knex.Transaction,
+  tenant: string,
+  params: {
+    sourceComment: MirrorCommentSource;
+    childTicketId: string;
+    isResolution: boolean;
+    closesTicket?: boolean;
+  }
+): Promise<string | null> {
+  const { sourceComment, childTicketId, isResolution, closesTicket = false } = params;
+
+  const mirroredCommentId = await insertMirroredCommentToChild(trx, tenant, {
+    sourceComment,
+    childTicketId,
+    isResolution,
+  });
+  if (!mirroredCommentId) {
+    return null;
+  }
+
+  // F006: Return-trip symmetry — when a public staff comment from a sync_updates
+  // master is mirrored to an open, non-closing child, transition the child back to
+  // awaiting_client. Never set awaiting_client on a closed or closing child.
+  if (sourceComment.author_type === 'internal' && !closesTicket) {
+    const child = await tenantDb(trx, tenant)
+      .tenantJoin(
+        tenantScopedTable(trx, 'tickets as t', tenant),
+        'statuses as s',
+        't.status_id',
+        's.status_id',
+        { type: 'left' }
+      )
+      .select('t.ticket_id', 't.is_closed', 's.is_closed as status_is_closed')
+      .where({ 't.ticket_id': childTicketId })
+      .first();
+
+    const childIsClosed = Boolean(child?.is_closed) || Boolean(child?.status_is_closed);
+    if (child && !childIsClosed) {
+      await applyCommentResponseState(trx, {
+        tenant,
+        ticketId: childTicketId,
+        authorType: 'internal',
+        isInternal: false,
+        userId: sourceComment.user_id ?? null,
+      });
+    }
+  }
+
+  return mirroredCommentId;
+}
+
+async function insertMirroredCommentToChild(
   trx: Knex.Transaction,
   tenant: string,
   params: {
@@ -514,6 +445,8 @@ export async function applyClosedMasterChoice(
           // received the mirrored resolution is exactly that case.
           response_state: null,
           updated_by: actor.userId ?? null,
+          // Timeline: the CLOSED entry written just below carries this exact stamp
+          // (`occurredAt`), so this write is not silent.
           updated_at: occurredAt,
         });
 
@@ -541,9 +474,10 @@ export async function applyClosedMasterChoice(
       });
 
       // The child's copy of the master's resolution, written with this close: the child's close
-      // email is the only message that carries it, so the event names it.
+      // email is the only message that carries it, so the event names it. Uses the raw mirror
+      // inserter directly because the child was just closed with response_state = null above.
       const mirroredResolutionCommentId = master.resolutionComment
-        ? await mirrorCommentToChild(trx, tenant, {
+        ? await insertMirroredCommentToChild(trx, tenant, {
           sourceComment: master.resolutionComment,
           childTicketId,
           isResolution: true,
@@ -664,6 +598,7 @@ export type BundleAttachFailureCode =
   | 'choice_on_open_master'
   | 'close_rule_failed'
   | 'reopen_unavailable'
+  | 'master_closed_state_mismatch'
   | 'no_children';
 
 export type BundleAttachFailure = {
@@ -694,6 +629,14 @@ export type AttachChildrenParams = {
   /** When set, upserts ticket_bundle_settings for the master (create path). */
   mode?: BundleMode;
   choice?: ClosedMasterChoice | null;
+  /**
+   * The ticket whose closed-master policy governs the attach: its open/closed state, status,
+   * resolution comment and board rules decide the choices offered and what is written to the new
+   * children. Defaults to `masterTicketId`. It differs only when the tickets are attached to an
+   * existing master that is about to hand over to another ticket (the effective master). That
+   * ticket is never itself a recipient of the consequence, so it keeps its own status.
+   */
+  policyMasterTicketId?: string;
   actor: TicketActivityActorInfo;
   source?: TicketActivitySource | string;
   occurredAt?: string;
@@ -787,7 +730,7 @@ export async function attachChildrenToBundle(
   }
 
   const master = (await tenantScopedTable(trx, 'tickets', tenant)
-    .select('ticket_id', 'master_ticket_id')
+    .select('ticket_id', 'ticket_number', 'master_ticket_id')
     .where({ ticket_id: params.masterTicketId })
     .first()) as BundleTicketRow | undefined;
   if (!master) {
@@ -842,10 +785,14 @@ export async function attachChildrenToBundle(
     return { ok: false, code: 'children_are_masters', ticketNumbers };
   }
 
-  const context = await getBundleMasterClosedContext(trx, tenant, params.masterTicketId);
+  const policyMasterId = params.policyMasterTicketId ?? params.masterTicketId;
+  const context = await getBundleMasterClosedContext(trx, tenant, policyMasterId);
   if (!context) {
     return { ok: false, code: 'master_not_found' };
   }
+  // The consequence is written to the tickets that become children of the policy master. The
+  // policy master itself, when it is being attached here, keeps its own status and resolution.
+  const consequenceChildIds = childIds.filter((id) => id !== policyMasterId);
 
   const choice = params.choice ?? null;
   if (context.isClosed) {
@@ -866,7 +813,7 @@ export async function attachChildrenToBundle(
     const closeRuleFailure = await findChildCloseRuleFailure(
       trx,
       tenant,
-      childIds.map((childId) => byId.get(childId)!),
+      consequenceChildIds.map((childId) => byId.get(childId)!),
       params.actor,
       source
     );
@@ -881,6 +828,8 @@ export async function attachChildrenToBundle(
     }
   }
 
+  // The stamp below and the BUNDLE_CHILD_ADDED entry on each child share `occurredAt`: that entry is
+  // the child's one timeline entry for this write (the master is not stamped here).
   const updatedChildrenCount = await tenantScopedTable(trx, 'tickets', tenant)
     .whereIn('ticket_id', childIds)
     .whereNull('master_ticket_id')
@@ -916,6 +865,10 @@ export async function attachChildrenToBundle(
       actor: params.actor,
       source,
       occurredAt,
+      // The move itself, with the master as a ticket number so the entry reads "added to bundle under T…".
+      changes: {
+        master_ticket_id: { old: null, new: params.masterTicketId, newLabel: master.ticket_number ?? null },
+      },
       details: {
         master_was_closed: context.isClosed,
         closed_master_choice: closedMasterChoice,
@@ -954,7 +907,7 @@ export async function attachChildrenToBundle(
 
   if (context.isClosed && choice && choice !== 'keep_closed') {
     const childSnapshots = new Map<string, BundleChildCloseSnapshot>(
-      childIds.map((childId) => {
+      consequenceChildIds.map((childId) => {
         const child = byId.get(childId);
         return [
           childId,
@@ -970,8 +923,8 @@ export async function attachChildrenToBundle(
       })
     );
     const consequencePublications = await applyClosedMasterChoice(trx, tenant, {
-      master: { ...context, masterTicketId: params.masterTicketId, openStatusId },
-      childTicketIds: childIds,
+      master: { ...context, masterTicketId: policyMasterId, openStatusId },
+      childTicketIds: consequenceChildIds,
       childSnapshots,
       choice,
       actor: params.actor,
@@ -987,6 +940,257 @@ export async function attachChildrenToBundle(
       masterTicketId: params.masterTicketId,
       childTicketIds: childIds,
       mode: params.mode,
+      publications,
+    },
+  };
+}
+
+export type PromoteBundleMasterParams = {
+  oldMasterTicketId: string;
+  newMasterTicketId: string;
+  actorUserId: string | null;
+  /** Who is promoting, for the timeline entries (one per re-pointed ticket, stamped at the same time). */
+  actor: TicketActivityActorInfo;
+  source: TicketActivitySource | string;
+};
+
+/**
+ * Promotes a current child to be the master of its bundle, inside the caller's
+ * transaction. The new master must be a direct child of the old master and
+ * must have no children of its own. The settings row (mode,
+ * reopen_on_child_reply) moves to the new master, the other children are
+ * re-pointed, and the old master becomes a child. Throws on any violation so
+ * the surrounding transaction rolls back. Publishing the `bundle:promote_master`
+ * TICKET_MERGED event is the caller's job (after commit).
+ */
+export async function promoteBundleMaster(
+  trx: Knex.Transaction,
+  tenant: string,
+  params: PromoteBundleMasterParams
+): Promise<{ oldMasterTicketId: string; newMasterTicketId: string }> {
+  const { oldMasterTicketId, newMasterTicketId, actorUserId, actor, source } = params;
+
+  const oldMaster = await tenantScopedTable(trx, 'tickets', tenant)
+    .select('ticket_id', 'master_ticket_id')
+    .where({ ticket_id: oldMasterTicketId })
+    .first();
+  if (!oldMaster) throw new Error('Old master ticket not found');
+  if (oldMaster.master_ticket_id) throw new Error('Old master ticket is not a master');
+
+  const newMaster = await tenantScopedTable(trx, 'tickets', tenant)
+    .select('ticket_id', 'master_ticket_id')
+    .where({ ticket_id: newMasterTicketId })
+    .first();
+  if (!newMaster) throw new Error('New master ticket not found');
+  if (newMaster.master_ticket_id !== oldMasterTicketId) {
+    throw new Error('New master ticket must be a child of the current master');
+  }
+
+  const now = nowIso();
+
+  // Prevent nesting bundles: the promoted ticket cannot itself have children
+  const promotedMasterConflicts = await findBundleMasterIds(trx, tenant, [newMasterTicketId]);
+  if (promotedMasterConflicts.length > 0) {
+    throw new Error('Promoted ticket already has children of its own.');
+  }
+
+  // Move bundle settings to new master
+  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
+    .where({ master_ticket_id: oldMasterTicketId })
+    .first();
+  if (settings) {
+    await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
+      .where({ master_ticket_id: oldMasterTicketId })
+      .delete();
+    await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
+      .insert({
+        ...settings,
+        master_ticket_id: newMasterTicketId,
+      })
+      .onConflict(['tenant', 'master_ticket_id'])
+      .merge({
+        mode: settings.mode,
+        reopen_on_child_reply: settings.reopen_on_child_reply,
+      });
+  }
+
+  const siblingRows = await tenantScopedTable(trx, 'tickets', tenant)
+    .where({ master_ticket_id: oldMasterTicketId })
+    .andWhereNot({ ticket_id: newMasterTicketId })
+    .select('ticket_id');
+
+  // Timeline: recordBundleMembershipChanges below writes one entry per stamped ticket at `now`.
+  // Re-point children to new master (including old master)
+  await tenantScopedTable(trx, 'tickets', tenant)
+    .where({ master_ticket_id: oldMasterTicketId })
+    .andWhereNot({ ticket_id: newMasterTicketId })
+    .update({
+      master_ticket_id: newMasterTicketId,
+      updated_by: actorUserId,
+      updated_at: now,
+    });
+
+  // New master becomes root
+  await tenantScopedTable(trx, 'tickets', tenant)
+    .where({ ticket_id: newMasterTicketId })
+    .update({
+      master_ticket_id: null,
+      updated_by: actorUserId,
+      updated_at: now,
+    });
+
+  // Old master becomes child
+  await tenantScopedTable(trx, 'tickets', tenant)
+    .where({ ticket_id: oldMasterTicketId })
+    .update({
+      master_ticket_id: newMasterTicketId,
+      updated_by: actorUserId,
+      updated_at: now,
+    });
+
+  // One entry per stamped ticket, at the stamp: the siblings change master, the promoted child
+  // becomes the master, the old master becomes a child. Every caller of this function gets them.
+  await recordBundleMembershipChanges(trx, {
+    tenant,
+    moves: siblingRows.map((row: { ticket_id: string }) => ({ ticketId: row.ticket_id, fromMasterId: oldMasterTicketId, toMasterId: newMasterTicketId })),
+    actor,
+    source,
+    occurredAt: now,
+  });
+  await recordBundleMembershipChanges(trx, {
+    tenant,
+    moves: [{ ticketId: newMasterTicketId, fromMasterId: oldMasterTicketId, toMasterId: null }],
+    actor,
+    source,
+    occurredAt: now,
+    role: 'promoted',
+  });
+  await recordBundleMembershipChanges(trx, {
+    tenant,
+    moves: [{ ticketId: oldMasterTicketId, fromMasterId: null, toMasterId: newMasterTicketId }],
+    actor,
+    source,
+    occurredAt: now,
+  });
+
+  return { oldMasterTicketId, newMasterTicketId };
+}
+
+/**
+ * Bundles `childTicketIds` under `masterTicketId`, honoring the requested master. After an ok
+ * result `masterTicketId` is the master of the bundle that contains every listed ticket.
+ *
+ * - No listed ticket is an existing master, or the requested master is the existing master:
+ *   plain attach (`params.mode` upserts the settings, as before). Listed tickets that are
+ *   already children of the requested master are skipped rather than rejected.
+ * - Exactly one listed ticket is an existing master and it is not the requested master: the other
+ *   tickets are attached to the existing bundle and the requested master is then promoted, in the
+ *   caller's transaction (a throw in the promote step rolls the attach back). The existing
+ *   bundle's settings are kept and move with the master, so `params.mode` is deliberately not
+ *   written. The closed-master policy (choices offered, status and resolution applied to the new
+ *   children, board rules) is the requested master's, which keeps its own status. The open/closed
+ *   state of the existing and requested masters must still match.
+ * - Two or more existing masters: rejected by the attach step (`children_are_masters`).
+ *
+ * Every publication (attach and promote) is returned for the caller to publish after commit.
+ */
+export async function bundleTicketsUnderRequestedMaster(
+  trx: Knex.Transaction,
+  tenant: string,
+  params: AttachChildrenParams & { actorUserId: string | null }
+): Promise<BundleAttachResult> {
+  const { actorUserId, ...attachParams } = params;
+  const requestedMasterId = params.masterTicketId;
+  const listedIds = Array.from(new Set([requestedMasterId, ...params.childTicketIds]));
+
+  // Listed tickets that are already children of `masterId` need no attaching. Anything bundled
+  // elsewhere is still rejected by the attach step.
+  const listedChildrenOf = async (masterId: string): Promise<Set<string>> => {
+    const rows = await tenantScopedTable(trx, 'tickets', tenant)
+      .select('ticket_id')
+      .whereIn('ticket_id', listedIds)
+      .where({ master_ticket_id: masterId });
+    return new Set<string>(rows.map((row: any) => row.ticket_id));
+  };
+
+  const existingMasterIds = await findBundleMasterIds(trx, tenant, listedIds);
+  const existingMasterId =
+    existingMasterIds.length === 1 && existingMasterIds[0] !== requestedMasterId
+      ? existingMasterIds[0]
+      : null;
+  if (!existingMasterId) {
+    if (existingMasterIds.length === 1) {
+      // The requested master is the existing master: the selection may include its current
+      // children (the dialog lists the whole bundle), so attach only the new tickets.
+      const alreadyChildren = await listedChildrenOf(requestedMasterId);
+      const newChildIds = params.childTicketIds.filter((id) => !alreadyChildren.has(id));
+      if (alreadyChildren.size > 0 && newChildIds.length > 0) {
+        return attachChildrenToBundle(trx, tenant, { ...attachParams, childTicketIds: newChildIds });
+      }
+    }
+    return attachChildrenToBundle(trx, tenant, attachParams);
+  }
+
+  const [existingContext, requestedContext] = await Promise.all([
+    getBundleMasterClosedContext(trx, tenant, existingMasterId),
+    getBundleMasterClosedContext(trx, tenant, requestedMasterId),
+  ]);
+  if (!existingContext || !requestedContext) {
+    return { ok: false, code: 'master_not_found' };
+  }
+  if (existingContext.isClosed !== requestedContext.isClosed) {
+    return { ok: false, code: 'master_closed_state_mismatch' };
+  }
+
+  // The requested master itself may already be in the existing bundle.
+  const alreadyInBundleIds = await listedChildrenOf(existingMasterId);
+  const toAttach = listedIds.filter((id) => id !== existingMasterId && !alreadyInBundleIds.has(id));
+
+  const publications: BundleAfterCommitPublication[] = [];
+  if (toAttach.length > 0) {
+    const attached = await attachChildrenToBundle(trx, tenant, {
+      ...attachParams,
+      masterTicketId: existingMasterId,
+      childTicketIds: toAttach,
+      // The bundle ends up under the requested master, so its closed policy applies, not the
+      // outgoing master's (whose status the new children would otherwise inherit).
+      policyMasterTicketId: requestedMasterId,
+      mode: undefined,
+      mergedReason: 'bundle:added_children',
+    });
+    if (!attached.ok) return attached;
+    publications.push(...attached.value.publications);
+  }
+
+  const occurredAt = params.occurredAt ?? nowIso();
+  await promoteBundleMaster(trx, tenant, {
+    oldMasterTicketId: existingMasterId,
+    newMasterTicketId: requestedMasterId,
+    actorUserId,
+    actor: attachParams.actor,
+    source: attachParams.source ?? TICKET_ACTIVITY_SOURCE.UI,
+  });
+  publications.push({
+    eventType: 'TICKET_MERGED',
+    payload: buildTicketMergedPayload({
+      sourceTicketId: existingMasterId,
+      targetTicketId: requestedMasterId,
+      mergedAt: occurredAt,
+      reason: 'bundle:promote_master',
+    }),
+    eventName: 'Ticket Merged',
+  });
+
+  const settings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
+    .select('mode')
+    .where({ master_ticket_id: requestedMasterId })
+    .first();
+  return {
+    ok: true,
+    value: {
+      masterTicketId: requestedMasterId,
+      childTicketIds: listedIds.filter((id) => id !== requestedMasterId),
+      mode: settings?.mode as BundleMode | undefined,
       publications,
     },
   };
@@ -1188,7 +1392,9 @@ async function prepareChildResourceReassignments(
   return async () => {
     for (const finalize of finalizers) await finalize();
     for (const child of children) {
-      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined);
+      // The caller owns the stamp (the bulk UPDATE) and the entry (recordPropagatedChildActivities folds
+      // assigned_team_id into the child's propagation entry), so the drop neither stamps nor records.
+      await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, child.ticket_id as string, child.assigned_to as string | null, written.assigned_to as string | null | undefined, false, undefined, false);
     }
   };
 }
@@ -1218,6 +1424,59 @@ function groupChildPatches(patches: Map<string, Record<string, unknown>>) {
     groups.set(key, group);
   }
   return groups.values();
+}
+
+/**
+ * A propagated child write stamps `updated_at`, so it must change something the timeline records.
+ * Drops the patch of a child it would not change (no stamp, no entry) so a no-op never moves
+ * Last Updated.
+ */
+function dropUnchangedChildPatches(
+  patches: Map<string, Record<string, unknown>>,
+  children: ReadonlyArray<Record<string, unknown>>,
+): void {
+  for (const child of children) {
+    const id = child.ticket_id as string;
+    const fields = patches.get(id);
+    if (fields && !hasCuratedChanges(buildCuratedTicketDiff(child, fields))) patches.delete(id);
+  }
+}
+
+/**
+ * One timeline entry per propagated child, at the stamp the child was written with. The master has
+ * its own BUNDLE_STATUS_PROPAGATED entry; this is the child's own entry for the change to it.
+ */
+async function recordPropagatedChildActivities(
+  trx: Knex.Transaction,
+  ctx: BundleStatusPropagationContext,
+  masterId: string,
+  children: ReadonlyArray<Record<string, unknown>>,
+  patches: Map<string, Record<string, unknown>>,
+  occurredAt: string,
+): Promise<void> {
+  const isSystem = ctx.isSystemActor === true;
+  const actor: TicketActivityActorInfo = isSystem
+    ? { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM }
+    : { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: ctx.user.user_id, displayName: propagationDisplayName(ctx.user) };
+  for (const child of children) {
+    const fields = patches.get(child.ticket_id as string);
+    if (!fields) continue;
+    // An unassignment drops the child's team too (dropTicketTeamOnUnassignment, without its own entry):
+    // name it in this one entry. Same condition as childPublishes.
+    const patch = fields.assigned_to === null && child.assigned_to && child.assigned_team_id
+      ? { ...fields, assigned_team_id: null }
+      : fields;
+    await recordTicketUpdateActivity(trx, {
+      tenant: ctx.tenant,
+      ticketId: child.ticket_id as string,
+      before: child,
+      patch,
+      actor,
+      source: ctx.source ?? (isSystem ? TICKET_ACTIVITY_SOURCE.SYSTEM : TICKET_ACTIVITY_SOURCE.UI),
+      occurredAt,
+      details: { bundle_propagation: true, master_ticket_id: masterId },
+    });
+  }
 }
 
 /** Records the assignee change of each child whose assignee a propagated write actually changed. */
@@ -1524,6 +1783,7 @@ export async function propagateBundleMasterStatus(
       if (child.is_closed) delete fields.status_id;
       patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, fields));
     }
+    dropUnchangedChildPatches(patches, childRows);
     const fieldsForChild = (child: Record<string, unknown>) => patches.get(child.ticket_id as string)!;
 
     const childPublishes = childRows
@@ -1551,11 +1811,14 @@ export async function propagateBundleMasterStatus(
           ...group.fields,
           ...ticketStatusClockPatch(trx, group.fields.status_id as string | null | undefined),
           updated_by: ctx.user.user_id,
+          // Timeline: recordPropagatedChildActivities writes each child's entry at this exact stamp.
           updated_at: updatedAt,
         });
     }
     await finalizeChildResources();
     await recordChildAssigneeChanges(trx, ctx.tenant, childRows, propagateFields);
+    // Each child written above has one timeline entry at its stamp (`updatedAt`).
+    await recordPropagatedChildActivities(trx, ctx, masterId, childRows, patches, updatedAt);
 
     for (const before of childSnapshots.values()) {
       await publishTicketTransitionsAfterCommit(trx, {
@@ -1623,6 +1886,7 @@ export async function propagateBundleMasterStatus(
     closed_at: crossesBoundary === 'close' ? master?.closed_at ?? null : null,
     closed_by: crossesBoundary === 'close' ? master?.closed_by ?? null : null,
     updated_by: ctx.user.user_id,
+    // Timeline: recordPropagatedChildActivities writes each child's entry at this exact stamp.
     updated_at: propagateUpdatedAt,
   };
   if (Object.prototype.hasOwnProperty.call(updateData, 'assigned_to')) {
@@ -1635,6 +1899,7 @@ export async function propagateBundleMasterStatus(
   for (const child of affected) {
     patches.set(child.ticket_id, await prepareBundleChildFields(trx, ctx.tenant, child, propagate));
   }
+  dropUnchangedChildPatches(patches, affected as unknown as Array<Record<string, unknown>>);
   const propagateForChild = (childId: string) => patches.get(childId)!;
 
   const childPublishes = affected
@@ -1664,6 +1929,8 @@ export async function propagateBundleMasterStatus(
   }
   await finalizeChildResources();
   await recordChildAssigneeChanges(trx, ctx.tenant, affected, propagate);
+  // Each child written above has one timeline entry at its stamp (`propagateUpdatedAt`).
+  await recordPropagatedChildActivities(trx, ctx, masterId, affected as unknown as Array<Record<string, unknown>>, patches, propagateUpdatedAt);
 
   for (const before of propagateSnapshots.values()) {
     await publishTicketTransitionsAfterCommit(trx, {

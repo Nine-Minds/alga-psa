@@ -44,7 +44,7 @@ export function WhereClientFilter({
   const selectionLabel = useWhereSelectionLabel();
 
   return (
-    <div id={id} className="inline-flex items-center">
+    <div id={id} className="w-full">
       <AsyncClientPicker
         id="client-picker"
         data-automation-id={`${id}-picker`}
@@ -53,14 +53,14 @@ export function WhereClientFilter({
         onSelectedClientIdsChange={(ids) =>
           onChange(ids.length > 0 ? { mode: selection?.mode ?? 'in', ids } : null)
         }
-        placeholder={t('filters.allClients', 'All Clients')}
+        placeholder={t('filters.allClients', 'All clients')}
         filterState={filterState}
         onFilterStateChange={onFilterStateChange}
         clientTypeFilter={clientTypeFilter}
         onClientTypeFilterChange={onClientTypeFilterChange}
         formatSelectedLabel={(label) => selectionLabel(selection, label)}
         footerContent={
-          <WhereModeSwitch id={id} selection={selection} onChange={onChange} className="px-2 py-1.5" />
+          <WhereModeSwitch id={id} selection={selection} onChange={onChange} className="px-inset-x py-list-row" />
         }
       />
     </div>

@@ -13,8 +13,6 @@
       "refresh": "Atualizar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -77,7 +75,7 @@
     "description": "Wrapper de seção de alerta corporativo para alertas RMM e ações de correção específicos de ativos"
   },
   "assetCommandPalette": {
-    "title": "Paleta de Comandos",
+    "title": "Paleta de comandos",
     "description": "Paleta de comandos para pesquisar ativos e iniciar ações de ativos",
     "register": {
       "label": "Paleta de comandos de ativos",
@@ -85,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Criar ativo",
+        "label": "Novo ativo",
         "description": "Abra a adição rápida para registrar um novo ativo"
       },
       "refreshData": {
@@ -117,8 +115,7 @@
     "description": "Wrapper de painel de ativos de nível superior que renderiza a experiência do ativo do cliente"
   },
   "assetDashboardClient": {
-    "title": "Cliente do painel de ativos",
-    "description": "Página principal da lista de ativos com filtros, visualizações de tabela e grade, ações em massa e fluxos de gaveta",
+    "title": "Espaço de trabalho de ativos",
     "reflection": {
       "label": "Painel de ativos"
     },
@@ -146,7 +143,7 @@
       "openActionsForAsset": "Ações abertas para o ativo {{name}}",
       "viewDetails": "Ver detalhes",
       "editAsset": "Editar recurso",
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "refreshData": "Atualizar dados",
       "fullAdd": "Adição completa"
     },
@@ -157,6 +154,7 @@
       "details": "Detalhes",
       "status": "Status",
       "agent": "Agente",
+      "agentStatus": "Status do agente",
       "client": "Cliente",
       "location": "Localização",
       "actions": "Ações",
@@ -190,7 +188,7 @@
         "overdue": "Vencido: {{count}}"
       },
       "activeSchedules": {
-        "title": "Agendamentos Ativos",
+        "title": "Agendamentos ativos",
         "helper": "Automação do ciclo de vida"
       },
       "overdueMaintenance": {
@@ -204,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquise por nome, etiqueta, número de série ou ID de origem",
-      "reset": "Reiniciar",
       "status": "Status",
       "type": "Tipo",
       "agent": "Agente",
-      "columns": "Colunas",
       "client": {
         "loading": "Carregando clientes…",
-        "placeholder": "Cliente",
-        "clear": "Limpar filtro de cliente"
+        "placeholder": "Cliente"
       },
       "rmmManaged": {
         "managed": "RMM gerenciado",
@@ -237,46 +232,15 @@
         "stale": "Sem auditoria há 90 dias"
       },
       "sourceIdPlaceholder": "ID de origem",
-      "sourceIdLabel": "Filtrar por ID de origem",
       "holderKind": {
         "any": "Qualquer detentor"
       },
       "overdue": {
-        "any": "Qualquer vencimento",
         "overdue": "Atrasado"
       },
       "acceptance": {
         "any": "Qualquer aceitação"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Tipo: {{value}}",
-      "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}",
-      "sourceId": "ID de origem: {{value}}"
-    },
-    "types": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora"
-    },
-    "columns": {
-      "select": "selecione",
-      "name": "nome",
-      "asset_tag": "etiqueta de ativo",
-      "asset_type": "tipo de ativo",
-      "details": "detalhes",
-      "status": "status",
-      "agent_status": "status do agente",
-      "client_name": "nome do cliente",
-      "location": "localização",
-      "actions": "ações",
-      "import_source": "origem da importação",
-      "held_by": "Em posse de",
-      "due": "Vencimento"
     },
     "print": {
       "title": "Ativos",
@@ -405,12 +369,12 @@
     "overview": {
       "assetTag": "Etiqueta de ativo {{tag}} • {{type}}",
       "client": "Cliente: {{name}}",
-      "activeSchedules": "Agendamentos Ativos",
+      "activeSchedules": "Agendamentos ativos",
       "upcomingMaintenance": "Próxima manutenção",
       "nextOn": "Próximo em {{date}}",
       "completedMaintenance": "Manutenção concluída",
       "compliance": "Conformidade {{percent}}%",
-      "lastMaintenance": "Última Manutenção",
+      "lastMaintenance": "Última manutenção",
       "noHistory": "Sem histórico",
       "maintenanceDataPending": "Os dados de manutenção aparecerão assim que os cronogramas forem configurados.",
       "assetSummary": "Resumo de ativos",
@@ -516,11 +480,9 @@
   "assetDetailHeader": {
     "title": "Cabeçalho de detalhes do ativo",
     "description": "Cabeçalho cromado para a experiência de detalhes de ativos, incluindo identidade, emblemas e ações de atualização",
-    "backToAssets": "Voltar para Ativos",
     "assetTag": "Etiqueta de ativo: {{tag}}",
     "actions": {
-      "createTicket": "Criar ticket",
-      "menu": "Ações",
+      "createTicket": "Adicionar ticket",
       "refreshing": "Refrescante...",
       "refreshData": "Atualizar dados",
       "rebootDevice": "Reinicializar dispositivo",
@@ -546,8 +508,8 @@
       "serviceHistory": "Histórico de serviço",
       "software": "Software",
       "maintenance": "Manutenção",
-      "relatedAssets": "Ativos Relacionados",
-      "documentsPasswords": "Documentos e Senhas",
+      "relatedAssets": "Ativos relacionados",
+      "documentsPasswords": "Documentos e senhas",
       "timeline": "Linha do tempo"
     }
   },
@@ -596,7 +558,7 @@
       "managementIp": "IP de gerenciamento",
       "portCount": "Contagem de portas",
       "powerDraw": "Consumo de energia",
-      "firmwareVersion": "Versão do Firmware",
+      "firmwareVersion": "Versão do firmware",
       "poeSupport": "Suporte PoE",
       "type": "Tipo",
       "hypervisor": "Hipervisor",
@@ -609,26 +571,26 @@
       "ipAddress": "Endereço IP",
       "networkPrinter": "Impressora de rede",
       "colorSupport": "Suporte de cores",
-      "duplexSupport": "Suporte Duplex",
+      "duplexSupport": "Suporte duplex",
       "monthlyDutyCycle": "Ciclo de trabalho mensal"
     },
     "sections": {
-      "basicInformation": "Informações Básicas",
+      "basicInformation": "Informações básicas",
       "workstation": "Detalhes da estação de trabalho",
       "networkDevice": "Detalhes do dispositivo de rede",
       "server": "Detalhes do servidor",
       "mobileDevice": "Detalhes do dispositivo móvel",
       "printer": "Detalhes da impressora",
-      "relatedAssets": "Ativos Relacionados"
+      "relatedAssets": "Ativos relacionados"
     },
     "maintenance": {
-      "activeSchedules": "Agendamentos Ativos",
+      "activeSchedules": "Agendamentos ativos",
       "overdue": "Atrasado",
       "upcoming": "Por vir"
     },
     "tabs": {
       "details": "Detalhes",
-      "relatedAssets": "Ativos Relacionados",
+      "relatedAssets": "Ativos relacionados",
       "documents": "Documentos"
     },
     "relationships": {
@@ -671,7 +633,7 @@
     "description": "Listagem de documentos de ativos e superfície de anexo para arquivos associados a um ativo"
   },
   "assetForm": {
-    "title": "Formulário de Ativos",
+    "title": "Formulário de ativos",
     "description": "Formulário de criação e edição de ativos primários com campos de identidade, ciclo de vida, contrato e metadados",
     "heading": "Editar recurso",
     "loading": {
@@ -693,16 +655,15 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Gerenciar locais de clientes",
-      "saveChanges": "Salvar alterações",
-      "createVendor": "Criar fornecedor",
+      "createVendor": "Novo fornecedor",
       "clearHolder": "Remover responsável"
     },
     "alerts": {
       "noLocationsSaved": "Este cliente ainda não tem locais salvos. Use a entrada personalizada ou crie uma a partir do registro do cliente."
     },
     "sections": {
-      "basicInformation": "Informações Básicas",
-      "clientAndLocation": "Cliente e Localização",
+      "basicInformation": "Informações básicas",
+      "clientAndLocation": "Cliente e localização",
       "assetBasics": "Noções básicas de ativos",
       "procurement": "Fabricante e compra"
     },
@@ -719,12 +680,12 @@
       "deviceType": "Tipo de dispositivo",
       "managementIp": "IP de gerenciamento",
       "portCount": "Contagem de portas",
-      "firmwareVersion": "Versão do Firmware",
-      "powerDrawWatts": "Consumo de energia (Watts)",
+      "firmwareVersion": "Versão do firmware",
+      "powerDrawWatts": "Consumo de energia (watts)",
       "supportsPoe": "Suporta PoE",
       "primaryIp": "IP primário",
       "raidConfig": "Configuração RAID",
-      "virtualMachine": "Máquina Virtual",
+      "virtualMachine": "Máquina virtual",
       "hypervisor": "Hipervisor",
       "model": "Modelo",
       "imei": "IMEI",
@@ -735,7 +696,7 @@
       "monthlyDutyCycle": "Ciclo de trabalho mensal",
       "networkPrinter": "Impressora de rede",
       "colorSupport": "Suporte de cores",
-      "duplexSupport": "Suporte Duplex",
+      "duplexSupport": "Suporte duplex",
       "client": "Cliente",
       "primaryLocation": "Localização principal",
       "name": "Nome",
@@ -768,7 +729,6 @@
       "selectContact": "Selecione um contato",
       "noVendor": "Sem fornecedor",
       "selectVendor": "Selecione um fornecedor",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Padrão do cliente",
       "loadingOwnCompany": "Carregando sua empresa…"
     },
@@ -847,7 +807,7 @@
     },
     "securityStatuses": {
       "secure": "Seguro",
-      "missingPatches": "{{count}} Patches ausentes",
+      "missingPatches": "{{count}} patches ausentes",
       "critical": "Crítico",
       "unknown": "Desconhecido"
     },
@@ -890,7 +850,7 @@
   "assetSoftwareInventory": {
     "title": "Inventário de software de ativos",
     "description": "Wrapper de inventário de software corporativo para software instalado e dados de versão",
-    "heading": "Inventário de Software",
+    "heading": "Inventário de software",
     "searchPlaceholder": "Software de pesquisa...",
     "appsCount": "Aplicativos {{count}}",
     "unknownName": "Desconhecido",
@@ -908,8 +868,8 @@
       "ninjaoneRemote": "NinjaOne Remote",
       "generic": "Sessão remota"
     },
-    "remoteDesktop": "Área de Trabalho Remota",
-    "remoteShell": "Shell Remoto",
+    "remoteDesktop": "Área de trabalho remota",
+    "remoteShell": "Shell remoto",
     "remoteAccess": "Acesso remoto",
     "deviceOverdue": "O dispositivo está atrasado",
     "deviceOffline": "O dispositivo está off-line",
@@ -935,7 +895,6 @@
       "addTitle": "Adicionar link de acesso remoto",
       "editTitle": "Editar link de acesso remoto",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "label": "Rótulo do botão",
       "template": "Modelo de URL",
       "ninjaExample": "Exemplo do painel de dispositivo do NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Substitua app no host pela sua região do NinjaOne: app, eu, ca, oc ou us2.",
@@ -1037,13 +996,6 @@
       "type": "Tipo",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora"
-    },
     "relationshipTypes": {
       "affected": "Afetado",
       "related": "Relacionado"
@@ -1058,7 +1010,7 @@
     },
     "defaultTitle": "Problema com {{name}}",
     "actions": {
-      "open": "Criar ticket",
+      "open": "Adicionar ticket",
       "create": "Criar ticket",
       "creating": "Criando..."
     },
@@ -1110,7 +1062,7 @@
     "title": "Adição rápida de ativo",
     "description": "Crie fluxo de ativos rapidamente com campos essenciais para adicionar um novo registro de ativos",
     "actions": {
-      "addAsset": "Adicionar ativo",
+      "addAsset": "Novo ativo",
       "creating": "Criando...",
       "createAsset": "Criar ativo"
     },
@@ -1175,7 +1127,6 @@
       "modelName": "ex.: ThinkPad T14",
       "noVendor": "Sem fornecedor",
       "selectVendor": "Selecione o fornecedor",
-      "purchaseCost": "0,00",
       "orderNumber": "Informe o número do pedido"
     },
     "sections": {
@@ -1288,7 +1239,7 @@
       "refresh": "Atualizar"
     },
     "fields": {
-      "agentStatus": "Status do Agente",
+      "agentStatus": "Status do agente",
       "currentUser": "Usuário atual",
       "lastCheckIn": "(Último check-in: {{value}})",
       "uptime": "Tempo de atividade",
@@ -1298,7 +1249,8 @@
       "taniumCriticality": "Criticidade do Tânio"
     },
     "values": {
-      "never": "Nunca"
+      "never": "Nunca",
+      "unknown": "Desconhecido"
     },
     "empty": {
       "title": "Sinais vitais do RMM",
@@ -1326,7 +1278,7 @@
     "patchStatus": {
       "critical": "Crítico",
       "atRisk": "Em risco",
-      "missingPatches": "- {{count}} Patches críticos do sistema operacional ausentes.",
+      "missingPatches": "- {{count}} patches críticos do sistema operacional ausentes.",
       "upToDate": "✔ Atualizado"
     },
     "firewall": {
@@ -1393,7 +1345,6 @@
       "description": "Descrição opcional...",
       "maintenanceType": "Selecione o tipo de manutenção",
       "frequency": "Selecione a frequência",
-      "interval": "1",
       "nextMaintenanceDate": "Selecione a data"
     },
     "frequencyOptions": {
@@ -1434,17 +1385,21 @@
       "noneScheduled": "Nenhum agendado"
     },
     "actions": {
-      "scheduleMaintenance": "Agendar manutenção"
+      "scheduleMaintenance": "Agendar manutenção",
+      "pause": "Pausar plano de manutenção",
+      "reactivate": "Reativar plano de manutenção"
     },
     "errors": {
-      "deleteFailed": "Falha ao excluir agendamento de manutenção"
+      "deleteFailed": "Falha ao excluir agendamento de manutenção",
+      "noOpenOccurrence": "Nenhuma ocorrência de manutenção aberta encontrada para esta programação",
+      "completeFailed": "Falha ao concluir a manutenção"
     },
     "table": {
       "scheduleName": "Nome do agendamento",
       "type": "Tipo",
       "frequency": "Freqüência",
       "nextMaintenance": "Próxima manutenção",
-      "lastMaintenance": "Última Manutenção",
+      "lastMaintenance": "Última manutenção",
       "status": "Status",
       "actions": "Ações"
     },
@@ -1536,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Central de controle de manutenção",
-    "description": "A próxima data de vencimento é calculada a partir da data de conclusão real.",
     "assetsLink": "Ativos",
     "notRecorded": "Não registrado",
     "system": "Sistema",
@@ -1573,6 +1527,11 @@
       "dueToday": "vence hoje",
       "inDays": "em {{count}}d"
     },
+    "statuses": {
+      "completed": "Concluída",
+      "skipped": "Pulada",
+      "cancelled": "Cancelada"
+    },
     "actions": {
       "cancel": "Cancelar",
       "refresh": "Atualizar",
@@ -1580,7 +1539,7 @@
       "skip": "Pular",
       "skipTooltip": "Pular com justificativa obrigatória — o plano avança para a próxima ocorrência",
       "complete": "Concluir manutenção",
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "openTicket": "Abrir ticket ↗",
       "pausePlan": "Pausar plano"
     },
@@ -1615,14 +1574,13 @@
       "allStatuses": "Todos os status",
       "completed": "Concluídas",
       "skipped": "Puladas",
-      "button": "Filtros",
-      "allClients": "Todos os clientes",
       "allAssetTypes": "Todos os tipos de ativo",
       "allPlanTypes": "Todos os tipos de plano",
       "due": "Vencimento",
-      "clearAll": "Limpar tudo",
-      "done": "Feito",
-      "clientChip": "Cliente"
+      "clientChip": "Cliente",
+      "status": "Status",
+      "assetType": "Tipo de ativo",
+      "planType": "Tipo de plano"
     },
     "viewMode": {
       "list": "Lista",
@@ -1685,7 +1643,8 @@
       "noChecklistPrefix": "Este plano não tem lista de verificação —",
       "addStepsLink": "adicione etapas no ativo",
       "noChecklistSuffix": "para orientar os técnicos.",
-      "timeline": "Linha do tempo"
+      "timeline": "Linha do tempo",
+      "ticketRestricted": "Há um ticket vinculado, mas você não tem acesso a ele."
     },
     "timeline": {
       "created": "Ocorrência criada",
@@ -1718,10 +1677,16 @@
     "errors": {
       "performedDateRequired": "É necessária uma data de execução.",
       "completeFailed": "Não foi possível concluir a manutenção."
-    }
+    },
+    "nextDue": "A partir desta data de conclusão, o próximo vencimento passa para {{date}}.",
+    "nextDueUnavailable": "Não é possível calcular o próximo vencimento a partir desta data de conclusão.",
+    "complete": "Concluir",
+    "performedDate": "Data de execução",
+    "checklist": "Lista de verificação",
+    "notes": "Notas"
   },
   "relatedAssetsTab": {
-    "title": "Ativos Relacionados ({{count}})",
+    "title": "Ativos relacionados ({{count}})",
     "description": "Guia para navegar e gerenciar relacionamentos de ativos relacionados",
     "loading": "Carregando recursos relacionados...",
     "actions": {
@@ -1778,7 +1743,7 @@
     "title": "Histórico de serviço",
     "description": "Guia Histórico de serviços que resume a atividade de manutenção e tickets do ativo",
     "actions": {
-      "createTicket": "Criar ticket"
+      "createTicket": "Adicionar ticket"
     },
     "table": {
       "ticketId": "ID do ticket",
@@ -1791,7 +1756,7 @@
     "clientFallback": "Cliente desconhecido"
   },
   "softwareInventoryTab": {
-    "title": "Inventário de Software",
+    "title": "Inventário de software",
     "description": "Guia Inventário de software para software instalado, versões e metadados de descoberta",
     "searchPlaceholder": "Software de pesquisa...",
     "category": {
@@ -1827,8 +1792,6 @@
     "dialog": {
       "addTitle": "Adicionar software",
       "editTitle": "Editar software",
-      "cancel": "Cancelar",
-      "save": "Salvar",
       "clear": "Limpar",
       "clearHint": "Um campo vazio limpa o valor armazenado para este dispositivo.",
       "installDatePlaceholder": "Selecione uma data",
@@ -1872,7 +1835,30 @@
     },
     "activeAlerts": "Alertas ativos",
     "acknowledge": "Reconhecer",
-    "createTicket": "Criar ticket"
+    "createTicket": "Criar ticket",
+    "loading": "Carregando alertas...",
+    "empty": "Nenhum alerta ativo",
+    "acknowledged": "Reconhecido",
+    "ticketCreated": "Ticket criado",
+    "severities": {
+      "critical": "Crítica",
+      "major": "Alta",
+      "moderate": "Moderada",
+      "minor": "Baixa",
+      "none": "Nenhuma"
+    },
+    "activityTypes": {
+      "condition": "Alerta de condição",
+      "deviceOffline": "Dispositivo off-line",
+      "monitor": "Alerta de monitoramento",
+      "dattoAlert": "Alerta do Datto",
+      "tacticalRmmAlert": "Alerta do Tactical RMM",
+      "levelAlert": "Alerta do Level.io",
+      "endpointOffline": "Endpoint desconectado",
+      "rebootRequired": "Reinício necessário",
+      "missingCriticalUpdates": "Atualizações críticas em falta",
+      "criticalVulnerabilities": "Vulnerabilidades críticas"
+    }
   },
   "actions": {
     "print": "Imprimir",
@@ -1972,7 +1958,8 @@
     "owner": "Proprietário",
     "ownerMsp": "MSP",
     "physicalLocation": "Localização física",
-    "inCustody": "Sob custódia"
+    "inCustody": "Sob custódia",
+    "diskFree": "{{free}} GB livres de {{total}} GB"
   },
   "assetTimeline": {
     "title": "Linha do tempo",
@@ -2031,6 +2018,10 @@
       "shippedVendor": "Enviado ao fornecedor",
       "returnedTo": "Devolvido ao cliente ({{counterparty}})",
       "returned": "Devolvido ao cliente",
+      "sealed": "Selado em {{box}}",
+      "unsealed": "Caixa reaberta: {{box}}",
+      "installedAtClient": "Instalado no local do cliente",
+      "aBox": "uma caixa de preparação",
       "updated": "Detalhes da custódia atualizados",
       "fields": {
         "purpose": "finalidade",
@@ -2132,7 +2123,10 @@
       "workspaceMember": "Este ativo pertence a um espaço de trabalho compartilhado, portanto não pode ser atribuído a uma única pessoa.",
       "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente.",
       "mspDefaultCompanyMissing": "Não é possível salvar um ativo de propriedade do MSP porque este locatário não tem uma empresa padrão configurada.",
-      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa."
+      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa.",
+      "ticketUpdateDenied": "Você não tem permissão para atualizar este ticket.",
+      "projectUpdateDenied": "Você não tem permissão para atualizar este projeto.",
+      "removeLinkDenied": "Você não tem permissão para remover este vínculo do ativo."
     },
     "assetGroup": {
       "not_found": "Grupo de ativos não encontrado.",
@@ -2218,7 +2212,7 @@
       "kind": "Ciclo de vida"
     },
     "actions": {
-      "add": "Adicionar status",
+      "add": "Novo status",
       "rename": "Renomear",
       "archive": "Arquivar",
       "openMenu": "Abrir menu",
@@ -2323,7 +2317,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "A guardar...",
       "move": "Mover",
       "handOff": "Passar",
       "ship": "Enviar ao fornecedor",
@@ -2363,8 +2356,7 @@
       "collectedBy": "Levantado por (opcional)"
     },
     "edit": {
-      "title": "Editar detalhes da custódia",
-      "submit": "Guardar"
+      "title": "Editar detalhes da custódia"
     },
     "open": {
       "title": "Receber sob custódia",
@@ -2428,7 +2420,8 @@
         "allLocations": "Todas as localizações",
         "holder": "Responsável",
         "allPurposes": "Todas as finalidades",
-        "mine": "Meus"
+        "mine": "Meus",
+        "anyHolder": "Qualquer responsável"
       },
       "empty": "Não há equipamento sob custódia nesta vista."
     },
@@ -2502,7 +2495,8 @@
       "expected": "Previstos",
       "present": "Presentes",
       "missing": "Ausentes",
-      "unexpected": "Não previstos"
+      "unexpected": "Não previstos",
+      "portalShared": "Compartilhada"
     },
     "filters": {
       "client": "Cliente",
@@ -2582,9 +2576,18 @@
       "empty": "Nenhum ativo nesta visualização.",
       "markPresent": "Marcar como presente",
       "undoMark": "Desfazer",
-      "createTicket": "Criar ticket",
+      "createTicket": "Adicionar ticket",
       "ticketTitle": "Ausente na auditoria no local: {{asset}}",
       "ticketDescription": "Não encontrado durante a auditoria no local iniciada em {{date}}."
+    },
+    "portalShare": {
+      "shared": "Compartilhada no portal",
+      "listShared": "Sim",
+      "share": "Compartilhar com o portal do cliente",
+      "unshare": "Parar de compartilhar com o cliente",
+      "label": "Portal do cliente",
+      "sharedOn": "Compartilhada em {{date}}",
+      "notShared": "Não compartilhada"
     }
   },
   "scanLookup": {
@@ -2599,8 +2602,7 @@
   },
   "fullIntake": {
     "title": "Adicionar ativo",
-    "description": "Escolha um número do locatário ou mantenha uma etiqueta já impressa.",
-    "back": "Voltar aos ativos"
+    "description": "Escolha um número do locatário ou mantenha uma etiqueta já impressa."
   },
   "labelFirstIntake": {
     "start": "Recebimento com etiqueta prévia",
@@ -2667,8 +2669,6 @@
       "title": "Editar devolução prevista",
       "dateLabel": "Data prevista de devolução",
       "heldBy": "Em posse de:",
-      "submit": "Salvar",
-      "submitting": "Salvando...",
       "success": "Data prevista de devolução atualizada",
       "errors": {
         "dateRequired": "Escolha uma data prevista de devolução.",
@@ -2774,7 +2774,8 @@
       "requiresAcceptanceLabel": "Exige aceite",
       "requiresAcceptanceHint": "O responsável é solicitado a aceitar o acordo de retirada.",
       "resend": "Reenviar",
-      "resendSuccess": "Novo link de aceite emitido",
+      "resendEmailed": "Novo link de aceite enviado por e-mail ao titular",
+      "resendIssuedOnly": "Novo link de aceite emitido, mas não enviado por e-mail",
       "resendFailed": "Falha ao reenviar a solicitação de aceite.",
       "markAccepted": "Marcar como aceito",
       "markAcceptedTitle": "Marcar retirada como aceita",
@@ -2783,7 +2784,6 @@
       "notePlaceholder": "Como o responsável aceitou? Por exemplo, verbalmente no local.",
       "noteRequired": "Digite uma nota explicando como o responsável aceitou.",
       "markAcceptedSubmit": "Marcar como aceito",
-      "markAcceptedSubmitting": "Salvando...",
       "markAcceptedSuccess": "Retirada marcada como aceita",
       "markAcceptedFailed": "Falha ao marcar a retirada como aceita."
     }
@@ -2814,12 +2814,12 @@
       "location": "Esta localização não possui equipamento atribuído no momento."
     },
     "errors": {
+      "load": "Não foi possível carregar o equipamento.",
       "permissionDenied": "Você não tem permissão para visualizar o equipamento atribuído."
     },
     "sheet": {
       "title": "Equipamento em posse — {{name}}",
       "fallbackTitle": "Equipamento em posse",
-      "back": "Voltar",
       "previewCaption": "Resumo imprimível de equipamento em posse",
       "direct": "Direto",
       "holderKinds": {
@@ -2869,7 +2869,6 @@
     "title": "Licenças",
     "mspInternal": "Interna do MSP",
     "loading": "A carregar licença...",
-    "backToList": "Todas as licenças",
     "search": "Pesquisar licenças",
     "empty": "Nenhuma licença encontrada.",
     "noExpiry": "Sem validade",
@@ -2891,7 +2890,7 @@
       "expiringSoon": "A expirar em breve"
     },
     "actions": {
-      "create": "Criar licença",
+      "create": "Nova licença",
       "edit": "Editar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
@@ -2918,8 +2917,6 @@
       "createTitle": "Criar licença",
       "editTitle": "Editar licença",
       "create": "Criar licença",
-      "save": "Guardar alterações",
-      "saving": "A guardar...",
       "name": "Nome da licença",
       "client": "Cliente",
       "clientPlaceholder": "Interna do MSP (sem cliente)",
@@ -3002,6 +2999,58 @@
       "expectedCheckin": "devolução em {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Aceite do equipamento",
+      "intro": "Revise os itens abaixo e o acordo e, em seguida, aceite ou recuse.",
+      "heldBy": "Entregue a",
+      "items": "Itens",
+      "tag": "Etiqueta",
+      "agreement": "Acordo",
+      "version": "Versão",
+      "signerName": "Digite seu nome completo para aceitar",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "declineComment": "Motivo da recusa",
+      "confirmDecline": "Enviar recusa",
+      "cancel": "Voltar",
+      "nameRequired": "Digite seu nome para aceitar.",
+      "commentRequired": "Digite um motivo para recusar.",
+      "error": "Algo deu errado. Tente novamente.",
+      "acceptedTitle": "Obrigado, aceito",
+      "acceptedBody": "Seu aceite foi registrado. Você pode fechar esta página.",
+      "declinedTitle": "Sua resposta foi enviada",
+      "declinedBody": "Você recusou. O remetente foi notificado.",
+      "changed": "O acordo mudou. Recarregue esta página.",
+      "outcome": {
+        "invalid": {
+          "title": "Este link não está disponível",
+          "body": "O link pode ter sido digitado incorretamente ou não estar mais ativo."
+        },
+        "expired": {
+          "title": "Este link expirou",
+          "body": "Por segurança, os links de aceite deixam de funcionar após algum tempo. Peça um novo ao remetente."
+        },
+        "revoked": {
+          "title": "Este link foi substituído",
+          "body": "Um link mais recente foi enviado. Use o link do e-mail mais recente."
+        },
+        "used": {
+          "title": "Este link já foi usado",
+          "body": "Já foi registrada uma resposta para este link."
+        },
+        "decided": {
+          "title": "Isto já foi respondido",
+          "body": "Uma resposta já foi registrada e não pode mais ser alterada por este link."
+        },
+        "rate_limited": {
+          "title": "Muitas tentativas",
+          "body": "Aguarde alguns minutos e tente novamente."
+        },
+        "help": "Precisa de ajuda? Responda ao e-mail em que você recebeu este link."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Cadeia de custódia",
     "empty": "Ainda não há atividade de custódia registrada para este ativo.",
@@ -3049,7 +3098,6 @@
   },
   "checkoutLedger": {
     "title": "Entregas",
-    "description": "Todas as entregas de ativos, licenças e estoque: quem está com o quê, quando vence a devolução e se foi aceita.",
     "filters": {
       "itemKind": "Tipo de item",
       "holderKind": "Tipo de responsável",
@@ -3058,10 +3106,8 @@
       "acceptance": "Aceitação",
       "from": "Entregue a partir de",
       "to": "Entregue até",
-      "clear": "Limpar filtros",
       "allItemKinds": "Todos os tipos de item",
       "allHolderKinds": "Todos os tipos de responsável",
-      "allClients": "Todos os clientes",
       "allStatuses": "Todos os status",
       "allAcceptance": "Todos os estados de aceitação"
     },
@@ -3095,5 +3141,10 @@
     "loadError": "Não foi possível carregar o registro de entregas.",
     "exportFailed": "Não foi possível exportar o registro de entregas.",
     "exportTruncated": "Apenas as primeiras {{cap}} de {{total}} entregas foram exportadas. Restrinja os filtros para exportar as demais."
+  },
+  "assetTagPreview": {
+    "loading": "Carregando a próxima etiqueta…",
+    "notAllowed": "Você não tem permissão para criar ativos para este cliente.",
+    "failed": "Não foi possível carregar a próxima etiqueta."
   }
 }

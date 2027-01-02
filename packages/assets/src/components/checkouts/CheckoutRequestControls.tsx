@@ -116,29 +116,27 @@ export function RequestedCheckoutControls({
 
   return (
     <>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-toolbar">
         <Button
           id={`${idPrefix}-approve-button`}
           type="button"
           variant="outline"
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="xs"
           disabled={busy !== null}
           onClick={() => void handleApprove()}
         >
-          <Check className="h-3 w-3 mr-1" aria-hidden="true" />
+          <Check className="h-3 w-3" aria-hidden="true" />
           {t('assetCheckouts.requests.approve', { defaultValue: 'Approve' })}
         </Button>
         <Button
           id={`${idPrefix}-reject-button`}
           type="button"
           variant="outline"
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="xs"
           disabled={busy !== null}
           onClick={() => setRejectOpen(true)}
         >
-          <X className="h-3 w-3 mr-1" aria-hidden="true" />
+          <X className="h-3 w-3" aria-hidden="true" />
           {t('assetCheckouts.requests.reject', { defaultValue: 'Reject' })}
         </Button>
       </div>
@@ -150,7 +148,7 @@ export function RequestedCheckoutControls({
         title={t('assetCheckouts.requests.rejectTitle', { defaultValue: 'Reject checkout request' })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id={`${idPrefix}-reject-cancel`}
               type="button"
@@ -172,7 +170,7 @@ export function RequestedCheckoutControls({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             <TextArea
               id={`${idPrefix}-reject-note`}
               label={t('assetCheckouts.requests.rejectNoteLabel', { defaultValue: 'Reason for rejection' })}
@@ -188,7 +186,7 @@ export function RequestedCheckoutControls({
               <div
                 id={`${idPrefix}-reject-error`}
                 role="alert"
-                className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
+                className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]"
               >
                 {rejectError}
               </div>
@@ -235,12 +233,12 @@ export function RequestCheckinButton({ idPrefix, assetId, checkoutId }: RequestC
       id={`${idPrefix}-request-checkin-button`}
       type="button"
       variant="outline"
-      size="sm"
-      className="h-6 px-2 text-xs flex-shrink-0"
+      size="xs"
+      className="flex-shrink-0"
       disabled={busy}
       onClick={() => void handleClick()}
     >
-      <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+      <LogIn className="h-3 w-3" aria-hidden="true" />
       {t('assetCheckouts.requests.requestCheckin', { defaultValue: 'Request check-in' })}
     </Button>
   );

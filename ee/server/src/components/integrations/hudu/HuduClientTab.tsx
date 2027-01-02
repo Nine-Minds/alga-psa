@@ -54,7 +54,7 @@ function RecordLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+      className="inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-primary-600))] hover:underline"
     >
       {children}
       <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -131,7 +131,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
   ) => (
     <Card id={`hudu-client-tab-${key}`}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-toolbar text-base">
           {icon}
           {title}
           {result?.state === 'ok' && (
@@ -152,7 +152,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
             {result.items.map((item) => {
               const meta = renderMeta(item);
               return (
-                <li key={item.id} className="flex flex-col gap-0.5 py-2">
+                <li key={item.id} className="flex flex-col gap-title py-list-row">
                   <RecordLink id={`hudu-client-tab-${key}-link-${item.id}`} href={item.hudu_url}>
                     {item.name}
                   </RecordLink>
@@ -176,12 +176,12 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
   );
 
   return (
-    <div id="hudu-client-tab" className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+    <div id="hudu-client-tab" className="space-y-block">
+      <div className="flex items-center justify-between gap-block">
         {/* F075: visible source attribution + link out. */}
         <div
           id="hudu-client-tab-attribution"
-          className="flex items-center gap-2 text-sm text-gray-500"
+          className="flex items-center gap-toolbar text-sm text-gray-500"
         >
           <BookOpen className="h-4 w-4 shrink-0" />
           <span>
@@ -193,7 +193,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
               href={companyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+              className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
             >
               {t('integrations.hudu.clientTab.openInHudu', { defaultValue: 'Open in Hudu' })}
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -207,7 +207,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.clientTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>
@@ -251,7 +251,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
       )}
 
       {!isLoading && !contextError && !notConnected && !unmapped && context?.connected && (
-        <div className="space-y-4">
+        <div className="space-y-block">
           {/* F223: the Assets section is the mapping manager (it fetches its
               own mapping view); fetch-level errors keep the Phase 1 alert. */}
           <div id="hudu-client-tab-assets">

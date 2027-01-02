@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { addTicketComment } from './ticketActions';
+import { addTicket, addTicketComment } from './ticketActions';
 
 // Real authorization kernel + real ticketRecordAuthorization; only the DB and the
 // contact-visibility resolver are faked.
@@ -128,7 +128,7 @@ function clientUser(overrides: Record<string, unknown> = {}) {
 const internalUser = { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-1', roles: [{ role_id: 'r' }] };
 const visibility = () => ({
   effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-  visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupId: 'group-1',
+  visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupIds: ['group-1'],
 });
 const ticket = (overrides: Record<string, unknown> = {}) => ({
   ticket_id: 'ticket-1', tenant: 'tenant-1', client_id: 'client-1', board_id: 'board-1',
@@ -187,5 +187,24 @@ describe('addTicketComment (ticketActions) authorization', () => {
     expect(await addTicketComment('ticket-1', CONTENT, true)).toBeUndefined();
     expect(comments()[0].row.author_type).toBe('internal');
     expect(comments()[0].row.is_internal).toBe(true);
+  });
+});
+
+describe('addTicket (ticketActions) authorization', () => {
+  beforeEach(() => {
+    inserts = [];
+    currentUser = internalUser;
+    hasPermissionMock.mockReset().mockImplementation(async (_user: unknown, resource: string, action: string) =>
+      resource === 'ticket' && action === 'read');
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    withTransactionMock.mockReset().mockImplementation(async (_knex: any, callback: any) => callback(makeTrx()));
+  });
+
+  it('does not create a ticket when the user has read access but lacks ticket:create', async () => {
+    const result: any = await addTicket(new FormData());
+
+    expect(JSON.stringify(result)).toMatch(/Cannot create ticket|permission/i);
+    expect(hasPermissionMock).toHaveBeenCalledWith(internalUser, 'ticket', 'create', expect.anything());
+    expect(inserts).toEqual([]);
   });
 });

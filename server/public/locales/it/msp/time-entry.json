@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Visualizza",
-      "back": "Indietro",
-      "save": "Salva voce",
-      "saveGeneric": "Salva",
-      "saving": "Salvataggio in corso...",
       "cancel": "Annulla",
       "reset": "Reimposta",
       "delete": "Elimina",
@@ -18,7 +14,6 @@
       "select": "Seleziona",
       "getStarted": "Inizia",
       "addItem": "Aggiungi elemento",
-      "addEntry": "Voce",
       "addComment": "Aggiungi commento",
       "adding": "Aggiunta...",
       "approve": "Approva",
@@ -154,7 +149,8 @@
       "durationSameDay": "La durata deve terminare nello stesso giorno",
       "endSameDay": "L'ora di fine deve essere nello stesso giorno dell'ora di inizio",
       "invalidTimeRange": "Inserisci un intervallo di tempo valido",
-      "billableExceedsDuration": "La durata fatturabile non può superare la durata totale"
+      "billableExceedsDuration": "La durata fatturabile non può superare la durata totale",
+      "servicesLoadFailed": "Impossibile caricare i servizi. Chiudi e riprova."
     },
     "serviceSource": {
       "task": "Predefinito dall’attività",
@@ -168,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Crea voce ad hoc"
+      "createAdHocEntry": "Aggiungi voce ad hoc"
     },
     "placeholders": {
       "search": "Cerca elementi di lavoro...",
@@ -284,7 +280,7 @@
       "rejectionReason": "Inserisci il motivo del rifiuto"
     },
     "confirm": {
-      "reject": "Conferma Rifiuta",
+      "reject": "Conferma rifiuta",
       "changes": "Conferma modifiche"
     }
   },
@@ -321,13 +317,20 @@
     },
     "reverseApproval": {
       "reason": "Approvazione annullata dal manager",
-      "error": "Impossibile annullare l'approvazione: {{error}}"
+      "error": "Impossibile annullare l'approvazione: {{error}}",
+      "unknownError": "Errore sconosciuto",
+      "confirmNamed": "Vuoi davvero revocare l'approvazione di questo foglio ore per {{name}}?",
+      "confirm": "Vuoi davvero revocare l'approvazione di questo foglio ore?"
     },
     "bulk": {
       "actionBar": {
         "selectedCount": "{{count}} selezionati",
         "clear": "Annulla selezione"
       }
+    },
+    "errors": {
+      "actionFailed": "Impossibile completare questa azione. Riprova.",
+      "ownSheetSkipped": "Il tuo foglio ore è stato saltato; deve approvarlo un altro approvatore."
     }
   },
   "workItemDrawer": {
@@ -468,12 +471,16 @@
       "removeEntriesFirst": "Rimuovere gli inserimenti ore prima di rimuovere questo foglio ore.",
       "onlyApprovedReopenable": "Solo i fogli ore approvati possono essere riaperti.",
       "invoicedCannotReopen": "Questo foglio ore contiene tempo fatturato e non può essere riaperto.",
-      "notEditable": "Questa scheda attività è bloccata. Scegli una bozza o una scheda con modifiche richieste."
+      "notEditable": "Questa scheda attività è bloccata. Scegli una bozza o una scheda con modifiche richieste.",
+      "selfApprovalDenied": "Gli approvatori non possono approvare le proprie registrazioni di tempo.",
+      "approveSubjectDenied": "Non sei autorizzato ad approvare il tempo di questo utente."
     },
     "timeEntry": {
       "notFoundRefresh": "Inserimento ore non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
       "serviceRequired": "Selezionare un servizio prima di salvare questo inserimento ore.",
+      "operationalNoBilling": "Il tempo viene registrato senza servizio né dati di fatturazione. Aggiornare la pagina e riprovare.",
       "alreadyInvoiced": "Questo inserimento ore è già stato fatturato e non può essere modificato.",
+      "notEditable": "Questa voce è già stata inviata o approvata e non è stata rimandata per modifiche, quindi non può essere modificata.",
       "workItemTypeUnsupported": "Il tipo di elemento di lavoro selezionato non è supportato per gli inserimenti ore.",
       "bucketUpdateFailed": "Impossibile aggiornare il consumo del pacchetto ore per questo inserimento ore. Aggiornare la pagina e riprovare.",
       "wrongTimeSheet": "Questo inserimento ore non appartiene al foglio ore selezionato.",
@@ -581,6 +588,17 @@
     "reflectionLabel": "Gestione dei fogli ore",
     "delegationDisabledPrefix": "L’inserimento ore delegato è attualmente disabilitato. Abilita il flag di funzionalità",
     "delegationDisabledSuffix": "per modificare i fogli ore degli altri utenti."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Impossibile salvare l'inserimento ore. Riprova.",
+    "deleteFailed": "Impossibile eliminare l'inserimento ore. Riprova.",
+    "addTitle": "Aggiungi nuovo inserimento ore per {{name}}",
+    "editTitle": "Modifica inserimento ore di {{name}}",
+    "viewTitle": "Visualizza inserimento ore di {{name}}",
+    "deleteConfirm": "Vuoi davvero eliminare questo inserimento ore?",
+    "discardTitle": "Scarta modifiche",
+    "discardConfirm": "Hai modifiche non salvate. Vuoi davvero scartarle?",
+    "discard": "Scarta"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} tracciato in {{count}} segmento (in pausa {{paused}})",

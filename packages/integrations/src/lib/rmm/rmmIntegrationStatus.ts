@@ -49,6 +49,15 @@ export function safeParseSettings(value: string): Record<string, unknown> {
   }
 }
 
+/**
+ * NinjaOne webhooks are rejected without a stored secret, and none arrive unless
+ * registration succeeded. Both are repaired by reconnecting.
+ */
+export function isNinjaOneWebhookSetupRequired(settings: Record<string, unknown>): boolean {
+  const { webhookSecret, webhookRegisteredAt } = settings;
+  return typeof webhookSecret !== 'string' || !webhookSecret || !webhookRegisteredAt;
+}
+
 export function clampDeviceSyncInterval(value: unknown): number {
   const raw = Number(value);
   return Number.isFinite(raw)
@@ -108,6 +117,18 @@ export async function readRmmIntegrationStatuses(
   }
 
   return statuses;
+}
+
+/**
+ * Providers whose authorization has expired or was rejected, so that sync is skipped until someone
+ * reconnects. The same condition as the health banner (integrationHealthActions). Apart from
+ * RmmIntegrationStatus, because the v1 API returns that shape as it is.
+ */
+export async function readRmmReconnectRequired(knex: Knex, tenant: string): Promise<string[]> {
+  return tenantDb(knex, tenant)
+    .table('rmm_integrations')
+    .whereRaw(`settings->'tokenLifecycle'->>'status' = 'reconnect_required'`)
+    .pluck('provider');
 }
 
 /**

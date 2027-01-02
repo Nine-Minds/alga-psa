@@ -34,7 +34,7 @@ test('Add Usage after upgrade preserves the old record and uses its existing con
     };
     await assertBucketBalance();
     await page.locator('#add-usage-button').click();
-    const dialog = page.getByRole('dialog', { name: 'Add Usage Record', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Add usage record', exact: true });
     await expect(dialog).toBeVisible();
     await dialog.locator('#quantity-input').fill('2');
     await dialog.locator('#comments-input').fill(comment);

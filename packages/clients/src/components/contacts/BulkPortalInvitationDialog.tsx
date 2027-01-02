@@ -224,8 +224,8 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
       invitable,
       skipped,
       skipCounts,
-      groupScoped: invitable.filter((contact) => Boolean(contact.portal_visibility_group_id)).length,
-      fullAccess: invitable.filter((contact) => !contact.portal_visibility_group_id).length,
+      groupScoped: invitable.filter((contact) => contact.portal_limited_by_group).length,
+      fullAccess: invitable.filter((contact) => !contact.portal_limited_by_group).length,
     };
   }, [eligibleContacts, contactStates, stateByContactId, target, targetStates]);
 
@@ -339,7 +339,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
   const body = () => {
     if (sendResult) {
       return (
-        <div className="space-y-3">
+        <div className="space-y-block">
           <p className="text-sm">
             {t('bulkPortalInvitation.results.summary', {
               defaultValue: 'Sent {{sent}}, skipped {{skipped}}, failed {{failed}}.',
@@ -357,9 +357,9 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
             </Alert>
           )}
           {sendResult.results.length > 0 && (
-            <ul className="max-h-60 overflow-y-auto space-y-1 text-sm">
+            <ul className="max-h-60 overflow-y-auto space-y-fact text-sm">
               {sendResult.results.map((item) => (
-                <li key={item.contactId} className="flex justify-between gap-3 border-b border-[rgb(var(--color-border-100))] py-1">
+                <li key={item.contactId} className="flex justify-between gap-block border-b border-[rgb(var(--color-border-100))] py-fact">
                   <span className="truncate">{item.email || nameOf(item.contactId)}</span>
                   <span className={item.status === 'sent' ? 'text-[rgb(var(--color-status-success))]' : item.status === 'failed' ? 'text-[rgb(var(--color-status-error))]' : 'text-[rgb(var(--color-text-500))]'}>
                     {item.status === 'sent'
@@ -391,7 +391,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
     }
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-block">
         <p className="text-sm">
           {target.mode === 'invitationState'
             ? t('bulkPortalInvitation.resendCount', {
@@ -411,12 +411,12 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
           // MSP guessing whether the batch matches the list they filtered.
           <ul
             id="bulk-portal-invitation-recipients"
-            className="max-h-48 overflow-y-auto space-y-1 text-sm"
+            className="max-h-48 overflow-y-auto space-y-fact text-sm"
           >
             {preview.invitable.map((contact) => (
               <li
                 key={contact.contact_name_id}
-                className="flex justify-between gap-3 border-b border-[rgb(var(--color-border-100))] py-1"
+                className="flex justify-between gap-block border-b border-[rgb(var(--color-border-100))] py-fact"
               >
                 <span className="truncate">{contact.full_name}</span>
                 <span className="text-[rgb(var(--color-text-500))]">
@@ -434,7 +434,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
                 total: preview.skipped.length,
               })}
             </p>
-            <ul className="ml-4 list-disc">
+            <ul className="ml-indent list-disc">
               {(Object.keys(preview.skipCounts) as SkipReason[])
                 .filter((reason) => preview.skipCounts[reason] > 0)
                 .map((reason) => (
@@ -446,7 +446,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('bulkPortalInvitation.visibilityNote', {
             defaultValue:
-              'Each invitation grants the access the contact already has: {{grouped}} are scoped to a portal visibility group, {{full}} get full access to their client\'s portal data.',
+              'Each invitation grants the access the contact already has: {{grouped}} are limited by a contact group, {{full}} see all of their client’s tickets, devices and projects. Service requests stay limited to their own and those of their reports, unless a contact group shares more.',
             grouped: preview.groupScoped,
             full: preview.fullAccess,
           })}

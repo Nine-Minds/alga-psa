@@ -9,6 +9,7 @@ import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -98,6 +99,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.name', 'Name'),
         dataIndex: 'name',
+        kind: 'name',
         render: (value, row) => (
           <Link
             id={`recurring-client-tab-open-${row.definition_id}`}
@@ -111,12 +113,16 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        kind: 'text',
+        keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
       {
         title: t('recurring.clients.columns.overrides', 'Overrides'),
         dataIndex: 'overrides',
+        kind: 'text',
+        keep: 5,
         sortable: false,
         render: (_value, row) => {
           const groups = overriddenGroups(row.overrides);
@@ -128,11 +134,15 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        kind: 'date',
+        keep: 1,
         render: (value, row) => (row.is_client_active ? formatInstant(value, i18n.language, row.time_zone) || '—' : '—'),
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
+        keep: 3,
         render: (_value, row) => (
           row.is_client_active
             ? <Badge variant={STATUS_BADGE[row.status]}>{t(`recurring.status.${row.status}`, row.status)}</Badge>
@@ -142,6 +152,8 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.active', 'Active'),
         dataIndex: 'is_client_active',
+        kind: 'selection',
+        keep: 4,
         sortable: false,
         render: (_value, row) => (
           <Switch
@@ -155,8 +167,9 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: '',
         dataIndex: 'definition_client_id',
+        keep: 'always',
         sortable: false,
-        width: '56px',
+        kind: 'actions',
         render: (_value, row) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -164,7 +177,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
                 id={`recurring-client-tab-menu-${row.definition_client_id}`}
                 type="button"
                 variant="ghost"
-                size="xs"
+                size="icon-xs"
                 disabled={row.status === 'archived' || !permissions.update}
                 aria-label={t('recurring.clients.actions', 'Client actions')}
               >
@@ -187,15 +200,15 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
   }, [t, i18n.language, permissions.update]);
 
   if (loading) {
-    return <p id="recurring-client-tab-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">{t('recurring.loading', 'Loading…')}</p>;
+    return <p id="recurring-client-tab-loading" className="p-card text-sm text-[rgb(var(--color-text-500))]">{t('recurring.loading', 'Loading…')}</p>;
   }
 
   return (
-    <div id="recurring-client-tab" className="space-y-4 p-4">
+    <div id="recurring-client-tab" className="space-y-field p-card">
       {error && <Alert id="recurring-client-tab-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
       {!error && permissions.update && (
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-toolbar">
           <div className="w-72">
             <CustomSelect
               id="recurring-client-tab-add-definition"
@@ -209,13 +222,12 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
             {t('recurring.clientTab.add', 'Add to recurring ticket')}
           </Button>
           {permissions.create && (
-            <Link
+            <CreateButton
               id="recurring-client-tab-new"
+              variant="link"
               href="/msp/tickets/recurring/new"
-              className="text-sm text-[rgb(var(--color-primary-600))] hover:underline"
-            >
-              {t('recurring.list.new', 'New recurring ticket')}
-            </Link>
+              label={t('recurring.list.add', 'Add recurring ticket')}
+            />
           )}
         </div>
       )}

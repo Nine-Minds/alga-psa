@@ -187,8 +187,9 @@ export function ExternalTaxBatchImportDashboard() {
     {
       title: t('externalTax.columns.invoice', { defaultValue: 'Invoice' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <FileText className="h-4 w-4 text-muted-foreground" />
           <span className="font-medium">{value}</span>
         </div>
@@ -196,18 +197,24 @@ export function ExternalTaxBatchImportDashboard() {
     },
     {
       title: t('externalTax.columns.client', { defaultValue: 'Client' }),
-      dataIndex: 'client_name'
+      dataIndex: 'client_name',
+      kind: 'text',
+      keep: 1
     },
     {
       title: t('externalTax.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 2,
       render: (value) => formatCurrency(Number(value) / 100, tenantCurrency)
     },
     {
       title: t('externalTax.columns.system', { defaultValue: 'System' }),
       dataIndex: 'adapter_type',
+      kind: 'status',
+      keep: 3,
       render: (value) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-toolbar">
           <Cloud className="h-3 w-3 text-blue-600" />
           <span className="text-sm">{getAdapterName(value)}</span>
         </div>
@@ -216,6 +223,8 @@ export function ExternalTaxBatchImportDashboard() {
     {
       title: t('externalTax.columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
+      keep: 4,
       render: (value) => formatDate(value, {
         year: 'numeric',
         month: 'short',
@@ -225,6 +234,8 @@ export function ExternalTaxBatchImportDashboard() {
     {
       title: t('externalTax.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'invoice_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => (
         <Button
           id={`import-tax-${record.invoice_id}`}
@@ -232,7 +243,7 @@ export function ExternalTaxBatchImportDashboard() {
           size="sm"
           onClick={() => handleSingleImport(record.invoice_id)}
         >
-          <Download className="h-3 w-3 mr-1" />
+          <Download className="h-3 w-3" />
           {t('externalTax.actions.import', { defaultValue: 'Import' })}
         </Button>
       )
@@ -242,9 +253,9 @@ export function ExternalTaxBatchImportDashboard() {
   return (
     <Card id="external-tax-batch-import-dashboard">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-toolbar">
           <Cloud className="h-5 w-5 text-blue-600" />
-          {t('externalTax.title', { defaultValue: 'External Tax Import' })}
+          {t('externalTax.title', { defaultValue: 'External tax import' })}
         </CardTitle>
         <CardDescription>
           {t('externalTax.description', {
@@ -252,11 +263,11 @@ export function ExternalTaxBatchImportDashboard() {
           })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {/* Summary Card */}
-        <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-100 rounded-full">
+        <div className="flex items-center justify-between p-tile bg-muted/50 rounded-lg">
+          <div className="flex items-center gap-block">
+            <div className="p-toolbar bg-amber-100 rounded-full">
               <Clock className="h-5 w-5 text-amber-600" />
             </div>
             <div>
@@ -272,14 +283,14 @@ export function ExternalTaxBatchImportDashboard() {
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id="refresh-pending-invoices-button"
               variant="outline"
               onClick={loadData}
               disabled={isLoading || progress.isRunning}
             >
-              <RefreshCw className={`h-4 w-4 mr-1 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
               {t('externalTax.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
             <Button
@@ -289,7 +300,7 @@ export function ExternalTaxBatchImportDashboard() {
             >
               {progress.isRunning ? (
                 <>
-                  <Download className="h-4 w-4 mr-2 animate-spin" />
+                  <Download className="h-4 w-4 animate-spin" />
                   {t('externalTax.progress.importingCount', {
                     current: progress.processed,
                     total: progress.total,
@@ -298,8 +309,8 @@ export function ExternalTaxBatchImportDashboard() {
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-2" />
-                  {t('externalTax.actions.importAll', { defaultValue: 'Import All' })}
+                  <Download className="h-4 w-4" />
+                  {t('externalTax.actions.importAll', { defaultValue: 'Import all' })}
                 </>
               )}
             </Button>
@@ -308,7 +319,7 @@ export function ExternalTaxBatchImportDashboard() {
 
         {/* Progress Indicator */}
         {progress.isRunning && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex justify-between text-sm">
               <span>{t('externalTax.progress.importing', { defaultValue: 'Importing taxes...' })}</span>
               <span>{progress.processed}/{progress.total}</span>
@@ -331,8 +342,8 @@ export function ExternalTaxBatchImportDashboard() {
               <AlertTriangle className="h-4 w-4" />
             )}
             <AlertDescription>
-              <div className="flex items-center gap-4">
-                <span className="flex items-center gap-1">
+              <div className="flex items-center gap-block">
+                <span className="flex items-center gap-toolbar">
                   <CheckCircle className="h-4 w-4 text-green-600" />
                   {t('externalTax.summary.successful', {
                     count: progress.success,
@@ -340,7 +351,7 @@ export function ExternalTaxBatchImportDashboard() {
                   })}
                 </span>
                 {progress.failed > 0 && (
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-toolbar">
                     <XCircle className="h-4 w-4 text-red-600" />
                     {t('externalTax.summary.failed', {
                       count: progress.failed,
@@ -361,15 +372,15 @@ export function ExternalTaxBatchImportDashboard() {
             pagination={true}
           />
         ) : !isLoading ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <CheckCircle className="h-12 w-12 mx-auto mb-2 text-green-600" />
+          <div className="text-center py-empty text-muted-foreground">
+            <CheckCircle className="h-12 w-12 mx-auto mb-head text-green-600" />
             <p>{t('externalTax.empty.allUpToDate', { defaultValue: 'All invoices are up to date' })}</p>
             <p className="text-sm">{t('externalTax.empty.nonePending', { defaultValue: 'No invoices pending external tax import.' })}</p>
           </div>
         ) : null}
 
         {/* Help Text */}
-        <div className="text-xs text-muted-foreground flex items-center gap-1 mt-4 border-t pt-4">
+        <div className="text-xs text-muted-foreground flex items-center gap-toolbar mt-block border-t pt-block">
           <Info className="h-3 w-3" />
           <span>
             {t('externalTax.helpText', {

@@ -35,22 +35,22 @@ export default function KBArticleFilters({
   const { t } = useTranslation('msp/knowledge-base');
 
   const statusOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.status.all', { defaultValue: 'All Statuses' }) },
+    { value: '', label: t('filters.options.status.all', { defaultValue: 'All statuses' }) },
     ...useArticleStatusOptions(),
   ];
 
   const audienceOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.audience.all', { defaultValue: 'All Audiences' }) },
+    { value: '', label: t('filters.options.audience.all', { defaultValue: 'All audiences' }) },
     ...useArticleAudienceOptions(),
   ];
 
   const typeOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.articleType.all', { defaultValue: 'All Types' }) },
+    { value: '', label: t('filters.options.articleType.all', { defaultValue: 'All types' }) },
     ...useArticleTypeOptions(),
   ];
 
   const categoryOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.category.all', { defaultValue: 'All Categories' }) },
+    { value: '', label: t('filters.options.category.all', { defaultValue: 'All categories' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
 
@@ -65,27 +65,26 @@ export default function KBArticleFilters({
 
   return (
     <Card className="sticky top-6">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-medium">{t('filters.title', { defaultValue: 'Filters' })}</CardTitle>
           {hasFilters && onClearFilters && (
             <Button
               id="kb-filters-clear"
               variant="ghost"
-              size="sm"
+              size="xs"
               onClick={onClearFilters}
-              className="h-7 px-2 text-xs"
             >
-              <X className="w-3 h-3 mr-1" />
+              <X className="w-3 h-3" />
               {t('filters.actions.clear', { defaultValue: 'Clear' })}
             </Button>
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {/* Search */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.search', { defaultValue: 'Search' })}
           </label>
           <div className="relative">
@@ -96,14 +95,14 @@ export default function KBArticleFilters({
                 onFiltersChange({ ...filters, search: e.target.value || undefined })
               }
               onClear={() => onFiltersChange({ ...filters, search: undefined })}
-              className="w-full h-9 text-sm"
+              className="w-full text-sm"
             />
           </div>
         </div>
 
         {/* Status */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.status', { defaultValue: 'Status' })}
           </label>
           <CustomSelect
@@ -118,7 +117,7 @@ export default function KBArticleFilters({
 
         {/* Audience */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.audience', { defaultValue: 'Audience' })}
           </label>
           <CustomSelect
@@ -133,8 +132,8 @@ export default function KBArticleFilters({
 
         {/* Article Type */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-            {t('filters.labels.articleType', { defaultValue: 'Article Type' })}
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
+            {t('filters.labels.articleType', { defaultValue: 'Article type' })}
           </label>
           <CustomSelect
             options={typeOptions}
@@ -149,7 +148,7 @@ export default function KBArticleFilters({
         {/* Category */}
         {categories.length > 0 && (
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            <label className="text-xs font-medium text-muted-foreground mb-label block">
               {t('filters.labels.category', { defaultValue: 'Category' })}
             </label>
             <CustomSelect
@@ -165,7 +164,7 @@ export default function KBArticleFilters({
 
         {/* Restricted to client */}
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+          <label className="text-xs font-medium text-muted-foreground mb-label block">
             {t('filters.labels.client', { defaultValue: 'Restricted to client' })}
           </label>
           <AsyncClientPicker
@@ -179,7 +178,7 @@ export default function KBArticleFilters({
         {/* Tags */}
         {availableTags.length > 0 && (
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            <label className="text-xs font-medium text-muted-foreground mb-label block">
               {t('filters.labels.tags', { defaultValue: 'Tags' })}
             </label>
             <TagFilter

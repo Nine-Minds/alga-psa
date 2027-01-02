@@ -102,6 +102,7 @@ vi.mock('@alga-psa/telephony', () => ({
   getCallTicketClaim: vi.fn(async () => state.claim),
   settleCallTicketClaim: vi.fn(async () => undefined),
   attachClaimTicketToCall: vi.fn(async () => ({ wonRace: true, ticketId: null })),
+  claimClientConflictsWithNumber: vi.fn(async () => false),
   findCallRecordForClaim: vi.fn(async () => null),
   findCallTicketForClaim: vi.fn(async () => null),
   openCallTicketClaim: vi.fn(async () => ({ claim_id: 'claim-1', ticket_id: null })),
@@ -252,6 +253,10 @@ describe('saveQuickCallTicket: the time entry it hands to saveTimeEntry', () => 
     // after the ticket had already been created.
     const parsed = saveTimeEntryParamsSchema.safeParse(state.savedTimeEntries[0]);
     expect(parsed.success, JSON.stringify(parsed.error?.issues ?? [])).toBe(true);
+
+    // The save schema strips unknown keys, but saveTimeEntry itself rejects a payload that carries
+    // `approval_status`: lifecycle state is the time sheet's to move, never the caller's.
+    expect(state.savedTimeEntries[0]).not.toHaveProperty('approval_status');
   });
 
   it('books the minutes the technician kept, on the ticket it just made', async () => {

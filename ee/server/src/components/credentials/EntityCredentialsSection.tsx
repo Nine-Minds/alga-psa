@@ -46,6 +46,7 @@ import {
   BentoTileEmptyAction,
   TileSkeleton,
 } from '@alga-psa/ui/components/bento';
+import { Code } from '@alga-psa/ui/components/Code';
 import { Copy, ExternalLink, Eye, EyeOff, KeyRound, Lock, Plus } from 'lucide-react';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { useTier } from 'server/src/context/TierContext';
@@ -97,7 +98,7 @@ function CredentialTileRow({
 
   return (
     <BentoRow id={rowId} stacked>
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-toolbar min-w-0">
         <span
           id={`${rowId}-name`}
           className="min-w-0 truncate text-[rgb(var(--color-text-700))]"
@@ -117,7 +118,7 @@ function CredentialTileRow({
             aria-label={t('credentials.table.restrictedOn')}
           />
         )}
-        <span className="ml-auto flex items-center gap-1 flex-shrink-0">
+        <span className="ml-auto flex items-center gap-toolbar flex-shrink-0">
           {item.externalUrl && (
             <a
               id={`${rowId}-open`}
@@ -133,8 +134,7 @@ function CredentialTileRow({
           <Button
             id={`${rowId}-reveal`}
             variant="ghost"
-            size="sm"
-            className="h-6 w-6 p-0"
+            size="icon-xs"
             disabled={busy}
             aria-label={toggleLabel}
             title={toggleLabel}
@@ -145,8 +145,7 @@ function CredentialTileRow({
           <Button
             id={`${rowId}-copy`}
             variant="ghost"
-            size="sm"
-            className="h-6 w-6 p-0"
+            size="icon-xs"
             disabled={busy}
             aria-label={t('credentials.section.copyPassword')}
             title={t('credentials.section.copyPassword')}
@@ -162,14 +161,14 @@ function CredentialTileRow({
         </div>
       )}
       {revealed && (revealed.password !== '' || revealed.otpCode) && (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+        <div className="mt-fact flex flex-wrap items-center gap-toolbar">
           {revealed.password !== '' && (
-            <code
+            <Code boxed
               id={`${rowId}-value`}
-              className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 font-mono text-xs text-[rgb(var(--color-text-900))] break-all"
+              className="text-xs break-all"
             >
               {revealed.password}
-            </code>
+            </Code>
           )}
           {revealed.otpCode && (
             <TotpCountdown
@@ -266,7 +265,7 @@ function CredentialsTile({
             id={`${tileId}-view-all`}
             type="button"
             onClick={() => setManagerOpen(true)}
-            className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-2"
+            className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-head"
           >
             {t('credentials.section.viewAllCount', { count: rows.length })}
           </button>
@@ -286,8 +285,7 @@ function CredentialsTile({
           <Button
             id={`${tileId}-manage-btn`}
             variant="ghost"
-            size="sm"
-            className="h-6 w-6 p-0"
+            size="icon-xs"
             aria-label={t('credentials.section.manage')}
             title={t('credentials.section.manage')}
             onClick={() => setManagerOpen(true)}
@@ -308,7 +306,8 @@ function CredentialsTile({
         // min-h matters: nested dialogs (attach picker, create form) render
         // confined to this panel's bounds, so a short manager would squeeze
         // them into an unusable sliver.
-        className="max-w-3xl min-h-[28rem]"
+        tall
+        className="max-w-3xl"
       >
         {/* Reset the bento variant: inside the dialog the full entity screen
             has room and should render in its standard shape. */}
@@ -342,8 +341,8 @@ export function EntityCredentialsSection({
 
   if (!hasFeature(TIER_FEATURES.CREDENTIALS)) {
     const teaserBody = (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <p className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]">
           <Lock className="h-4 w-4 shrink-0" />
           {t('credentials.section.tierTeaser')}
         </p>
@@ -366,7 +365,7 @@ export function EntityCredentialsSection({
     return (
       <Card id={teaserId}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-toolbar text-base">
             <KeyRound className="h-4 w-4 shrink-0" />
             {t(titleKey)}
           </CardTitle>
@@ -391,7 +390,7 @@ export function EntityCredentialsSection({
   return (
     <Card id={cardId}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-toolbar text-base">
           <KeyRound className="h-4 w-4 shrink-0" />
           {t(titleKey)}
         </CardTitle>

@@ -44,6 +44,9 @@ export {
 } from './lib/rbac';
 export type { PermissionCheck, PermissionResult } from './lib/rbac';
 
+export { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from './lib/clientPortalRoleScope';
+export type { ClientPortalRoleScopeError } from './lib/clientPortalRoleScope';
+
 export * from './lib/errors';
 
 // API auth helpers
@@ -71,6 +74,7 @@ export {
   getCurrentUser,
   getCurrentUserWithRevocationCheck
 } from './lib/getCurrentUser';
+export { registerAuthRenderScope } from './lib/authRenderScope';
 export { runWithApiKeyUser, getApiKeyUserOverride } from './lib/apiKeyUserContext';
 
 // Deletion pre-check (auth-guarded validation)
@@ -87,7 +91,7 @@ export {
 export type { AuthContext, WithAuthOptions } from './lib/withAuth';
 
 // Localization boundary for action errors — for actions that return outside withAuth.
-export { localizeActionError } from './lib/localizeActionError';
+export { createMessageTranslator, localizeActionError } from './lib/localizeActionError';
 
 // UI components (used by Next.js route shims)
 export { AppSessionProvider } from './components/AppSessionProvider';
@@ -99,7 +103,6 @@ export { default as MspLoginForm } from './components/MspLoginForm';
 export { default as MspSignIn } from './components/MspSignIn';
 export { default as PortalSessionHandoff } from './components/PortalSessionHandoff';
 export { default as PortalSwitchPrompt } from './components/PortalSwitchPrompt';
-export { default as RegisterForm } from './components/RegisterForm';
 export { default as SignOutDialog } from './components/SignOutDialog';
 export { default as TwoFactorInput } from './components/TwoFA';
 

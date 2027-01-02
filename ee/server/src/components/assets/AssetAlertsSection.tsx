@@ -10,11 +10,13 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Check, ExternalLink, Ticket, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import type { Asset } from '@/interfaces/asset.interfaces';
 import type { RmmAlert } from '../../interfaces/rmm.interfaces';
 import { getAssetAlerts, acknowledgeRmmAlert, createTicketFromRmmAlert } from '../../lib/actions/integrations/ninjaoneActions';
 import { toast } from 'react-hot-toast';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
 
 interface AssetAlertsSectionProps {
   asset: Asset;
@@ -24,7 +26,7 @@ interface AssetAlertsSectionProps {
 /**
  * Format relative time from ISO string
  */
-function formatRelativeTime(isoString: string): string {
+function formatRelativeTime(isoString: string, t: TFunction, formatDate: (date: Date) => string): string {
   const date = new Date(isoString);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -33,15 +35,15 @@ function formatRelativeTime(isoString: string): string {
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffMinutes < 1) {
-    return 'Just now';
+    return t('rmmStatusIndicator.relative.justNow', { defaultValue: 'Just now' });
   } else if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`;
+    return t('rmmStatusIndicator.relative.minutesAgo', { count: diffMinutes, defaultValue: '{{count}}m ago' });
   } else if (diffHours < 24) {
-    return `${diffHours}h ago`;
+    return t('rmmStatusIndicator.relative.hoursAgo', { count: diffHours, defaultValue: '{{count}}h ago' });
   } else if (diffDays < 7) {
-    return `${diffDays}d ago`;
+    return t('rmmStatusIndicator.relative.daysAgo', { count: diffDays, defaultValue: '{{count}}d ago' });
   } else {
-    return date.toLocaleDateString();
+    return formatDate(date);
   }
 }
 
@@ -63,11 +65,60 @@ function getSeverityClasses(severity: string): string {
   }
 }
 
+// The codes our own integrations write; other types come from the RMM vendor and are shown as sent.
+function getActivityTypeLabel(activityType: string | null | undefined, t: TFunction): string | undefined {
+  switch (activityType) {
+    case 'CONDITION':
+      return t('alerts.activityTypes.condition', { defaultValue: 'Condition alert' });
+    case 'DEVICE_OFFLINE':
+      return t('alerts.activityTypes.deviceOffline', { defaultValue: 'Device offline' });
+    case 'monitor':
+      return t('alerts.activityTypes.monitor', { defaultValue: 'Monitor alert' });
+    case 'datto_alert':
+      return t('alerts.activityTypes.dattoAlert', { defaultValue: 'Datto alert' });
+    case 'tacticalrmm_alert':
+      return t('alerts.activityTypes.tacticalRmmAlert', { defaultValue: 'Tactical RMM alert' });
+    case 'levelio_webhook':
+      return t('alerts.activityTypes.levelAlert', { defaultValue: 'Alert from Level.io' });
+    case 'ENDPOINT_OFFLINE':
+      return t('alerts.activityTypes.endpointOffline', { defaultValue: 'Endpoint offline' });
+    case 'REBOOT_REQUIRED':
+      return t('alerts.activityTypes.rebootRequired', { defaultValue: 'Reboot required' });
+    case 'MISSING_CRITICAL_UPDATES':
+      return t('alerts.activityTypes.missingCriticalUpdates', { defaultValue: 'Missing critical updates' });
+    case 'CRITICAL_VULNERABILITIES':
+      return t('alerts.activityTypes.criticalVulnerabilities', { defaultValue: 'Critical vulnerabilities' });
+    default:
+      return activityType?.replace(/_/g, ' ');
+  }
+}
+
+/**
+ * Providers normalize into five stored severities; anything else is shown as received.
+ */
+function getSeverityLabel(severity: string, t: TFunction): string {
+  switch (severity?.toUpperCase()) {
+    case 'CRITICAL':
+      return t('alerts.severities.critical', { defaultValue: 'Critical' });
+    case 'MAJOR':
+      return t('alerts.severities.major', { defaultValue: 'Major' });
+    case 'MODERATE':
+      return t('alerts.severities.moderate', { defaultValue: 'Moderate' });
+    case 'MINOR':
+      return t('alerts.severities.minor', { defaultValue: 'Minor' });
+    case 'NONE':
+      return t('alerts.severities.none', { defaultValue: 'None' });
+    default:
+      return severity;
+  }
+}
+
 /**
  * Asset Alerts Section
  */
 export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSectionProps) {
   const { t } = useTranslation('msp/assets');
+  const { formatDate } = useFormatters();
   const [alerts, setAlerts] = useState<RmmAlert[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(true);
@@ -153,7 +204,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
       <div
         role="button"
         tabIndex={0}
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 cursor-pointer"
+        className="w-full flex items-center justify-between p-card text-left hover:bg-gray-50 cursor-pointer"
         onClick={() => setIsExpanded(!isExpanded)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -162,20 +213,20 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
           }
         }}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <AlertTriangle className={`h-5 w-5 ${hasAlerts ? 'text-amber-500' : 'text-gray-400'}`} />
           <span className="font-medium">{t('alerts.activeAlerts')}</span>
           {hasAlerts && (
-            <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-medium rounded-full bg-warning/15 text-warning-foreground">
+            <Badge className="bg-warning/15 text-warning-foreground border-transparent">
               {activeAlerts.length}
-            </span>
+            </Badge>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-alerts-btn"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={(e) => {
               e.stopPropagation();
               loadAlerts();
@@ -196,55 +247,55 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
       {isExpanded && (
         <div className="border-t border-gray-200">
           {isLoading && alerts.length === 0 ? (
-            <div className="p-4 text-center text-gray-500">
-              <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" />
-              Loading alerts...
+            <div className="p-empty text-center text-gray-500">
+              <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-head" />
+              {t('alerts.loading', { defaultValue: 'Loading alerts...' })}
             </div>
           ) : !hasAlerts ? (
-            <div className="p-4 text-center text-gray-500">
-              <Check className="h-5 w-5 mx-auto mb-2 text-green-500" />
-              No active alerts
+            <div className="p-empty text-center text-gray-500">
+              <Check className="h-5 w-5 mx-auto mb-head text-green-500" />
+              {t('alerts.empty', { defaultValue: 'No active alerts' })}
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
               {activeAlerts.map((alert) => (
-                <div key={alert.alert_id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
+                <div key={alert.alert_id} className="p-card">
+                  <div className="flex items-start justify-between gap-toolbar">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${getSeverityClasses(alert.severity)}`}>
-                          {alert.severity}
-                        </span>
+                      <div className="flex items-center gap-toolbar mb-fact">
+                        <Badge className={getSeverityClasses(alert.severity)}>
+                          {getSeverityLabel(alert.severity, t)}
+                        </Badge>
                         {alert.status === 'acknowledged' && (
-                          <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-600">
-                            Acknowledged
-                          </span>
+                          <Badge variant="default-muted">
+                            {t('alerts.acknowledged', { defaultValue: 'Acknowledged' })}
+                          </Badge>
                         )}
                         {alert.ticket_id && (
-                          <span className="chip-primary inline-flex items-center px-2 py-0.5 text-xs font-medium rounded">
-                            <Ticket className="h-3 w-3 mr-1" />
-                            Ticket Created
-                          </span>
+                          <Badge className="chip-primary border-transparent">
+                            <Ticket className="h-3 w-3" />
+                            {t('alerts.ticketCreated', { defaultValue: 'Ticket created' })}
+                          </Badge>
                         )}
                       </div>
                       <p className="text-sm font-medium text-gray-900 truncate">
-                        {alert.activity_type?.replace(/_/g, ' ')}
+                        {getActivityTypeLabel(alert.activity_type, t)}
                       </p>
                       {alert.message && (
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                        <p className="text-sm text-gray-600 mt-fact line-clamp-2">
                           {alert.message}
                         </p>
                       )}
-                      <p className="text-xs text-gray-400 mt-1">
-                        {formatRelativeTime(alert.triggered_at)}
+                      <p className="text-xs text-gray-400 mt-fact">
+                        {formatRelativeTime(alert.triggered_at, t, formatDate)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-toolbar">
                       {alert.status !== 'acknowledged' && (
                         <Button
                           id={`acknowledge-alert-${alert.alert_id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleAcknowledge(alert.alert_id)}
                           disabled={processingAlertId === alert.alert_id}
                           title={t('alerts.acknowledge')}
@@ -256,7 +307,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         <Button
                           id={`create-ticket-from-alert-${alert.alert_id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleCreateTicket(alert.alert_id)}
                           disabled={processingAlertId === alert.alert_id}
                           title={t('alerts.createTicket')}

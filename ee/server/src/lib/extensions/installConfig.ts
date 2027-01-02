@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
+import { resolveVaultToken, type VaultTokenReader } from '@alga-psa/core/vaultToken';
 import type { Knex } from 'knex';
 
+import { isBundleRowTrusted, latestBundleRow } from './bundles/loadPolicy';
 import { coerceProviders, normalizeCapability, withDefaultProviders } from './providers';
 
 export interface SecretEnvelopePayload {
@@ -22,6 +24,8 @@ export interface InstallConfigResult {
   versionId: string;
   registryId: string;
   contentHash: string | null;
+  /** Set when the signature policy refuses this install's bundle; it must not act. */
+  bundleRefused?: boolean;
   config: Record<string, string>;
   providers: string[];
   configVersion?: string | null;
@@ -163,12 +167,16 @@ async function loadInstallRowById(db: Knex, installId: string): Promise<InstallR
   return row ?? null;
 }
 
-async function loadBundleContentHash(db: Knex, tenantId: string, versionId: string): Promise<string | null> {
-  const bundle = await tenantDb(db, tenantId).table('extension_bundle')
-    .where({ version_id: versionId })
-    .orderBy('created_at', 'desc')
-    .first(['content_hash']);
-  return bundle?.content_hash ?? null;
+async function loadBundleContentHash(
+  db: Knex,
+  tenantId: string,
+  versionId: string,
+): Promise<{ contentHash: string | null; bundleRefused: boolean }> {
+  const bundle = await latestBundleRow(db, tenantId, versionId);
+  if (!(await isBundleRowTrusted(db, tenantId, versionId, bundle))) {
+    return { contentHash: null, bundleRefused: true };
+  }
+  return { contentHash: bundle?.content_hash ?? null, bundleRefused: false };
 }
 
 async function loadConfigRow(db: Knex, tenantId: string, installId: string) {
@@ -240,7 +248,7 @@ export async function getInstallConfigByInstallId(installId: string): Promise<In
 }
 
 async function hydrateInstallConfig(db: Knex, installRow: InstallRow): Promise<InstallConfigResult> {
-  const [bundleHash, configRow, secretsRow] = await Promise.all([
+  const [bundle, configRow, secretsRow] = await Promise.all([
     loadBundleContentHash(db, installRow.tenant_id, installRow.version_id),
     loadConfigRow(db, installRow.tenant_id, installRow.install_id),
     loadSecretsRow(db, installRow.tenant_id, installRow.install_id),
@@ -257,7 +265,8 @@ async function hydrateInstallConfig(db: Knex, installRow: InstallRow): Promise<I
     installId: installRow.install_id,
     versionId: installRow.version_id,
     registryId: installRow.registry_id,
-    contentHash: bundleHash,
+    contentHash: bundle.contentHash,
+    ...(bundle.bundleRefused ? { bundleRefused: true } : {}),
     config: installationConfig.config,
     providers,
     configVersion: installationConfig.version ?? undefined,
@@ -339,7 +348,7 @@ function encodeInlineCiphertext(payload: Record<string, string>): SecretEnvelope
 
 interface VaultConfig {
   addr: string;
-  token: string;
+  readToken: VaultTokenReader;
   key: string;
   mount: string;
   namespace?: string;
@@ -347,25 +356,29 @@ interface VaultConfig {
 
 function resolveVaultConfig(overrides?: { transitKey?: string; transitMount?: string }): VaultConfig | null {
   const addr = process.env.ALGA_VAULT_ADDR || process.env.VAULT_ADDR;
-  const token = process.env.ALGA_VAULT_TOKEN || process.env.VAULT_TOKEN;
+  const readToken = resolveVaultToken(process.env.ALGA_VAULT_TOKEN);
   const key = overrides?.transitKey || process.env.ALGA_VAULT_TRANSIT_KEY;
   const mount = overrides?.transitMount || process.env.ALGA_VAULT_TRANSIT_MOUNT || 'transit';
   const namespace = process.env.ALGA_VAULT_NAMESPACE || process.env.VAULT_NAMESPACE;
 
-  if (!addr || !token || !key) return null;
-  return { addr, token, key, mount, namespace: namespace || undefined };
+  if (!addr || !readToken || !key) return null;
+  return { addr, readToken, key, mount, namespace: namespace || undefined };
 }
 
 async function encryptWithVault(payload: Record<string, string>, overrides?: { transitKey?: string; transitMount?: string }): Promise<SecretEnvelopeRecord | null> {
   const cfg = resolveVaultConfig(overrides);
   if (!cfg) return null;
 
+  // Outside the try: a missing token is a broken deployment. Returning null would
+  // store secrets unencrypted, or drop the ones already saved.
+  const token = await cfg.readToken();
+
   try {
     const plaintextB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
     const url = `${cfg.addr.replace(/\/$/, '')}/v1/${cfg.mount.replace(/^\/|\/$/g, '')}/encrypt/${cfg.key.replace(/^\/|\/$/g, '')}`;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-vault-token': cfg.token,
+      'x-vault-token': token,
     };
     if (cfg.namespace) {
       headers['x-vault-namespace'] = cfg.namespace;
@@ -496,11 +509,15 @@ async function decryptWithVault(ciphertext: string, overrides?: { transitKey?: s
   const cfg = resolveVaultConfig(overrides);
   if (!cfg) return null;
 
+  // Outside the try: a missing token is a broken deployment. Returning null would
+  // store secrets unencrypted, or drop the ones already saved.
+  const token = await cfg.readToken();
+
   try {
     const url = `${cfg.addr.replace(/\/$/, '')}/v1/${cfg.mount.replace(/^\/|\/$/g, '')}/decrypt/${cfg.key.replace(/^\/|\/$/g, '')}`;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-vault-token': cfg.token,
+      'x-vault-token': token,
     };
     if (cfg.namespace) {
       headers['x-vault-namespace'] = cfg.namespace;

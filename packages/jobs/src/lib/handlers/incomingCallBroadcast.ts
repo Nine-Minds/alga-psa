@@ -29,6 +29,8 @@ export async function broadcastIncomingCallForUser(params: {
   tenantId: string;
   userId: string;
   event: IncomingCallEventInput;
+  recipientLookups?: (params: Parameters<TelephonyModule['createIncomingCallLookups']>[0], userId: string) =>
+    Promise<ReturnType<TelephonyModule['createIncomingCallLookups']> | null>;
 }): Promise<void> {
   const { knex, tenantId, userId, event } = params;
   const telephony = (await import('@alga-psa/telephony')) as unknown as TelephonyModule;
@@ -39,16 +41,21 @@ export async function broadcastIncomingCallForUser(params: {
   const defaultCountryCode =
     event.kind === 'ringing' ? await telephony.resolveTenantPhoneCountryCode(knex, tenantId) : null;
 
-  const scope = event.kind === 'ringing' ? await readableScopeForAgent(knex, tenantId, userId) : null;
+  const customLookups = event.kind === 'ringing' ? params.recipientLookups : undefined;
+  const scope = event.kind === 'ringing' && !customLookups ? await readableScopeForAgent(knex, tenantId, userId) : null;
 
-  const lookups = payloadModule.createIncomingCallLookups({
+  const lookupParams = {
     knex,
     tenantId,
     defaultCountryCode,
     matchCallParty: telephony.matchCallParty,
     readableClientIds: scope?.clientIds ?? null,
     readableBoardIds: scope?.boardIds ?? null,
-  });
+  };
+  const lookups = customLookups
+    ? await customLookups(lookupParams, userId)
+    : payloadModule.createIncomingCallLookups(lookupParams);
+  if (!lookups) return;
   const message = await payloadModule.buildIncomingCallPayload(event, lookups, defaultCountryCode);
 
   await broadcastTelephonyIncomingCall(tenantId, userId, {

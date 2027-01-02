@@ -5,9 +5,10 @@ import { BucketOverlayInput, TemplateWizardData } from '../TemplateWizard';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Plus, X, Activity } from 'lucide-react';
+import { X, Activity } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from '../../BucketOverlayFields';
@@ -95,7 +96,7 @@ export function TemplateHourlyServicesStep({
           id: `service-${service.service_id}`,
           name:
             service.service_name ||
-            t('templateHourly.preview.unknownService', { defaultValue: 'Unknown Service' }),
+            t('templateHourly.preview.unknownService', { defaultValue: 'Unknown service' }),
           serviceId: service.service_id,
         });
       }
@@ -117,19 +118,19 @@ export function TemplateHourlyServicesStep({
 
   return (
     <ReflectionContainer id="template-hourly-services-step">
-      <div className="space-y-6">
+      <div className="space-y-field">
         <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
           {t('templateBasics.help.billingFrequencyContractCadence', {
             defaultValue: "Applies when lines bill on the contract's own cadence.",
           })}
           {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
-            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
           }) : null}
         </p>
 
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">
-            {t('templateHourly.heading', { defaultValue: 'Hourly Services' })}
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">
+            {t('templateHourly.heading', { defaultValue: 'Hourly services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('templateHourly.description', {
@@ -139,14 +140,14 @@ export function TemplateHourlyServicesStep({
           </p>
         </div>
 
-        <div className="p-4 bg-accent-50 border border-accent-200 rounded-md mb-6">
+        <div className="p-tile bg-accent-50 border border-accent-200 rounded-md mb-block">
           <p className="text-sm text-accent-900">
             <strong>
-              {t('templateHourly.info.title', { defaultValue: 'What are Hourly Services?' })}
+              {t('templateHourly.info.title', { defaultValue: 'What are hourly services?' })}
             </strong>{' '}
             {t('templateHourly.info.description', {
               defaultValue:
-                "These services are billed based on actual time tracked. Each time entry will be multiplied by the service's hourly rate to calculate the invoice amount.",
+                "These services are billed based on actual time tracked. Each time entry is multiplied by the service's hourly rate to calculate the invoice amount.",
             })}
           </p>
         </div>
@@ -159,30 +160,23 @@ export function TemplateHourlyServicesStep({
 
         {/* Time rounding settings - shown once if any hourly services are added */}
         {(data.hourly_services.length > 0 || (data.prepaid_block_drafts ?? []).length > 0) && (
-          <div className="p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]">
-            <h4 className="text-sm font-medium mb-3">
-              {t('templateHourly.rounding.heading', { defaultValue: 'Time Rounding Settings' })}
+          <div className="p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]">
+            <h4 className="text-sm font-medium mb-head">
+              {t('templateHourly.rounding.heading', { defaultValue: 'Time rounding settings' })}
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+              <div className="space-y-label">
                 <Label htmlFor="template-min-time" className="text-sm">
                   {t('templateHourly.rounding.minimumBillableTime', {
-                    defaultValue: 'Minimum Billable Time (minutes)',
+                    defaultValue: 'Minimum billable time (minutes)',
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="template-min-time"
-                  type="number"
-                  min="0"
-                  value={data.minimum_billable_time ?? ''}
-                  onChange={(event) =>
-                    updateData({
-                      minimum_billable_time: wholeMinutes(event.target.value),
-                    })
-                  }
-                  placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
-                    defaultValue: '15',
-                  })}
+                  maxDecimals={0}
+                  min={0}
+                  value={data.minimum_billable_time || undefined}
+                  onChange={(minutes) => updateData({ minimum_billable_time: wholeMinutes(minutes) })}
                 />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {t('templateHourly.rounding.minimumBillableTimeHelp', {
@@ -191,25 +185,18 @@ export function TemplateHourlyServicesStep({
                   })}
                 </p>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="template-round-up" className="text-sm">
                   {t('templateHourly.rounding.roundUpToNearest', {
-                    defaultValue: 'Round Up To Nearest (minutes)',
+                    defaultValue: 'Round up to nearest (minutes)',
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="template-round-up"
-                  type="number"
-                  min="0"
-                  value={data.round_up_to_nearest ?? ''}
-                  onChange={(event) =>
-                    updateData({
-                      round_up_to_nearest: wholeMinutes(event.target.value),
-                    })
-                  }
-                  placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
-                    defaultValue: '15',
-                  })}
+                  maxDecimals={0}
+                  min={0}
+                  value={data.round_up_to_nearest || undefined}
+                  onChange={(minutes) => updateData({ round_up_to_nearest: wholeMinutes(minutes) })}
                 />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {t('templateHourly.rounding.roundUpToNearestHelp', {
@@ -222,8 +209,8 @@ export function TemplateHourlyServicesStep({
           </div>
         )}
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Activity className="h-4 w-4" />
             {t('templateHourly.fields.services', { defaultValue: 'Services' })}
           </Label>
@@ -231,10 +218,10 @@ export function TemplateHourlyServicesStep({
           {data.hourly_services.map((service, index) => (
             <div
               key={index}
-              className="flex items-center gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              className="flex items-center gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
             >
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`template-hourly-service-${index}`} className="text-sm">
                     {t('templateHourly.fields.serviceNumber', {
                       index: index + 1,
@@ -253,7 +240,7 @@ export function TemplateHourlyServicesStep({
                   />
                 </div>
 
-                <div className="space-y-3 pt-2 border-t border-dashed border-blue-100">
+                <div className="space-y-field pt-line border-t border-dashed border-blue-100">
                   <SwitchWithLabel
                     label={t('templateHourly.fields.setBucketOfHours', {
                       defaultValue: 'Set bucket of hours',
@@ -278,28 +265,25 @@ export function TemplateHourlyServicesStep({
                 id={`template-hourly-remove-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveService(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-hourly-add-service"
             type="button"
             variant="secondary"
             onClick={handleAddService}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateHourly.actions.addService', { defaultValue: 'Add Service' })}
-          </Button>
+            label={t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
+          />
         </div>
 
-        <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-4">
+        <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
           <PrepaidBlockLinesEditor
             idPrefix="template-prepaid-block"
             lines={data.prepaid_block_drafts ?? []}

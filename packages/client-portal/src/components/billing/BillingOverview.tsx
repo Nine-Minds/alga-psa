@@ -13,8 +13,10 @@ import {
   getClientQuotes,
   getClientExternalCreditNotice,
   getCurrentUsage,
+  type CurrentUsageService,
   getClientPortalAutopayProfile,
   getClientPortalAlgaPayOverviewAction,
+  type ClientQuoteListItem,
 } from '@alga-psa/client-portal/actions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -31,20 +33,21 @@ import { format, subDays } from 'date-fns';
 import {
   IClientContractLine,
   IBucketUsage,
-  IService
 } from '@alga-psa/types';
 import { getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
-import type { InvoiceViewModel, IQuoteWithClient } from '@alga-psa/types';
+import type { InvoiceViewModel } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { usePortalDateFormatter } from './usePortalDateFormatter';
+import type { BucketUsageHistoryService } from './usageExportCsv';
 
 // Lazy load components that aren't immediately visible
 const InvoiceDetailsDialog = dynamic(() => import('./InvoiceDetailsDialog'), {
-  loading: () => <div className="loading-dialog-skeleton animate-pulse p-6 bg-[rgb(var(--color-card))] rounded-lg shadow-lg">
-    <div className="h-6 w-1/3 skeleton-fill rounded mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div className="loading-dialog-skeleton animate-pulse p-card bg-[rgb(var(--color-card))] rounded-lg shadow-lg">
+    <div className="h-6 w-1/3 skeleton-fill rounded mb-block"></div>
+    <div className="space-y-block">
       <div className="h-4 skeleton-fill rounded w-full"></div>
       <div className="h-4 skeleton-fill rounded w-full"></div>
       <div className="h-4 skeleton-fill rounded w-3/4"></div>
@@ -60,51 +63,51 @@ import PaymentMethodsTab from './PaymentMethodsTab';
 
 // Lazy load other tabs
 const InvoicesTab = dynamic(() => import('./InvoicesTab'), {
-  loading: () => <div id="invoices-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-10 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="invoices-tab-skeleton" className="animate-pulse">
+    <div className="h-control skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
 });
 
 const QuotesTab = dynamic(() => import('./QuotesTab'), {
-  loading: () => <div id="quotes-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-10 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="quotes-tab-skeleton" className="animate-pulse">
+    <div className="h-control skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(4)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
 });
 
 const HoursByServiceTab = dynamic(() => import('./HoursByServiceTab'), {
-  loading: () => <div id="hours-service-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-24 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="hours-service-tab-skeleton" className="animate-pulse">
+    <div className="h-24 skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
 });
 
 const UsageMetricsTab = dynamic(() => import('./UsageMetricsTab'), {
-  loading: () => <div id="usage-metrics-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-24 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="usage-metrics-tab-skeleton" className="animate-pulse">
+    <div className="h-24 skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
+        <div key={i} className="h-control-lg skeleton-fill rounded w-full"></div>
       ))}
     </div>
   </div>
 });
 
 const BucketUsageHistoryChart = dynamic(() => import('./BucketUsageHistoryChart'), {
-  loading: () => <div id="bucket-history-skeleton" className="animate-pulse p-4">
+  loading: () => <div id="bucket-history-skeleton" className="animate-pulse">
     <div className="h-48 skeleton-fill rounded w-full"></div>
   </div>
 });
@@ -127,6 +130,7 @@ const BILLING_TAB_IDS = [
   'hours-by-service',
   'usage-metrics',
 ] as const;
+const USAGE_TAB_IDS: readonly string[] = ['hours-by-service', 'usage-metrics'];
 const isBillingActionError = (
   value: unknown
 ): value is { readonly actionError: string } | { readonly permissionError: string } =>
@@ -142,7 +146,7 @@ export default function BillingOverview() {
 
   // Determine initial tab from URL parameter
   const initialTab = useMemo(() => {
-    if (searchParams?.get('cardSetup')) return 'payment-methods';
+    if (searchParams?.get('cardSetup') || searchParams?.get('bankSetup')) return 'payment-methods';
     if (tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam)) {
       return tabParam;
     }
@@ -153,7 +157,7 @@ export default function BillingOverview() {
   const [contractLine, setContractLine] = useState<IClientContractLine | null>(null);
   const [invoices, setInvoices] = useState<InvoiceViewModel[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: IService[] }>({
+  const [usage, setUsage] = useState<{ bucketUsage: IBucketUsage | null; services: CurrentUsageService[] }>({
     bucketUsage: null,
     services: []
   });
@@ -161,28 +165,22 @@ export default function BillingOverview() {
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [hoursByService, setHoursByService] = useState<ClientHoursByServiceResult[]>([]);
   const [bucketUsage, setBucketUsage] = useState<ClientBucketUsageResult[]>([]);
-  const [bucketUsageHistory, setBucketUsageHistory] = useState<Array<{
-    service_id: string;
-    service_name: string;
-    history: Array<{
-      period_start: string;
-      period_end: string;
-      percentage_used: number;
-      hours_used: number;
-      hours_total: number;
-    }>;
-  }>>([]);
+  const [bucketUsageHistory, setBucketUsageHistory] = useState<BucketUsageHistoryService[]>([]);
   const [usageMetrics, setUsageMetrics] = useState<ClientUsageMetricResult[]>([]);
   const [isBucketUsageLoading, setIsBucketUsageLoading] = useState(false);
   const [isBucketHistoryLoading, setIsBucketHistoryLoading] = useState(false);
   const [isHoursLoading, setIsHoursLoading] = useState(false);
   const [isUsageMetricsLoading, setIsUsageMetricsLoading] = useState(false);
-  const [quotes, setQuotes] = useState<IQuoteWithClient[]>([]);
+  // Client-wide usage is refused to viewers without billing read and to viewers
+  // limited to selected billing profiles. That is not an error or an empty
+  // result: the usage card and tabs are simply not offered.
+  const [usageRestricted, setUsageRestricted] = useState(false);
+  const [quotes, setQuotes] = useState<ClientQuoteListItem[]>([]);
   const [hasInvoiceAccess, setHasInvoiceAccess] = useState(true); // Default to true to avoid hydration mismatch
   // Segment count drives the D6 invisibility rule on the portal (F072/F077): a
   // client with one billing profile sees exactly the portal it saw before.
   const [segmentCount, setSegmentCount] = useState(0);
-  const [autopayEnabled, setAutopayEnabled] = useState(false);
+  const [stripePaymentMethodsVisible, setStripePaymentMethodsVisible] = useState(false);
   const [autopaySettingsLoaded, setAutopaySettingsLoaded] = useState(false);
   const [algaPayAvailable, setAlgaPayAvailable] = useState(false);
   const [algaPayLoaded, setAlgaPayLoaded] = useState(false);
@@ -226,14 +224,14 @@ export default function BillingOverview() {
     };
   }, [algaPayEnabled]);
 
-  const paymentMethodsTabEnabled = autopayEnabled || (algaPayEnabled && algaPayAvailable);
+  const paymentMethodsTabEnabled = stripePaymentMethodsVisible || (algaPayEnabled && algaPayAvailable);
   const paymentMethodsTabLoaded = autopaySettingsLoaded && (!algaPayEnabled || algaPayLoaded);
 
   // Follow the URL when it changes (back/forward, deep links). A click sets the
   // tab first and the router reports the new URL later, so this must not run on
   // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
-    const requestsAutopayTab = searchParams?.get('cardSetup') || tabParam === 'payment-methods';
+    const requestsAutopayTab = searchParams?.get('cardSetup') || searchParams?.get('bankSetup') || tabParam === 'payment-methods';
     const targetTab = requestsAutopayTab
       ? (!paymentMethodsTabLoaded || paymentMethodsTabEnabled ? 'payment-methods' : DEFAULT_BILLING_TAB)
       : tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam) ? tabParam : DEFAULT_BILLING_TAB;
@@ -296,7 +294,10 @@ export default function BillingOverview() {
           setContractLine(plan);
         }
 
-        if (isBillingActionError(usageData)) {
+        if (isActionPermissionError(usageData)) {
+          setUsage({ bucketUsage: null, services: [] });
+          setUsageRestricted(true);
+        } else if (isActionMessageError(usageData)) {
           setUsage({ bucketUsage: null, services: [] });
           setBillingError((current) => current ?? getErrorMessage(usageData));
         } else {
@@ -338,17 +339,20 @@ export default function BillingOverview() {
           if (isMounted) {
             setSegmentCount(Array.isArray(segments) ? segments.length : 0);
           }
-          const firstProfile = Array.isArray(segments) ? segments[0] : undefined;
-          if (firstProfile) {
-            const autopayProfile = await getClientPortalAutopayProfile(firstProfile.billingProfileId);
-            if (isMounted) setAutopayEnabled(!isBillingActionError(autopayProfile) && autopayProfile?.enabled === true);
-          } else if (isMounted) {
-            setAutopayEnabled(false);
+          const profiles = Array.isArray(segments) ? segments : [];
+          const overviews = await Promise.allSettled(
+            profiles.map(profile => getClientPortalAutopayProfile(profile.billingProfileId)),
+          );
+          // Keep the tab reachable when a read fails so it can show the payment error.
+          if (isMounted) {
+            setStripePaymentMethodsVisible(overviews.some(result =>
+              result.status === 'rejected' || isBillingActionError(result.value) || result.value?.enabled === true,
+            ));
           }
         } catch {
           if (isMounted) {
             setSegmentCount(0);
-            setAutopayEnabled(false);
+            setStripePaymentMethodsVisible(false);
           }
         } finally {
           if (isMounted) setAutopaySettingsLoaded(true);
@@ -359,7 +363,13 @@ export default function BillingOverview() {
         try {
           const bucketUsageData = await getClientBucketUsage();
           if (!isMounted) return;
-          setBucketUsage(bucketUsageData);
+          if (isActionPermissionError(bucketUsageData)) {
+            setUsageRestricted(true);
+          } else if (isActionMessageError(bucketUsageData)) {
+            setBillingError((current) => current ?? getErrorMessage(bucketUsageData));
+          } else {
+            setBucketUsage(bucketUsageData);
+          }
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading bucket usage data:', error);
@@ -374,7 +384,8 @@ export default function BillingOverview() {
         try {
           const bucketHistoryData = await getClientBucketUsageHistory();
           if (!isMounted) return;
-          setBucketUsageHistory(bucketHistoryData);
+          if (isActionPermissionError(bucketHistoryData)) setUsageRestricted(true);
+          setBucketUsageHistory(isBillingActionError(bucketHistoryData) ? [] : bucketHistoryData);
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading bucket usage history:', error);
@@ -418,7 +429,8 @@ export default function BillingOverview() {
             groupByServiceType: false
           });
           if (!isMounted) return;
-          setHoursByService(data);
+          if (isActionPermissionError(data)) setUsageRestricted(true);
+          setHoursByService(isBillingActionError(data) ? [] : data);
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading hours by service data:', error);
@@ -451,7 +463,8 @@ export default function BillingOverview() {
             endDate: dateRange.endDate
           });
           if (!isMounted) return;
-          setUsageMetrics(data);
+          if (isActionPermissionError(data)) setUsageRestricted(true);
+          setUsageMetrics(isBillingActionError(data) ? [] : data);
         } catch (error) {
           if (!isMounted) return;
           console.error('Error loading usage metrics data:', error);
@@ -544,6 +557,7 @@ export default function BillingOverview() {
               quotes={quotes}
               bucketUsage={bucketUsage}
               isBucketUsageLoading={isBucketUsageLoading}
+              isUsageRestricted={usageRestricted}
               isLoading={isLoading}
               formatCurrency={formatCurrency}
               formatDate={formatDate}
@@ -609,11 +623,11 @@ export default function BillingOverview() {
       });
     }
 
-    if (SHOW_USAGE_FEATURES) {
+    if (SHOW_USAGE_FEATURES && !usageRestricted) {
       // Add Hours by Service tab
       tabsArray.push({
         id: 'hours-by-service',
-        label: t('tabs.hoursByService', 'Hours by Service'),
+        label: t('tabs.hoursByService', 'Hours by service'),
         content: (
           <div id="hours-service-tab">
             <HoursByServiceTab
@@ -631,7 +645,7 @@ export default function BillingOverview() {
       // Add Usage Metrics tab
       tabsArray.push({
         id: 'usage-metrics',
-        label: t('tabs.usageMetrics', 'Usage Metrics'),
+        label: t('tabs.usageMetrics', 'Usage metrics'),
         content: (
           <div id="usage-metrics-tab">
             <UsageMetricsTab
@@ -662,6 +676,7 @@ export default function BillingOverview() {
     hasInvoiceAccess,
     paymentMethodsTabEnabled,
     segmentCount,
+    usageRestricted,
     currentPage,
     hoursByService,
     isHoursLoading,
@@ -710,16 +725,24 @@ export default function BillingOverview() {
     setIsInvoiceDialogOpen(false);
   }, []);
 
+  // A deep link or an early click can select a usage tab before the refusal arrives.
+  const activeTab = usageRestricted && currentTab && USAGE_TAB_IDS.includes(currentTab)
+    ? DEFAULT_BILLING_TAB
+    : currentTab;
+
   return (
-    <div id="client-billing-overview" className="space-y-6">
+    <ListPage edge="shell" id="client-billing-overview">
+      <ListPageHeading
+        title={tPortal('nav.billing', { defaultValue: 'Billing' })}
+      />
       {billingError && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div className="mb-block rounded-md border border-destructive/30 bg-destructive/10 p-tile text-sm text-destructive">
           {billingError}
         </div>
       )}
 
       {externalCredit?.hasExternalCredit && (
-        <Alert id="client-billing-external-credit-notice">
+        <Alert id="client-billing-external-credit-notice" className="mb-block">
           <AlertDescription>
             {t(
               'externalCreditNotice',
@@ -731,7 +754,7 @@ export default function BillingOverview() {
       )}
       <CustomTabs
         tabs={tabs}
-        defaultTab={currentTab || tabs[0]?.id}
+        defaultTab={activeTab || tabs[0]?.id}
         onTabChange={handleTabChange}
       />
 
@@ -742,6 +765,6 @@ export default function BillingOverview() {
         formatCurrency={formatCurrency}
         formatDate={formatDate}
       />
-    </div>
+    </ListPage>
   );
 }

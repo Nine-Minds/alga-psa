@@ -6,6 +6,7 @@ import { ReflectionParentContext } from '../ui-reflection/ReflectionParentContex
 import { AutomationProps } from '../ui-reflection/types';
 import { cn } from '../lib/utils';
 
+/** The shared card. One that holds a table ends with it (`data-card`, styles/data-table.css). */
 export function Card({
   className,
   id,
@@ -22,6 +23,7 @@ export function Card({
       id={id}
       data-automation-id={dataAutomationId}
       data-automation-type={dataAutomationType}
+      data-card=""
       {...props}
     >
       {children}
@@ -49,18 +51,21 @@ export function CardHeader({
   return (
     <div
       ref={ref}
-      className={`flex flex-col space-y-1.5 p-6 ${className ?? ''}`}
+      className={cn('flex flex-col space-y-title p-card-header', className)}
       {...props}
     />
   );
 }
 
+/** The body of a card. `flush` is for a table that goes from edge to edge. */
 export function CardContent({
   className,
+  flush = false,
   ref,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }) {
-  return <div ref={ref} className={`p-6 pt-0 ${className ?? ''}`} {...props} />;
+}: React.HTMLAttributes<HTMLDivElement> & { flush?: boolean; ref?: React.Ref<HTMLDivElement> }) {
+  // The heading brings the distance to the body. A card without one starts with the card's own padding.
+  return <div ref={ref} className={cn(!flush && 'p-card pt-0 first:pt-card-y', className)} {...props} />;
 }
 
 export function CardTitle({
@@ -99,7 +104,7 @@ export function CardFooter({
   return (
     <div
       ref={ref}
-      className={`flex items-center gap-2 p-6 pt-0 ${className ?? ''}`}
+      className={`flex items-center gap-toolbar p-card pt-0 ${className ?? ''}`}
       {...props}
     />
   );

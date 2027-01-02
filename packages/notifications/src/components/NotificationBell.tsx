@@ -63,12 +63,12 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
       (item) => (
         <div
           role="status"
-          className={`w-80 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 shadow-lg ${item.visible ? '' : 'opacity-0'}`}
+          className={`w-80 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile shadow-lg ${item.visible ? '' : 'opacity-0'}`}
         >
           <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{title}</div>
-          {message && <div className="mt-0.5 text-sm text-[rgb(var(--color-text-600))]">{message}</div>}
+          {message && <div className="mt-title text-sm text-[rgb(var(--color-text-600))]">{message}</div>}
           {link && (
-            <div className="mt-2 flex justify-end">
+            <div className="mt-head flex justify-end">
               <Button
                 id={`notification-toast-open-${id}`}
                 size="sm"
@@ -104,7 +104,7 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
           id="notification-bell"
           variant="ghost"
           size="icon"
-          className={`relative h-9 w-9 ${className}`}
+          className={`relative ${className}`}
           aria-label={
             ariaUnread > 0
               ? t('notifications.bellUnreadAria', 'Notifications ({{unread}} unread)', { unread: ariaUnread })
@@ -113,7 +113,7 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
         >
           <Bell className="w-5 h-5" />
           {showHighBadge && (
-            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold text-white bg-rose-600 rounded-full border-2 border-[rgb(var(--color-card))]">
+            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-4 px-fact text-[10px] font-semibold text-white bg-rose-600 rounded-full border-2 border-[rgb(var(--color-card))]">
               {highUnreadCount > 99 ? '99+' : highUnreadCount}
             </span>
           )}
@@ -132,7 +132,7 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
           sideOffset={8}
           align="end"
         >
-          <Suspense fallback={<LoadingIndicator className="justify-center p-8" />}>
+          <Suspense fallback={<LoadingIndicator className="justify-center p-empty" />}>
           <NotificationDropdown
             notifications={notifications}
             unreadCount={unreadCount}

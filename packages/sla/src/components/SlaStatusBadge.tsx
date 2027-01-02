@@ -69,13 +69,13 @@ function getStatusConfig(t: TranslateFn, status: SlaTimerStatus, isPaused?: bool
     case 'on_track':
       return {
         icon: CheckCircle,
-        label: t('sla.status.onTrack', { defaultValue: 'On Track' }),
+        label: t('sla.status.onTrack', { defaultValue: 'On track' }),
         variant: 'success' as const
       };
     case 'at_risk':
       return {
         icon: AlertTriangle,
-        label: t('sla.status.atRisk', { defaultValue: 'At Risk' }),
+        label: t('sla.status.atRisk', { defaultValue: 'At risk' }),
         variant: 'warning' as const
       };
     case 'response_breached':
@@ -175,13 +175,6 @@ export function SlaStatusBadge({
     resolutionRemainingMinutes
   );
 
-  // Size-based classes
-  const sizeClasses = {
-    sm: 'text-[10px] px-2 py-0.5',
-    md: 'text-xs px-3 py-1',
-    lg: 'text-sm px-4 py-1.5'
-  };
-
   const iconSizes = {
     sm: 10,
     md: 12,
@@ -191,11 +184,8 @@ export function SlaStatusBadge({
   const badgeContent = (
     <Badge
       variant={config.variant}
-      className={cn(
-        'gap-1.5 font-medium',
-        sizeClasses[size],
-        className
-      )}
+      size={size}
+      className={cn('font-medium', className)}
     >
       {showIcon && <Icon size={iconSizes[size]} />}
       <span>{timeDisplay || config.label}</span>
@@ -223,17 +213,17 @@ function buildTooltipContent(
 
   // Status line
   if (isPaused || status === 'paused') {
-    lines.push(t('sla.status.tooltip.timerPaused', { defaultValue: 'SLA Timer: Paused' }));
+    lines.push(t('sla.status.tooltip.timerPaused', { defaultValue: 'SLA timer: Paused' }));
   } else {
     const statusLabels: Record<SlaTimerStatus, string> = {
-      on_track: t('sla.status.onTrack', { defaultValue: 'On Track' }),
-      at_risk: t('sla.status.atRisk', { defaultValue: 'At Risk' }),
-      response_breached: t('sla.status.responseBreached', { defaultValue: 'Response SLA Breached' }),
-      resolution_breached: t('sla.status.resolutionBreached', { defaultValue: 'Resolution SLA Breached' }),
+      on_track: t('sla.status.onTrack', { defaultValue: 'On track' }),
+      at_risk: t('sla.status.atRisk', { defaultValue: 'At risk' }),
+      response_breached: t('sla.status.responseBreached', { defaultValue: 'Response SLA breached' }),
+      resolution_breached: t('sla.status.resolutionBreached', { defaultValue: 'Resolution SLA breached' }),
       paused: t('sla.status.paused', { defaultValue: 'Paused' })
     };
     lines.push(t('sla.status.tooltip.statusLine', {
-      defaultValue: 'SLA Status: {{status}}',
+      defaultValue: 'SLA status: {{status}}',
       status: statusLabels[status] || t('sla.status.unknown', { defaultValue: 'Unknown' })
     }));
   }
@@ -294,7 +284,7 @@ export function SlaIndicator({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-xs',
+        'inline-flex items-center gap-toolbar text-xs',
         isPaused || status === 'paused' ? 'text-[rgb(var(--badge-secondary-text))]' :
         status === 'on_track' ? 'text-[rgb(var(--badge-success-text))]' :
         status === 'at_risk' ? 'text-[rgb(var(--badge-warning-text))]' :

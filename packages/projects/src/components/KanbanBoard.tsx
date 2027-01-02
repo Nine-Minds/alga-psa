@@ -12,8 +12,9 @@ import {
 } from '../lib/statusScopeUtils';
 import { calculateColumnWidth, calculateCardGap } from './KanbanZoomControl';
 import styles from './ProjectDetail.module.css';
-import * as LucideIcons from 'lucide-react';
 import { Circle, Clipboard, PlayCircle, PauseCircle, CheckCircle, XCircle } from 'lucide-react';
+import { getProjectStatusIconComponent } from '../lib/projectStatusIcons';
+import type { TaskLinkChip } from '../lib/taskLinkChips';
 
 interface KanbanBoardProps {
   tasks: IProjectTask[];
@@ -29,6 +30,7 @@ interface KanbanBoardProps {
   taskTags?: Record<string, ITag[]>;
   taskDocumentCounts?: Map<string, number>;
   taskCommentCounts?: Record<string, number>;
+  taskLinkChips?: Record<string, TaskLinkChip[]>;
   allTaskTags?: ITag[];
   priorities?: (IPriority | IStandardPriority)[];
   projectTreeData?: any[];
@@ -65,7 +67,7 @@ interface KanbanBoardProps {
 const getStatusIcon = (status: ProjectStatus): React.ReactNode => {
   // If status has a configured icon, use it
   if (status.icon) {
-    const IconComponent = (LucideIcons as any)[status.icon];
+    const IconComponent = getProjectStatusIconComponent(status.icon);
     if (IconComponent) {
       return <IconComponent className="w-4 h-4" />;
     }
@@ -113,6 +115,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   taskTags = {},
   taskDocumentCounts = {},
   taskCommentCounts = {},
+  taskLinkChips,
   allTaskTags = [],
   priorities = [],
   projectTreeData,
@@ -216,6 +219,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             taskTags={taskTags}
             taskDocumentCounts={taskDocumentCounts instanceof Map ? Object.fromEntries(taskDocumentCounts.entries()) : {}}
             taskCommentCounts={taskCommentCounts}
+            taskLinkChips={taskLinkChips}
             priorities={priorities}
             statusIcon={statusIcon}
             backgroundColor={backgroundColor}
@@ -269,6 +273,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           taskTags={taskTags}
           taskDocumentCounts={taskDocumentCounts instanceof Map ? Object.fromEntries(taskDocumentCounts.entries()) : {}}
           taskCommentCounts={taskCommentCounts}
+          taskLinkChips={taskLinkChips}
           priorities={priorities}
           statusIcon={<Clipboard className="w-4 h-4" />}
           backgroundColor=""

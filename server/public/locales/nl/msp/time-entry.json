@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Bekijken",
-      "back": "Terug",
-      "save": "Invoer opslaan",
-      "saveGeneric": "Opslaan",
-      "saving": "Bezig met opslaan...",
       "cancel": "Annuleren",
       "reset": "Opnieuw instellen",
       "delete": "Verwijderen",
@@ -18,7 +14,6 @@
       "select": "Selecteer",
       "getStarted": "Aan de slag",
       "addItem": "Item toevoegen",
-      "addEntry": "Invoer",
       "addComment": "Commentaar toevoegen",
       "adding": "Toevoegen...",
       "approve": "Goedkeuren",
@@ -33,7 +28,7 @@
       "copyToAnotherDay": "Kopieer naar een andere dag",
       "viewDetails": "Bekijk details",
       "manageTimePeriods": "Beheer tijdsperioden",
-      "selectWorkItem": "Selecteer Werkitem",
+      "selectWorkItem": "Selecteer werkitem",
       "clearFilter": "Filter wissen",
       "remove": "Verwijderen",
       "clear": "Wissen"
@@ -154,7 +149,8 @@
       "durationSameDay": "De duur moet op dezelfde dag eindigen",
       "endSameDay": "De eindtijd moet op dezelfde dag vallen als de starttijd",
       "invalidTimeRange": "Voer een geldig tijdsbereik in",
-      "billableExceedsDuration": "De factureerbare duur mag de totale duur niet overschrijden"
+      "billableExceedsDuration": "De factureerbare duur mag de totale duur niet overschrijden",
+      "servicesLoadFailed": "De services konden niet worden geladen. Sluit dit en probeer het opnieuw."
     },
     "serviceSource": {
       "task": "Standaard van taak",
@@ -168,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Ad-hocinvoer maken"
+      "createAdHocEntry": "Ad-hocinvoer toevoegen"
     },
     "placeholders": {
       "search": "Werkitems zoeken...",
@@ -284,7 +280,7 @@
       "rejectionReason": "Voer de reden van afwijzing in"
     },
     "confirm": {
-      "reject": "Bevestig Afwijzen",
+      "reject": "Bevestig afwijzen",
       "changes": "Bevestig wijzigingen"
     }
   },
@@ -321,13 +317,20 @@
     },
     "reverseApproval": {
       "reason": "Goedkeuring teruggedraaid door beheerder",
-      "error": "Kan goedkeuring niet ongedaan maken: {{error}}"
+      "error": "Kan goedkeuring niet ongedaan maken: {{error}}",
+      "unknownError": "Onbekende fout",
+      "confirmNamed": "Weet u zeker dat u de goedkeuring van deze urenstaat voor {{name}} wilt terugdraaien?",
+      "confirm": "Weet u zeker dat u de goedkeuring van deze urenstaat wilt terugdraaien?"
     },
     "bulk": {
       "actionBar": {
         "selectedCount": "{{count}} geselecteerd",
         "clear": "Selectie wissen"
       }
+    },
+    "errors": {
+      "actionFailed": "Deze actie kon niet worden voltooid. Probeer het opnieuw.",
+      "ownSheetSkipped": "Uw eigen urenstaat is overgeslagen; een andere goedkeurder moet deze goedkeuren."
     }
   },
   "workItemDrawer": {
@@ -468,12 +471,16 @@
       "removeEntriesFirst": "Verwijder de tijdregistraties voordat u deze urenstaat verwijdert.",
       "onlyApprovedReopenable": "Alleen goedgekeurde urenstaten kunnen worden heropend.",
       "invoicedCannotReopen": "Deze urenstaat bevat gefactureerde tijd en kan niet worden heropend.",
-      "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen."
+      "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen.",
+      "selfApprovalDenied": "Goedkeurders kunnen hun eigen tijdregistraties niet goedkeuren.",
+      "approveSubjectDenied": "U bent niet gemachtigd om de tijd van deze gebruiker goed te keuren."
     },
     "timeEntry": {
       "notFoundRefresh": "Tijdregistratie niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "serviceRequired": "Selecteer een service voordat u deze tijdregistratie opslaat.",
+      "operationalNoBilling": "Uw tijd wordt geregistreerd zonder service of factureringsgegevens. Vernieuw de pagina en probeer het opnieuw.",
       "alreadyInvoiced": "Deze tijdregistratie is al gefactureerd en kan niet worden gewijzigd.",
+      "notEditable": "Deze registratie is al ingediend of goedgekeurd en niet teruggestuurd voor wijzigingen, dus deze kan niet worden gewijzigd.",
       "workItemTypeUnsupported": "Het geselecteerde type werkitem wordt niet ondersteund voor tijdregistraties.",
       "bucketUpdateFailed": "Het verbruik van de urenbundel kan voor deze tijdregistratie niet worden bijgewerkt. Vernieuw de pagina en probeer het opnieuw.",
       "wrongTimeSheet": "Deze tijdregistratie hoort niet bij de geselecteerde urenstaat.",
@@ -581,6 +588,17 @@
     "reflectionLabel": "Urenstaten beheren",
     "delegationDisabledPrefix": "Gedelegeerde tijdregistratie is momenteel uitgeschakeld. Schakel de functievlag",
     "delegationDisabledSuffix": "in om de urenstaten van andere gebruikers te bewerken."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Kan de tijdregistratie niet opslaan. Probeer het opnieuw.",
+    "deleteFailed": "Kan de tijdregistratie niet verwijderen. Probeer het opnieuw.",
+    "addTitle": "Nieuwe tijdregistratie toevoegen voor {{name}}",
+    "editTitle": "Tijdregistratie bewerken voor {{name}}",
+    "viewTitle": "Tijdregistratie bekijken voor {{name}}",
+    "deleteConfirm": "Weet u zeker dat u deze tijdregistratie wilt verwijderen?",
+    "discardTitle": "Wijzigingen verwerpen",
+    "discardConfirm": "U heeft niet-opgeslagen wijzigingen. Weet u zeker dat u ze wilt verwerpen?",
+    "discard": "Verwerpen"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} bijgehouden in {{count}} segment (gepauzeerd {{paused}})",

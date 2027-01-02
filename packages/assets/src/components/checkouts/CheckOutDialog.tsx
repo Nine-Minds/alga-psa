@@ -296,7 +296,7 @@ export function CheckOutDialog({
     : t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' });
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id={`${id}-cancel`}
         type="button"
@@ -334,11 +334,11 @@ export function CheckOutDialog({
       footer={footer}
     >
       <DialogContent className="max-h-[65vh] overflow-y-auto">
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           {itemSummary ? (
             <div
               id={`${id}-item-summary`}
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-sm text-[rgb(var(--color-text-700))]"
             >
               {itemSummary}
             </div>
@@ -348,7 +348,7 @@ export function CheckOutDialog({
             <div
               id={`${id}-error`}
               role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
+              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]"
             >
               {errorMessage}
             </div>
@@ -376,7 +376,7 @@ export function CheckOutDialog({
           />
 
           {showExpectedCheckin ? (
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-expected-checkin`}>
                 {t('assetCheckouts.checkOut.expectedCheckinLabel', {
                   defaultValue: 'Expected check-in date',
@@ -394,14 +394,11 @@ export function CheckOutDialog({
                 }}
                 clearable={true}
                 disabled={saving}
-                placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
-                  defaultValue: 'Optional return date',
-                })}
               />
             </div>
           ) : null}
 
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <TextArea
               id={`${id}-note`}
               label={t('assetCheckouts.checkOut.noteLabel', { defaultValue: 'Note' })}
@@ -426,7 +423,7 @@ export function CheckOutDialog({
           ) : null}
 
           {canRequireAcceptance ? (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <Switch
                 id={`${id}-requires-acceptance`}
                 className=""

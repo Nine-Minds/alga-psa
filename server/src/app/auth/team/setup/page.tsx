@@ -17,6 +17,7 @@ import { signIn } from 'next-auth/react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
 import { validatePassword as validatePasswordPolicy, getPasswordRequirements } from '@alga-psa/validation';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface InviteeInfo {
   email: string;
@@ -157,68 +158,68 @@ function TeamSetupContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))]">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-6">
-            <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-[rgb(var(--color-border-200))] rounded"></div>
+      <PublicPage className="bg-[rgb(var(--color-border-50))]">
+        <Card>
+          <CardContent>
+            <div className="animate-pulse space-y-block">
+              <div className="h-control bg-[rgb(var(--color-border-200))] rounded"></div>
               <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
               <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
             </div>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   if (error || !invitee) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))]">
-        <Card className="w-full max-w-md">
+      <PublicPage className="bg-[rgb(var(--color-border-50))]">
+        <Card>
           <CardHeader>
             <CardTitle className="text-destructive">
-              {t('teamSetup.invalidInvitation', { defaultValue: 'Invalid Invitation' })}
+              {t('teamSetup.invalidInvitation', { defaultValue: 'Invalid invitation' })}
             </CardTitle>
             <CardDescription>
               {t('teamSetup.invalidInvitationDescription', { defaultValue: 'There was a problem with your team invitation' })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-field">
             <Alert>
               <AlertDescription>
                 {error || t('teamSetup.invalidTokenMessage', { defaultValue: 'The invitation link is invalid or has expired. Please ask your admin to resend the invitation.' })}
               </AlertDescription>
             </Alert>
             <Button onClick={() => router.push('/auth/msp/signin')} id="btn-signin" className="w-full">
-              {t('teamSetup.goToSignIn', { defaultValue: 'Go to Sign In' })}
+              {t('teamSetup.goToSignIn', { defaultValue: 'Go to Sign in' })}
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))] p-4">
-      <Card className="w-full max-w-md">
+    <PublicPage className="bg-[rgb(var(--color-border-50))]">
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-toolbar">
             <Lock className="h-5 w-5" />
-            {t('teamSetup.title', { defaultValue: 'Set Up Your Account' })}
+            {t('teamSetup.title', { defaultValue: 'Set up your account' })}
           </CardTitle>
           <CardDescription>
             {t('teamSetup.subtitle', { defaultValue: 'Complete your team member account setup' })}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-6">
-          <div className="space-y-4 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
-            <div className="flex items-center gap-2 text-sm font-medium">
+        <CardContent className="space-y-block">
+          <div className="space-y-block p-tile bg-[rgb(var(--color-border-50))] rounded-lg">
+            <div className="flex items-center gap-toolbar text-sm font-medium">
               <User className="h-4 w-4" />
-              {t('teamSetup.accountInformation', { defaultValue: 'Account Information' })}
+              {t('teamSetup.accountInformation', { defaultValue: 'Account information' })}
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-head text-sm">
               <div>
                 <span className="text-muted-foreground">{t('teamSetup.name', { defaultValue: 'Name:' })}</span>{' '}
                 {invitee.first_name} {invitee.last_name}
@@ -227,7 +228,7 @@ function TeamSetupContent() {
                 <span className="text-muted-foreground">{t('teamSetup.email', { defaultValue: 'Email:' })}</span> {invitee.email}
               </div>
               {invitee.role_name && (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Briefcase className="h-3 w-3" />
                   <span className="text-muted-foreground">{t('teamSetup.role', { defaultValue: 'Role:' })}</span> {invitee.role_name}
                 </div>
@@ -235,87 +236,83 @@ function TeamSetupContent() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
+          <form onSubmit={handleSubmit} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="password">{t('teamSetup.password', { defaultValue: 'Password' })}</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  placeholder={t('teamSetup.passwordPlaceholder', { defaultValue: 'Enter your password' })}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id={showPassword ? 'hide-password-button' : 'show-password-button'}
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                value={formData.password}
+                onChange={handleInputChange}
+                placeholder={t('teamSetup.passwordPlaceholder', { defaultValue: 'Enter your password' })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id={showPassword ? 'hide-password-button' : 'show-password-button'}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('teamSetup.confirmPassword', { defaultValue: 'Confirm Password' })}</Label>
-              <div className="relative">
-                <Input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={formData.confirmPassword}
-                  onChange={handleInputChange}
-                  placeholder={t('teamSetup.confirmPasswordPlaceholder', { defaultValue: 'Confirm your password' })}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id={showConfirmPassword ? 'hide-confirm-password-button' : 'show-confirm-password-button'}
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3"
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  )}
-                </button>
-              </div>
+            <div className="space-y-label">
+              <Label htmlFor="confirmPassword">{t('teamSetup.confirmPassword', { defaultValue: 'Confirm password' })}</Label>
+              <Input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirmPassword ? 'text' : 'password'}
+                value={formData.confirmPassword}
+                onChange={handleInputChange}
+                placeholder={t('teamSetup.confirmPasswordPlaceholder', { defaultValue: 'Confirm your password' })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id={showConfirmPassword ? 'hide-confirm-password-button' : 'show-confirm-password-button'}
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
 
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">{t('teamSetup.passwordRequirements', { defaultValue: 'Password Requirements' })}</Label>
-              <div className="space-y-1 text-xs">
-                <div className={`flex items-center gap-2 ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+            <div className="space-y-label">
+              <Label className="text-sm font-medium">{t('teamSetup.passwordRequirements', { defaultValue: 'Password requirements' })}</Label>
+              <div className="space-y-fact text-xs">
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.minLength ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.minLength', { defaultValue: 'At least 8 characters' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasUppercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasUppercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasUppercase ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasUppercase', { defaultValue: 'One uppercase letter' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasLowercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasLowercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasLowercase ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasLowercase', { defaultValue: 'One lowercase letter' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasNumber ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasNumber ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasNumber ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasNumber', { defaultValue: 'One number' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasSpecialChar ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasSpecialChar ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasSpecialChar ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasSpecialChar', { defaultValue: 'One special character' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.passwordsMatch ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.passwordsMatch ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.passwordsMatch ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.passwordsMatch', { defaultValue: 'Passwords match' })}
                 </div>
@@ -329,8 +326,8 @@ function TeamSetupContent() {
               disabled={!isPasswordValid() || isSubmitting}
             >
               {isSubmitting
-                ? t('teamSetup.creatingAccount', { defaultValue: 'Creating Account...' })
-                : t('teamSetup.createAccount', { defaultValue: 'Create Account' })}
+                ? t('teamSetup.creatingAccount', { defaultValue: 'Creating account...' })
+                : t('teamSetup.createAccount', { defaultValue: 'Create account' })}
             </Button>
           </form>
 
@@ -345,7 +342,7 @@ function TeamSetupContent() {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </PublicPage>
   );
 }
 

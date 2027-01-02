@@ -100,11 +100,11 @@ export function AddClientStep({ data, updateData }: StepProps) {
   }, [data.clientPhone, hasInteractedWithPhone, t]);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('addClientStep.header.title', {
-            defaultValue: 'Add Your First Client'
+            defaultValue: 'Add your first client'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -122,7 +122,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
                 defaultValue: 'Client created successfully!'
               })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('addClientStep.created.description', {
                 defaultValue: '{{clientName}} has been added to your client list.',
                 clientName: data.clientName
@@ -132,11 +132,11 @@ export function AddClientStep({ data, updateData }: StepProps) {
         </Alert>
       )}
 
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="clientName">
             {t('addClientStep.fields.clientName.label', {
-              defaultValue: 'Client Name'
+              defaultValue: 'Client name'
             })}
           </Label>
           <Input
@@ -155,10 +155,10 @@ export function AddClientStep({ data, updateData }: StepProps) {
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="clientEmail">
             {t('addClientStep.fields.clientEmail.label', {
-              defaultValue: 'Client Email'
+              defaultValue: 'Client email'
             })}
           </Label>
           <Input
@@ -179,17 +179,17 @@ export function AddClientStep({ data, updateData }: StepProps) {
             aria-describedby="email-error"
           />
           {emailError && (
-            <div id="email-error" className="flex items-center gap-1.5 text-sm text-red-600">
+            <div id="email-error" className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{emailError}</span>
             </div>
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="clientPhone">
             {t('addClientStep.fields.clientPhone.label', {
-              defaultValue: 'Phone Number'
+              defaultValue: 'Phone number'
             })}
           </Label>
           <Input
@@ -209,14 +209,14 @@ export function AddClientStep({ data, updateData }: StepProps) {
             aria-describedby="phone-error"
           />
           {phoneError && (
-            <div id="phone-error" className="flex items-center gap-1.5 text-sm text-red-600">
+            <div id="phone-error" className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{phoneError}</span>
             </div>
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="clientUrl">
             {t('addClientStep.fields.website.label', {
               defaultValue: 'Website'
@@ -239,7 +239,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
             aria-describedby="url-error"
           />
           {urlError && (
-            <div id="url-error" className="flex items-center gap-1.5 text-sm text-red-600">
+            <div id="url-error" className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{urlError}</span>
             </div>
@@ -249,7 +249,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
 
       {!isClientCreated && (
         <Alert variant="info">
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-text">
             <p>
               <span className="font-semibold">
                 {t('addClientStep.common.noteLabel', {
@@ -267,7 +267,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
                 })}
               </span>{' '}
               {t('addClientStep.note.optional', {
-                defaultValue: 'Nothing here is final — you can skip this step and add or change clients anytime from your dashboard.'
+                defaultValue: 'You can skip this step and add or change clients anytime from your dashboard.'
               })}
             </p>
           </AlertDescription>

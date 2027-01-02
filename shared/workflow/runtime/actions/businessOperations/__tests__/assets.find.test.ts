@@ -145,7 +145,7 @@ describe('assets.find', () => {
       version: 1,
       sideEffectful: false,
       idempotency: { mode: 'engineProvided' },
-      ui: { label: 'Find Assets', category: 'Business Operations' },
+      ui: { label: 'Find assets', category: 'Business Operations' },
     });
     expect(action.ui.description).toBeTruthy();
     expect(action.examples?.minimal).toBeTruthy();

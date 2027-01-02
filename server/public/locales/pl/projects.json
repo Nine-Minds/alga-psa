@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Brak uprawnień: nie możesz używać tych obrazów w opisie zadania.",
       "createProject": "Odmowa uprawnień: nie można utworzyć projektu",
       "readProject": "Odmowa uprawnień: nie można odczytać projektu",
       "updateProject": "Odmowa uprawnień: nie można zaktualizować projektu",
@@ -23,6 +24,9 @@
     },
     "project": {
       "notFound": "Nie znaleziono projektu",
+      "restrictedFields": "Nie zapisano żadnych zmian w projekcie. Twoje uprawnienia ograniczają edycję tych pól ({{fields}}). Otwórz ponownie edytor, aby odświeżyć dostęp.",
+      "contactReassignmentRestricted": "Nie zapisano żadnych zmian w projekcie. Poproś osobę z uprawnieniami do edycji kontaktu projektu o ponowne przypisanie projektu.",
+      "contactClientMismatch": "Usuń kontakt z projektu lub wybierz aktywny kontakt wybranego klienta, do którego masz dostęp.",
       "validationFailed": "Weryfikacja projektu nie powiodła się. Sprawdź szczegóły projektu i spróbuj ponownie.",
       "invalidValue": "Jedna z wybranych wartości projektu jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Jeden z wybranych rekordów projektu już nie istnieje. Odśwież stronę i spróbuj ponownie.",
@@ -81,7 +85,8 @@
     "material": {
       "referenceMissing": "Wybrany projekt, klient, produkt lub jednostka magazynowa nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola materiału.",
-      "missingFieldNamed": "Brakuje wymaganego pola materiału: {{field}}."
+      "missingFieldNamed": "Brakuje wymaganego pola materiału: {{field}}.",
+      "serialUnitNeedsInventory": "Ten produkt jest śledzony według numeru seryjnego. Aby go dodać, potrzebujesz uprawnienia do odczytu magazynu, które pozwala wybrać egzemplarz."
     },
     "statusUpdate": {
       "noRecipient": "Dla kontaktu klienta w tym projekcie nie skonfigurowano adresu e-mail.",

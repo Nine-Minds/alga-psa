@@ -51,15 +51,15 @@ export function WizardNavigation({
   const isFirstStep = currentStep === 0;
 
   return (
-    <div className="flex w-full justify-between items-center">
-      <div className="flex gap-2">
+    <div className="flex w-full flex-wrap items-center justify-between gap-toolbar">
+      <div className="flex gap-toolbar">
         <Button
           id="wizard-back"
           type="button"
           variant="ghost"
           onClick={onBack}
           disabled={isFirstStep}
-          className="flex items-center gap-2"
+          className="flex items-center"
         >
           <ChevronLeft className="w-4 h-4" />
           {backLabel ?? t('actions.back')}
@@ -78,7 +78,7 @@ export function WizardNavigation({
         )}
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         {!isLastStep && !isSkipDisabled && (
           <Button
             id="wizard-skip"
@@ -105,7 +105,7 @@ export function WizardNavigation({
             type="button"
             onClick={onNext}
             disabled={isNextDisabled}
-            className="flex items-center gap-2"
+            className="flex items-center"
           >
             {isLoading ? (savingLabel ?? t('actions.saving')) : (nextLabel ?? t('actions.next'))}
             {!isLoading && <ChevronRight className="w-4 h-4" />}

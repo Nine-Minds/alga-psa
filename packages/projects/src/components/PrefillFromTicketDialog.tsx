@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -15,6 +15,7 @@ import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { X } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTicketIntegration } from '../context/TicketIntegrationContext';
 import TicketSelect, { TicketOption } from './TicketSelect';
 import { mapTicketToTaskFields, TaskPrefillFields } from '../lib/taskTicketMapping';
@@ -89,10 +90,10 @@ export default function PrefillFromTicketDialog({
   const [selectedTicketStatus, setSelectedTicketStatus] = useState('all');
   const [selectedPriority, setSelectedPriority] = useState('');
   const [statusOptions, setStatusOptions] = useState<SelectOption[]>([
-    { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All Statuses') }
+    { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All statuses') }
   ]);
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([
-    { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All Priorities') }
+    { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All priorities') }
   ]);
   const [filterOptionsLoaded, setFilterOptionsLoaded] = useState(false);
 
@@ -152,7 +153,7 @@ export default function PrefillFromTicketDialog({
           const fetchedStatuses: IStatus[] = statuses || [];
 
           setStatusOptions([
-            { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All Statuses') },
+            { value: 'all', label: t('dialogs.prefillFromTicket.allStatuses', 'All statuses') },
             ...fetchedStatuses.map((status: IStatus): SelectOption => ({
               value: status.status_id!,
               label: status.name ?? ''
@@ -160,7 +161,7 @@ export default function PrefillFromTicketDialog({
           ]);
 
           setPriorityOptions([
-            { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All Priorities') },
+            { value: 'all', label: t('dialogs.prefillFromTicket.allPriorities', 'All priorities') },
             ...(priorities || []).map((priority): SelectOption => ({
               value: priority.priority_id,
               label: priority.priority_name
@@ -274,20 +275,20 @@ export default function PrefillFromTicketDialog({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('dialogs.prefillFromTicket.title', 'Prefill From Ticket')}
+      title={t('dialogs.prefillFromTicket.title', 'Prefill from ticket')}
       className="max-w-xl"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {/* Search and Category on same line */}
-          <div className="flex gap-4">
+          <div className="flex gap-toolbar">
             <div className="flex-1">
               <SearchInput
                 placeholder={t('dialogs.prefillFromTicket.searchTicketsPlaceholder', 'Search tickets...')}
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
                 onClear={() => setSearchValue('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
             <div className="flex-1">
@@ -303,11 +304,11 @@ export default function PrefillFromTicketDialog({
           </div>
 
           {/* Filters grid */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-x-field gap-y-field">
+            <div className="space-y-field">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('taskTicketLinks.assignedToLabel', 'Assigned To')}
+                <label className="block text-sm font-medium text-gray-700 mb-label">
+                  {t('taskTicketLinks.assignedToLabel', 'Assigned to')}
                 </label>
                 <UserPicker
                   value={selectedUser}
@@ -318,7 +319,7 @@ export default function PrefillFromTicketDialog({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.boardLabel', 'Board')}
                 </label>
                 <BoardPicker
@@ -335,27 +336,27 @@ export default function PrefillFromTicketDialog({
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.statusLabel', 'Status')}
                 </label>
                 <CustomSelect
                   value={selectedTicketStatus}
                   onValueChange={setSelectedTicketStatus}
                   options={statusOptions}
-                  placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All Statuses')}
+                  placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All statuses')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.priorityLabel', 'Priority')}
                 </label>
                 <CustomSelect
                   value={selectedPriority}
                   onValueChange={setSelectedPriority}
                   options={priorityOptions}
-                  placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All Priorities')}
+                  placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All priorities')}
                 />
               </div>
             </div>
@@ -363,62 +364,62 @@ export default function PrefillFromTicketDialog({
 
           {/* Active Filters */}
           {hasActiveFilters && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-toolbar">
               {searchValue && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.searchFilterLabel', 'Search: {{value}}', { value: searchValue })}
                   <button onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedCategories.length > 0 && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.categoriesFilterLabel', 'Categories: {{count}}', { count: selectedCategories.length })}
                   <button onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedUser && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.assignedFilterLabel', 'Assigned: {{name}}', {
                     name: users.find(u => u.user_id === selectedUser)?.first_name ?? '',
                   })}
                   <button onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedBoard && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.boardFilterLabel', 'Board: {{name}}', {
                     name: boards.find(b => b.board_id === selectedBoard)?.board_name ?? '',
                   })}
                   <button onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedPriority && selectedPriority !== 'all' && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.priorityFilterLabel', 'Priority: {{label}}', {
                     label: priorityOptions.find(p => p.value === selectedPriority)?.label ?? '',
                   })}
                   <button onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               {selectedTicketStatus !== 'all' && (
-                <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                <Badge variant="default-muted" size="lg">
                   {t('taskTicketLinks.statusFilterLabel', 'Status: {{label}}', {
                     label: statusOptions.find(s => s.value === selectedTicketStatus)?.label ?? '',
                   })}
                   <button onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
-                </span>
+                </Badge>
               )}
               <Button
                 id="prefill-clear-filters-button"
@@ -434,8 +435,8 @@ export default function PrefillFromTicketDialog({
 
           {/* Ticket Select */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('dialogs.prefillFromTicket.selectTicket', 'Select Ticket')}
+            <label className="block text-sm font-medium text-gray-700 mb-label">
+              {t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')}
             </label>
             <TicketSelect
               options={filteredOptions}
@@ -454,14 +455,14 @@ export default function PrefillFromTicketDialog({
           />
         </div>
 
-        <div className="mt-6 flex justify-end space-x-2">
+        <DialogFooter>
           <Button id="prefill-cancel-button" type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
           <Button id="prefill-confirm-button" type="button" onClick={handleConfirm} disabled={!selectedTicketId || isSubmitting}>
             {t('dialogs.prefillFromTicket.confirm', 'Prefill')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

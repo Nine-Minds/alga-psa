@@ -1,17 +1,19 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import { Card, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { CreditCard, User, Rocket, MinusCircle, Info, ChevronDown, ChevronUp, DollarSign, Calendar, CheckCircle, Shield, ArrowRightLeft, Clock, Zap } from 'lucide-react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import { CreditCard, User, Rocket, MinusCircle, DollarSign, Calendar, CheckCircle, ArrowRightLeft, Clock, Zap } from 'lucide-react';
+import type { Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js/pure';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   getLicenseUsageAction,
   getLicensePricingAction,
@@ -49,6 +51,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import ReduceLicensesModal from '@ee/components/licensing/ReduceLicensesModal';
 import CancellationFeedbackModal from './CancellationFeedbackModal';
 import AiUsageSection from './AiUsageSection';
+import { subscriptionStatusLabel } from './subscriptionStatusLabel';
 import CoManagedPoolEditor from '@/components/co-managed/CoManagedPoolEditor';
 import { useSession } from 'next-auth/react';
 import { useTier } from 'server/src/context/TierContext';
@@ -58,9 +61,12 @@ import { ADD_ONS, ADD_ON_LABELS, TIER_LABELS, TIER_FEATURE_MAP, TIER_FEATURES, t
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useFormatAddOnDescription } from '@alga-psa/ui/hooks/useAddOnEnumOptions';
 import type { CancellationReasonCategory } from '../../../lib/cancellationFeedbackValidation';
+import { isBillingCustomerUnverified } from '../../../lib/billingErrorCodes';
+import BillingCustomerUnverifiedNotice, { toastBillingCustomerUnverified } from '@ee/components/licensing/BillingCustomerUnverifiedNotice';
 
 // Keys into msp/account:features — used to look up translated display names
 const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
+  [TIER_FEATURES.CLIENT_SERVICE_SUMMARY]: 'features.clientServiceSummary',
   [TIER_FEATURES.INTEGRATIONS]: 'features.integrations',
   [TIER_FEATURES.EXTENSIONS]: 'features.extensions',
   [TIER_FEATURES.SSO]: 'features.sso',
@@ -76,12 +82,37 @@ const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
   [TIER_FEATURES.PBX_TELEPHONY]: 'features.pbxTelephony',
 };
 
+// Tier features left off the "features included" list. Ticket conversations is still dark:
+// the slice that ships its first Pro screen removes this entry and adds a translation key.
+const UNLISTED_TIER_FEATURES: ReadonlySet<TIER_FEATURES> = new Set([TIER_FEATURES.TICKET_CONVERSATIONS_PRO]);
+
 type AccountManagementProps = {
   selectedAddOn?: AddOnKey;
 };
 
 export default function AccountManagement({ selectedAddOn }: AccountManagementProps) {
   const { t } = useTranslation('msp/account');
+  const { t: tLicensing } = useTranslation('msp/licensing');
+  // Keyed by Stripe's invoice statuses.
+  const invoiceStatusLabels: Record<string, string> = {
+    draft: t('invoices.statuses.draft'),
+    open: t('invoices.statuses.open'),
+    paid: t('invoices.statuses.paid'),
+    uncollectible: t('invoices.statuses.uncollectible'),
+    void: t('invoices.statuses.void'),
+  };
+  // Keyed by the upgrade workflows' step names.
+  const productUpgradeStepLabels: Record<string, string> = {
+    product_upgrade_preflight: t('productUpgrade.steps.preflight'),
+    product_upgrade_backfill_seeds: t('productUpgrade.steps.backfillSeeds'),
+    product_upgrade_rbac_delta: t('productUpgrade.steps.rbacDelta'),
+    product_upgrade_client_backfill: t('productUpgrade.steps.clientBackfill'),
+    product_upgrade_sla_parity: t('productUpgrade.steps.slaParity'),
+    product_upgrade_co_managed: t('productUpgrade.steps.coManaged'),
+    product_upgrade_stripe_swap: t('productUpgrade.steps.stripeSwap'),
+    product_upgrade_flip: t('productUpgrade.steps.flip'),
+    product_upgrade_verify: t('productUpgrade.steps.verify'),
+  };
   const formatAddOnDescription = useFormatAddOnDescription();
   const [loading, setLoading] = useState(true);
   const [licenseInfo, setLicenseInfo] = useState<ILicenseInfo | null>(null);
@@ -92,6 +123,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const [showReduceModal, setShowReduceModal] = useState(false);
   const [showCancellationFeedback, setShowCancellationFeedback] = useState(false);
   const [scheduledChanges, setScheduledChanges] = useState<IScheduledLicenseChange | null>(null);
+  const [billingCustomerUnverified, setBillingCustomerUnverified] = useState(false);
+
+  // A refused Stripe customer is named and points at support; any other failure keeps its message.
+  const toastBillingError = (result: { error?: string }, fallback: string) => {
+    if (isBillingCustomerUnverified(result)) {
+      setBillingCustomerUnverified(true);
+      toastBillingCustomerUnverified(tLicensing);
+      return;
+    }
+    toast.error(result.error || fallback);
+  };
   const {
     tier,
     isMisconfigured,
@@ -238,6 +280,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         // Set scheduled changes
         if (scheduledChangesResult.success && scheduledChangesResult.data) {
           setScheduledChanges(scheduledChangesResult.data);
+        }
+        if (isBillingCustomerUnverified(scheduledChangesResult)) {
+          setBillingCustomerUnverified(true);
         }
 
       } catch (err) {
@@ -487,7 +532,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getIntervalSwitchPreviewAction(targetInterval);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.pricingPreviewFailed'));
+        toastBillingError(preview, t('messages.pricingPreviewFailed'));
         return;
       }
       setIntervalPreview(preview);
@@ -519,7 +564,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setSubscriptionInfo(subResult.data);
         }
       } else {
-        toast.error(result.error || t('messages.intervalSwitchFailed'));
+        toastBillingError(result, t('messages.intervalSwitchFailed'));
       }
     } catch (error) {
       console.error('Error switching billing interval:', error);
@@ -542,7 +587,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowSoloProTrialConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.soloProTrialStartFailed'));
+        toastBillingError(result, t('messages.soloProTrialStartFailed'));
       }
     } catch (error) {
       console.error('Error starting Solo -> Pro trial:', error);
@@ -571,7 +616,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getUpgradePreviewAction(targetTier);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.upgradePricingFailed'));
+        toastBillingError(preview, t('messages.upgradePricingFailed'));
         return;
       }
       setUpgradeTargetTier(targetTier);
@@ -602,7 +647,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       const result = await startIapUpgradeAction(targetTier);
 
       if (!result.success) {
-        toast.error(result.error || t('messages.iapUpgradeStartFailed'));
+        toastBillingError(result, t('messages.iapUpgradeStartFailed'));
         return;
       }
 
@@ -676,7 +721,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowUpgradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.upgradeFailed'));
+        toastBillingError(result, t('messages.upgradeFailed'));
       }
     } catch (error) {
       console.error('Error upgrading plan:', error);
@@ -695,7 +740,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowDowngradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.downgradeFailed'));
+        toastBillingError(result, t('messages.downgradeFailed'));
       }
     } catch (error) {
       console.error('Error downgrading plan:', error);
@@ -709,7 +754,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await purchaseAddOnAction(addOn);
       if (!result.success || !result.data) {
-        toast.error(result.error || `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+        toastBillingError(result, t('addOns.startCheckoutFailed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: 'Failed to start {{name}} checkout',
+        }));
         return;
       }
 
@@ -719,7 +767,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       setCheckoutAddOn(addOn);
     } catch (error) {
       console.error(`Error purchasing ${ADD_ON_LABELS[addOn]} add-on:`, error);
-      toast.error(`Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+      toast.error(t('addOns.startCheckoutFailed', {
+        name: ADD_ON_LABELS[addOn],
+        defaultValue: 'Failed to start {{name}} checkout',
+      }));
     } finally {
       setPurchasingAddOn(null);
     }
@@ -730,15 +781,24 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await cancelAddOnAction(addOn);
       if (result.success) {
-        toast.success(`${ADD_ON_LABELS[addOn]} add-on removed`);
+        toast.success(t('addOns.removed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: '{{name}} add-on removed',
+        }));
         setCancelAddOnConfirm(null);
         await refreshTier();
       } else {
-        toast.error(result.error || `Failed to cancel ${ADD_ON_LABELS[addOn]} add-on`);
+        toast.error(result.error || t('addOns.cancelFailed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: 'Failed to cancel {{name}} add-on',
+        }));
       }
     } catch (error) {
       console.error(`Error cancelling ${ADD_ON_LABELS[addOn]} add-on:`, error);
-      toast.error(`Failed to cancel ${ADD_ON_LABELS[addOn]} add-on`);
+      toast.error(t('addOns.cancelFailed', {
+        name: ADD_ON_LABELS[addOn],
+        defaultValue: 'Failed to cancel {{name}} add-on',
+      }));
     } finally {
       setCancelingAddOn(null);
     }
@@ -746,9 +806,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
   if (loading) {
     return (
-      <Card className="p-6">
-        <div>{t('common.loadingAccountInfo')}</div>
-      </Card>
+      <p className="text-sm text-muted-foreground">{t('common.loadingAccountInfo')}</p>
     );
   }
 
@@ -758,7 +816,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const canDowngradeToSolo = isPro && tierUpgradeFlowEnabled;
   const hasExtraUsersForDowngrade = (licenseInfo?.active_licenses ?? 0) > 1;
   const canStartSoloProTrial = isSolo && tierUpgradeFlowEnabled && subscriptionStatus === 'active' && !isSoloProTrial;
-  const displayedTierFeatures = isSoloProTrial ? TIER_FEATURE_MAP.pro : TIER_FEATURE_MAP[tier];
+  const displayedTierFeatures = (isSoloProTrial ? TIER_FEATURE_MAP.pro : TIER_FEATURE_MAP[tier])
+    .filter((feature) => !UNLISTED_TIER_FEATURES.has(feature));
   const addOnCards: Array<{
     addOn: AddOnKey;
     description: string;
@@ -777,22 +836,29 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     },
     {
       addOn: ADD_ONS.ENTERPRISE,
-      description: 'Activate Microsoft Entra Sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
-      addTitle: 'Add Enterprise',
-      addBody: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync for this tenant.',
-      activeTitle: 'Enterprise add-on active',
-      activeBody: 'Microsoft Entra Sync is available for this tenant.',
+      description: t('addOns.enterprise.description', {
+        defaultValue: 'Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
+      }),
+      addTitle: t('addOns.enterprise.addTitle', { defaultValue: 'Add Enterprise' }),
+      addBody: t('addOns.enterprise.addBody', {
+        defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.',
+      }),
+      activeTitle: t('addOns.enterprise.activeTitle', { defaultValue: 'Enterprise add-on active' }),
+      activeBody: t('addOns.enterprise.activeBody', {
+        defaultValue: 'Microsoft Entra sync is available for this tenant.',
+      }),
     },
   ].filter((card) => card.addOn !== ADD_ONS.ENTERPRISE || hasAddOn(ADD_ONS.ENTERPRISE));
 
   return (
-    <div className="space-y-6">
+    <SettingsSections>
+      {billingCustomerUnverified && <BillingCustomerUnverifiedNotice />}
       {/* Apple IAP → Stripe transition banner */}
       {hasPendingIapTransition && iapContext?.iap?.expiresAt && (
         <Alert variant="info">
           <AlertDescription>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
+            <div className="flex flex-wrap items-start justify-between gap-toolbar">
+              <div className="space-y-fact">
                 <p className="font-semibold">{t('iapBanner.upgradePendingTitle')}</p>
                 <p className="text-sm">
                   {t('iapBanner.upgradePendingBody', { date: formatDate(iapContext.iap.expiresAt) })}
@@ -831,13 +897,13 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       )}
 
       {/* Summary Metrics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-field sm:grid-cols-2 lg:grid-cols-4">
         {/* Licenses Used Card */}
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-2">
+        <Card className="p-tile">
+          <div className="flex items-center justify-between mb-head">
             <User className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">
               {licenseInfo?.active_licenses}/{licenseInfo?.total_licenses ?? '∞'}
             </p>
@@ -846,11 +912,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         </Card>
 
         {/* Monthly Cost Card */}
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-2">
+        <Card className="p-tile">
+          <div className="flex items-center justify-between mb-head">
             <DollarSign className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">${monthlyTotal.toFixed(2)}</p>
             <p className="text-sm text-muted-foreground">
               {subscriptionInfo?.billing_interval === 'year' ? t('summary.perYear') : t('summary.perMonth')}
@@ -859,22 +925,22 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         </Card>
 
         {/* Status Card */}
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-2">
+        <Card className="p-tile">
+          <div className="flex items-center justify-between mb-head">
             <CheckCircle className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
-            <p className="text-2xl font-bold capitalize">{subscriptionInfo?.status || t('common.unknown')}</p>
+          <div className="space-y-fact">
+            <p className="text-2xl font-bold">{subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}</p>
             <p className="text-sm text-muted-foreground">{t('summary.status')}</p>
           </div>
         </Card>
 
         {/* Next Billing Card */}
-        <Card className="p-4">
-          <div className="flex items-center justify-between mb-2">
+        <Card className="p-tile">
+          <div className="flex items-center justify-between mb-head">
             <Calendar className="h-5 w-5 text-muted-foreground" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-2xl font-bold">
               {subscriptionInfo?.next_billing_date
                 ? new Date(subscriptionInfo.next_billing_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -908,293 +974,269 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       )}
 
       {isSoloProTrial && soloProTrialEndDate && (
-        <Card className="border-blue-200 dark:border-blue-800">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Clock className="h-5 w-5 text-blue-600" />
-                <CardTitle>{t('soloProTrial.title')}</CardTitle>
-              </div>
-              <Badge variant={soloProTrialDaysLeft <= 3 ? 'error' : 'default'}>
-                {t('common.daysRemaining', {
-                  count: soloProTrialDaysLeft,
-                  unit: soloProTrialDaysLeft === 1 ? t('common.dayOne') : t('common.dayOther'),
-                })}
-              </Badge>
+        <Card className="space-y-field border-blue-200 p-card dark:border-blue-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-toolbar">
+              <Clock className="h-5 w-5 text-blue-600" />
+              <CardTitle>{t('soloProTrial.title')}</CardTitle>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('soloProTrial.trialActive')}</span>
-                <span>{t('soloProTrial.trialEnds', { date: new Date(soloProTrialEndDate).toLocaleDateString() })}</span>
-              </div>
-              <div className="w-full bg-muted rounded-full h-2">
-                <div
-                  className={`h-2 rounded-full transition-all ${
-                    soloProTrialDaysLeft <= 3 ? 'bg-red-500' : 'bg-blue-500'
-                  }`}
-                  style={{ width: `${Math.max(5, 100 - (soloProTrialDaysLeft / 30) * 100)}%` }}
-                />
-              </div>
+            <Badge variant={soloProTrialDaysLeft <= 3 ? 'error' : 'default'}>
+              {t('common.daysRemaining', {
+                count: soloProTrialDaysLeft,
+                unit: soloProTrialDaysLeft === 1 ? t('common.dayOne') : t('common.dayOther'),
+              })}
+            </Badge>
+          </div>
+          <div className="space-y-head">
+            <div className="flex justify-between text-sm text-muted-foreground">
+              <span>{t('soloProTrial.trialActive')}</span>
+              <span>{t('soloProTrial.trialEnds', { date: new Date(soloProTrialEndDate).toLocaleDateString() })}</span>
             </div>
+            <div className="w-full bg-muted rounded-full h-2">
+              <div
+                className={`h-2 rounded-full transition-all ${
+                  soloProTrialDaysLeft <= 3 ? 'bg-red-500' : 'bg-blue-500'
+                }`}
+                style={{ width: `${Math.max(5, 100 - (soloProTrialDaysLeft / 30) * 100)}%` }}
+              />
+            </div>
+          </div>
 
-            <div className="rounded-lg border p-3 bg-muted/50 space-y-3">
-              <div>
-                <p className="text-sm font-medium">{t('soloProTrial.proFeaturesActive')}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t('soloProTrial.billingBody', { date: new Date(soloProTrialEndDate).toLocaleDateString() })}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button id="convert-solo-trial-to-pro-btn" size="sm" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview}>
-                  {loadingPreview ? t('common.loadingPricing') : t('soloProTrial.switchToPaidPro')}
-                </Button>
-              </div>
+          <div className="rounded-lg border p-tile bg-muted/50 space-y-block">
+            <div>
+              <p className="text-sm font-medium">{t('soloProTrial.proFeaturesActive')}</p>
+              <p className="text-sm text-muted-foreground">
+                {t('soloProTrial.billingBody', { date: new Date(soloProTrialEndDate).toLocaleDateString() })}
+              </p>
             </div>
-          </CardContent>
+            <div className="flex gap-toolbar">
+              <Button id="convert-solo-trial-to-pro-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview}>
+                {loadingPreview ? t('common.loadingPricing') : t('soloProTrial.switchToPaidPro')}
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 
       {/* Stripe Trial Status Card (7-day Pro trial etc.) */}
       {isTrialing && trialEndDate && (
-        <Card className="border-blue-200 dark:border-blue-800">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Clock className="h-5 w-5 text-blue-600" />
-                <CardTitle>{t('trialStatus.title')}</CardTitle>
-              </div>
-              <Badge variant={trialDaysLeft <= 3 ? 'error' : 'default'}>
-                {t('common.daysRemaining', {
-                  count: trialDaysLeft,
-                  unit: trialDaysLeft === 1 ? t('common.dayOne') : t('common.dayOther'),
-                })}
-              </Badge>
+        <Card className="space-y-field border-blue-200 p-card dark:border-blue-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-toolbar">
+              <Clock className="h-5 w-5 text-blue-600" />
+              <CardTitle>{t('trialStatus.title')}</CardTitle>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Progress bar */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t('trialStatus.trialStarted')}</span>
-                <span>{t('trialStatus.trialEnds', { date: new Date(trialEndDate).toLocaleDateString() })}</span>
-              </div>
-              <div className="w-full bg-muted rounded-full h-2">
-                <div
-                  className={`h-2 rounded-full transition-all ${
-                    trialDaysLeft <= 3 ? 'bg-red-500' : 'bg-blue-500'
-                  }`}
-                  style={{ width: `${Math.max(5, 100 - (trialDaysLeft / 30) * 100)}%` }}
-                />
-              </div>
+            <Badge variant={trialDaysLeft <= 3 ? 'error' : 'default'}>
+              {t('common.daysRemaining', {
+                count: trialDaysLeft,
+                unit: trialDaysLeft === 1 ? t('common.dayOne') : t('common.dayOther'),
+              })}
+            </Badge>
+          </div>
+          {/* Progress bar */}
+          <div className="space-y-head">
+            <div className="flex justify-between text-sm text-muted-foreground">
+              <span>{t('trialStatus.trialStarted')}</span>
+              <span>{t('trialStatus.trialEnds', { date: new Date(trialEndDate).toLocaleDateString() })}</span>
             </div>
+            <div className="w-full bg-muted rounded-full h-2">
+              <div
+                className={`h-2 rounded-full transition-all ${
+                  trialDaysLeft <= 3 ? 'bg-red-500' : 'bg-blue-500'
+                }`}
+                style={{ width: `${Math.max(5, 100 - (trialDaysLeft / 30) * 100)}%` }}
+              />
+            </div>
+          </div>
 
-            {/* Trial CTA */}
-            <div className="rounded-lg border p-3 bg-muted/50">
-              <div>
-                <p className="text-sm font-medium">{t('trialStatus.proTrial')}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t('trialStatus.cardChargeBody', { date: new Date(trialEndDate).toLocaleDateString() })}
-                </p>
-              </div>
+          {/* Trial CTA */}
+          <div className="rounded-lg border p-tile bg-muted/50">
+            <div>
+              <p className="text-sm font-medium">{t('trialStatus.proTrial')}</p>
+              <p className="text-sm text-muted-foreground">
+                {t('trialStatus.cardChargeBody', { date: new Date(trialEndDate).toLocaleDateString() })}
+              </p>
             </div>
-          </CardContent>
+          </div>
         </Card>
       )}
 
       {/* Plan & Tier Information */}
-      <Card>
-        <CardHeader
-          className="cursor-pointer hover:bg-muted/50 transition-colors"
-          onClick={() => toggleSection('tierInfo')}
-        >
+      <SettingsSection
+        title={t('planTier.sectionTitle')}
+        description={t('planTier.sectionDescription')}
+        collapse={{
+          id: 'account-plan-tier-toggle',
+          collapsed: !expandedSections.tierInfo,
+          onToggle: () => toggleSection('tierInfo'),
+        }}
+      >
+        {/* Current Tier Badge */}
+        <div className="space-y-field rounded-lg border p-tile bg-muted/50">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Shield className="h-5 w-5" />
-              <CardTitle>{t('planTier.sectionTitle')}</CardTitle>
+            <div>
+              <h4 className="font-semibold">{t('planTier.currentTier')}</h4>
+              <p className="text-sm text-muted-foreground">
+                {t('planTier.tierDescription')}
+              </p>
             </div>
-            {expandedSections.tierInfo ? (
-              <ChevronUp className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
+            <Badge variant="default">
+              {TIER_LABELS[tier]}
+            </Badge>
+          </div>
+
+          {isSolo && (
+            <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-tile">
+              <p className="text-sm text-blue-900 dark:text-blue-200">
+                {t('planTier.soloNotice')}
+              </p>
+            </div>
+          )}
+
+          {isMisconfigured && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                {t('planTier.misconfigured')}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Features available in current tier */}
+          <div className="space-y-head">
+            <Label className="text-sm font-medium">{t('planTier.featuresIncluded')}</Label>
+            <ul className="grid grid-cols-1 gap-toolbar sm:grid-cols-2">
+              {displayedTierFeatures.map((feature) => (
+                <li key={feature} className="flex items-center space-x-toolbar text-sm">
+                  <CheckCircle className="h-4 w-4 text-green-500" />
+                  <span>{t(FEATURE_TRANSLATION_KEYS[feature], {
+                    defaultValue: feature === TIER_FEATURES.SCIM_PROVISIONING
+                      ? 'SCIM user provisioning'
+                      : FEATURE_TRANSLATION_KEYS[feature],
+                  })}</span>
+                </li>
+              ))}
+            </ul>
+            {displayedTierFeatures.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {isSolo
+                  ? t('planTier.emptyFeaturesSolo')
+                  : t('planTier.emptyFeaturesPro')}
+              </p>
             )}
           </div>
-        </CardHeader>
-        {expandedSections.tierInfo && (
-          <CardContent className="space-y-4">
-            {/* Current Tier Badge */}
-            <div className="rounded-lg border p-4 bg-muted/50">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-lg font-semibold">{t('planTier.currentTier')}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {t('planTier.tierDescription')}
-                  </p>
+
+          {/* Upgrade options for Solo */}
+          {isSolo && tierUpgradeFlowEnabled && !isSoloProTrial && (
+            <div>
+              {/* Pro card */}
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-tile flex flex-col">
+                <div className="flex items-center gap-toolbar mb-head">
+                  <Zap className="h-5 w-5 text-primary" />
+                  <h4 className="font-semibold">{t('planTier.proCardTitle')}</h4>
                 </div>
-                <Badge variant="default" className="text-lg px-4 py-1">
-                  {TIER_LABELS[tier]}
-                </Badge>
-              </div>
-
-              {isSolo && (
-                <div className="mb-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-3">
-                  <p className="text-sm text-blue-900 dark:text-blue-200">
-                    {t('planTier.soloNotice')}
-                  </p>
-                </div>
-              )}
-
-              {isMisconfigured && (
-                <Alert variant="destructive" className="mb-4">
-                  <AlertDescription>
-                    {t('planTier.misconfigured')}
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {/* Features available in current tier */}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">{t('planTier.featuresIncluded')}</Label>
-                <ul className="grid grid-cols-2 gap-2">
-                  {displayedTierFeatures.map((feature) => (
-                    <li key={feature} className="flex items-center space-x-2 text-sm">
-                      <CheckCircle className="h-4 w-4 text-green-500" />
-                      <span>{t(FEATURE_TRANSLATION_KEYS[feature], {
-                        defaultValue: feature === TIER_FEATURES.SCIM_PROVISIONING
-                          ? 'SCIM user provisioning'
-                          : FEATURE_TRANSLATION_KEYS[feature],
-                      })}</span>
-                    </li>
-                  ))}
+                <p className="text-sm text-muted-foreground mb-block">
+                  {t('planTier.proCardDescription')}
+                </p>
+                <ul className="space-y-fact text-sm mb-block flex-1">
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureMultiUser')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureCalendarSync')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureExtensions')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureSso')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureRmm')}</span></li>
+                  <li className="flex items-start gap-toolbar"><CheckCircle className="h-4 w-4 text-green-500 mt-title shrink-0" /><span>{t('planTier.proFeatureMobile')}</span></li>
                 </ul>
-                {displayedTierFeatures.length === 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    {isSolo
-                      ? t('planTier.emptyFeaturesSolo')
-                      : t('planTier.emptyFeaturesPro')}
-                  </p>
-                )}
+                <Button id="upgrade-to-pro-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview} className="w-full">
+                  <Rocket className="h-4 w-4" />
+                  {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
+                </Button>
               </div>
-
-              {/* Upgrade options for Solo */}
-              {isSolo && tierUpgradeFlowEnabled && !isSoloProTrial && (
-                <div className="mt-4">
-                  {/* Pro card */}
-                  <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex flex-col">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Zap className="h-5 w-5 text-primary" />
-                      <h4 className="font-semibold text-lg">{t('planTier.proCardTitle')}</h4>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {t('planTier.proCardDescription')}
-                    </p>
-                    <ul className="space-y-1.5 text-sm mb-4 flex-1">
-                      <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureMultiUser')}</span></li>
-                      <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureCalendarSync')}</span></li>
-                      <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureExtensions')}</span></li>
-                      <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureSso')}</span></li>
-                      <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureRmm')}</span></li>
-                      <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureMobile')}</span></li>
-                    </ul>
-                    <Button id="upgrade-to-pro-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview} className="w-full">
-                      <Rocket className="mr-2 h-4 w-4" />
-                      {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
-                    </Button>
-                  </div>
-
-                </div>
-              )}
-
-              {canStartSoloProTrial && (
-                <div className="mt-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4">
-                  <h4 className="font-semibold mb-1">{t('planTier.tryProFreeTitle')}</h4>
-                  <p className="text-sm text-muted-foreground mb-3">
-                    {t('planTier.tryProFreeBody')}
-                  </p>
-                  <Button
-                    id="start-solo-pro-trial-btn"
-                    size="sm"
-                    onClick={() => setShowSoloProTrialConfirm(true)}
-                  >
-                    {t('planTier.tryProFreeButton')}
-                  </Button>
-                </div>
-              )}
-
-              {!isAlgaDesk && canDowngradeToSolo && (
-                <div className="mt-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <h4 className="font-semibold">{t('planTier.downgradeToSoloTitle')}</h4>
-                      {hasExtraUsersForDowngrade ? (
-                        <p className="text-sm text-muted-foreground">
-                          {t('planTier.downgradeToSoloAltLimitedBody', { count: licenseInfo?.active_licenses ?? 0 })}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          {t('planTier.downgradeToSoloAltBody')}
-                        </p>
-                      )}
-                    </div>
-                    <Button
-                      id="downgrade-to-solo-btn"
-                      variant="outline"
-                      onClick={() => setShowDowngradeConfirm(true)}
-                      disabled={downgrading || hasExtraUsersForDowngrade}
-                    >
-                      {downgrading ? t('planTier.downgrading') : t('planTier.downgrade')}
-                    </Button>
-                  </div>
-                </div>
-              )}
 
             </div>
-          </CardContent>
-        )}
-      </Card>
+          )}
+
+          {canStartSoloProTrial && (
+            <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-tile">
+              <h4 className="font-semibold mb-title">{t('planTier.tryProFreeTitle')}</h4>
+              <p className="text-sm text-muted-foreground mb-block">
+                {t('planTier.tryProFreeBody')}
+              </p>
+              <Button
+                id="start-solo-pro-trial-btn"
+                size="sm"
+                onClick={() => setShowSoloProTrialConfirm(true)}
+              >
+                {t('planTier.tryProFreeButton')}
+              </Button>
+            </div>
+          )}
+
+          {!isAlgaDesk && canDowngradeToSolo && (
+            <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-tile">
+              <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                <div>
+                  <h4 className="font-semibold">{t('planTier.downgradeToSoloTitle')}</h4>
+                  {hasExtraUsersForDowngrade ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t('planTier.downgradeToSoloAltLimitedBody', { count: licenseInfo?.active_licenses ?? 0 })}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {t('planTier.downgradeToSoloAltBody')}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  id="downgrade-to-solo-btn"
+                  variant="outline"
+                  onClick={() => setShowDowngradeConfirm(true)}
+                  disabled={downgrading || hasExtraUsersForDowngrade}
+                >
+                  {downgrading ? t('planTier.downgrading') : t('planTier.downgrade')}
+                </Button>
+              </div>
+            </div>
+          )}
+
+        </div>
+      </SettingsSection>
 
       {/* AlgaDesk → AlgaPSA product upgrade */}
       {isAlgaDesk && (
-        <Card id="product-upgrade-card" className="border-primary/30 bg-primary/5">
-          <CardHeader>
-            <div className="flex items-center space-x-2">
-              <Rocket className="h-5 w-5 text-primary" />
-              <CardTitle>{t('productUpgrade.cardTitle')}</CardTitle>
+        <SettingsSection
+          id="product-upgrade-card"
+          className="border-primary/30 bg-primary/5"
+          title={t('productUpgrade.cardTitle')}
+          description={t('productUpgrade.cardDescription')}
+        >
+          <div className="rounded-lg border p-tile bg-muted/50 space-y-head">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">{t('productUpgrade.currentPlanLabel')}</span>
+              <span className="font-medium">{t('productUpgrade.algadeskPlanName')}</span>
             </div>
-            <CardDescription>{t('productUpgrade.cardDescription')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-lg border p-4 bg-muted/50 space-y-2">
+            {productUpgradePreview && (
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t('productUpgrade.currentPlanLabel')}</span>
-                <span className="font-medium">{t('productUpgrade.algadeskPlanName')}</span>
+                <span className="text-muted-foreground">{t('productUpgrade.currentPerSeatLabel')}</span>
+                <span>{t('productUpgrade.perSeatValue', { amount: productUpgradePreview.currentPerSeat.toFixed(2) })}</span>
               </div>
-              {productUpgradePreview && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">{t('productUpgrade.currentPerSeatLabel')}</span>
-                  <span>{t('productUpgrade.perSeatValue', { amount: productUpgradePreview.currentPerSeat.toFixed(2) })}</span>
-                </div>
-              )}
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-sm text-muted-foreground">{t('productUpgrade.cardCta')}</p>
-              <Button
-                id="product-upgrade-open-button"
-                onClick={handleOpenProductUpgrade}
-                disabled={loadingProductUpgradePreview || productUpgradeStatus.state === 'running'}
-              >
-                <Rocket className="mr-2 h-4 w-4" />
-                {loadingProductUpgradePreview ? t('common.loading') : t('productUpgrade.openButton')}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
+            <p className="text-sm text-muted-foreground">{t('productUpgrade.cardCta')}</p>
+            <Button
+              id="product-upgrade-open-button"
+              onClick={handleOpenProductUpgrade}
+              disabled={loadingProductUpgradePreview || productUpgradeStatus.state === 'running'}
+            >
+              <Rocket className="h-4 w-4" />
+              {loadingProductUpgradePreview ? t('common.loading') : t('productUpgrade.openButton')}
+            </Button>
+          </div>
+        </SettingsSection>
       )}
 
       {(tierUpgradeFlowEnabled || selectedAddOn) && (
-        <section id="account-add-ons" aria-labelledby="account-add-ons-heading" className="space-y-4">
-          <h2 id="account-add-ons-heading" className="text-2xl font-semibold">
+        <section id="account-add-ons" aria-labelledby="account-add-ons-heading" className="space-y-block">
+          <h2 id="account-add-ons-heading" className="font-semibold">
             {t('addOns.title')}
           </h2>
           {addOnCards.map((card) => {
@@ -1205,29 +1247,29 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             const isSelected = selectedAddOn === card.addOn;
 
             return (
-              <Card
+              // The link to one add-on scrolls to its group and focuses it.
+              <div
                 key={card.addOn}
                 id={`account-addon-${addOnSlug}`}
                 aria-labelledby={`account-addon-${addOnSlug}-heading`}
                 tabIndex={isSelected ? -1 : undefined}
-                className={isSelected ? 'scroll-mt-6 border-primary ring-2 ring-primary/30 focus:outline-none' : undefined}
+                className={isSelected ? 'scroll-mt-6 rounded-lg ring-2 ring-primary/30 focus:outline-none' : undefined}
               >
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <CardTitle id={`account-addon-${addOnSlug}-heading`}>{ADD_ON_LABELS[card.addOn]}</CardTitle>
-                      <CardDescription>{formatAddOnDescription(card.addOn)}</CardDescription>
-                    </div>
-                    <Badge variant={isActive ? 'success' : 'default-muted'}>
-                      {isActive ? t('aiAssistant.statusActive') : t('aiAssistant.statusAvailable')}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
+                <SettingsSection
+                  title={(
+                    <span className="flex flex-wrap items-center gap-toolbar">
+                      <span id={`account-addon-${addOnSlug}-heading`}>{ADD_ON_LABELS[card.addOn]}</span>
+                      <Badge variant={isActive ? 'success' : 'default-muted'}>
+                        {isActive ? t('aiAssistant.statusActive') : t('aiAssistant.statusAvailable')}
+                      </Badge>
+                    </span>
+                  )}
+                  description={formatAddOnDescription(card.addOn)}
+                >
                   <p className="text-sm text-muted-foreground">{card.description}</p>
                   {isActive ? (
-                    <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-4">
-                      <div className="flex items-center justify-between gap-4">
+                    <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-tile">
+                      <div className="flex flex-wrap items-center justify-between gap-toolbar">
                         <div>
                           <h4 className="font-semibold">{card.activeTitle}</h4>
                           <p className="text-sm text-muted-foreground">{card.activeBody}</p>
@@ -1243,15 +1285,15 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                       </div>
                     </div>
                   ) : isIapTenant ? (
-                    <div className="rounded-lg border border-muted bg-muted/30 p-4">
+                    <div className="rounded-lg border border-muted bg-muted/30 p-tile">
                       <h4 className="font-semibold">{t('aiAssistant.iapUnavailableTitle')}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">
+                      <p className="text-sm text-muted-foreground mt-title">
                         {t('aiAssistant.iapUnavailableBody')}
                       </p>
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-                      <div className="flex items-center justify-between gap-4">
+                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-tile">
+                      <div className="flex flex-wrap items-center justify-between gap-toolbar">
                         <div>
                           <h4 className="font-semibold">{card.addTitle}</h4>
                           <p className="text-sm text-muted-foreground">{card.addBody}</p>
@@ -1266,8 +1308,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                       </div>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </SettingsSection>
+              </div>
             );
           })}
         </section>
@@ -1277,7 +1319,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           (kill switch, configured offer) and renders nothing when it is not, so ordinary
           account/subscription controls are unchanged. Not behind `admits`: a purchase is how the
           first entitlement comes to exist. */}
-      <section id="account-co-managed" className="space-y-4 empty:hidden">
+      <section id="account-co-managed" className="empty:hidden">
         <CoManagedPoolEditor showTotals />
       </section>
 
@@ -1285,10 +1327,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       {scheduledChanges && (
         <Alert variant="info">
           <AlertDescription>
-            <p className="font-semibold mb-2">
+            <p className="font-semibold mb-head">
               {t('scheduledChanges.title')}
             </p>
-            <p className="text-sm mb-2">
+            <p className="text-sm mb-head">
               <span dangerouslySetInnerHTML={{
                 __html: t('scheduledChanges.body', {
                   current: scheduledChanges.current_quantity,
@@ -1297,7 +1339,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 }),
               }} />
             </p>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <div className="flex justify-between">
                 <span>{t('scheduledChanges.currentMonthlyCost')}</span>
                 <span className="font-medium">${scheduledChanges.current_monthly_cost.toFixed(2)}</span>
@@ -1308,7 +1350,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   ${scheduledChanges.scheduled_monthly_cost.toFixed(2)}
                 </span>
               </div>
-              <div className="flex justify-between pt-1 border-t border-border">
+              <div className="flex justify-between pt-line border-t border-border">
                 <span className="font-semibold">{t('scheduledChanges.monthlySavings')}</span>
                 <span className="font-semibold">
                   ${scheduledChanges.monthly_savings.toFixed(2)}
@@ -1321,8 +1363,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
       {/* Primary Actions — Solo users can only upgrade, not manage licenses */}
       {isSolo ? (
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center justify-between gap-4">
+        <div className="rounded-lg border border-primary/20 bg-primary/5 p-tile">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <h4 className="font-semibold">{t('primaryActions.needMoreUsersTitle')}</h4>
               <p className="text-sm text-muted-foreground">
@@ -1330,15 +1372,15 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               </p>
             </div>
             <Button id="upgrade-to-pro-licenses-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview}>
-              <Rocket className="mr-2 h-4 w-4" />
+              <Rocket className="h-4 w-4" />
               {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
             </Button>
           </div>
         </div>
       ) : (
-        <div className="flex space-x-2">
+        <SettingsRow>
           <Button id="buy-more-licenses-btn" onClick={handleBuyMoreLicenses}>
-            <Rocket className="mr-2 h-4 w-4" />
+            <Rocket className="h-4 w-4" />
             {t('primaryActions.addLicenses')}
           </Button>
           <Button
@@ -1346,312 +1388,258 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             variant="outline"
             onClick={handleReduceLicenses}
           >
-            <MinusCircle className="mr-2 h-4 w-4" />
+            <MinusCircle className="h-4 w-4" />
             {t('primaryActions.removeLicenses')}
           </Button>
-        </div>
+        </SettingsRow>
       )}
 
       {/* Collapsible License Details Section */}
-      <Card>
-        <CardHeader
-          className="cursor-pointer hover:bg-muted/50 transition-colors"
-          onClick={() => toggleSection('licenseDetails')}
-        >
+      <SettingsSection
+        title={t('licenseDetails.sectionTitle')}
+        description={t('licenseDetails.sectionDescription')}
+        collapse={{
+          id: 'account-license-details-toggle',
+          collapsed: !expandedSections.licenseDetails,
+          onToggle: () => toggleSection('licenseDetails'),
+        }}
+      >
+        {/* Current Plan */}
+        <div className="space-y-field rounded-lg border p-tile bg-muted/50">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <User className="h-5 w-5" />
-              <CardTitle>{t('licenseDetails.sectionTitle')}</CardTitle>
+            <div>
+              <h4 className="font-semibold">{t('licenseDetails.currentPlan')}</h4>
+              <p className="text-sm text-muted-foreground">
+                {t('licenseDetails.planLabel', { plan: licenseInfo?.plan_name })}
+              </p>
             </div>
-            {expandedSections.licenseDetails ? (
-              <ChevronUp className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
-            )}
+            <Badge variant="success">
+              {t('common.active')}
+            </Badge>
           </div>
-        </CardHeader>
-        {expandedSections.licenseDetails && (
-          <CardContent className="space-y-4">
-          {/* Current Plan */}
-          <div className="rounded-lg border p-4 bg-muted/50">
-            <div className="flex items-center justify-between mb-4">
+
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
+            <div>
+              <Label className="text-sm text-muted-foreground">{t('licenseDetails.totalLicenses')}</Label>
+              <p className="text-2xl font-bold">{licenseInfo?.total_licenses ?? t('licenseDetails.unlimited')}</p>
+            </div>
+            <div>
+              <Label className="text-sm text-muted-foreground">{t('licenseDetails.activeUsers')}</Label>
+              <p className="text-2xl font-bold text-green-600">{licenseInfo?.active_licenses}</p>
+            </div>
+            <div>
+              <Label className="text-sm text-muted-foreground">{t('licenseDetails.available')}</Label>
+              <p className="text-2xl font-bold text-blue-600">{licenseInfo?.available_licenses ?? t('licenseDetails.unlimited')}</p>
+            </div>
+          </div>
+          <ServicePrincipalUsageRow
+            hasPro={tier ? tierHasFeature(tier, TIER_FEATURES.SERVICE_PRINCIPALS) : false}
+            className="flex items-center justify-between border-t pt-block text-sm"
+          />
+        </div>
+
+        {/* Pricing Info */}
+        <div className="space-y-field">
+          <div className="flex justify-between items-center">
+            <Label>{t('licenseDetails.pricePerLicense')}</Label>
+            <span className="font-semibold">{t('licenseDetails.pricePerMonth', { amount: licenseInfo?.price_per_license?.toFixed(2) ?? '0.00' })}</span>
+          </div>
+          <div className="flex justify-between items-center pt-line border-t">
+            <Label className="font-semibold">{t('licenseDetails.currentMonthlyTotal')}</Label>
+            <span className="text-xl font-bold">
+              {licenseInfo?.total_licenses !== null
+                ? `$${((licenseInfo?.total_licenses || 0) * (licenseInfo?.price_per_license || 0)).toFixed(2)}`
+                : t('licenseDetails.contactSales')
+              }
+            </span>
+          </div>
+        </div>
+      </SettingsSection>
+
+      {/* Payment Information Section */}
+      <SettingsSection
+        title={t('paymentInfo.sectionTitle')}
+        description={t('paymentInfo.sectionDescription')}
+        collapse={{
+          id: 'account-payment-info-toggle',
+          collapsed: !expandedSections.paymentInfo,
+          onToggle: () => toggleSection('paymentInfo'),
+        }}
+      >
+        {/* Current Payment Method */}
+        <div className="space-y-field rounded-lg border p-tile">
+          <h4 className="font-semibold">{t('paymentInfo.currentPaymentMethod')}</h4>
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-block">
+              <div className="h-control-lg w-16 rounded border flex items-center justify-center bg-muted">
+                <CreditCard className="h-6 w-6" />
+              </div>
               <div>
-                <h3 className="text-lg font-semibold">{t('licenseDetails.currentPlan')}</h3>
+                <p className="font-semibold">
+                  {paymentInfo?.card_brand} •••• {paymentInfo?.card_last4}
+                </p>
                 <p className="text-sm text-muted-foreground">
-                  {t('licenseDetails.planLabel', { plan: licenseInfo?.plan_name })}
+                  {t('paymentInfo.expires', { month: paymentInfo?.card_exp_month, year: paymentInfo?.card_exp_year })}
                 </p>
               </div>
-              <Badge variant="success">
-                {t('common.active')}
-              </Badge>
             </div>
-
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <Label className="text-sm text-muted-foreground">{t('licenseDetails.totalLicenses')}</Label>
-                <p className="text-2xl font-bold">{licenseInfo?.total_licenses ?? t('licenseDetails.unlimited')}</p>
-              </div>
-              <div>
-                <Label className="text-sm text-muted-foreground">{t('licenseDetails.activeUsers')}</Label>
-                <p className="text-2xl font-bold text-green-600">{licenseInfo?.active_licenses}</p>
-              </div>
-              <div>
-                <Label className="text-sm text-muted-foreground">{t('licenseDetails.available')}</Label>
-                <p className="text-2xl font-bold text-blue-600">{licenseInfo?.available_licenses ?? t('licenseDetails.unlimited')}</p>
-              </div>
-            </div>
-            <ServicePrincipalUsageRow
-              hasPro={tier ? tierHasFeature(tier, TIER_FEATURES.SERVICE_PRINCIPALS) : false}
-              className="flex items-center justify-between border-t pt-3 text-sm"
-            />
           </div>
 
-          {/* Pricing Info */}
-          <div className="space-y-2">
-            <div className="flex justify-between items-center">
-              <Label>{t('licenseDetails.pricePerLicense')}</Label>
-              <span className="font-semibold">{t('licenseDetails.pricePerMonth', { amount: licenseInfo?.price_per_license?.toFixed(2) ?? '0.00' })}</span>
+          <div className="space-y-field">
+            <div className="flex justify-between">
+              <Label>{t('paymentInfo.billingEmail')}</Label>
+              <span className="text-sm">{paymentInfo?.billing_email}</span>
             </div>
-            <div className="flex justify-between items-center pt-2 border-t">
-              <Label className="font-semibold">{t('licenseDetails.currentMonthlyTotal')}</Label>
-              <span className="text-xl font-bold">
-                {licenseInfo?.total_licenses !== null
-                  ? `$${((licenseInfo?.total_licenses || 0) * (licenseInfo?.price_per_license || 0)).toFixed(2)}`
-                  : t('licenseDetails.contactSales')
-                }
+          </div>
+        </div>
+
+        {/* Actions */}
+        <SettingsRow>
+          <Button id="update-payment-method-btn" onClick={handleUpdatePaymentMethod}>
+            {t('paymentInfo.updatePaymentMethod')}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
+
+      {/* Subscription Details Section */}
+      <SettingsSection
+        title={t('subscriptionDetails.sectionTitle')}
+        description={t('subscriptionDetails.sectionDescription')}
+        collapse={{
+          id: 'account-subscription-details-toggle',
+          collapsed: !expandedSections.subscriptionDetails,
+          onToggle: () => toggleSection('subscriptionDetails'),
+        }}
+      >
+        {/* Subscription Status */}
+        <div className="space-y-field rounded-lg border p-tile bg-muted/50">
+          <div className="flex items-center justify-between">
+            <h4 className="font-semibold">{t('subscriptionDetails.subscriptionStatus')}</h4>
+            <Badge variant={subscriptionInfo?.status === 'active' ? 'success' : 'default-muted'}>
+              {subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}
+            </Badge>
+          </div>
+
+          <div className="space-y-field">
+            <div className="flex justify-between">
+              <Label className="text-muted-foreground">{t('subscriptionDetails.billingCycle')}</Label>
+              <div className="flex items-center gap-toolbar">
+                <Badge variant="outline">
+                  {subscriptionInfo?.billing_interval === 'year' ? t('subscriptionDetails.annual') : t('subscriptionDetails.monthly')}
+                </Badge>
+                <Button
+                  id="switch-billing-interval-btn"
+                  variant="ghost"
+                  size="xs"
+                  onClick={handleIntervalSwitchClick}
+                  disabled={loadingIntervalPreview}
+                >
+                  <ArrowRightLeft className="h-3 w-3" />
+                  {loadingIntervalPreview
+                    ? t('common.loading')
+                    : subscriptionInfo?.billing_interval === 'year'
+                      ? t('subscriptionDetails.switchToMonthly')
+                      : t('subscriptionDetails.switchToAnnual')}
+                </Button>
+              </div>
+            </div>
+            <div className="flex justify-between">
+              <Label className="text-muted-foreground">{t('subscriptionDetails.currentPeriod')}</Label>
+              <span className="text-sm font-medium">
+                {subscriptionInfo?.current_period_start && subscriptionInfo?.current_period_end
+                  ? `${formatDate(subscriptionInfo.current_period_start)} - ${formatDate(subscriptionInfo.current_period_end)}`
+                  : t('common.notAvailable')}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <Label className="text-muted-foreground">{t('subscriptionDetails.nextBillingDate')}</Label>
+              <span className="text-sm font-medium">
+                {formatDate(subscriptionInfo?.next_billing_date)}
+              </span>
+            </div>
+            <div className="flex justify-between pt-line border-t">
+              <Label className="font-semibold">
+                {subscriptionInfo?.billing_interval === 'year' ? t('subscriptionDetails.annualAmount') : t('subscriptionDetails.monthlyAmount')}
+              </Label>
+              <span className="text-lg font-bold">
+                {typeof subscriptionInfo?.monthly_amount === 'number'
+                  ? `$${subscriptionInfo.monthly_amount.toFixed(2)}`
+                  : t('common.notAvailable')}
               </span>
             </div>
           </div>
-          </CardContent>
-        )}
-      </Card>
-
-      {/* Payment Information Section */}
-      <Card>
-        <CardHeader
-          className="cursor-pointer hover:bg-muted/50 transition-colors"
-          onClick={() => toggleSection('paymentInfo')}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <CreditCard className="h-5 w-5" />
-              <CardTitle>{t('paymentInfo.sectionTitle')}</CardTitle>
-            </div>
-            {expandedSections.paymentInfo ? (
-              <ChevronUp className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
-            )}
-          </div>
-        </CardHeader>
-        {expandedSections.paymentInfo && (
-          <CardContent className="space-y-6">
-          {/* Current Payment Method */}
-          <div className="rounded-lg border p-4">
-            <h3 className="text-sm font-semibold mb-4">{t('paymentInfo.currentPaymentMethod')}</h3>
-
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-4">
-                <div className="h-12 w-16 rounded border flex items-center justify-center bg-muted">
-                  <CreditCard className="h-6 w-6" />
-                </div>
-                <div>
-                  <p className="font-semibold">
-                    {paymentInfo?.card_brand} •••• {paymentInfo?.card_last4}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {t('paymentInfo.expires', { month: paymentInfo?.card_exp_month, year: paymentInfo?.card_exp_year })}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <Label>{t('paymentInfo.billingEmail')}</Label>
-                <span className="text-sm">{paymentInfo?.billing_email}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex space-x-2">
-            <Button id="update-payment-method-btn" onClick={handleUpdatePaymentMethod}>
-              {t('paymentInfo.updatePaymentMethod')}
-            </Button>
-          </div>
-          </CardContent>
-        )}
-      </Card>
-
-      {/* Subscription Details Section */}
-      <Card>
-        <CardHeader
-          className="cursor-pointer hover:bg-muted/50 transition-colors"
-          onClick={() => toggleSection('subscriptionDetails')}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Calendar className="h-5 w-5" />
-              <CardTitle>{t('subscriptionDetails.sectionTitle')}</CardTitle>
-            </div>
-            {expandedSections.subscriptionDetails ? (
-              <ChevronUp className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
-            )}
-          </div>
-        </CardHeader>
-        {expandedSections.subscriptionDetails && (
-          <CardContent className="space-y-6">
-          {/* Subscription Status */}
-          <div className="rounded-lg border p-4 bg-muted/50">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">{t('subscriptionDetails.subscriptionStatus')}</h3>
-              <Badge variant={subscriptionInfo?.status === 'active' ? 'success' : 'default-muted'}>
-                {subscriptionInfo?.status ? subscriptionInfo.status.charAt(0).toUpperCase() + subscriptionInfo.status.slice(1) : t('common.unknown')}
-              </Badge>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <Label className="text-muted-foreground">{t('subscriptionDetails.billingCycle')}</Label>
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">
-                    {subscriptionInfo?.billing_interval === 'year' ? t('subscriptionDetails.annual') : t('subscriptionDetails.monthly')}
-                  </Badge>
-                  <Button
-                    id="switch-billing-interval-btn"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={handleIntervalSwitchClick}
-                    disabled={loadingIntervalPreview}
-                  >
-                    <ArrowRightLeft className="mr-1 h-3 w-3" />
-                    {loadingIntervalPreview
-                      ? t('common.loading')
-                      : subscriptionInfo?.billing_interval === 'year'
-                        ? t('subscriptionDetails.switchToMonthly')
-                        : t('subscriptionDetails.switchToAnnual')}
-                  </Button>
-                </div>
-              </div>
-              <div className="flex justify-between">
-                <Label className="text-muted-foreground">{t('subscriptionDetails.currentPeriod')}</Label>
-                <span className="text-sm font-medium">
-                  {subscriptionInfo?.current_period_start && subscriptionInfo?.current_period_end
-                    ? `${formatDate(subscriptionInfo.current_period_start)} - ${formatDate(subscriptionInfo.current_period_end)}`
-                    : t('common.notAvailable')}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <Label className="text-muted-foreground">{t('subscriptionDetails.nextBillingDate')}</Label>
-                <span className="text-sm font-medium">
-                  {formatDate(subscriptionInfo?.next_billing_date)}
-                </span>
-              </div>
-              <div className="flex justify-between pt-2 border-t">
-                <Label className="font-semibold">
-                  {subscriptionInfo?.billing_interval === 'year' ? t('subscriptionDetails.annualAmount') : t('subscriptionDetails.monthlyAmount')}
-                </Label>
-                <span className="text-lg font-bold">
-                  {typeof subscriptionInfo?.monthly_amount === 'number'
-                    ? `$${subscriptionInfo.monthly_amount.toFixed(2)}`
-                    : t('common.notAvailable')}
-                </span>
-              </div>
-            </div>
-          </div>
-          </CardContent>
-        )}
-      </Card>
+        </div>
+      </SettingsSection>
 
       {/* Recent Invoices Section */}
-      <Card>
-        <CardHeader
-          className="cursor-pointer hover:bg-muted/50 transition-colors"
-          onClick={() => toggleSection('invoices')}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <CreditCard className="h-5 w-5" />
-              <CardTitle>{t('invoices.sectionTitle')}</CardTitle>
-            </div>
-            {expandedSections.invoices ? (
-              <ChevronUp className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
-            )}
-          </div>
-        </CardHeader>
-        {expandedSections.invoices && (
-          <CardContent>
-            {invoices.length > 0 ? (
-              <div className="space-y-2 text-sm">
-                {invoices.map((invoice) => (
-                  <div key={invoice.invoice_id} className="flex justify-between items-center py-3 border-b last:border-b-0">
-                    <div>
-                      <p className="font-medium">{invoice.period_label}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {invoice.paid_at
-                          ? t('invoices.paidOn', { date: new Date(invoice.paid_at).toLocaleDateString() })
-                          : t('invoices.statusLine', { status: invoice.status })}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold">${invoice.amount.toFixed(2)}</p>
-                      {invoice.invoice_pdf_url && (
-                        <Button
-                          id={`view-invoice-${invoice.invoice_id}`}
-                          variant="link"
-                          size="sm"
-                          className="h-auto p-0 text-xs"
-                          onClick={() => window.open(invoice.invoice_pdf_url!, '_blank')}
-                        >
-                          {t('invoices.viewPdf')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+      <SettingsSection
+        title={t('invoices.sectionTitle')}
+        description={t('invoices.sectionDescription')}
+        collapse={{
+          id: 'account-invoices-toggle',
+          collapsed: !expandedSections.invoices,
+          onToggle: () => toggleSection('invoices'),
+        }}
+      >
+        {invoices.length > 0 ? (
+          <div className="space-y-board-card text-sm">
+            {invoices.map((invoice) => (
+              <div key={invoice.invoice_id} className="flex justify-between items-center py-tile-y border-b last:border-b-0">
+                <div>
+                  <p className="font-medium">{invoice.period_label}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {invoice.paid_at
+                      ? t('invoices.paidOn', { date: new Date(invoice.paid_at).toLocaleDateString() })
+                      : t('invoices.statusLine', { status: invoiceStatusLabels[invoice.status] ?? invoice.status })}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-semibold">${invoice.amount.toFixed(2)}</p>
+                  {invoice.invoice_pdf_url && (
+                    <Button
+                      id={`view-invoice-${invoice.invoice_id}`}
+                      variant="link"
+                      size="inline"
+                      className="text-xs"
+                      onClick={() => window.open(invoice.invoice_pdf_url!, '_blank')}
+                    >
+                      {t('invoices.viewPdf')}
+                    </Button>
+                  )}
+                </div>
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('invoices.noInvoices')}</p>
-            )}
-          </CardContent>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('invoices.noInvoices')}</p>
         )}
-      </Card>
+      </SettingsSection>
 
       {/* AI Usage billing (add-on) — gated by the ai-usage-billing rollout flag */}
       {aiUsageBillingEnabled && <AiUsageSection />}
 
       {/* Danger Zone */}
-      <Card className="border-destructive/50">
-        <CardHeader>
-          <CardTitle className="text-destructive">{t('dangerZone.title')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {subscriptionInfo?.cancel_at ? (
-            <Alert variant="warning" id="cancellation-scheduled-alert">
-              <AlertDescription>
-                {t('dangerZone.scheduledBody', {
-                  date: formatDate(subscriptionInfo.cancel_at),
-                })}
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <>
-              <p className="text-sm text-muted-foreground mb-4">
-                {t('dangerZone.body')}
-              </p>
-              <Button id="cancel-subscription-btn" variant="destructive" onClick={handleCancelSubscription}>
-                {t('dangerZone.cancelSubscription')}
-              </Button>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      <SettingsSection tone="danger" title={t('dangerZone.title')} description={t('dangerZone.description')}>
+        {subscriptionInfo?.cancel_at ? (
+          <Alert variant="warning" id="cancellation-scheduled-alert">
+            <AlertDescription>
+              {t('dangerZone.scheduledBody', {
+                date: formatDate(subscriptionInfo.cancel_at),
+              })}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {t('dangerZone.body')}
+            </p>
+            <Button id="cancel-subscription-btn" variant="destructive" onClick={handleCancelSubscription}>
+              {t('dangerZone.cancelSubscription')}
+            </Button>
+          </>
+        )}
+      </SettingsSection>
 
       {/* Reduce Licenses Modal */}
       <ReduceLicensesModal
@@ -1678,12 +1666,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setAddOnCheckoutClientSecret(null);
           setAddOnStripePromise(null);
         }}
-        title={checkoutAddOn ? `${ADD_ON_LABELS[checkoutAddOn]} checkout` : t('aiCheckoutDialog.title')}
+        title={checkoutAddOn ? t('addOns.checkoutTitle', {
+          name: ADD_ON_LABELS[checkoutAddOn],
+          defaultValue: '{{name}} checkout',
+        }) : t('aiCheckoutDialog.title')}
       >
         {addOnCheckoutClientSecret && addOnStripePromise ? (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
-              Complete checkout to activate this add-on for your tenant.
+              {t('addOns.checkoutBody', {
+                defaultValue: 'Complete checkout to activate this add-on for your tenant.',
+              })}
             </p>
             <EmbeddedCheckoutProvider stripe={addOnStripePromise} options={{ clientSecret: addOnCheckoutClientSecret }}>
               <EmbeddedCheckout />
@@ -1703,13 +1696,13 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         }}
         title={t('iapAutoRenewDialog.title')}
       >
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm">
             {t('iapAutoRenewDialog.body', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
-          <div className="rounded-lg bg-muted p-4 text-sm space-y-2">
+          <div className="rounded-lg bg-muted p-tile text-sm space-y-head">
             <p className="font-semibold">{t('iapAutoRenewDialog.howToTitle')}</p>
-            <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+            <ol className="list-decimal list-inside space-y-fact text-muted-foreground">
               <li><span dangerouslySetInnerHTML={{ __html: t('iapAutoRenewDialog.step1') }} /></li>
               <li><span dangerouslySetInnerHTML={{ __html: t('iapAutoRenewDialog.step2') }} /></li>
               <li><span dangerouslySetInnerHTML={{ __html: t('iapAutoRenewDialog.step3') }} /></li>
@@ -1720,7 +1713,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           <p className="text-sm text-muted-foreground">
             {t('iapAutoRenewDialog.reassurance', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button
               id="iap-autorenew-cancel-btn"
               variant="outline"
@@ -1738,7 +1731,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             >
               {startingIapUpgrade ? t('iapAutoRenewDialog.checking') : t('iapAutoRenewDialog.continueButton')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -1752,7 +1745,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         title={t('iapCheckoutDialog.title', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
       >
         {iapCheckoutClientSecret && iapStripePromise ? (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               <span dangerouslySetInnerHTML={{ __html: t('iapCheckoutDialog.body', { tier: TIER_LABELS[iapUpgradeTargetTier] }) }} />
             </p>
@@ -1778,7 +1771,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={cancelingIapTransition ? t('cancelIapTransitionDialog.cancelling') : t('cancelIapTransitionDialog.confirmLabel')}
         isConfirming={cancelingIapTransition}
         message={
-          <div className="space-y-2 text-sm">
+          <div className="space-y-text text-sm">
             <p>{t('cancelIapTransitionDialog.body1')}</p>
             <p className="text-muted-foreground">{t('cancelIapTransitionDialog.body2')}</p>
           </div>
@@ -1796,11 +1789,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isConfirming={switchingInterval}
         message={
           intervalPreview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {intervalPreview.currentInterval === 'month' ? (
                 <>
                   <p>{t('intervalSwitchDialog.toAnnualIntro')}</p>
-                  <div className="rounded-lg border p-4 space-y-2">
+                  <div className="rounded-lg border p-tile space-y-head">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('intervalSwitchDialog.currentMonthlyTotal')}</span>
                       <span>${intervalPreview.currentTotal?.toFixed(2)}{t('intervalSwitchDialog.perMonthSuffix')}</span>
@@ -1814,7 +1807,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                       <span>${((intervalPreview.newTotal || 0) / 12).toFixed(2)}{t('intervalSwitchDialog.perMonthSuffix')}</span>
                     </div>
                     {intervalPreview.savingsPercent !== undefined && intervalPreview.savingsPercent > 0 && (
-                      <div className="flex justify-between font-semibold pt-2 border-t text-green-600">
+                      <div className="flex justify-between font-semibold pt-line border-t text-green-600">
                         <span>{t('intervalSwitchDialog.youSave')}</span>
                         <span>{t('intervalSwitchDialog.savingsPercent', { percent: intervalPreview.savingsPercent })}</span>
                       </div>
@@ -1824,7 +1817,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               ) : (
                 <>
                   <p>{t('intervalSwitchDialog.toMonthlyIntro')}</p>
-                  <div className="rounded-lg border p-4 space-y-2">
+                  <div className="rounded-lg border p-tile space-y-head">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('intervalSwitchDialog.currentAnnualTotal')}</span>
                       <span>${intervalPreview.currentTotal?.toFixed(2)}{t('intervalSwitchDialog.perYearSuffix')}</span>
@@ -1854,16 +1847,24 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isOpen={cancelAddOnConfirm !== null}
         onClose={() => setCancelAddOnConfirm(null)}
         onConfirm={() => cancelAddOnConfirm && handleCancelAddOn(cancelAddOnConfirm)}
-        title={cancelAddOnConfirm ? `Cancel ${ADD_ON_LABELS[cancelAddOnConfirm]} add-on?` : t('cancelAiDialog.title')}
+        title={cancelAddOnConfirm ? t('addOns.cancelTitle', {
+          name: ADD_ON_LABELS[cancelAddOnConfirm],
+          defaultValue: 'Cancel {{name}} add-on?',
+        }) : t('cancelAiDialog.title')}
         confirmLabel={cancelingAddOn ? t('cancelAiDialog.cancelling') : t('cancelAiDialog.confirm')}
         isConfirming={cancelingAddOn !== null}
         message={
-          <div className="space-y-3">
+          <div className="space-y-block">
             <p>
-              This will cancel the {cancelAddOnConfirm ? ADD_ON_LABELS[cancelAddOnConfirm] : 'selected'} add-on subscription for this tenant.
+              {cancelAddOnConfirm && t('addOns.cancelBody', {
+                name: ADD_ON_LABELS[cancelAddOnConfirm],
+                defaultValue: 'This will cancel the {{name}} add-on subscription for this tenant.',
+              })}
             </p>
             <p className="text-sm text-muted-foreground">
-              Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.
+              {t('addOns.cancelAccessNote', {
+                defaultValue: 'Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.',
+              })}
             </p>
           </div>
         }
@@ -1879,12 +1880,12 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isConfirming={upgrading}
         message={
           upgradePreview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               <p>
                 <span dangerouslySetInnerHTML={{ __html: t('upgradeDialog.intro', { tier: TIER_LABELS[upgradeTargetTier] }) }} />
               </p>
 
-              <div className="rounded-lg border p-4 space-y-2">
+              <div className="rounded-lg border p-tile space-y-head">
                 {(upgradePreview.currentMonthly ?? 0) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{t('upgradeDialog.currentMonthlyTotal')}</span>
@@ -1899,14 +1900,14 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                     total: ((upgradePreview.newUserPrice || 0) * (upgradePreview.userCount || 0)).toFixed(2),
                   })}</span>
                 </div>
-                <div className="flex justify-between font-semibold pt-2 border-t">
+                <div className="flex justify-between font-semibold pt-line border-t">
                   <span>{t('upgradeDialog.newMonthlyTotal')}</span>
                   <span>${upgradePreview.newMonthly?.toFixed(2)}{t('upgradeDialog.perMonthSuffix')}</span>
                 </div>
               </div>
 
               {upgradePreview.prorationAmount !== undefined && upgradePreview.prorationAmount > 0 && (
-                <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-tile">
                   <p className="text-sm text-amber-800 dark:text-amber-200">
                     <span dangerouslySetInnerHTML={{ __html: t('upgradeDialog.prorationNotice', { amount: upgradePreview.prorationAmount.toFixed(2) }) }} />
                   </p>
@@ -1934,9 +1935,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={downgrading ? t('downgradeDialog.downgrading') : t('downgradeDialog.confirm')}
         isConfirming={downgrading}
         message={
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p><span dangerouslySetInnerHTML={{ __html: t('downgradeDialog.intro') }} /></p>
-            <div className="rounded-lg border p-4 space-y-2">
+            <div className="rounded-lg border p-tile space-y-head">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t('downgradeDialog.currentActiveUsers')}</span>
                 <span>{licenseInfo?.active_licenses ?? 0}</span>
@@ -1945,7 +1946,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <span className="text-muted-foreground">{t('downgradeDialog.targetTier')}</span>
                 <span>{t('downgradeDialog.targetSolo')}</span>
               </div>
-              <div className="flex justify-between text-sm pt-2 border-t">
+              <div className="flex justify-between text-sm pt-line border-t">
                 <span className="text-muted-foreground">{t('downgradeDialog.whatChanges')}</span>
                 <span>{t('downgradeDialog.flatRate')}</span>
               </div>
@@ -1966,25 +1967,25 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={startingSoloProTrial ? t('soloProTrialDialog.starting') : t('soloProTrialDialog.confirm')}
         isConfirming={startingSoloProTrial}
         message={
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p><span dangerouslySetInnerHTML={{ __html: t('soloProTrialDialog.intro') }} /></p>
 
-            <div className="rounded-lg border p-4 space-y-2">
+            <div className="rounded-lg border p-tile space-y-head">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.trialPeriod')}</span>
                 <span>{t('soloProTrialDialog.thirtyDays')}</span>
               </div>
-              <div className="flex justify-between text-sm pt-2 border-t">
+              <div className="flex justify-between text-sm pt-line border-t">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.billingDuringTrial')}</span>
                 <span>{t('soloProTrialDialog.billingDuringTrialValue')}</span>
               </div>
-              <div className="flex justify-between text-sm pt-2 border-t">
+              <div className="flex justify-between text-sm pt-line border-t">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.afterTrialEnds')}</span>
                 <span>{t('soloProTrialDialog.afterTrialEndsValue')}</span>
               </div>
             </div>
 
-            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-3">
+            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-tile">
               <p className="text-sm text-blue-800 dark:text-blue-200">
                 {t('soloProTrialDialog.infoBox')}
               </p>
@@ -2001,18 +2002,18 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         title={t('productUpgrade.dialogTitle')}
       >
         {productUpgradeStatus.state === 'running' ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar">
               <Rocket className="h-5 w-5 text-primary animate-pulse" />
               <p className="font-semibold">{t('productUpgrade.inProgressTitle')}</p>
             </div>
             <p className="text-sm text-muted-foreground">{t('productUpgrade.inProgressBody')}</p>
-            <div className="rounded-lg border p-4 space-y-2 text-sm">
+            <div className="rounded-lg border p-tile space-y-head text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('productUpgrade.currentStepLabel')}</span>
                 <span className="font-medium">
                   {productUpgradeStatus.currentStep
-                    ? productUpgradeStatus.currentStep.replace(/^product_upgrade_/, '').replace(/_/g, ' ')
+                    ? productUpgradeStepLabels[productUpgradeStatus.currentStep] ?? t('productUpgrade.preparingStep')
                     : t('productUpgrade.preparingStep')}
                 </span>
               </div>
@@ -2023,33 +2024,33 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             </div>
           </div>
         ) : productUpgradeStatus.state === 'completed' ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar">
               <CheckCircle className="h-5 w-5 text-green-600" />
               <p className="font-semibold">{t('productUpgrade.successTitle')}</p>
             </div>
             <p className="text-sm text-muted-foreground">{t('productUpgrade.successBody')}</p>
-            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-3">
+            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-tile">
               <p className="text-sm text-blue-800 dark:text-blue-200">{t('productUpgrade.successReloginNotice')}</p>
             </div>
-            <div className="flex justify-end pt-2">
+            <DialogFooter>
               <Button id="product-upgrade-done-button" onClick={handleCloseProductUpgrade}>
                 {t('productUpgrade.successDone')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         ) : productUpgradeStatus.state === 'failed' ? (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <Alert variant="destructive">
               <AlertDescription>
                 <p className="font-semibold">{t('productUpgrade.failedTitle')}</p>
                 <p className="text-sm">{t('productUpgrade.failedBody')}</p>
                 {productUpgradeStatus.error && (
-                  <p className="text-sm mt-2 font-mono break-words">{productUpgradeStatus.error}</p>
+                  <p className="text-sm mt-fact break-words">{productUpgradeStatus.error}</p>
                 )}
               </AlertDescription>
             </Alert>
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button
                 id="product-upgrade-close-button"
                 variant="outline"
@@ -2065,10 +2066,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               >
                 {startingProductUpgrade ? t('productUpgrade.retrying') : t('productUpgrade.retry')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {loadingProductUpgradePreview ? (
               <p className="text-sm text-muted-foreground">{t('common.loadingPricingDetails')}</p>
             ) : productUpgradePreviewFailed || !productUpgradePreview ? (
@@ -2076,7 +2077,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <Alert variant="destructive">
                   <AlertDescription>{t('productUpgrade.previewFailed')}</AlertDescription>
                 </Alert>
-                <div className="flex justify-end gap-2 pt-2">
+                <DialogFooter>
                   <Button
                     id="product-upgrade-cancel-button"
                     variant="outline"
@@ -2090,14 +2091,14 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   >
                     {t('productUpgrade.retry')}
                   </Button>
-                </div>
+                </DialogFooter>
               </>
             ) : (
               <>
                 <p>
                   <span dangerouslySetInnerHTML={{ __html: t('productUpgrade.intro') }} />
                 </p>
-                <div className="rounded-lg border p-4 space-y-2 text-sm">
+                <div className="rounded-lg border p-tile space-y-head text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t('productUpgrade.targetPerSeatLabel')}</span>
                     <span>{t('productUpgrade.perSeatValue', { amount: productUpgradePreview.targetPerSeat.toFixed(2) })}</span>
@@ -2114,7 +2115,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                         : t('productUpgrade.intervalMonth')}
                     </span>
                   </div>
-                  <div className="flex justify-between font-semibold pt-2 border-t">
+                  <div className="flex justify-between font-semibold pt-line border-t">
                     <span>{t('productUpgrade.dueTodayLabel')}</span>
                     <span>
                       {productUpgradePreview.prorationAmount !== null
@@ -2124,13 +2125,13 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   </div>
                 </div>
                 {productUpgradePreview.prorationAmount === null && (
-                  <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-tile">
                     <p className="text-sm text-amber-800 dark:text-amber-200">
                       {t('productUpgrade.prorationFallback')}
                     </p>
                   </div>
                 )}
-                <div className="flex justify-end gap-2 pt-2">
+                <DialogFooter>
                   <Button
                     id="product-upgrade-cancel-button"
                     variant="outline"
@@ -2146,12 +2147,12 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   >
                     {startingProductUpgrade ? t('productUpgrade.confirming') : t('productUpgrade.confirm')}
                   </Button>
-                </div>
+                </DialogFooter>
               </>
             )}
           </div>
         )}
       </Dialog>
-    </div>
+    </SettingsSections>
   );
 }

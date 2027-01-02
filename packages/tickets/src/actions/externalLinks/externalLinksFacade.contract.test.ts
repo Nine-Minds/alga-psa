@@ -10,7 +10,11 @@ function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
-const persistenceSource = readRepoFile('shared/services/tickets/externalLinkPersistence.ts');
+const persistenceSource = [
+  'shared/services/externalLinks/externalLinkPersistence.ts',
+  'shared/services/externalLinks/externalLinkLifecycle.ts',
+  'shared/services/tickets/externalLinkPersistence.ts',
+].map(readRepoFile).join('\n');
 const actionsSource = readRepoFile('packages/tickets/src/actions/externalLinks/externalLinkActions.ts');
 const metadataSource = readRepoFile('packages/db/src/lib/tenantTableMetadata.ts');
 const shimSource = readRepoFile('server/migrations/utils/tenantDb.cjs');
@@ -59,7 +63,7 @@ describe('external links tenant facade contract', () => {
     expect(actionsSource).toContain("authorizeTicketAccess(user, trx, tenant, input.ticket_id, 'update')");
     expect(actionsSource).toContain("authorizeTicketAccess(user, trx, tenant, ticketId, 'read')");
     expect(actionsSource).toContain('authorizeTicketAccess(user, trx, tenant, existing.ticket_id, \'update\')');
-    expect(actionsSource).toContain('authorizeTicketAccess(user, trx, tenant, rows[0].ticket_id, \'read\')');
+    expect(actionsSource).toContain('authorizeTicketAccess(user, trx, tenant, row.ticket_id, \'read\')');
 
     expect(authorizationSource).toContain('createAuthorizationKernel');
     expect(authorizationSource).toContain('authorizeResource');

@@ -35,10 +35,15 @@ import {
   shouldApplyBoardDefaultView,
   type BoardArrivalTrigger,
   TICKETS_LAST_ACTIVE_BOARD_SETTING,
+  boardScopeWasCleared,
 } from '../lib/boardTabs';
 import { shouldWriteTicketListUrl, TICKET_LIST_PATHNAME } from '../lib/ticketListUrlSync';
 import { foldLegacyClientId, normalizeAssignedToIds } from '../lib/ticketFilterUtils';
+import { readTicketPopulationParams, writeTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import type { TicketStats } from '@alga-psa/types';
 import { decodeTicketWhere, encodeTicketWhere } from '../lib/ticketWhereUrl';
+import { buildFocusedListFilters, createTicketListFocus, type TicketListFocus } from '../lib/ticketListFocus';
+import type { ChangedKind } from '../lib/changedSinceLoad';
 import {
   DEFAULT_TICKET_LIST_SORT_KEY,
   isTicketListSortKey,
@@ -54,7 +59,6 @@ import {
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
 import { LIST_VIEW_URL_PARAM, type TicketListViewFilters } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
   createTicketListViewAdapter,
   ticketListViewPresentation,
@@ -62,6 +66,7 @@ import {
 } from '../lib/ticketListViewAdapter';
 import type { BoardIdentity, BoardListStats } from '../actions/board-actions/boardActions';
 import type { WhereLocationOption } from './WhereLocationFilter';
+import type { WhereContactGroupOption } from '../lib/ticketWhereFilters';
 import type { TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import type { TagPermissions } from '@alga-psa/tags/context';
 
@@ -76,6 +81,12 @@ const ALLOWED_SLA_STATUS_FILTERS = new Set(['all', 'has_sla', 'no_sla', 'on_trac
 const ALLOWED_BOARD_FILTER_STATES = new Set(['active', 'inactive', 'all']);
 const ALLOWED_BUNDLE_VIEWS = new Set(['bundled', 'individual']);
 
+/** Selected boards, honouring the legacy single `boardId` field when no array is set. */
+function boardScopeOf(filters: Partial<ITicketListFilters>): string[] {
+  if (filters.boardIds && filters.boardIds.length > 0) return filters.boardIds;
+  return filters.boardId ? [filters.boardId] : [];
+}
+
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
@@ -89,7 +100,11 @@ function decodeCsvParam(value: string | null): string[] | undefined {
   return decoded.length > 0 ? decoded : undefined;
 }
 
-function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = true): {
+function parseTicketListStateFromSearch(
+  params: URLSearchParams,
+  population: ReturnType<typeof readTicketPopulationParams>,
+  allowSlaStatusFilter: boolean,
+): {
   filters: Partial<ITicketListFilters>;
   page: number;
   pageSize: number;
@@ -98,7 +113,6 @@ function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = t
   /** `where` clauses (or whole values) the URL carried that could not be applied. */
   droppedWhere: number;
 } {
-  const params = new URLSearchParams(search);
   const parsedPage = Number.parseInt(params.get('page') || '1', 10);
   const parsedPageSize = Number.parseInt(params.get('pageSize') || '10', 10);
 
@@ -126,8 +140,8 @@ function parseTicketListStateFromSearch(search: string, allowSlaStatusFilter = t
   const decodedWhere = decodeTicketWhere(params.get('where'));
 
   const filters: Partial<ITicketListFilters> = foldLegacyClientId({
+    ...population,
     boardId: params.get('boardId') || undefined,
-    where: decodedWhere.where,
     listView: params.get('listView') || undefined,
     boardIds: decodeCsvParam(params.get('boardIds')),
     excludeBoardIds: decodeCsvParam(params.get('excludeBoardIds')),
@@ -198,12 +212,15 @@ interface TicketingDashboardContainerProps {
     metadata?: TicketListMetadata;
     /** Named views the caller's list offers, with their counts. Present only for a principal that has views. */
     views?: ITicketListViewSummary[];
+    stats?: TicketStats;
     /** The reader is offered the responsibility column and filter (the seat shape is released and the reader is MSP staff). */
     seatResponsibilityOffered?: boolean;
     /** The handoff the reader may start on selected tickets (MSP staff: to client IT; a seat technician: to the MSP). Absent: none. */
     seatHandoffDirection?: 'client_it' | 'msp';
   };
-  currentUser: IUser;
+  currentUser: Pick<IUser, 'user_id' | 'first_name' | 'last_name' | 'email' | 'tenant'>;
+  showTicketStats?: boolean;
+  canOpenReports?: boolean;
   initialFilters?: Partial<ITicketListFilters>;
   initialPage?: number;
   initialPageSize?: number;
@@ -241,6 +258,8 @@ interface TicketingDashboardContainerProps {
   initialFilterLocations?: WhereLocationOption[];
   /** The client the server loaded those locations for (null = tenant-wide). */
   initialFilterLocationsClientId?: string | null;
+  /** Loaded for the same client as the locations. */
+  initialFilterContactGroups?: WhereContactGroupOption[];
   initialBoardStats?: Record<string, BoardListStats> | null;
   initialBoardIdentities?: BoardIdentity[] | null;
   initialCanManageViewDefaults?: boolean;
@@ -251,6 +270,8 @@ interface TicketingDashboardContainerProps {
 
 export default function TicketingDashboardContainer({
   consolidatedData,
+  showTicketStats = false,
+  canOpenReports = false,
   currentUser,
   initialFilters,
   initialPage = 1,
@@ -272,6 +293,7 @@ export default function TicketingDashboardContainer({
   initialLastActiveBoardPreference,
   initialFilterLocations,
   initialFilterLocationsClientId = null,
+  initialFilterContactGroups,
   initialBoardStats,
   initialBoardIdentities,
   initialCanManageViewDefaults,
@@ -291,7 +313,6 @@ export default function TicketingDashboardContainer({
   // `t` may change identity per render; the mount effect must not re-run for it.
   const tRef = useRef(t);
   tRef.current = t;
-  const isSyncingFromHistoryRef = useRef(false);
   const navigatingAwayRef = useRef(false);
 
   const defaultSortBy = initialFilters?.sortBy ?? 'entered_at';
@@ -310,7 +331,11 @@ export default function TicketingDashboardContainer({
   const [tickets, setTickets] = useState<ITicketListItem[]>(consolidatedData.tickets);
   const [loadedAt, setLoadedAt] = useState(() => consolidatedData.loadedAt ?? Date.now());
   const [loadedFilters, setLoadedFilters] = useState<Partial<ITicketListFilters>>(initialFilters ?? {});
+  // The request behind the last full-list rows. A focused fetch replaces loadedFilters with the focused
+  // request; when something other than a fetch ends the focus (a server refresh), this restores it.
+  const fullListLoadedFiltersRef = useRef<Partial<ITicketListFilters>>(initialFilters ?? {});
   const [totalCount, setTotalCount] = useState<number>(consolidatedData.totalCount);
+  const [stats, setStats] = useState(consolidatedData.stats);
   const [namedViews, setNamedViews] = useState<ITicketListViewSummary[] | undefined>(consolidatedData.views);
   const [seatResponsibilityOffered, setSeatResponsibilityOffered] = useState<boolean>(consolidatedData.seatResponsibilityOffered === true);
   const [seatHandoffDirection, setSeatHandoffDirection] = useState<'client_it' | 'msp' | undefined>(consolidatedData.seatHandoffDirection);
@@ -319,6 +344,20 @@ export default function TicketingDashboardContainer({
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [sortBy, setSortBy] = useState<string>(defaultSortBy);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(defaultSortDirection);
+
+  // Live-change focus: a temporary "show exactly these tickets" overlay. It lives beside activeFilters and
+  // is never written to the URL, saved views or the dirty-view baseline. `focusRef` is what the next
+  // request is built from (a filter edit clears it at once); `focus` is what the rows on screen are.
+  const [focus, setFocus] = useState<TicketListFocus | null>(null);
+  const focusRef = useRef<TicketListFocus | null>(null);
+  const shownFocusRef = useRef<TicketListFocus | null>(null);
+  // The page the full list was on when focus began, restored when focus ends without an edit.
+  const fullListPageRef = useRef<number | null>(null);
+  const commitFocus = useCallback((next: TicketListFocus | null) => {
+    focusRef.current = next;
+    shownFocusRef.current = next;
+    setFocus(next);
+  }, []);
 
   const [activeFilters, setActiveFilters] = useState<Partial<ITicketListFilters>>(() => {
     return {
@@ -337,15 +376,34 @@ export default function TicketingDashboardContainer({
       sortBy: defaultSortBy,
       sortDirection: defaultSortDirection,
       ...initialFilters,
+      ...(initialFilters?.quickStat && consolidatedData.stats ? {
+        quickStat: { key: initialFilters.quickStat.key, asOf: consolidatedData.stats.asOf },
+      } : {}),
     };
   });
 
+  // Read the latest selection without making data loads depend on object identity.
+  const activeFiltersRef = useRef(activeFilters);
+  activeFiltersRef.current = activeFilters;
+
+  const initialQuickStatKey = initialFilters?.quickStat?.key;
   // Sync state when consolidatedData changes (e.g., from router.refresh())
   useEffect(() => {
+    if (activeFiltersRef.current.invalidReportLink) return;
+    // The server's rows are the full list, so any focus overlay is over, and change tracking must
+    // classify against the full list's request again rather than the focused ticket_id clause.
+    if (shownFocusRef.current) setLoadedFilters(fullListLoadedFiltersRef.current);
+    commitFocus(null);
     setTickets(consolidatedData.tickets);
     setTotalCount(consolidatedData.totalCount);
     setLoadedAt(consolidatedData.loadedAt ?? Date.now());
     setNamedViews(consolidatedData.views);
+    setStats(consolidatedData.stats);
+    if (initialQuickStatKey && consolidatedData.stats) {
+      const quickStat = { key: initialQuickStatKey, asOf: consolidatedData.stats.asOf };
+      setActiveFilters(filters => filters.quickStat?.key === initialQuickStatKey &&
+        filters.quickStat.asOf !== quickStat.asOf ? { ...filters, quickStat } : filters);
+    }
     setSeatResponsibilityOffered(consolidatedData.seatResponsibilityOffered === true);
     setSeatHandoffDirection(consolidatedData.seatHandoffDirection);
     if (consolidatedData.metadata) {
@@ -356,7 +414,7 @@ export default function TicketingDashboardContainer({
     // unsettled (so its finally never runs). The refresh itself delivers fresh
     // data here, so clear the loading spinner — otherwise it hangs forever.
     setIsLoading(false);
-  }, [consolidatedData.tickets, consolidatedData.totalCount, consolidatedData.metadata, consolidatedData.views, consolidatedData.seatResponsibilityOffered, consolidatedData.seatHandoffDirection]);
+  }, [consolidatedData.tickets, consolidatedData.totalCount, consolidatedData.metadata, consolidatedData.views, consolidatedData.stats, consolidatedData.seatResponsibilityOffered, consolidatedData.seatHandoffDirection, initialQuickStatKey, commitFocus]);
 
   // Both preferences are read by the page's server component, which needs them
   // to decide the first fetch anyway. Handing the value in (with the user id, so
@@ -397,7 +455,10 @@ export default function TicketingDashboardContainer({
       // "unset", so returning to All is remembered like any other tab.
       defaultValue: '',
       localStorageKey: TICKETS_LAST_ACTIVE_BOARD_SETTING,
-      debounceMs: 500,
+      // Written on discrete clicks, so there is nothing to coalesce. The hook's
+      // unmount cleanup cancels a pending debounce timer, so a 500ms delay would
+      // drop the write when the user clears the board and leaves immediately.
+      debounceMs: 0,
       userId: currentUser?.user_id,
       ...(initialLastActiveBoardPreference !== undefined
         ? { initialValue: initialLastActiveBoardPreference ?? '' }
@@ -450,7 +511,10 @@ export default function TicketingDashboardContainer({
       return;
     }
 
+    if (filters.invalidReportLink) return;
+
     const params = new URLSearchParams();
+    writeTicketPopulationParams(params, filters);
 
     // Add pagination params
     if (page && page !== 1) params.set('page', String(page));
@@ -530,7 +594,7 @@ export default function TicketingDashboardContainer({
     const activeNamedView = namedViewId === undefined
       ? new URLSearchParams(window.location.search).get(LIST_VIEW_URL_PARAM)
       : namedViewId;
-    if (activeNamedView) {
+    if (activeNamedView && !filters.reportScope && !filters.quickStat) {
       params.set(LIST_VIEW_URL_PARAM, activeNamedView);
     }
 
@@ -550,21 +614,35 @@ export default function TicketingDashboardContainer({
     filters: Partial<ITicketListFilters>,
     page: number,
     pageSize: number,
-    overrides?: { sortBy?: string; sortDirection?: 'asc' | 'desc'; preserveOnError?: boolean }
+    /** `focus`: the overlay to request; omitted means the current one, null the full list. */
+    overrides?: { sortBy?: string; sortDirection?: 'asc' | 'desc'; preserveOnError?: boolean; refreshStat?: boolean; focus?: TicketListFocus | null }
   ): Promise<boolean> => {
+    if (filters.invalidReportLink || activeFiltersRef.current.invalidReportLink) return false;
     console.log('[Container] fetchTickets called with:', { filters, page, pageSize });
     if (!currentUser) {
       toast.error(t('errors.performActionAuthRequired', 'You must be logged in to perform this action'));
       return false;
     }
     const requestId = ++latestFetchRequestIdRef.current;
+    const requestFocus = overrides && 'focus' in overrides ? overrides.focus ?? null : focusRef.current;
     setIsLoading(true);
     try {
       const effectiveSortBy = overrides?.sortBy ?? filters.sortBy ?? sortBy ?? 'entered_at';
       const effectiveSortDirection: 'asc' | 'desc' =
         overrides?.sortDirection ?? filters.sortDirection ?? sortDirection ?? 'desc';
 
-      const currentFiltersWithDefaults: ITicketListFilters = {
+      // LEVERAGE: friction list-request-builder — the list request is assembled inline here and again for export/select-all in the dashboard; focus had to bypass the inline defaults block and be mirrored in both places.
+      const currentFiltersWithDefaults: ITicketListFilters = requestFocus
+        ? buildFocusedListFilters(requestFocus, {
+            sortBy: effectiveSortBy,
+            sortDirection: effectiveSortDirection,
+            reportScope: filters.reportScope,
+            reportWhere: filters.reportWhere,
+          })
+        : {
+        reportScope: filters.reportScope,
+        reportWhere: filters.reportWhere,
+        quickStat: overrides?.refreshStat && filters.quickStat ? { key: filters.quickStat.key } : filters.quickStat,
         boardId: filters.boardId || undefined,
         boardIds: filters.boardIds && filters.boardIds.length > 0 ? filters.boardIds : undefined,
         excludeBoardIds: filters.excludeBoardIds && filters.excludeBoardIds.length > 0 ? filters.excludeBoardIds : undefined,
@@ -598,7 +676,8 @@ export default function TicketingDashboardContainer({
       const result = await fetchTicketsWithPagination(
         currentFiltersWithDefaults,
         page,
-        pageSize
+        pageSize,
+        ...(showTicketStats && !requestFocus ? [true] as const : []),
       );
 
       if (requestId !== latestFetchRequestIdRef.current) {
@@ -609,16 +688,39 @@ export default function TicketingDashboardContainer({
         // Pass the payload through unflattened: handleError prefers a returned
         // user-safe actionError over the fallback, but only for that channel.
         handleError(result, t('errors.fetchTickets', 'Failed to fetch tickets'));
-        if (!overrides?.preserveOnError) { setTickets([]); setTotalCount(0); }
+        if (!overrides?.preserveOnError) {
+          setTickets([]);
+          setTotalCount(0);
+          // Counts describe the full list, so a failed focused page leaves them.
+          if (!requestFocus) setStats(undefined);
+          commitFocus(requestFocus);
+        } else focusRef.current = shownFocusRef.current;
         return false;
       }
 
       console.log('[Container] Fetch completed, got tickets:', result.tickets.length);
+      // One batch: the rows, the request they answer and the overlay they belong to change together.
+      commitFocus(requestFocus);
       setTickets(result.tickets);
       setLoadedAt(typeof result.loadedAt === 'number' ? result.loadedAt : Date.now());
-      setLoadedFilters(currentFiltersWithDefaults);
+      let resolvedFilters = currentFiltersWithDefaults;
+      if (currentFiltersWithDefaults.quickStat && result.stats) {
+        const quickStat = { key: currentFiltersWithDefaults.quickStat.key, asOf: result.stats.asOf };
+        resolvedFilters = { ...currentFiltersWithDefaults, quickStat };
+        if (activeFiltersRef.current === filters && quickStat.asOf !== filters.quickStat?.asOf) {
+          const next = { ...filters, quickStat };
+          activeFiltersRef.current = next;
+          setActiveFilters(next);
+        }
+      }
+      setLoadedFilters(resolvedFilters);
+      if (!requestFocus) fullListLoadedFiltersRef.current = resolvedFilters;
       setTotalCount(result.totalCount);
-      setNamedViews(result.views);
+      // Counts describe the full list, never the focused rows.
+      if (!requestFocus) {
+        setNamedViews(result.views);
+        setStats(result.stats);
+      }
       setSeatResponsibilityOffered(result.seatResponsibilityOffered === true);
       setSeatHandoffDirection(result.seatHandoffDirection);
       if (result.metadata) {
@@ -634,7 +736,12 @@ export default function TicketingDashboardContainer({
         return false;
       }
       handleError(error, t('errors.fetchTickets', 'Failed to fetch tickets'));
-      if (!overrides?.preserveOnError) { setTickets([]); setTotalCount(0); }
+      if (!overrides?.preserveOnError) {
+        setTickets([]);
+        setTotalCount(0);
+        if (!requestFocus) setStats(undefined);
+        commitFocus(requestFocus);
+      } else focusRef.current = shownFocusRef.current;
       return false;
     } finally {
       // Clear loading only if this is still the latest request. A superseded
@@ -644,18 +751,34 @@ export default function TicketingDashboardContainer({
         setIsLoading(false);
       }
     }
-  }, [allowSlaStatusFilter, currentUser, sortBy, sortDirection, t]);
+  }, [allowSlaStatusFilter, commitFocus, currentUser, showTicketStats, sortBy, sortDirection, t]);
 
-  // Refs to avoid putting activeFilters/fetchTickets in the storedPageSize effect deps.
-  // These values are needed when the effect fires, but changes to them should NOT re-trigger it.
-  const activeFiltersRef = useRef(activeFilters);
-  activeFiltersRef.current = activeFilters;
+  // Keep the stored page-size effect independent of fetch callback changes.
   const fetchTicketsRef = useRef(fetchTickets);
   fetchTicketsRef.current = fetchTickets;
-  const refreshListForChanges = useCallback(
-    () => fetchTickets(activeFiltersRef.current, currentPage, pageSize, { preserveOnError: true }),
-    [currentPage, fetchTickets, pageSize]
-  );
+  // Reloads the full list with its own filters (never the focused request on screen), returning to the
+  // page it was on. Banner "Refresh list" and the notice's "Show all tickets" both land here.
+  const refreshListForChanges = useCallback(async () => {
+    const page = focusRef.current ? fullListPageRef.current ?? 1 : currentPage;
+    const ok = await fetchTickets(activeFiltersRef.current, page, pageSize, { preserveOnError: true, refreshStat: true, focus: null });
+    if (ok) {
+      fullListPageRef.current = null;
+      setCurrentPage(page);
+    }
+    return ok;
+  }, [currentPage, fetchTickets, pageSize]);
+  // Replaces the list with just the tickets of one changed kind. Filters stay as they are on screen's
+  // controls; the overlay is not combined with them, apart from the report scope it must stay inside.
+  const focusOnChanges = useCallback(async (kind: ChangedKind, ticketIds: string[], capped?: boolean) => {
+    const next = createTicketListFocus(kind, ticketIds, capped ? ticketIds.length + 1 : ticketIds.length);
+    const enteringFrom = focusRef.current ? null : currentPage;
+    const ok = await fetchTickets(activeFiltersRef.current, 1, pageSize, { preserveOnError: true, focus: next });
+    if (ok) {
+      if (enteringFrom !== null) fullListPageRef.current = enteringFrom;
+      setCurrentPage(1);
+    }
+    return ok;
+  }, [currentPage, fetchTickets, pageSize]);
 
   // ── Board-level view configuration ──────────────────────────────────────────
   //
@@ -770,7 +893,7 @@ export default function TicketingDashboardContainer({
 
   /**
    * The list's neutral starting state — what a tab looks like before any stored
-   * view is layered on. Shared by arrival and by the dirty-dot comparison, so
+   * view is layered on. Shared by arrival and by the changed-dot comparison, so
    * "nothing has been changed" means the same thing to both. If they defined it
    * separately, a pristine board would read as permanently dirty.
    */
@@ -838,45 +961,58 @@ export default function TicketingDashboardContainer({
 
   const syncFromUrl = useCallback(async (search: string) => {
     const normalizedSearch = search || '';
-    if (normalizedSearch === lastAppliedSearchRef.current || isSyncingFromHistoryRef.current) {
+    if (normalizedSearch === lastAppliedSearchRef.current) return;
+
+    // A history move supersedes any filter edit still sitting in the debounce
+    // window; letting it fire would refetch (and re-render) the state the user
+    // just navigated away from.
+    if (filterFetchTimeoutRef.current) {
+      clearTimeout(filterFetchTimeoutRef.current);
+      filterFetchTimeoutRef.current = null;
+    }
+    const params = new URLSearchParams(normalizedSearch);
+    const population = readTicketPopulationParams(params, allowSlaStatusFilter);
+    lastAppliedSearchRef.current = normalizedSearch;
+    if (population.invalidReportLink) {
+      ++latestFetchRequestIdRef.current;
+      activeFiltersRef.current = population;
+      setActiveFilters(population);
+      setLoadedFilters({});
+      commitFocus(null);
+      fullListPageRef.current = null;
+      setTickets([]);
+      setTotalCount(0);
+      setStats(undefined);
+      setIsLoading(false);
       return;
     }
 
-    isSyncingFromHistoryRef.current = true;
-    try {
-      // A history move supersedes any filter edit still sitting in the debounce
-      // window; letting it fire would refetch (and re-render) the state the user
-      // just navigated away from.
-      if (filterFetchTimeoutRef.current) {
-        clearTimeout(filterFetchTimeoutRef.current);
-        filterFetchTimeoutRef.current = null;
-      }
-      const parsed = parseTicketListStateFromSearch(normalizedSearch, allowSlaStatusFilter);
-      setCurrentPage(parsed.page);
-      setPageSize(parsed.pageSize);
-      setSortBy(parsed.sortBy);
-      setSortDirection(parsed.sortDirection);
-      setActiveFilters(parsed.filters);
-      if (parsed.droppedWhere > 0) {
-        toast(t('filters.droppedFromLink', 'Some filters in this link are not valid and were ignored.'));
-      }
-      // Columns and density are not URL state, so a history step has to be told
-      // which board it landed on for them to follow. Presentation only: the
-      // filters come from the URL, which already *is* the state a back step is
-      // restoring, so no board default is re-applied and no second fetch occurs.
-      const restoredBoardId = parsed.filters.boardIds?.length === 1
-        ? parsed.filters.boardIds[0]
-        : parsed.filters.boardId ?? null;
-      applyBoardViewPresentationRef.current(restoredBoardId);
-      lastAppliedSearchRef.current = normalizedSearch;
-      await fetchTickets(parsed.filters, parsed.page, parsed.pageSize, {
-        sortBy: parsed.sortBy,
-        sortDirection: parsed.sortDirection,
-      });
-    } finally {
-      isSyncingFromHistoryRef.current = false;
+    const parsed = parseTicketListStateFromSearch(params, population, allowSlaStatusFilter);
+    setCurrentPage(parsed.page);
+    setPageSize(parsed.pageSize);
+    setSortBy(parsed.sortBy);
+    setSortDirection(parsed.sortDirection);
+    activeFiltersRef.current = parsed.filters;
+    setActiveFilters(parsed.filters);
+    if (parsed.droppedWhere > 0) {
+      toast(t('filters.droppedFromLink', 'Some filters in this link are not valid and were ignored.'));
     }
-  }, [allowSlaStatusFilter, fetchTickets]);
+    // Columns and density are not URL state, so a history step has to be told
+    // which board it landed on for them to follow. Presentation only: the
+    // filters come from the URL, which already *is* the state a back step is
+    // restoring, so no board default is re-applied and no second fetch occurs.
+    const restoredBoardId = parsed.filters.boardIds?.length === 1
+      ? parsed.filters.boardIds[0]
+      : parsed.filters.boardId ?? null;
+    applyBoardViewPresentationRef.current(restoredBoardId);
+    focusRef.current = null;
+    fullListPageRef.current = null;
+    await fetchTickets(parsed.filters, parsed.page, parsed.pageSize, {
+      sortBy: parsed.sortBy,
+      sortDirection: parsed.sortDirection,
+      focus: null,
+    });
+  }, [allowSlaStatusFilter, commitFocus, fetchTickets]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -999,7 +1135,8 @@ export default function TicketingDashboardContainer({
 
   const handlePageChange = useCallback(async (newPage: number) => {
     setCurrentPage(newPage);
-    updateURLWithFilters(activeFilters, newPage, pageSize);
+    // A focused page is not a page of the list the URL describes.
+    if (!focusRef.current) updateURLWithFilters(activeFilters, newPage, pageSize);
     await fetchTickets(activeFilters, newPage, pageSize);
   }, [fetchTickets, activeFilters, pageSize, updateURLWithFilters]);
 
@@ -1010,6 +1147,9 @@ export default function TicketingDashboardContainer({
     updateURLWithFilters(activeFilters, 1, newPageSize);
     await fetchTickets(activeFilters, 1, newPageSize);
   }, [fetchTickets, activeFilters, updateURLWithFilters, setStoredPageSize]);
+
+  // Id of the named saved view on screen, or null for Default view.
+  const activeNamedViewIdRef = useRef<string | null>(initialAppliedListView?.view_id ?? null);
 
   const handleFilterChange = useCallback((
     update: Partial<ITicketListFilters>,
@@ -1034,6 +1174,10 @@ export default function TicketingDashboardContainer({
       if (!hasRealChange) return;
     }
 
+    // Editing the list while focused first leaves focus: the edit applies to the full list's filters,
+    // and no other request may be built from the overlay in the meantime.
+    focusRef.current = null;
+    fullListPageRef.current = null;
     setCurrentPage(1);
     let mergedFilters: Partial<ITicketListFilters> = {
       ...activeFiltersRef.current,
@@ -1041,6 +1185,9 @@ export default function TicketingDashboardContainer({
       sortBy,
       sortDirection,
     };
+    if (mergedFilters.quickStat && !('quickStat' in update)) {
+      mergedFilters.quickStat = { key: mergedFilters.quickStat.key };
+    }
     // Auto-derive showOpenOnly when statusId changes
     if ('statusId' in update) {
       mergedFilters.showOpenOnly = isTicketStatusOpenFilter(update.statusId);
@@ -1057,13 +1204,22 @@ export default function TicketingDashboardContainer({
       applyBoardViewPresentation(destinationBoardId);
       const arrival = boardArrivalFilters(destinationBoardId, update, 'tab-click');
       if (arrival) {
-        mergedFilters = { ...arrival, sortBy: arrival.sortBy ?? sortBy, sortDirection: arrival.sortDirection ?? sortDirection };
+        const { reportScope, reportWhere } = mergedFilters;
+        mergedFilters = {
+          ...arrival,
+          ...(reportScope ? { reportScope, reportWhere } : {}),
+          sortBy: arrival.sortBy ?? sortBy,
+          sortDirection: arrival.sortDirection ?? sortDirection,
+        };
         if (mergedFilters.sortBy !== sortBy) setSortBy(mergedFilters.sortBy as string);
         if (mergedFilters.sortDirection !== sortDirection) {
           setSortDirection(mergedFilters.sortDirection as 'asc' | 'desc');
         }
       }
     }
+
+    // Captured before the ref is overwritten below.
+    const previousBoardScope = boardScopeOf(activeFiltersRef.current);
 
     setActiveFilters(mergedFilters);
     // Update ref immediately so rapid back-to-back calls merge with fresh state
@@ -1075,6 +1231,22 @@ export default function TicketingDashboardContainer({
     // truthiness: null is the "All tickets" tab, not an absent value.
     if (options && 'activeBoardTab' in options) {
       setStoredActiveBoard(options.activeBoardTab ?? '');
+    } else if (
+      ('boardIds' in update || 'boardId' in update) &&
+      boardScopeWasCleared(previousBoardScope, boardScopeOf(mergedFilters)) &&
+      !activeNamedViewIdRef.current
+    ) {
+      // Removing the board chip, Reset, or widening to several boards on the
+      // Default view leaves the remembered board behind, and the server page
+      // would put it straight back on the next visit. These edits are not tab
+      // arrivals (no `activeBoardTab`), so they must not run arrival presentation;
+      // forgetting the board is all that is needed. A named view owns its own
+      // board scope (the server skips the preference when one applies), so its
+      // edits leave the preference alone. The active view is tracked in a ref
+      // seeded from the server-applied view (including a personal default) and
+      // updated on every apply — not read from the address bar, which the
+      // arrival logic treats as the app's own echo.
+      setStoredActiveBoard('');
     }
 
     // Debounce the fetch: cancel any pending debounced fetch and schedule a new one.
@@ -1087,6 +1259,7 @@ export default function TicketingDashboardContainer({
       // Force refresh (empty update) should fetch immediately
       void fetchTicketsRef.current(mergedFilters, 1, pageSize);
     } else {
+      ++latestFetchRequestIdRef.current;
       setIsLoading(true);
       filterFetchTimeoutRef.current = setTimeout(() => {
         filterFetchTimeoutRef.current = null;
@@ -1128,37 +1301,11 @@ export default function TicketingDashboardContainer({
     activeFilters.boardIds?.length === 1 ? activeFilters.boardIds[0] : activeFilters.boardId ?? null
   ), [activeFilters.boardIds, activeFilters.boardId]);
 
-  /**
-   * The baseline the live view is compared against for the dirty dot.
-   *
-   * Deliberately the *resolved* view, not the raw stored document. The dot means
-   * "this differs from what arriving here would give you" — so on a board with
-   * no stored view of its own it must compare against the tenant/catalog result
-   * that a fresh arrival actually produces. Comparing against the raw document
-   * would leave the dot lit permanently on every unconfigured board, which makes
-   * it a decoration rather than a signal.
-   */
-  const savedViewForActiveTab = useMemo<TicketViewSettings>(() => {
-    const resolved = resolveViewForBoard(activeBoardIdForView);
-    return {
-      columnVisibility: resolved.columnVisibility,
-      columnOrder: resolved.columnOrder,
-      tagsInlineUnderTitle: resolved.tagsInlineUnderTitle,
-      densityLevel: resolved.densityLevel,
-      // Stored filters replace the neutral baseline wholesale, exactly as arrival
-      // applies them — so a board that stores no filters compares against the
-      // neutral state the list is actually showing, not against {}.
-      filters: Object.keys(resolved.filters).length > 0
-        ? { ...neutralListFilters(), ...resolved.filters }
-        : neutralListFilters(),
-    };
-  }, [activeBoardIdForView, resolveViewForBoard, neutralListFilters]);
-
   /** Whether this tab has a stored document of its own, i.e. Reset has work to do. */
   const hasStoredDefaultForActiveTab = boardViewFor(activeBoardIdForView) !== null;
 
   const handleSavedViewChanged = useCallback((boardId: string | null, saved: TicketViewSettings | null) => {
-    // Record what was just written so the dirty dot clears immediately and a tab
+    // Record what was just written so the changed dot clears immediately and a tab
     // away-and-back reproduces the saved view now, rather than only once the
     // session-cached board options expire and refetch.
     setJustSavedViews(current => ({ ...current, [boardId ?? TENANT_VIEW_KEY]: saved }));
@@ -1213,7 +1360,9 @@ export default function TicketingDashboardContainer({
         : live.filters.boardId ?? null;
       const resolved = resolveViewForBoard(boardId);
       const filters = buildBoardArrivalFilters({
-        baseline: neutralListFilters(),
+        // Arriving at a board keeps "Bundled" as it is; the default view does not, or
+        // switching it would never read as a change.
+        baseline: { ...neutralListFilters(), bundleView: 'bundled' },
         boardSelection,
         viewFilters: validateCapturedFilters(resolved.filters, knownFilterIds, [TICKET_STATUS_FILTER_OPEN, 'all']),
       });
@@ -1232,14 +1381,17 @@ export default function TicketingDashboardContainer({
   }), [neutralListFilters, resolveViewForBoard, knownFilterIds, listViewKnownIds]);
 
   const handleListViewApply = useCallback((next: TicketListLiveState, meta: { viewId: string | null }) => {
+    const { invalidReportLink, reportScope, reportWhere } = activeFiltersRef.current;
+    if (invalidReportLink) return;
     if (filterFetchTimeoutRef.current) {
       clearTimeout(filterFetchTimeoutRef.current);
       filterFetchTimeoutRef.current = null;
     }
     const nextSortBy = next.filters.sortBy ?? 'entered_at';
     const nextSortDirection = next.filters.sortDirection ?? 'desc';
-    setActiveFilters(next.filters);
-    activeFiltersRef.current = next.filters;
+    const filters = reportScope ? { ...next.filters, reportScope, reportWhere } : next.filters;
+    setActiveFilters(filters);
+    activeFiltersRef.current = filters;
     setSortBy(nextSortBy);
     setSortDirection(nextSortDirection);
     setViewPresentation(next.presentation);
@@ -1254,10 +1406,14 @@ export default function TicketingDashboardContainer({
     // into the address bar together. The hook's own `?view=` write is disabled
     // (ownsUrl below) so there is never a second, competing history write for
     // the server action to race.
-    updateURLWithFilters(next.filters, 1, next.pageSize, 'replace', meta.viewId);
-    void fetchTicketsRef.current(next.filters, 1, next.pageSize, {
+    activeNamedViewIdRef.current = meta.viewId;
+    updateURLWithFilters(filters, 1, next.pageSize, 'replace', meta.viewId);
+    focusRef.current = null;
+    fullListPageRef.current = null;
+    void fetchTicketsRef.current(filters, 1, next.pageSize, {
       sortBy: nextSortBy,
       sortDirection: nextSortDirection,
+      focus: null,
     });
   }, [pageSize, setStoredPageSize, updateURLWithFilters]);
 
@@ -1287,13 +1443,22 @@ export default function TicketingDashboardContainer({
 
   const initialBoardsForDashboard: Array<IBoard & { board_id: string; board_name: string; tenant: string; is_inactive: boolean }> = mappedAndFilteredBoards;
 
+  if (activeFilters.invalidReportLink) {
+    return <p role="alert">{t('filters.invalidReportLink', 'This report link is invalid. Open the report to get a new link.')}</p>;
+  }
+
   return (
       <TicketingDashboard
       id="ticketing-dashboard"
       initialTickets={tickets}
+      showTicketStats={showTicketStats}
+      ticketStats={stats}
+      canOpenReports={canOpenReports}
       loadedAt={loadedAt}
       loadedFilters={loadedFilters}
       onRefreshListForChanges={refreshListForChanges}
+      onFocusOnChanges={focusOnChanges}
+      focus={focus}
       initialBoards={initialBoardsForDashboard}
       initialStatuses={effectiveOptions.statusOptions}
       initialPriorities={effectiveOptions.priorityOptions}
@@ -1333,15 +1498,15 @@ export default function TicketingDashboardContainer({
         useAlgaDeskQuickAddForm={useAlgaDeskQuickAddForm}
         viewPresentation={viewPresentation}
         onViewPresentationChange={handleViewPresentationChange}
-        savedViewSettings={savedViewForActiveTab}
         hasStoredDefaultView={hasStoredDefaultForActiveTab}
         onSavedViewChanged={handleSavedViewChanged}
-        listViewPicker={<ListViewPicker id="tickets-view-picker" controller={listViews} />}
+        listViews={listViews}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
         listCallout={listCallout}
         initialFilterLocations={initialFilterLocations}
         initialFilterLocationsClientId={initialFilterLocationsClientId}
+        initialFilterContactGroups={initialFilterContactGroups}
         initialBoardStats={initialBoardStats}
         initialBoardIdentities={initialBoardIdentities}
         initialCanManageViewDefaults={initialCanManageViewDefaults}

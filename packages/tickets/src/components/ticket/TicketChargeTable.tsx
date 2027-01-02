@@ -59,13 +59,13 @@ export default function TicketChargeTable({
                   {row.billed ? t('materials.billed', 'Billed') : t('materials.pending', 'Pending')}
                 </Badge>
               </td>
-              <td className={styles.actions}><div className="flex items-center justify-end gap-1">{row.actions}</div></td>
+              <td className={styles.actions}><div className="flex items-center justify-end gap-toolbar">{row.actions}</div></td>
             </tr>
           ))}
         </tbody>
       </Table>
       {Object.keys(totals).length > 0 && (
-        <div className="space-y-1 border-t border-[rgb(var(--color-border-200))] pt-2 text-right text-sm">
+        <div className="space-y-fact border-t border-[rgb(var(--color-border-200))] pt-line text-right text-sm">
           {Object.entries(totals).map(([currency, total]) => (
             <div key={currency}>
               <span className="text-[rgb(var(--color-text-500))]">{t('materials.unbilled', 'Unbilled ({{currency}}):', { currency })}{' '}</span>

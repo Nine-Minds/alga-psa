@@ -135,25 +135,25 @@ export function DialogShell({
       title={title}
       className="max-w-xl"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`${id}-cancel`} type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t('custody.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
           <Button id={`${id}-submit`} type="button" onClick={submit} disabled={busy || !canSubmit}>
-            {busy ? t('custody.actions.saving', { defaultValue: 'Saving...' }) : submitLabel}
+            {busy ? t('common:actions.saving') : submitLabel}
           </Button>
         </div>
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           {error ? (
             <div
               id={`${id}-error`}
               ref={alertRef}
               role="alert"
               tabIndex={-1}
-              className="sticky top-0 z-10 rounded-md border border-destructive bg-alert-destructive-bg px-3 py-2 text-sm text-[rgb(var(--color-text-800))] outline-none"
+              className="sticky top-0 z-10 rounded-md border border-destructive bg-alert-destructive-bg p-inset text-sm text-[rgb(var(--color-text-800))] outline-none"
             >
               {error.message}
             </div>
@@ -531,7 +531,7 @@ export function EditCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
     <DialogShell
       id={`custody-edit-${custody.custody_id}`}
       title={t('custody.edit.title', { defaultValue: 'Edit custody details' })}
-      submitLabel={t('custody.edit.submit', { defaultValue: 'Save' })}
+      submitLabel={t('common:actions.saveChanges')}
       isOpen={isOpen}
       onClose={onClose}
       canSubmit={Object.keys(patch).length > 0}

@@ -49,7 +49,8 @@ describe('low-risk billing tenant-scoped query contract', () => {
 
     // Material queries moved into @alga-psa/inventory/lib: the billing action
     // delegates, and the lib scopes its list root and joins through the facade.
-    expect(material).toContain("import { addMaterial, deleteMaterial, listMaterials } from '@alga-psa/inventory/lib';");
+    expect(material).toContain("from '@alga-psa/inventory/lib';");
+    expect(material).toContain('authorizeMaterialParent(trx, tenant');
     const inventoryMaterials = readSource('packages/inventory/src/lib/materials.ts');
     expect(inventoryMaterials).toContain('const scoped = tenantDb(trx, tenant);');
     expect(inventoryMaterials).toContain('scoped.table(`${cfg.table} as m`)');
@@ -90,8 +91,9 @@ describe('low-risk billing tenant-scoped query contract', () => {
     const quoteDocumentTemplates = readSource('packages/billing/src/actions/quoteDocumentTemplates.ts');
     expect(quoteDocumentTemplates).toContain("tenantScopedTable(trx, tenant, 'quote_document_templates')");
 
-    const serviceActions = readSource('packages/billing/src/actions/serviceActions.ts');
-    expect(serviceActions).toContain("tenantDb(trx, tenant).table('service_rate_tiers')");
+    const catalogDelete = readSource('shared/billingClients/services.ts');
+    expect(catalogDelete).toContain('const db = tenantDb(trx, tenant);');
+    expect(catalogDelete).toContain("db.table('service_catalog').where({ service_id: canonicalId }).del()");
 
     expect(contractPricingSchedules).toContain("tenantDb(knex, tenant).table('contracts')");
     expect(contractPricingSchedules).toContain("db.table<IContractPricingSchedule>('contract_pricing_schedules')");

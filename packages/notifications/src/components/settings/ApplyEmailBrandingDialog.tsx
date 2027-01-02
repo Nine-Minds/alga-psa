@@ -304,7 +304,7 @@ export function ApplyEmailBrandingDialog({
       return (
         <div
           id="preview-branding-template-error"
-          className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          className="rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700"
         >
           {entry.error}
         </div>
@@ -312,7 +312,7 @@ export function ApplyEmailBrandingDialog({
     }
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-block">
         <p id="preview-branding-template-caption" className="text-sm text-gray-600">
           {previewCaption(entry.preview)}
         </p>
@@ -328,7 +328,7 @@ export function ApplyEmailBrandingDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="close-apply-email-branding" type="button" variant="outline" onClick={onClose}>
         {result
           ? t('notifications.emailBranding.actions.done', 'Done')
@@ -365,15 +365,15 @@ export function ApplyEmailBrandingDialog({
       title={t('notifications.emailBranding.apply.title', 'Apply branding to templates')}
       footer={footer}
     >
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         {error && (
-          <div id="apply-email-branding-error" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div id="apply-email-branding-error" className="rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700">
             {error}
           </div>
         )}
 
         {summary ? (
-          <div id="apply-email-branding-summary" className="space-y-3">
+          <div id="apply-email-branding-summary" className="space-y-block">
             <p className="text-sm">
               {t('notifications.emailBranding.apply.summary', {
                 defaultValue: '{{written}} branded, {{skipped}} skipped, {{failed}} failed',
@@ -384,7 +384,7 @@ export function ApplyEmailBrandingDialog({
             </p>
 
             {result!.skipped.length > 0 && (
-              <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-gray-600">
+              <ul className="max-h-40 space-y-fact overflow-y-auto text-xs text-gray-600">
                 {result!.skipped.map((skip) => (
                   <li key={`${skip.name}-${skip.language}-${skip.reason}`}>
                     {skip.name} ({skip.language}) — {skipReason(skip.reason)}
@@ -394,7 +394,7 @@ export function ApplyEmailBrandingDialog({
             )}
 
             {result!.failed.length > 0 && (
-              <ul id="apply-email-branding-failures" className="max-h-40 space-y-1 overflow-y-auto text-xs text-red-700">
+              <ul id="apply-email-branding-failures" className="max-h-40 space-y-fact overflow-y-auto text-xs text-red-700">
                 {result!.failed.map((failure) => (
                   <li key={`${failure.name}-${failure.language}`}>
                     {failure.name} ({failure.language}) — {failure.error}
@@ -407,7 +407,7 @@ export function ApplyEmailBrandingDialog({
           <>
             <div>
               <Label>{t('notifications.emailBranding.apply.languages', 'Languages')}</Label>
-              <div className="mt-2 flex flex-wrap gap-3">
+              <div className="mt-label flex flex-wrap gap-toolbar">
                 {status.availableLanguages.map((code) => (
                   <Checkbox
                     key={code}
@@ -420,7 +420,7 @@ export function ApplyEmailBrandingDialog({
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-field">
               {TEMPLATE_GROUP_ORDER.map((state) => {
                 const entries = groups[state];
                 if (entries.length === 0) return null;
@@ -430,13 +430,13 @@ export function ApplyEmailBrandingDialog({
 
                 return (
                   <div key={state} className="rounded border">
-                    <div className="flex items-center justify-between border-b bg-gray-50 px-3 py-2">
+                    <div className="flex items-center justify-between border-b bg-gray-50 px-tile-x py-list-row">
                       <div>
                         <span className="text-sm font-medium">{groupTitle(state)}</span>
-                        <span className="ml-2 text-xs text-gray-500">{groupAction(state)}</span>
+                        <span className="ml-toolbar text-xs text-gray-500">{groupAction(state)}</span>
                         {/* Stated in words, not only in a tooltip: it discards edits. */}
                         {overwritable && (
-                          <p className="mt-0.5 text-xs text-gray-500">
+                          <p className="mt-title text-xs text-gray-500">
                             {t(
                               'notifications.emailBranding.apply.overwriteHint',
                               'Overwrite rebuilds a template from the standard one in your palette and discards your edits.',
@@ -445,7 +445,7 @@ export function ApplyEmailBrandingDialog({
                         )}
                       </div>
                       {!disabled && (
-                        <div className="flex gap-2">
+                        <div className="flex gap-toolbar">
                           <Button
                             id={`apply-branding-select-all-${state}`}
                             variant="ghost"
@@ -481,7 +481,7 @@ export function ApplyEmailBrandingDialog({
                             : entry.category;
 
                         return (
-                        <li key={entry.name} className="flex items-center justify-between gap-2 px-3 py-2">
+                        <li key={entry.name} className="flex items-center justify-between gap-toolbar px-tile-x py-list-row">
                           <Checkbox
                             id={`apply-branding-template-${entry.name}`}
                             label={entry.name}
@@ -489,7 +489,7 @@ export function ApplyEmailBrandingDialog({
                             disabled={disabled && !overwrite.has(entry.name)}
                             onChange={() => toggleTemplate(entry.name)}
                           />
-                          <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex shrink-0 items-center gap-toolbar">
                             {/* A pill, not bare text: beside a checkbox, a bare
                                 phrase reads like a second thing to tick. */}
                             {statusLabel && (
@@ -521,7 +521,7 @@ export function ApplyEmailBrandingDialog({
                             <Button
                               id={`preview-branding-template-${entry.name}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               title={t('notifications.emailBranding.apply.preview.open', 'Preview the result')}
                               aria-label={t('notifications.emailBranding.apply.preview.open', 'Preview the result')}
                               onClick={() => openPreview(entry.name)}
@@ -562,7 +562,7 @@ export function ApplyEmailBrandingDialog({
           </div>
         )}
       >
-        <DialogContent className="space-y-3">
+        <DialogContent className="space-y-block">
           {previewTabs.length > 1 ? (
             <Tabs value={previewLanguage} onValueChange={selectPreviewLanguage}>
               <TabsList>
@@ -572,7 +572,7 @@ export function ApplyEmailBrandingDialog({
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent value={previewLanguage} className="pt-3">
+              <TabsContent value={previewLanguage} className="pt-block">
                 {previewBody(previewEntry)}
               </TabsContent>
             </Tabs>

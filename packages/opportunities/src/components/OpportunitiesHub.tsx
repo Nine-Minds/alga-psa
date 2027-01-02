@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
   IClient,
@@ -330,7 +332,7 @@ export function OpportunitiesHub({
       id: 'suggestions',
       label: t('opportunities.tabs.suggestions', 'Suggestions'),
       content: (
-        <div className="mx-auto w-full max-w-4xl space-y-8">
+        <div className="mx-auto w-full max-w-4xl space-y-block">
           {queue.money_found.length === 0 ? (
             <EmptyState
               title={t('opportunities.suggestions.emptyTitle', 'No suggestions right now')}
@@ -341,13 +343,13 @@ export function OpportunitiesHub({
             />
           ) : (
             <div>
-              <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">
+              <p className="mb-head text-sm text-[rgb(var(--color-text-500))]">
                 {t(
                   'opportunities.suggestions.intro',
                   'Drawn from your own data. Accept to create the opportunity, or dismiss it and it will not come back.'
                 )}
               </p>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <CardColumns>
                 {queue.money_found.map((item) => (
                   <MoneyFoundCard
                     key={item.suggestion_id}
@@ -358,14 +360,14 @@ export function OpportunitiesHub({
                     onViewEvidence={setOnePagerFor}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </div>
           )}
           <div>
-            <h3 className="mb-1 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+            <h3 className="mb-label text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('opportunities.whitespace.title', 'The whole book')}
             </h3>
-            <p className="mb-3 text-[13px] text-[rgb(var(--color-text-500))]">
+            <p className="mb-head text-[13px] text-[rgb(var(--color-text-500))]">
               {t(
                 'opportunities.whitespace.subtitle',
                 'What each agreement client buys. An empty cell is a conversation you have not had yet.'
@@ -400,15 +402,13 @@ export function OpportunitiesHub({
   ];
 
   return (
-    <div id="opportunities-hub" className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('opportunities.pageTitle', 'Opportunities')}
-        </h1>
-        <Button id="opportunities-new-button" size="sm" onClick={() => setCreateOpen(true)}>
-          {t('opportunities.new', 'New opportunity')}
-        </Button>
-      </div>
+    <ListPage id="opportunities-hub">
+      <ListPageHeading
+        title={t('opportunities.pageTitle', 'Opportunities')}
+        actions={
+          <CreateButton id="opportunities-new-button" size="sm" onClick={() => setCreateOpen(true)} label={t('opportunities.new', 'New opportunity')} />
+        }
+      />
       <CustomTabs tabs={tabs} value={tab} onTabChange={handleTabChange} />
 
       <CreateOpportunityDialog
@@ -433,6 +433,6 @@ export function OpportunitiesHub({
           void handleAcceptSuggestion(id);
         }}
       />
-    </div>
+    </ListPage>
   );
 }

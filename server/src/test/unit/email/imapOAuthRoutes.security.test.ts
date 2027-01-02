@@ -1,3 +1,4 @@
+vi.mock('node:dns/promises', () => ({ default: { lookup: async () => [{ address: '93.184.216.34', family: 4 }] } }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createImapOAuthState } from '@/utils/email/imapOAuthState';
@@ -82,7 +83,7 @@ vi.mock('@alga-psa/db', () => ({
           const row = table === 'email_oauth_grants' ? mocks.grant : table === 'imap_email_provider_config' ? mocks.config : mocks.provider;
           const matched = Boolean(row && row.tenant === tenant && predicates.every((predicate) => predicate(row)));
           if (matched) Object.assign(row, values);
-          return { returning: async () => matched ? [row] : [] };
+          return { returning: async () => matched ? [row] : [], then: (resolve: any) => Promise.resolve(matched ? 1 : 0).then(resolve) };
         },
       };
       return query;
@@ -122,7 +123,7 @@ describe('IMAP OAuth authorization routes', () => {
     mocks.permissionCheck = true;
     mocks.secret = 'test-signing-key';
     mocks.provider = { tenant: 'tenant-a', id: 'provider-a', provider_type: 'imap', status: 'disconnected' };
-    mocks.config = { tenant: 'tenant-a', email_provider_id: 'provider-a', oauth_authorize_url: 'https://oauth.example.test/authorize', oauth_token_url: 'https://oauth.example.test/token', oauth_client_id: 'client-id', oauth_scopes: 'mail.read' };
+    mocks.config = { credential_generation: null, tenant: 'tenant-a', email_provider_id: 'provider-a', oauth_authorize_url: 'https://oauth.example.test/authorize', oauth_token_url: 'https://oauth.example.test/token', oauth_client_id: 'client-id', oauth_scopes: 'mail.read' };
     mocks.grant = null;
     mocks.oauthStates.length = 0;
     mocks.grantsInserted.length = 0;

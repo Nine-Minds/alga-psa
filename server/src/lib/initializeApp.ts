@@ -10,19 +10,22 @@ import type { InvoiceZipJobData } from 'server/src/lib/jobs/handlers/invoiceZipH
 import { initializeJobRunner, stopJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { registerContractCadenceReplenishmentSchedule } from 'server/src/lib/jobs/scheduleContractCadenceReplenishment';
 import { getConnection } from 'server/src/lib/db/db';
+import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
-import { DelayedEmailQueue, TenantEmailService, StaticTemplateProcessor, EmailProviderManager, sendPasswordResetEmail, getSystemEmailService } from '@alga-psa/email';
+import { DelayedEmailQueue, TenantEmailService, StaticTemplateProcessor, EmailProviderManager, sendPasswordResetEmail, getSystemEmailService, isSystemEmailConfigured, resolveSystemEmailState, markSystemEmailIntentWarned } from '@alga-psa/email';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
+import { registerWorkflowInvoiceTaxCalculator } from '@alga-psa/shared/workflow/runtime/registries/workflowInvoiceTaxRegistry';
 import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
-import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
-import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
+import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
+import { registerWorkflowQuotePublication, registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
+import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
-import { getRedisClient } from '../config/redisConfig';
+import { closeAllRedisClients, getSharedRedisClient } from '@alga-psa/core/redis';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { apiRateLimitConfigGetter } from './api/rateLimit/apiRateLimitConfigGetter';
@@ -32,8 +35,45 @@ import { bootstrapInboundWebhookActions } from './inboundWebhooks/actions/bootst
 import { WebhookDeliveryQueue } from './webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from './webhooks/processWebhookDeliveryJob';
 import { setupDevelopmentEnvironment } from './developmentEnvironmentSetup';
+import { createOrderedShutdown } from './shutdown/orderedShutdown';
+import { trackHttpServers } from './shutdown/httpServerDrain';
 
 let isFunctionExecuted = false;
+
+/**
+ * The only owner of SIGTERM and SIGINT in the web process. `next start` must be
+ * launched with NEXT_MANUAL_SIG_HANDLE set, or Next.js exits before this finishes.
+ */
+function registerShutdownHandlers(): void {
+  if (process.env.NODE_ENV === 'production' && !process.env.NEXT_MANUAL_SIG_HANDLE) {
+    logger.warn('NEXT_MANUAL_SIG_HANDLE is not set: Next.js may exit before the ordered shutdown finishes');
+  }
+
+  const shutdown = createOrderedShutdown({
+    // The local dev supervisor sends SIGKILL 5 s after SIGTERM.
+    deadlineMs: 4000,
+    stepTimeoutMs: 1000,
+    logger,
+    exit: (code) => process.exit(code),
+    // Redis closes last: requests, queues and the event bus still use it while stopping.
+    steps: [
+      { name: 'HTTP server', stop: trackHttpServers(), timeoutMs: 1500 },
+      { name: 'notification accumulator', stop: shutdownNotificationAccumulator, timeoutMs: 1500 },
+      { name: 'rate limiter', stop: () => TokenBucketRateLimiter.getInstance().shutdown() },
+      { name: 'delayed email queue', stop: () => DelayedEmailQueue.getInstance().shutdown() },
+      { name: 'event email retry queue', stop: () => EventEmailRetryQueue.getInstance().shutdown() },
+      { name: 'webhook delivery queue', stop: () => WebhookDeliveryQueue.getInstance().shutdown() },
+      { name: 'job runner', stop: stopJobRunner },
+      { name: 'event bus', stop: cleanupEventBus },
+      { name: 'telemetry', stop: async () => (await import('./telemetry/initialization')).shutdownTelemetry() },
+      { name: 'redis clients', stop: closeAllRedisClients },
+    ],
+  });
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+  logger.info('Cleanup handlers registered');
+}
 
 export async function initializeApp() {
   // Prevent multiple executions
@@ -41,6 +81,9 @@ export async function initializeApp() {
     return;
   }
   isFunctionExecuted = true;
+
+  // Before anything that needs stopping, so a signal during startup is handled too.
+  registerShutdownHandlers();
 
   try {
     // Load environment configuration
@@ -85,6 +128,18 @@ export async function initializeApp() {
       logger.info('SLA integration registered');
     } catch (error) {
       logger.error('Failed to register the SLA integration:', error);
+    }
+
+    // The comment composer's "log time": the time entry is written on the comment's transaction.
+    try {
+      const { registerCommentTimeEntryIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerCommentTimeEntryIntegration'
+      );
+      registerCommentTimeEntryIntegration();
+      const { assertCommentTimeEntryWriterRegistered } = await import('@alga-psa/tickets/lib/commentTimeEntryHooks');
+      assertCommentTimeEntryWriterRegistered('server/initializeApp');
+    } catch (error) {
+      logger.error('Failed to register the comment time entry integration:', error);
     }
 
     // The one board create, for the callers that cannot import the tickets package: the
@@ -175,7 +230,9 @@ export async function initializeApp() {
       const emailValidation = validateEmailConfiguration();
       if (emailValidation.warnings.length > 0) {
         logEmailConfigWarnings(emailValidation.warnings);
-      } else if (process.env.EMAIL_ENABLE === 'true') {
+        // The intended-but-missing warning is in this batch; don't log it again from the factory latch.
+        markSystemEmailIntentWarned();
+      } else if (resolveSystemEmailState().state === 'configured') {
         logger.info('Email configuration validation passed');
       }
     } catch (error) {
@@ -196,14 +253,24 @@ export async function initializeApp() {
     // This breaks circular dependencies: auth and shared no longer import from email directly
     registerAuthEmailProvider({
       sendPasswordResetEmail,
+      isSystemEmailConfigured,
       getSystemEmailService: async () => getSystemEmailService(),
       getTenantEmailService: async (tenant) => TenantEmailService.getInstance(tenant),
     });
+    registerWorkflowQuotePublication(onQuoteSent);
     registerWorkflowEmailProvider({
       TenantEmailService: Object.assign(TenantEmailService, { resolveOutboundSenderForTenant: TenantEmailService.resolveOutboundSenderForTenant }) as any,
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
+    });
+    registerWorkflowInvoiceTaxCalculator(async (knex, tenant, invoiceId) => {
+      const { calculateTaxAfterCommit } = await import('@alga-psa/billing/lib/tax-provider/calculateAfterCommit');
+      await calculateTaxAfterCommit(knex, tenant, invoiceId);
     });
     registerWorkflowInAppNotificationDispatcher(async (notification) => {
       await broadcastNotification(notification).catch((err) => {
@@ -231,6 +298,9 @@ export async function initializeApp() {
           : typeof payload.userId === 'string'
             ? payload.userId
             : undefined;
+      // A held tenant's runner skips the job and reports success, so the caller would show it as done.
+      const tenantId = payload.tenantId;
+      if (typeof tenantId === 'string' && await isHeldForTenantImport(await getConnection(tenantId), tenantId)) throw new TenantImportActiveError();
       const result = await runner.scheduleJob(
         jobName,
         data as never,
@@ -276,7 +346,7 @@ export async function initializeApp() {
     // This is non-critical - if it fails, the system falls back to database-based rate limiting
     try {
       await TokenBucketRateLimiter.getInstance().initialize(
-        getRedisClient,
+        getSharedRedisClient,
         {
           email: async (tenantId: string): Promise<BucketConfig> => {
             try {
@@ -310,7 +380,7 @@ export async function initializeApp() {
     // This is non-critical - if it fails, rate-limited emails will be dropped instead of queued
     try {
       await DelayedEmailQueue.getInstance().initialize(
-        getRedisClient,
+        getSharedRedisClient,
         async (tenantId: string, params) => {
           const service = TenantEmailService.getInstance(tenantId);
           await service.sendEmail(params);
@@ -323,7 +393,7 @@ export async function initializeApp() {
     }
 
     try {
-      await EventEmailRetryQueue.getInstance().initialize(getRedisClient);
+      await EventEmailRetryQueue.getInstance().initialize(getSharedRedisClient);
       logger.info('Event email retry queue initialized');
     } catch (error) {
       logger.error('Failed to initialize event email retry queue:', error);
@@ -331,7 +401,7 @@ export async function initializeApp() {
 
     try {
       await WebhookDeliveryQueue.getInstance().initialize(
-        getRedisClient,
+        getSharedRedisClient,
         processWebhookDeliveryJob,
       );
       logger.info('Webhook delivery queue initialized');
@@ -367,53 +437,17 @@ export async function initializeApp() {
 
     // Standard invoice templates are shipped as data (AST) and do not require compilation/sync at startup.
 
-    // Register cleanup handlers
-    try {
-      process.on('SIGTERM', async () => {
-        await shutdownNotificationAccumulator();
-        await TokenBucketRateLimiter.getInstance().shutdown();
-        await DelayedEmailQueue.getInstance().shutdown();
-        await EventEmailRetryQueue.getInstance().shutdown();
-        await WebhookDeliveryQueue.getInstance().shutdown();
-        await stopJobRunner();
-        await cleanupEventBus();
-        process.exit(0);
-      });
-
-      process.on('SIGINT', async () => {
-        await shutdownNotificationAccumulator();
-        await TokenBucketRateLimiter.getInstance().shutdown();
-        await DelayedEmailQueue.getInstance().shutdown();
-        await EventEmailRetryQueue.getInstance().shutdown();
-        await WebhookDeliveryQueue.getInstance().shutdown();
-        await stopJobRunner();
-        await cleanupEventBus();
-        process.exit(0);
-      });
-      logger.info('Cleanup handlers registered');
-    } catch (error) {
-      logger.error('Failed to register cleanup handlers:', error);
-      // Continue startup - cleanup handlers are nice to have but not critical
-    }
-
     // Initialize enterprise features
     if (isEnterprise) {
 
-      // The credentials vault (EE, Pro tier) must be encryptable at boot, not
-      // on the user's first save: a non-empty password save throws today when
-      // the credential encryption key is missing. Fail loud & early here so a
-      // misconfigured vault is caught at startup with an actionable message
-      // instead of surfacing as a vague save error to the first technician
-      // who tries to store a password.
       try {
         const { assertCredentialEncryptionConfigured } = await import(
           '@enterprise/lib/credentials/encryption'
         );
         await assertCredentialEncryptionConfigured();
         logger.info('Credential vault encryption configuration validated');
-      } catch (error) {
-        logger.error('Credential vault encryption configuration failed:', error);
-        throw error;
+      } catch {
+        logger.error('Credential vault encryption validation failed. Check the configured key and service connectivity. Vault saves require successful validation.');
       }
 
       // Register EE implementations for the auth package's SSO registry
@@ -521,12 +555,11 @@ function logConfiguration() {
   });
 
   // Email Configuration
-  const emailProviderType = process.env.EMAIL_PROVIDER_TYPE ||
-    (process.env.RESEND_API_KEY ? 'resend' : 'smtp');
+  const emailState = resolveSystemEmailState();
 
   logger.info('Email Configuration:', {
-    EMAIL_ENABLE: process.env.EMAIL_ENABLE,
-    EMAIL_PROVIDER_TYPE: emailProviderType,
+    SYSTEM_EMAIL_STATE: emailState.state,
+    EMAIL_PROVIDER_TYPE: emailState.state === 'configured' ? emailState.providerType : process.env.EMAIL_PROVIDER_TYPE,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_HOST: process.env.EMAIL_HOST,
     EMAIL_PORT: process.env.EMAIL_PORT,

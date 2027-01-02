@@ -5,11 +5,16 @@ import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ErroredSyncOpsDialog from './ErroredSyncOpsDialog';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -39,6 +44,7 @@ export default function QboSyncHealthPanel(props: SyncHealthPanelProps) {
 
 function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   const { t } = useTranslation('msp/integrations');
+  const { formatDate } = useFormatters();
   const caps = useAccountingCapabilities();
   const canManageConnections = caps.connectionsManage;
   const canExecuteExports = caps.exportsExecute;
@@ -123,253 +129,238 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   const providerLabel = isXero ? 'Xero' : 'QuickBooks';
   const nonzeroCounts = [
     { value: health.pendingOps, label: t('integrations.qbo.sync.pendingOps', { defaultValue: 'Pending ops' }) },
-    { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: () => setErroredOpsOpen(true), buttonId: 'qbo-sync-errored-ops-button' },
+    { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: canExecuteExports ? () => setErroredOpsOpen(true) : undefined, buttonId: canExecuteExports ? 'qbo-sync-errored-ops-button' : undefined },
     { value: health.driftCount, label: t('integrations.qbo.sync.driftCount', { defaultValue: 'Drift' }) },
     { value: health.openExceptions, label: t('integrations.qbo.sync.openExceptions', { defaultValue: 'Open exceptions' }), href: '/msp/user-activities' }
   ].filter((item) => item.value > 0);
 
   return (
-    <Card id="qbo-integration-sync-health-card">
-      <CardHeader>
-        <CardTitle>{t('integrations.qbo.sync.healthCardTitleProvider', { provider: providerLabel, defaultValue: '{{provider}} sync activity' })}</CardTitle>
-        <CardDescription>
-          {t('integrations.qbo.sync.healthCardDescriptionProvider', {
+    <SettingsSection
+      id="qbo-integration-sync-health-card"
+      title={t('integrations.qbo.sync.healthCardTitleProvider', { provider: providerLabel, defaultValue: '{{provider}} sync activity' })}
+      description={t('integrations.qbo.sync.healthCardDescriptionProvider', {
+        provider: providerLabel,
+        defaultValue: 'Review recent {{provider}} activity, outstanding items, and automatic sync settings.'
+      })}
+    >
+      {!health.connected && (
+        <Alert variant="destructive">
+          <AlertDescription>{t('integrations.qbo.sync.connectionUnavailableProvider', {
             provider: providerLabel,
-            defaultValue: 'Review recent {{provider}} activity, outstanding items, and automatic sync settings.'
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {!health.connected && (
-          <Alert variant="destructive">
-            <AlertDescription>{t('integrations.qbo.sync.connectionUnavailableProvider', {
-              provider: providerLabel,
-              defaultValue: '{{provider}} connection is unavailable. Reconnect to resume syncing.'
-            })}</AlertDescription>
-          </Alert>
-        )}
-        {catalogError && (
-          <Alert variant="destructive">
-            <AlertDescription>{catalogError}</AlertDescription>
-          </Alert>
-        )}
+            defaultValue: '{{provider}} connection is unavailable. Reconnect to resume syncing.'
+          })}</AlertDescription>
+        </Alert>
+      )}
+      {catalogError && (
+        <Alert variant="destructive">
+          <AlertDescription>{catalogError}</AlertDescription>
+        </Alert>
+      )}
 
-        <>
-          {/* Last cycle */}
-          <div className="rounded-lg border bg-muted/20 p-4 space-y-2 text-sm">
-            <p className="font-medium text-foreground">
-              {t('integrations.qbo.sync.lastCycleTitle', { defaultValue: 'Most recent sync' })}
-            </p>
-            {health.lastCycle ? (
-              <div className="space-y-1">
-                <div className="flex flex-wrap gap-2 items-center">
-                  <Badge variant={health.lastCycle.status === 'succeeded' ? 'success' : health.lastCycle.status === 'failed' ? 'error' : 'secondary'}>
-                    {health.lastCycle.status === 'succeeded'
-                      ? t('integrations.qbo.sync.syncSucceeded', { defaultValue: 'Sync completed' })
-                      : t('integrations.qbo.sync.syncStopped', { defaultValue: 'Sync stopped' })}
-                  </Badge>
-                  {health.lastCycle.finished_at && (
-                    <span className="text-muted-foreground text-xs">
-                      {new Date(health.lastCycle.finished_at).toLocaleString()}
+      <SettingsPart title={t('integrations.qbo.sync.lastCycleTitle', { defaultValue: 'Most recent sync' })}>
+        <div className="space-y-fact text-sm">
+          {health.lastCycle ? (
+            <div className="space-y-fact">
+              <div className="flex flex-wrap gap-toolbar items-center">
+                <Badge variant={health.lastCycle.status === 'succeeded' ? 'success' : health.lastCycle.status === 'failed' ? 'error' : 'secondary'}>
+                  {health.lastCycle.status === 'succeeded'
+                    ? t('integrations.qbo.sync.syncSucceeded', { defaultValue: 'Sync completed' })
+                    : t('integrations.qbo.sync.syncStopped', { defaultValue: 'Sync stopped' })}
+                </Badge>
+                {health.lastCycle.finished_at && (
+                  <span className="text-muted-foreground text-xs">
+                    {formatDate(health.lastCycle.finished_at, { dateStyle: 'medium', timeStyle: 'short' })}
+                  </span>
+                )}
+              </div>
+              {health.lastCycle.error && !health.reconnectRequired && (
+                <Alert variant="destructive"><AlertDescription>{health.lastCycle.error}</AlertDescription></Alert>
+              )}
+              {health.lastCycle.stats?.truncated && (
+                <Alert variant="destructive"><AlertDescription>{t('integrations.qbo.sync.syncIncomplete', {
+                  defaultValue: 'Sync is incomplete. The cursor was preserved because the provider returned a partial change set.'
+                })}</AlertDescription></Alert>
+              )}
+              {health.lastCycle.stats && (
+                <div className="flex flex-wrap gap-toolbar text-xs text-muted-foreground">
+                  {(health.lastCycle.stats.opsProcessed ?? 0) > 0 && (
+                    <span>
+                      {t('integrations.qbo.sync.statOpsProcessed', {
+                        count: health.lastCycle.stats.opsProcessed,
+                        defaultValue: `${health.lastCycle.stats.opsProcessed} ops processed`,
+                      })}
+                    </span>
+                  )}
+                  {(health.lastCycle.stats.driftFound ?? 0) > 0 && (
+                    <span>
+                      {t('integrations.qbo.sync.statDriftFound', {
+                        count: health.lastCycle.stats.driftFound,
+                        defaultValue: `${health.lastCycle.stats.driftFound} drift`,
+                      })}
+                    </span>
+                  )}
+                  {(health.lastCycle.stats.paymentsApplied ?? 0) > 0 && (
+                    <span>
+                      {t('integrations.qbo.sync.statPaymentsApplied', {
+                        count: health.lastCycle.stats.paymentsApplied,
+                        defaultValue: `${health.lastCycle.stats.paymentsApplied} payments applied`,
+                      })}
                     </span>
                   )}
                 </div>
-                {health.lastCycle.error && !health.reconnectRequired && (
-                  <Alert variant="destructive"><AlertDescription>{health.lastCycle.error}</AlertDescription></Alert>
-                )}
-                {health.lastCycle.stats?.truncated && (
-                  <Alert variant="destructive"><AlertDescription>{t('integrations.qbo.sync.syncIncomplete', {
-                    defaultValue: 'Sync is incomplete. The cursor was preserved because the provider returned a partial change set.'
-                  })}</AlertDescription></Alert>
-                )}
-                {health.lastCycle.stats && (
-                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                    {(health.lastCycle.stats.opsProcessed ?? 0) > 0 && (
-                      <span>
-                        {t('integrations.qbo.sync.statOpsProcessed', {
-                          count: health.lastCycle.stats.opsProcessed,
-                          defaultValue: `${health.lastCycle.stats.opsProcessed} ops processed`,
-                        })}
-                      </span>
-                    )}
-                    {(health.lastCycle.stats.driftFound ?? 0) > 0 && (
-                      <span>
-                        {t('integrations.qbo.sync.statDriftFound', {
-                          count: health.lastCycle.stats.driftFound,
-                          defaultValue: `${health.lastCycle.stats.driftFound} drift`,
-                        })}
-                      </span>
-                    )}
-                    {(health.lastCycle.stats.paymentsApplied ?? 0) > 0 && (
-                      <span>
-                        {t('integrations.qbo.sync.statPaymentsApplied', {
-                          count: health.lastCycle.stats.paymentsApplied,
-                          defaultValue: `${health.lastCycle.stats.paymentsApplied} payments applied`,
-                        })}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-xs">
-                {t('integrations.qbo.sync.noLastCycle', { defaultValue: 'No sync cycle has run yet.' })}
-              </p>
-            )}
-            {!health.reconnectRequired ? (
-              <p className="text-xs text-muted-foreground">
-                {t('integrations.qbo.sync.nextRunHint', { defaultValue: 'Runs automatically every 15 minutes when automatic sync is on.' })}
-              </p>
-            ) : null}
-          </div>
-
-          {/* Counts row */}
-          {nonzeroCounts.length > 0 ? (
-            <div className="space-y-2">
-              <div>
-                <p className="text-sm font-medium text-foreground">{t('integrations.qbo.sync.outstandingItems', { defaultValue: 'Outstanding items' })}</p>
-                <p className="text-xs text-muted-foreground">
-                  {health.reconnectRequired
-                    ? t('integrations.qbo.sync.outstandingItemsReconnect', { defaultValue: 'Across all linked organisations. These items are preserved until you reconnect Xero.' })
-                    : t('integrations.qbo.sync.outstandingItemsDescription', { defaultValue: 'Items that still need review or another sync attempt.' })}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 text-sm">
-                {nonzeroCounts.map((item) => (
-                  <div key={item.label} className="rounded border bg-muted/10 p-3 text-center">
-                    <div className="text-2xl font-semibold">
-                      {item.href ? <Link href={item.href} className="underline">{item.value}</Link> : item.onClick ? (
-                        <button
-                          type="button"
-                          id={item.buttonId}
-                          className="underline"
-                          aria-label={t('integrations.qbo.sync.erroredOpsOpen', { defaultValue: 'View errored operations' })}
-                          onClick={item.onClick}
-                        >{item.value}</button>
-                      ) : item.value}
-                    </div>
-                    <div className="text-xs text-muted-foreground">{item.label}</div>
-                  </div>
-                ))}
-              </div>
+              )}
             </div>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              {t('integrations.qbo.sync.noLastCycle', { defaultValue: 'No sync cycle has run yet.' })}
+            </p>
+          )}
+          {!health.reconnectRequired ? (
+            <p className="text-xs text-muted-foreground">
+              {t('integrations.qbo.sync.nextRunHint', { defaultValue: 'Runs automatically every 15 minutes when automatic sync is on.' })}
+            </p>
           ) : null}
+        </div>
+      </SettingsPart>
 
-          <ErroredSyncOpsDialog
-            isOpen={erroredOpsOpen}
-            onClose={() => setErroredOpsOpen(false)}
-            adapterType={isXero ? 'xero' : 'quickbooks_online'}
-            realmId={defaultRealm}
-            providerLabel={providerLabel}
-          />
-
-          {/* QBO 'Automatically apply credits' conflicts with Alga-driven credit application */}
-          {health.autoApplyCreditsEnabled === true && (
-            <Alert variant="warning" id="qbo-auto-apply-credits-warning">
-              <AlertDescription>
-                {t('integrations.qbo.sync.autoApplyCreditsWarning', {
-                  defaultValue:
-                    'QuickBooks is set to automatically apply credits, which conflicts with credit applications driven from Alga: QuickBooks may apply exported credit memos to a different invoice before the sync does. In QuickBooks, go to Account and Settings → Advanced → Automation and turn off "Automatically apply credits".',
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {/* Refresh token expiry / reconnect-required */}
-          {!health.reconnectRequired && health.refreshTokenExpiresAt && (() => {
-            const expiresMs = new Date(health.refreshTokenExpiresAt!).getTime() - Date.now();
-            const expired = expiresMs <= 0;
-            const expiresDate = new Date(health.refreshTokenExpiresAt!).toLocaleDateString();
-            return expired ? (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  {t('integrations.qbo.sync.refreshTokenExpiredProvider', { provider: providerLabel, defaultValue: '{{provider}} token expired — reconnect to resume syncing.' })}
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <p id="accounting-token-valid-until" className="text-xs text-muted-foreground">
-                {t('integrations.qbo.sync.refreshTokenValidUntilProvider', {
-                  provider: providerLabel,
-                  date: expiresDate,
-                  defaultValue: '{{provider}} authorization valid until {{date}}. Tokens refresh automatically.'
-                })}
-              </p>
-            );
-          })()}
-
-          {/* The default-organisation action validates the selected provider. */}
-          {multiRealm && (
-            <div id="qbo-realm-list" className="rounded-lg border p-4 space-y-2 text-sm">
-              <p className="font-medium text-foreground">
-                {isXero
-                  ? t('integrations.qbo.sync.connectedOrganisations', { defaultValue: 'Xero organisations' })
-                  : t('integrations.qbo.sync.connectedCompanies', { defaultValue: 'Connected Companies' })}
-              </p>
-              {isXero ? (
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.qbo.sync.defaultOrganisationDescription', { defaultValue: 'The default organisation is used for sync, exports, and mappings.' })}
-                </p>
-              ) : null}
-              <div className="space-y-2">
-                {health.realms.map((realm) => (
-                  <div key={realm.realmId} className="flex items-center justify-between gap-2">
-                    <span className="text-sm text-foreground">{realm.displayName || realm.realmId}</span>
-                    {realm.isDefault ? (
-                      <Badge variant="secondary">
-                        {t('integrations.qbo.sync.defaultRealm', { defaultValue: 'Default' })}
-                      </Badge>
-                    ) : canManageConnections ? (
-                      <Button
-                        id={`qbo-make-default-${realm.realmId}`}
-                        variant="outline"
-                        size="sm"
-                        disabled={savingRef === realm.realmId}
-                        onClick={async () => {
-                          setSavingRef(realm.realmId);
-                          try {
-                            const providerType = health.adapterType === 'xero' ? 'xero' : 'quickbooks_online';
-                            const result = await setDefaultAccountingRealm(providerType, realm.realmId);
-                            if (!result.success) throw new Error(result.error ?? t('integrations.qbo.sync.defaultRealmError', {
-                              defaultValue: 'Could not select this organisation. Reconnect and try again.'
-                            }));
-                            await loadHealth();
-                            window.dispatchEvent(
-                              new CustomEvent('accounting-default-realm-changed', {
-                                detail: { adapterType: providerType, realmId: realm.realmId }
-                              })
-                            );
-                          } catch (error) {
-                            setSyncNowFeedback({ type: 'error', message: getErrorMessage(error) });
-                          } finally {
-                            setSavingRef(null);
-                          }
-                        }}
-                      >
-                        {savingRef === realm.realmId
-                          ? t('integrations.qbo.sync.saving', { defaultValue: 'Saving…' })
-                          : t('integrations.qbo.sync.makeDefault', { defaultValue: 'Make default' })}
-                      </Button>
-                    ) : null}
-                  </div>
-                ))}
+      {nonzeroCounts.length > 0 ? (
+        <SettingsPart
+          title={t('integrations.qbo.sync.outstandingItems', { defaultValue: 'Outstanding items' })}
+          help={health.reconnectRequired
+            ? t('integrations.qbo.sync.outstandingItemsReconnect', { defaultValue: 'Across all linked organisations. These items are preserved until you reconnect Xero.' })
+            : t('integrations.qbo.sync.outstandingItemsDescription', { defaultValue: 'Items that still need review or another sync attempt.' })}
+        >
+          <div className="grid grid-cols-2 gap-block sm:grid-cols-3 text-sm">
+            {nonzeroCounts.map((item) => (
+              <div key={item.label} className="rounded border bg-muted/10 p-inset text-center">
+                <div className="text-2xl font-semibold">
+                  {item.href ? <Link href={item.href} className="underline">{item.value}</Link> : item.onClick ? (
+                    <button
+                      type="button"
+                      id={item.buttonId}
+                      className="underline"
+                      aria-label={t('integrations.qbo.sync.erroredOpsOpen', { defaultValue: 'View errored operations' })}
+                      onClick={item.onClick}
+                    >{item.value}</button>
+                  ) : item.value}
+                </div>
+                <div className="text-xs text-muted-foreground">{item.label}</div>
               </div>
-            </div>
-          )}
+            ))}
+          </div>
+        </SettingsPart>
+      ) : null}
 
-          {/* Sync configuration: deposit / class / department pickers. These
-              write QBO connection settings, so they are QBO-only and connection
-              administration (connections_manage). */}
-          {health.connected && canManageConnections && !isXero && (
-            <div id="qbo-sync-config-section" className="rounded-lg border p-4 space-y-4 text-sm">
-              <p className="font-medium text-foreground">
-                {t('integrations.qbo.sync.configTitle', { defaultValue: 'Sync Configuration' })}
-              </p>
+      {canExecuteExports && (
+        <ErroredSyncOpsDialog
+          isOpen={erroredOpsOpen}
+          onClose={() => setErroredOpsOpen(false)}
+          adapterType={isXero ? 'xero' : 'quickbooks_online'}
+          realmId={defaultRealm}
+          providerLabel={providerLabel}
+        />
+      )}
 
-              {/* Deposit account */}
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  {t('integrations.qbo.sync.depositAccount', { defaultValue: 'Deposit Account' })}
-                </label>
+      {/* QBO 'Automatically apply credits' conflicts with Alga-driven credit application */}
+      {health.autoApplyCreditsEnabled === true && (
+        <Alert variant="warning" id="qbo-auto-apply-credits-warning">
+          <AlertDescription>
+            {t('integrations.qbo.sync.autoApplyCreditsWarning', {
+              defaultValue:
+                'QuickBooks is set to automatically apply credits, which conflicts with credit applications driven from Alga: QuickBooks may apply exported credit memos to a different invoice before the sync does. In QuickBooks, go to Account and Settings → Advanced → Automation and turn off "Automatically apply credits".',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Refresh token expiry / reconnect-required */}
+      {!health.reconnectRequired && health.refreshTokenExpiresAt && (() => {
+        const expiresMs = new Date(health.refreshTokenExpiresAt!).getTime() - Date.now();
+        const expired = expiresMs <= 0;
+        const expiresDate = formatDate(health.refreshTokenExpiresAt!);
+        return expired ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t('integrations.qbo.sync.refreshTokenExpiredProvider', { provider: providerLabel, defaultValue: '{{provider}} token expired — reconnect to resume syncing.' })}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <p id="accounting-token-valid-until" className="text-xs text-muted-foreground">
+            {t('integrations.qbo.sync.refreshTokenValidUntilProvider', {
+              provider: providerLabel,
+              date: expiresDate,
+              defaultValue: '{{provider}} authorization valid until {{date}}. Tokens refresh automatically.'
+            })}
+          </p>
+        );
+      })()}
+
+      {/* The default-organisation action validates the selected provider. */}
+      {multiRealm && (
+        <SettingsPart
+          title={isXero
+            ? t('integrations.qbo.sync.connectedOrganisations', { defaultValue: 'Xero organisations' })
+            : t('integrations.qbo.sync.connectedCompanies', { defaultValue: 'Connected companies' })}
+          help={isXero
+            ? t('integrations.qbo.sync.defaultOrganisationDescription', { defaultValue: 'The default organisation is used for sync, exports, and mappings.' })
+            : undefined}
+        >
+          <div id="qbo-realm-list" className="space-y-board-card">
+            {health.realms.map((realm) => (
+              <div key={realm.realmId} className="flex items-center justify-between gap-toolbar">
+                <span className="text-sm text-foreground">{realm.displayName || realm.realmId}</span>
+                {realm.isDefault ? (
+                  <Badge variant="secondary">
+                    {t('integrations.qbo.sync.defaultRealm', { defaultValue: 'Default' })}
+                  </Badge>
+                ) : canManageConnections ? (
+                  <Button
+                    id={`qbo-make-default-${realm.realmId}`}
+                    variant="outline"
+                    size="sm"
+                    disabled={savingRef === realm.realmId}
+                    onClick={async () => {
+                      setSavingRef(realm.realmId);
+                      try {
+                        const providerType = health.adapterType === 'xero' ? 'xero' : 'quickbooks_online';
+                        const result = await setDefaultAccountingRealm(providerType, realm.realmId);
+                        if (!result.success) throw new Error(result.error ?? t('integrations.qbo.sync.defaultRealmError', {
+                          defaultValue: 'Could not select this organisation. Reconnect and try again.'
+                        }));
+                        await loadHealth();
+                        window.dispatchEvent(
+                          new CustomEvent('accounting-default-realm-changed', {
+                            detail: { adapterType: providerType, realmId: realm.realmId }
+                          })
+                        );
+                      } catch (error) {
+                        setSyncNowFeedback({ type: 'error', message: getErrorMessage(error) });
+                      } finally {
+                        setSavingRef(null);
+                      }
+                    }}
+                  >
+                    {savingRef === realm.realmId
+                      ? t('common:actions.saving')
+                      : t('integrations.qbo.sync.makeDefault', { defaultValue: 'Make default' })}
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </SettingsPart>
+      )}
+
+      {/* Connection administration (connections_manage). The pickers write QBO
+          connection settings, so they are QBO-only. */}
+      {canManageConnections && (
+        <SettingsPart title={t('integrations.qbo.sync.configTitle', { defaultValue: 'Sync configuration' })}>
+          {health.connected && !isXero && (
+            <div id="qbo-sync-config-section" className="space-y-field">
+              <SettingsField
+                label={t('integrations.qbo.sync.depositAccount', { defaultValue: 'Deposit account' })}
+                htmlFor="qbo-sync-deposit-account"
+              >
                 <CustomSelect
                   id="qbo-sync-deposit-account"
                   value={health.settings.depositAccountRef?.value ?? ''}
@@ -384,13 +375,11 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                     ...accounts.map((a) => ({ value: a.id, label: `${a.name} (${a.accountType})` }))
                   ]}
                 />
-              </div>
-
-              {/* Default class */}
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  {t('integrations.qbo.sync.defaultClass', { defaultValue: 'Default Class' })}
-                </label>
+              </SettingsField>
+              <SettingsField
+                label={t('integrations.qbo.sync.defaultClass', { defaultValue: 'Default class' })}
+                htmlFor="qbo-sync-default-class"
+              >
                 <CustomSelect
                   id="qbo-sync-default-class"
                   value={health.settings.defaultClassRef?.value ?? ''}
@@ -405,13 +394,11 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                     ...classes.map((c) => ({ value: c.id, label: c.name }))
                   ]}
                 />
-              </div>
-
-              {/* Default department */}
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  {t('integrations.qbo.sync.defaultDepartment', { defaultValue: 'Default Department' })}
-                </label>
+              </SettingsField>
+              <SettingsField
+                label={t('integrations.qbo.sync.defaultDepartment', { defaultValue: 'Default department' })}
+                htmlFor="qbo-sync-default-department"
+              >
                 <CustomSelect
                   id="qbo-sync-default-department"
                   value={health.settings.defaultDepartmentRef?.value ?? ''}
@@ -426,73 +413,54 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
                     ...departments.map((d) => ({ value: d.id, label: d.name }))
                   ]}
                 />
-              </div>
+              </SettingsField>
             </div>
           )}
+          <SettingsSwitchField
+            id="qbo-sync-auto-sync-toggle"
+            label={t('integrations.qbo.sync.autoSyncLabel', { defaultValue: 'Automatic sync' })}
+            checked={health.settings.autoSyncEnabled}
+            disabled={autoSyncToggling}
+            onCheckedChange={async (checked) => {
+              setAutoSyncToggling(true);
+              try {
+                const updated = await updateAccountingSyncSettingsAction({ autoSyncEnabled: checked });
+                setHealth((prev) => prev ? { ...prev, settings: updated } : prev);
+              } catch {
+                // Silently ignore — badge state stays as-is
+              } finally {
+                setAutoSyncToggling(false);
+              }
+            }}
+          />
+          <SettingsSwitchField
+            id="qbo-sync-auto-provision-toggle"
+            label={t('integrations.qbo.sync.autoProvisionCustomersLabelProvider', {
+              provider: providerLabel,
+              defaultValue: 'Create {{provider}} customers automatically'
+            })}
+            help={t('integrations.qbo.sync.autoProvisionCustomersHint', {
+              defaultValue:
+                'Off: exports for unmapped customers pause with an exception until you link them in the customer mapping screen.'
+            })}
+            checked={Boolean(health.settings.autoProvisionCustomers)}
+            disabled={autoProvisionToggling}
+            onCheckedChange={async (checked) => {
+              setAutoProvisionToggling(true);
+              try {
+                const updated = await updateAccountingSyncSettingsAction({ autoProvisionCustomers: checked });
+                setHealth((prev) => prev ? { ...prev, settings: updated } : prev);
+              } catch {
+                // Silently ignore — badge state stays as-is
+              } finally {
+                setAutoProvisionToggling(false);
+              }
+            }}
+          />
+        </SettingsPart>
+      )}
 
-          {/* Auto-sync toggle (connection administration — connections_manage) */}
-          {canManageConnections && (
-            <div className="flex items-center justify-between">
-              <label htmlFor="qbo-sync-auto-sync-toggle" className="text-sm font-medium">
-                {t('integrations.qbo.sync.autoSyncLabel', { defaultValue: 'Automatic sync' })}
-              </label>
-              <Switch
-                id="qbo-sync-auto-sync-toggle"
-                checked={health.settings.autoSyncEnabled}
-                disabled={autoSyncToggling}
-                onCheckedChange={async (checked) => {
-                  setAutoSyncToggling(true);
-                  try {
-                    const updated = await updateAccountingSyncSettingsAction({ autoSyncEnabled: checked });
-                    setHealth((prev) => prev ? { ...prev, settings: updated } : prev);
-                  } catch {
-                    // Silently ignore — badge state stays as-is
-                  } finally {
-                    setAutoSyncToggling(false);
-                  }
-                }}
-              />
-            </div>
-          )}
-
-          {/* Customer auto-provisioning toggle (connection administration — connections_manage) */}
-          {canManageConnections && (
-            <div className="flex items-center justify-between">
-              <div className="pr-4">
-                <span className="text-sm font-medium">
-                  {t('integrations.qbo.sync.autoProvisionCustomersLabelProvider', {
-                    provider: providerLabel,
-                    defaultValue: 'Create {{provider}} customers automatically'
-                  })}
-                </span>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.qbo.sync.autoProvisionCustomersHint', {
-                    defaultValue:
-                      'Off: exports for unmapped customers pause with an exception until you link them in the customer mapping screen.'
-                  })}
-                </p>
-              </div>
-              <Switch
-                id="qbo-sync-auto-provision-toggle"
-                checked={Boolean(health.settings.autoProvisionCustomers)}
-                disabled={autoProvisionToggling}
-                onCheckedChange={async (checked) => {
-                  setAutoProvisionToggling(true);
-                  try {
-                    const updated = await updateAccountingSyncSettingsAction({ autoProvisionCustomers: checked });
-                    setHealth((prev) => prev ? { ...prev, settings: updated } : prev);
-                  } catch {
-                    // Silently ignore — badge state stays as-is
-                  } finally {
-                    setAutoProvisionToggling(false);
-                  }
-                }}
-              />
-            </div>
-          )}
-        </>
-      </CardContent>
-      <CardFooter className="flex-wrap gap-3">
+      <SettingsRow>
         <Button
           id="qbo-sync-now-button"
           type="button"
@@ -539,7 +507,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
         >
           {syncNowRunning
             ? t('integrations.qbo.sync.syncNowRunning', { defaultValue: 'Syncing…' })
-            : t('integrations.qbo.sync.syncNowButton', { defaultValue: 'Sync Now' })}
+            : t('integrations.qbo.sync.syncNowButton', { defaultValue: 'Sync now' })}
         </Button>
         {syncNowFeedback ? (
           <Alert
@@ -552,7 +520,7 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
             <AlertDescription>{syncNowFeedback.message}</AlertDescription>
           </Alert>
         ) : null}
-      </CardFooter>
-    </Card>
+      </SettingsRow>
+    </SettingsSection>
   );
 }

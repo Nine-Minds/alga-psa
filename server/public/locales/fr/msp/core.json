@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Radiations",
     "inventoryMargin": "Marge",
     "inventoryGhostUsage": "Usage fantôme",
+    "inventoryValue": "Valeur du stock",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Prêts",
     "inventoryKits": "Kits",
@@ -76,7 +77,8 @@
       "usageTracking": "Suivi de l'utilisation",
       "reports": "Rapports",
       "accountingExports": "Exportations comptables",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "marketplaceIssues": "File d’anomalies"
     },
     "schedule": "Planning",
     "technicianDispatch": "Répartition des techniciens",
@@ -135,7 +137,9 @@
     "collapseSection": "Réduire {{section}}",
     "expandSection": "Développer {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Propulsé par"
+    "poweredBy": "Propulsé par",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Propulsé par AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -164,9 +168,10 @@
       "timeEntry": "Saisie du temps",
       "billing": "Facturation",
       "secrets": "Secrets d'accès",
-      "importExport": "Importation/Exportation",
+      "importExport": "Importation/exportation",
       "email": "E-mail",
       "integrations": "Intégrations",
+      "mcpServer": "Serveur MCP",
       "extensions": "Extensions",
       "experimentalFeatures": "Fonctionnalités expérimentales",
       "profile": "Profil",
@@ -271,12 +276,13 @@
       "openJobCenter": "Ouvrir le centre des tâches"
     },
     "breadcrumb": {
-      "label": "Fil d'Ariane",
       "dashboard": "Tableau de bord",
       "home": "Accueil"
     },
-    "tenantBadge": {
-      "ariaLabel": "Locataire actif {{tenant}}"
+    "tenantId": {
+      "label": "ID du locataire",
+      "copyAriaLabel": "Copier l'ID du locataire",
+      "copied": "Copié"
     },
     "themeToggle": {
       "ariaLabel": "Changer le theme",
@@ -289,7 +295,7 @@
     "quickAsk": {
       "ariaLabel": "Demander à l’IA au sujet de ce workflow",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick Ask pour l’aide sur le workflow"
+      "shortcutHint": "Ouvrir « Question rapide » pour l’aide sur le workflow"
     },
     "stopwatch": {
       "untitled": "Sans titre",
@@ -346,7 +352,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} a signalé une erreur de synchronisation ; les données des appareils et des alertes ne sont peut-être plus à jour.",
-        "reconnectRequired": "{{providerName}} doit être reconnecté : ses identifiants ne peuvent plus être renouvelés."
+        "reconnectRequired": "{{providerName}} doit être reconnecté : ses identifiants ne peuvent plus être renouvelés.",
+        "webhookSetupRequired": "La configuration du webhook {{providerName}} est incomplète : les mises à jour en temps réel des appareils et des alertes ne sont pas reçues. Reconnectez pour la réparer."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} doit être reconnecté avant que la synchronisation comptable puisse reprendre.",
@@ -379,7 +386,8 @@
       "opportunity": "Nouvelle opportunité",
       "project": "Ajouter un projet",
       "service": "Ajouter un service"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Discussion",
@@ -408,6 +416,7 @@
     "emptyBroadenQuery": "Essayez une recherche plus générale.",
     "emptyRemoveFilter": "Essayez de retirer le filtre de type.",
     "error": "Échec de la recherche. Réessayez.",
+    "unnamedRequest": "Demande sans nom",
     "filters": {
       "all": "Tous",
       "client": "Clients",
@@ -492,7 +501,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "create": "Créer"
     },
     "actions": {
@@ -884,6 +892,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Appel",
+        "Email": "E-mail",
+        "Meeting": "Réunion",
+        "Note": "Note",
+        "General": "Général",
+        "Chat": "Discussion",
+        "OnlineMeeting": "Réunion en ligne",
+        "MarketingPostPublished": "Publication marketing diffusée",
+        "MarketingEmailSent": "E-mail marketing envoyé",
+        "MarketingEmailOpened": "E-mail marketing ouvert",
+        "MarketingEmailClicked": "Clic dans un e-mail marketing",
+        "MarketingFormSubmitted": "Formulaire marketing envoyé"
+      },
       "title": "Appel entrant",
       "unknownCaller": "Appelant inconnu",
       "noNumber": "Pas d'identifiant d'appelant",
@@ -893,7 +915,7 @@
       "openContact": "Ouvrir le contact",
       "openClient": "Ouvrir le client",
       "newTicket": "Nouveau ticket",
-      "createContact": "Créer un contact",
+      "createContact": "Nouveau contact",
       "dismiss": "Ignorer",
       "answer": "Répondre",
       "answerFailed": "Le PBX n'a pas pu répondre à l'appel",
@@ -951,10 +973,10 @@
       "assignedTo": "Attribué à",
       "timeMinutes": "Temps à saisir (minutes)",
       "timeFromCall": "Prérempli d'après l'appel. Indiquez 0 pour ne rien saisir.",
-      "save": "Enregistrer",
       "saveAndClose": "Enregistrer et clore",
       "saveFailed": "L'appel n'a pas pu être enregistré.",
       "ticketExists": "Le ticket {{number}} est enregistré — appuyez sur Enregistrer pour terminer le reste.",
+      "callNotLinked": "Le ticket a été enregistré. L'appel n'y est pas lié, car il appartient à un autre client.",
       "alreadyTicketed": "Cet appel a déjà un ticket. Vos notes et votre temps y seront ajoutés.",
       "signInRequired": "Connectez-vous pour consigner cet appel.",
       "noTicketPermission": "Vous n'avez pas l'autorisation de créer des tickets.",

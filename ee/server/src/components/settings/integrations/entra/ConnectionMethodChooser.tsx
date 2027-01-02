@@ -5,7 +5,9 @@ import { ArrowRight, Zap } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import { MarkList, type MarkListItem } from './MarkList';
 
 export type EntraConnectionMethod = 'direct' | 'cipp';
@@ -99,8 +101,8 @@ export function ConnectionMethodChooser({
   ];
 
   return (
-    <div className="space-y-4" id="entra-connection-method-chooser">
-      <div className="flex items-center gap-2">
+    <div className="space-y-field" id="entra-connection-method-chooser">
+      <div className="flex items-center gap-toolbar">
         <Zap className="h-4 w-4 flex-shrink-0 text-primary-500" aria-hidden="true" />
         <p className="text-sm font-semibold">{t('integrations.entra.setup.chooser.title')}</p>
       </div>
@@ -118,7 +120,7 @@ export function ConnectionMethodChooser({
       <div
         role="radiogroup"
         aria-label={t('integrations.entra.setup.chooser.title')}
-        className="grid gap-3 md:grid-cols-2"
+        className="grid grid-cols-1 gap-field sm:grid-cols-2"
         id="entra-connection-method"
       >
         {options.map((option) => {
@@ -136,7 +138,7 @@ export function ConnectionMethodChooser({
               htmlFor={inputId}
               data-selected={selected ? 'true' : 'false'}
               className={[
-                'flex cursor-pointer flex-col rounded-lg border p-4 transition-colors',
+                'flex cursor-pointer flex-col rounded-lg border p-tile transition-colors',
                 'focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-1',
                 selected
                   ? 'border-primary-500 bg-primary-50'
@@ -144,20 +146,18 @@ export function ConnectionMethodChooser({
                 busy ? 'cursor-not-allowed opacity-70' : '',
               ].join(' ')}
             >
-              <span className="flex items-start gap-3">
-                <input
+              <span className="flex items-start gap-toolbar">
+                <Radio
                   id={inputId}
-                  type="radio"
                   name="entra-connection-method"
                   value={option.method}
                   checked={selected}
                   disabled={busy}
                   onChange={() => onChange(option.method)}
-                  className="mt-1 h-4 w-4 flex-shrink-0"
-                  style={{ accentColor: 'rgb(var(--color-primary-500))' }}
+                  className="mt-fact"
                 />
                 <span className="min-w-0">
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-toolbar">
                     <span className="text-sm font-semibold">{t(option.labelKey)}</span>
                     {option.recommended ? (
                       <Badge variant="secondary" size="sm">
@@ -165,24 +165,24 @@ export function ConnectionMethodChooser({
                       </Badge>
                     ) : null}
                   </span>
-                  <span className="mt-1 block text-sm text-muted-foreground">
+                  <span className="mt-fact block text-sm text-muted-foreground">
                     {t(option.descriptionKey)}
                   </span>
                 </span>
               </span>
 
-              <span className="mt-3 block border-t border-border/60 pt-3">
-                <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="mt-block block border-t border-border/60 pt-block">
+                <span className="block text-xs font-medium text-muted-foreground">
                   {t('integrations.entra.setup.chooser.prerequisitesTitle')}
                 </span>
-                <MarkList className="mt-2" items={prerequisites} />
+                <MarkList className="mt-head" items={prerequisites} />
               </span>
             </label>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <SettingsRow className="items-center">
         <Button
           id="entra-connection-method-continue"
           type="button"
@@ -195,7 +195,7 @@ export function ConnectionMethodChooser({
             : value
               ? t(CONTINUE_LABEL_KEYS[value])
               : t('integrations.entra.setup.chooser.continue')}
-          <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
         {directNeedsAppRegistration ? (
           <span className="text-sm font-medium" id="entra-connection-method-blocked">
@@ -206,7 +206,7 @@ export function ConnectionMethodChooser({
             {t(REASSURANCE_KEYS[value])}
           </span>
         ) : null}
-      </div>
+      </SettingsRow>
     </div>
   );
 }

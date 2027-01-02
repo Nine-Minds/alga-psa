@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -7,12 +6,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync,
-  getServiceTypesForSelectionAsync,
-  getResolvedCreditDrawdownPolicyAsync,
-} from "../../lib/billingHelpers";
+import { getServiceTypesForSelectionAsync, getResolvedCreditDrawdownPolicyAsync } from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 // Local type definition to avoid circular dependency
 interface BillingSettings {
@@ -52,10 +48,16 @@ function hasDrawdownOverrides(settings: BillingSettings | null): boolean {
 
 interface ClientCreditDrawdownSettingsProps {
   clientId: string;
+  initialSettings?: any | null;
+  initialServiceTypes?: Awaited<ReturnType<typeof getServiceTypesForSelectionAsync>>;
+  initialResolvedPolicy?: ResolvedDrawdownPolicy;
 }
 
-const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> = ({ clientId }) => {
+const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> = ({ clientId, initialSettings, initialServiceTypes, initialResolvedPolicy }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
+  const initialServiceTypesRef = React.useRef(initialServiceTypes);
+  const initialResolvedRef = React.useRef<ResolvedDrawdownPolicy | undefined>(initialResolvedPolicy);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [resolvedPolicy, setResolvedPolicy] = useState<ResolvedDrawdownPolicy | null>(null);
   const [useDefault, setUseDefault] = useState(true);
@@ -75,9 +77,9 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
       setUseDefault(true);
       try {
         const [clientSettings, serviceTypeResult, resolved] = await Promise.all([
-          getClientContractLineSettingsAsync(clientId),
-          getServiceTypesForSelectionAsync(),
-          getResolvedCreditDrawdownPolicyAsync(clientId),
+          consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId)),
+          consumeInitial(initialServiceTypesRef, () => getServiceTypesForSelectionAsync()),
+          consumeInitial(initialResolvedRef, () => getResolvedCreditDrawdownPolicyAsync(clientId)),
         ]);
         if (cancelled) return;
         if (clientSettings) {
@@ -340,10 +342,10 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   // same clobber with an error toast in front of it.
   if (loadState !== 'ready' || !resolvedPolicy) {
     return (
-      <div className="mt-6">
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
-          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
-        </Text>
+      <div className="mt-block">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
+          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit draw-down settings' })}
+        </div>
         <p className="text-sm text-muted-foreground">
           {loadState === 'error' || (loadState === 'ready' && !resolvedPolicy)
             ? t('clientCreditDrawdownSettings.loadError', { defaultValue: 'Failed to load settings' })
@@ -354,20 +356,20 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-block">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
-          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
-        </Text>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
+          {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit draw-down settings' })}
+        </div>
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default-credit-drawdown"
               checked={useDefault}
               onCheckedChange={handleUseDefaultChange}
             />
-            <div className="space-y-1">
-              <Label htmlFor="use-default-credit-drawdown">{t('clientCreditDrawdownSettings.useDefault', { defaultValue: 'Use Default Settings' })}</Label>
+            <div className="space-y-label">
+              <Label htmlFor="use-default-credit-drawdown">{t('clientCreditDrawdownSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientCreditDrawdownSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for credit draw-down' })}
               </p>
@@ -375,14 +377,14 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="flex items-center space-x-2 mb-4">
+            <div className="flex items-center space-x-toolbar mb-field">
               <Switch
                 id="client-credit-auto-apply-enabled"
                 checked={effectiveAutoApply}
                 onCheckedChange={handleAutoApplyChange}
                 disabled={useDefault}
               />
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="client-credit-auto-apply-enabled">
                   {t('clientCreditDrawdownSettings.autoApply', { defaultValue: 'Automatically apply credit at finalization' })}
                 </Label>
@@ -392,7 +394,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
               </div>
             </div>
 
-            <div className="space-y-2 mb-4">
+            <div className="space-y-help mb-field">
               <CustomSelect
                 id="client-credit-application-order"
                 options={orderOptions}
@@ -407,7 +409,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-field">
               <CustomSelect
                 id="client-credit-service-type-restriction-mode"
                 options={serviceTypeModeOptions}
@@ -429,7 +431,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
                 </p>
               )}
               {serviceTypeChoice === 'restricted' && (
-                <div className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+                <div className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                   {serviceTypes.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {t('clientCreditDrawdownSettings.noServiceTypes', { defaultValue: 'No service types configured.' })}

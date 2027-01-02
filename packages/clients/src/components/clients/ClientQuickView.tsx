@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DeletionValidationResult, IClient, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
-import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ClientQuickViewContactOption, ClientLocationMutation, DeletionValidationResult, IClient, IClientLocation, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
+import { isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { getAllUsersBasicAsync } from '../../lib/usersHelpers';
 import { IUser } from '@shared/interfaces/user.interfaces';
@@ -12,11 +12,10 @@ import {
   markClientActiveWithContacts,
   markClientInactiveWithContacts,
   recropClientLogo,
-  updateClient,
   uploadClientLogo,
   validateClientDeletion,
 } from '@alga-psa/clients/actions/clientActions';
-import { getContactsByClient, getClientById } from '@alga-psa/clients/actions/queryActions';
+import { getContactsByClient } from '@alga-psa/clients/actions/queryActions';
 import {
   addClientInboundEmailDomain,
   listClientInboundEmailDomains,
@@ -49,14 +48,12 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { usePageSaveShortcut, usePanelSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
-import { useInsideDrawer } from '@alga-psa/ui/components/ModalityContext';
+import { ForceModalContext, useInsideDrawer } from '@alga-psa/ui/components/ModalityContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useRouter } from 'next/navigation';
-import { Heading } from '@radix-ui/themes';
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import ClientLocations from './ClientLocations';
 import {
   formatEntraRunStatusLabel,
@@ -66,29 +63,41 @@ import {
 } from './clientDetailsEntraSyncAction';
 import { useEntraSyncPermission } from './useEntraSyncPermission';
 import { ClientDetailsTabContent } from './ClientDetailsTabContent';
+import { clientDependencyLabel } from './clientDependencyLabel';
 import { clientWebsiteFieldsForSave } from '../../lib/clientWebsiteUpdate';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+
+// Loaded on first open of the tab, so the drawer keeps its small bundle.
+const ClientContactGroupsTab = lazy(() => import('./contact-groups/ClientContactGroupsTab'));
 
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-export interface ClientQuickViewFields {
-  users: PromiseLike<Awaited<ReturnType<typeof getAllUsersBasicAsync>>>;
-  tags: PromiseLike<Awaited<ReturnType<typeof findTagsByEntityId>>>;
-  slaPolicies: PromiseLike<ISlaPolicy[]>;
-  inboundDomains: PromiseLike<Awaited<ReturnType<typeof listClientInboundEmailDomains>>>;
-  inboundDestinations: PromiseLike<Awaited<ReturnType<typeof listInboundTicketDestinationOptions>>>;
-  aliases: PromiseLike<Awaited<ReturnType<typeof listClientNameAliases>>>;
-  entraPermission: PromiseLike<boolean>;
+const CLIENT_QUICK_VIEW_NON_PATCH_FIELDS = new Set([
+  'client_id', 'tenant', 'created_at', 'updated_at', 'account_manager_full_name',
+  'logoUrl', 'logoWideUrl', 'location_email', 'location_phone', 'location_phone_extension',
+  'location_country_code', 'location_address', 'quickViewAccess',
+]);
+
+function changedClientFields(saved: IClient, edited: IClient): Partial<Omit<IClient, 'account_manager_full_name'>> {
+  const patch: Partial<Omit<IClient, 'account_manager_full_name'>> = {};
+  for (const [field, value] of Object.entries(edited)) {
+    if (CLIENT_QUICK_VIEW_NON_PATCH_FIELDS.has(field)) continue;
+    if (JSON.stringify(value) === JSON.stringify((saved as Record<string, unknown>)[field])) continue;
+    (patch as Record<string, unknown>)[field] = value;
+  }
+  return patch;
 }
 
 interface ClientQuickViewProps {
   clientId?: string;
   client?: IClient;
-  initialFields?: ClientQuickViewFields;
   id?: string;
   isInDrawer?: boolean;
   quickView?: boolean;
+  /** Source project for rechecking project authorization on each load and save. */
+  sourceProjectId?: string;
   onClose?: () => void;
   /**
    * Opens a sub-panel on mount. 'locations' opens the manage-locations dialog,
@@ -98,28 +107,49 @@ interface ClientQuickViewProps {
   initialPanel?: 'locations';
 }
 
-export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
+export const ClientQuickView: React.FC<ClientQuickViewProps> = (props) => {
+  const clientId = props.clientId ?? props.client?.client_id;
+  return <ClientQuickViewContent key={JSON.stringify([clientId, props.sourceProjectId])} {...props} />;
+};
+
+function ClientQuickViewContent({
   clientId,
   client: initialClient,
-  initialFields,
   id = 'client-quick-view',
   isInDrawer = true,
   onClose,
   initialPanel,
-}) => {
+  sourceProjectId,
+}: ClientQuickViewProps) {
   const { t } = useTranslation('msp/clients');
   const router = useRouter();
   const drawer = useDrawer();
-  const { renderQuickAddTicket, renderSurveySummaryCard, getSlaPolicies } = useClientCrossFeature();
+  const {
+    renderQuickAddTicket,
+    renderSurveySummaryCard,
+    getSlaPolicies,
+    loadClientQuickView,
+    loadClientQuickViewContacts,
+    loadClientQuickViewTags,
+    updateClientQuickView,
+    loadClientQuickViewLocations,
+    updateClientQuickViewLocation,
+    mutateClientQuickViewLocation,
+  } = useClientCrossFeature();
   const resolvedClientId = clientId ?? initialClient?.client_id;
-  const [client, setClient] = useState<IClientWithLocation | IClient | null>(initialClient ?? null);
-  const savedClientRef = useRef<IClient | null>(initialClient ?? null);
-  const [editedClient, setEditedClient] = useState<IClient | null>(initialClient ?? null);
-  const [loading, setLoading] = useState(!initialClient);
+  // A caller supplied picker row is never client detail. Always hydrate by ID
+  // through the server-authorized quick-view action before rendering controls.
+  const [client, setClient] = useState<IClientWithLocation | IClient | null>(null);
+  const savedClientRef = useRef<IClient | null>(null);
+  const [editedClient, setEditedClient] = useState<IClient | null>(null);
+  const access = editedClient?.quickViewAccess;
+  const canReadTags = Boolean(access && !isClientTagFieldHidden(access.redactedFields));
+  const [loading, setLoading] = useState(Boolean(resolvedClientId));
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [internalUsers, setInternalUsers] = useState<IUser[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
-  const [defaultContactOptions, setDefaultContactOptions] = useState<IContact[]>([]);
+  const [defaultContactOptions, setDefaultContactOptions] = useState<ClientQuickViewContactOption[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [slaPolicies, setSlaPolicies] = useState<ISlaPolicy[]>([]);
@@ -130,10 +160,48 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   const [isQuickAddTicketOpen, setIsQuickAddTicketOpen] = useState(false);
   const [isLocationsDialogOpen, setIsLocationsDialogOpen] = useState(initialPanel === 'locations');
   const [locationsRefreshKey, setLocationsRefreshKey] = useState(0);
+  const loadAuthorizedQuickViewLocations = useCallback(async () => {
+    if (!editedClient?.client_id || !loadClientQuickViewLocations) {
+      throw new Error('Secure client location actions are unavailable');
+    }
+    return loadClientQuickViewLocations(editedClient.client_id, sourceProjectId);
+  }, [editedClient?.client_id, loadClientQuickViewLocations, sourceProjectId]);
+  const updateAuthorizedQuickViewLocation = useCallback((
+    locationId: string,
+    patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>,
+  ) => {
+    if (!editedClient?.client_id || !updateClientQuickViewLocation) {
+      throw new Error('Secure client location actions are unavailable');
+    }
+    return updateClientQuickViewLocation(editedClient.client_id, locationId, patch, sourceProjectId);
+  }, [editedClient?.client_id, sourceProjectId, updateClientQuickViewLocation]);
+  const mutateAuthorizedQuickViewLocation = useCallback((mutation: ClientLocationMutation) => {
+    if (!editedClient?.client_id || !mutateClientQuickViewLocation) {
+      throw new Error('Secure client location actions are unavailable');
+    }
+    return mutateClientQuickViewLocation(editedClient.client_id, mutation, sourceProjectId);
+  }, [editedClient?.client_id, mutateClientQuickViewLocation, sourceProjectId]);
+  const [activeTab, setActiveTab] = useState('details');
+  // The default group shows on both tabs; a change on one makes the other read again.
+  const [contactGroupsRevision, setContactGroupsRevision] = useState(0);
+  const handleContactGroupsChanged = () => setContactGroupsRevision((prev) => prev + 1);
   const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [inboundDestinations, setInboundDestinations] = useState<any[]>([]);
+  const inboundDestinationOptions = useMemo(
+    () => inboundDestinations.map((row) => ({
+      value: row.id as string,
+      label: row.is_active
+        ? `${row.display_name} (${row.short_name})`
+        : t('clientDetails.inboundDestinationInactive', {
+            name: row.display_name,
+            shortName: row.short_name,
+            defaultValue: '{{name}} ({{shortName}}) [inactive]',
+          }),
+    })),
+    [inboundDestinations, t]
+  );
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
   const [clientNameAliases, setClientNameAliases] = useState<Array<{ id: string; alias: string }>>([]);
   const [aliasDraft, setAliasDraft] = useState('');
@@ -153,7 +221,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     defaultValue: false,
   });
   const isEEAvailable = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-  const entraSyncPermission = useEntraSyncPermission(initialFields?.entraPermission);
+  const entraSyncPermission = useEntraSyncPermission();
   const showEntraSyncAction = shouldShowEntraSyncAction(
     isEEAvailable ? 'enterprise' : process.env.NEXT_PUBLIC_EDITION,
     entraClientSyncFlag.enabled,
@@ -162,33 +230,22 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   );
 
   useEffect(() => {
-    if (initialClient) {
-      setClient(initialClient);
-      savedClientRef.current = initialClient;
-      setEditedClient(initialClient);
-      setLoading(false);
-    }
-  }, [initialClient]);
-
-  useEffect(() => {
-    if (!resolvedClientId || initialClient) return;
+    if (!resolvedClientId) return;
 
     let cancelled = false;
     const fetchClient = async () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await getClientById(resolvedClientId);
+        if (!loadClientQuickView) throw new Error('Secure client quick-view actions are unavailable');
+        const data = await loadClientQuickView(resolvedClientId, sourceProjectId);
         if (cancelled) return;
-        if (!data) {
+        if (!data || data.client_id !== resolvedClientId) {
           setError(t('clientQuickView.notFound', { defaultValue: 'Client not found' }));
         } else {
           setClient(data);
           savedClientRef.current = data;
-          setEditedClient({
-            ...data,
-            client_type: data.client_type || 'company',
-          });
+          setEditedClient(data);
         }
       } catch (err) {
         if (cancelled) return;
@@ -205,14 +262,31 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [resolvedClientId, initialClient, t]);
+  }, [resolvedClientId, loadClientQuickView, sourceProjectId, t]);
+
+  useEffect(() => {
+    setDefaultContactOptions([]);
+    if (!editedClient?.client_id || !loadClientQuickViewContacts) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const contacts = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
+        if (!cancelled) setDefaultContactOptions(contacts);
+      } catch (err) {
+        if (cancelled) return;
+        console.error('Failed to load client contacts:', err);
+        toast.error('Failed to load client contacts');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [client, editedClient?.client_id, loadClientQuickViewContacts, sourceProjectId]);
 
   useEffect(() => {
     const fetchAllUsers = async () => {
       if (internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
-        const users = await (initialFields?.users ?? getAllUsersBasicAsync());
+        const users = await getAllUsersBasicAsync();
         setInternalUsers(users);
       } catch (err) {
         console.error('Error fetching MSP users:', err);
@@ -221,14 +295,15 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
     };
     void fetchAllUsers();
-  }, [internalUsers.length, initialFields]);
+  }, [internalUsers.length]);
 
   useEffect(() => {
-    if (!editedClient?.client_id) return;
+    setTags([]);
+    if (!editedClient?.client_id || !canReadTags || !loadClientQuickViewTags) return;
     let cancelled = false;
     (async () => {
       try {
-        const clientTags = await (initialFields?.tags ?? findTagsByEntityId(editedClient.client_id, 'client'));
+        const clientTags = await loadClientQuickViewTags(editedClient.client_id, sourceProjectId);
         if (isTagActionError(clientTags)) {
           console.error('Error fetching tags:', clientTags);
           return;
@@ -243,7 +318,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id, initialFields]);
+  }, [client, editedClient?.client_id, canReadTags, loadClientQuickViewTags, sourceProjectId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,7 +326,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       if (slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
-        const policies = await (initialFields?.slaPolicies ?? getSlaPolicies());
+        const policies = await getSlaPolicies();
         if (!cancelled) {
           setSlaPolicies(policies);
         }
@@ -266,14 +341,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [getSlaPolicies, slaPolicies.length, initialFields]);
+  }, [getSlaPolicies, slaPolicies.length]);
 
   useEffect(() => {
     if (!editedClient?.client_id) return;
     let cancelled = false;
     (async () => {
       try {
-        const rows = await (initialFields?.inboundDomains ?? listClientInboundEmailDomains(editedClient.client_id));
+        const rows = await listClientInboundEmailDomains(editedClient.client_id);
         if (!cancelled) {
           if (isClientActionError(rows)) {
             toast.error(getErrorMessage(rows));
@@ -288,30 +363,25 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id, initialFields]);
+  }, [editedClient?.client_id]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
       try {
-        const rows = await (initialFields?.inboundDestinations ?? listInboundTicketDestinationOptions());
+        const rows = await listInboundTicketDestinationOptions();
         if (cancelled) return;
         if (isClientActionError(rows)) {
           toast.error(getErrorMessage(rows));
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
           return;
         }
-        setInboundDestinationOptions((rows ?? []).map((row: any) => ({
-          value: row.id,
-          label: row.is_active
-            ? `${row.display_name} (${row.short_name})`
-            : `${row.display_name} (${row.short_name}) [inactive]`,
-        })));
+        setInboundDestinations(rows ?? []);
       } catch (err) {
         if (!cancelled) {
           console.error('Failed to load inbound ticket destination options:', err);
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
         }
       } finally {
         if (!cancelled) {
@@ -322,14 +392,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [initialFields]);
+  }, []);
 
   useEffect(() => {
     if (!editedClient?.client_id) return;
     let cancelled = false;
     (async () => {
       try {
-        const rows = await (initialFields?.aliases ?? listClientNameAliases(editedClient.client_id));
+        const rows = await listClientNameAliases(editedClient.client_id);
         if (!cancelled) {
           if (isClientActionError(rows)) {
             toast.error(getErrorMessage(rows));
@@ -344,43 +414,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id, initialFields]);
-
-  // The default-contact picker lists the client's active contacts; without them a
-  // client that already has a default would show "No active contacts". A viewer without
-  // contact:read gets an empty picker rather than an error toast.
-  useEffect(() => {
-    if (!editedClient?.client_id) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
-        const canReadContacts = permissions?.some(
-          (result) => result.resource === 'contact' && result.action === 'read' && result.granted
-        ) ?? false;
-        if (!canReadContacts) {
-          if (!cancelled) setDefaultContactOptions([]);
-          return;
-        }
-        const contacts = await getContactsByClient(editedClient.client_id, 'active');
-        if (!cancelled) {
-          setDefaultContactOptions(contacts ?? []);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          console.error('Failed to load client contacts:', err);
-          toast.error(t('clientQuickView.contactsLoadError', { defaultValue: 'Failed to load client contacts' }));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [editedClient?.client_id, t]);
-
-  const clientActiveContacts = useMemo(() => {
-    return (defaultContactOptions ?? []).filter((contact) => !contact?.is_inactive);
-  }, [defaultContactOptions]);
+  }, [editedClient?.client_id]);
 
   const updateUnsavedState = useCallback((nextClient: IClient) => {
     setHasUnsavedChanges(JSON.stringify(nextClient) !== JSON.stringify(client));
@@ -401,17 +435,24 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     if (!client?.client_id) return;
 
     try {
-      const latestClientData = await getClientById(client.client_id);
-      if (latestClientData) {
-        setClient(latestClientData);
-        savedClientRef.current = latestClientData;
-        setEditedClient(latestClientData);
-        setHasUnsavedChanges(false);
-      }
+      if (!loadClientQuickView) throw new Error('Secure client quick-view actions are unavailable');
+      const latestClientData = await loadClientQuickView(client.client_id, sourceProjectId);
+      if (!latestClientData || latestClientData.client_id !== client.client_id) throw new Error('Client not found');
+      setClient(latestClientData);
+      savedClientRef.current = latestClientData;
+      setEditedClient(latestClientData);
+      setHasUnsavedChanges(false);
+      setLocationsRefreshKey((key) => key + 1);
+      setError(null);
     } catch (err) {
       console.error('Error refreshing client data:', err);
+      setClient(null);
+      savedClientRef.current = null;
+      setEditedClient(null);
+      setHasUnsavedChanges(false);
+      setError(t('clientQuickView.loadError', { defaultValue: 'Failed to load client details' }));
     }
-  }, [client?.client_id]);
+  }, [client?.client_id, loadClientQuickView, sourceProjectId, t]);
 
   const fetchEntraSyncRunStatus = useCallback(async (runId: string): Promise<string | null> => {
     const response = await fetch(`/api/integrations/entra/sync/runs/${encodeURIComponent(runId)}`, {
@@ -435,7 +476,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       try {
         const nextStatus = await fetchEntraSyncRunStatus(entraSyncRunId);
         if (cancelled || !nextStatus) return;
-        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus));
+        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus, t));
         if (isTerminalEntraRunStatus(nextStatus)) {
           setEntraSyncRunId(null);
           await refreshClientData();
@@ -464,7 +505,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientInactiveWithContacts(editedClient.client_id, deactivateContacts);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to deactivate client'));
+        handleError(new Error(result.message || t('clientsPage.deactivateFailed', { defaultValue: 'Failed to deactivate client' })));
         setIsDeactivateDialogOpen(false);
         return;
       }
@@ -481,7 +522,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       setIsDeactivateDialogOpen(false);
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while deactivating the client. Please try again.');
+      handleError(err, t('clientDetails.deactivateError', {
+        defaultValue: 'An error occurred while deactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, router, setClientInactiveState, t]);
 
@@ -490,7 +533,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientActiveWithContacts(editedClient.client_id, reactivateContacts);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to reactivate client'));
+        handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
         setIsReactivateDialogOpen(false);
         return;
       }
@@ -507,7 +550,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       setIsReactivateDialogOpen(false);
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while reactivating the client. Please try again.');
+      handleError(err, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, router, setClientInactiveState, t]);
 
@@ -523,7 +568,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
       await handleDeactivateClient(false);
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, handleDeactivateClient]);
 
@@ -539,7 +586,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
       await handleReactivateClient(false);
     } catch (err) {
-      handleError(err, 'An error occurred while reactivating the client. Please try again.');
+      handleError(err, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, handleReactivateClient]);
 
@@ -573,10 +622,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     });
   }, [handleDirectMarkInactive, handleDirectReactivate, updateUnsavedState]);
 
-  const handleDefaultContactChange = useCallback((contactId: string) => {
-    const selected = contactId ? clientActiveContacts.find((contact) => contact.contact_name_id === contactId) : undefined;
-    const selectedName = contactId ? (selected?.full_name ?? '') : '';
-
+  const setDefaultContact = useCallback((contactId: string, selectedName: string) => {
     setEditedClient((prevClient) => {
       if (!prevClient) return prevClient;
       const updatedClient = JSON.parse(JSON.stringify(prevClient)) as IClient;
@@ -586,33 +632,70 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       updateUnsavedState(updatedClient);
       return updatedClient;
     });
-  }, [clientActiveContacts, updateUnsavedState]);
+  }, [updateUnsavedState]);
+
+  const handleDefaultContactChange = useCallback((contactId: string) => {
+    const selected = defaultContactOptions.find((contact) => contact.contact_name_id === contactId);
+    if (selected || !contactId) setDefaultContact(contactId, selected?.full_name ?? '');
+  }, [defaultContactOptions, setDefaultContact]);
+
+  const handleQuickViewContactAdded = useCallback(async (contactId: string) => {
+    if (!editedClient?.client_id || !loadClientQuickViewContacts) return;
+    try {
+      const options = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
+      setDefaultContactOptions(options);
+      const selected = options.find((option) => option.contact_name_id === contactId);
+      if (selected) setDefaultContact(selected.contact_name_id, selected.full_name);
+    } catch (error) {
+      setDefaultContactOptions([]);
+      handleError(error, 'The contact was created. Reopen the drawer to reload the contact list.');
+    }
+  }, [editedClient?.client_id, loadClientQuickViewContacts, setDefaultContact, sourceProjectId]);
 
   const editedClientRef = useRef(editedClient);
   editedClientRef.current = editedClient;
   const isSavingRef = useRef(isSaving);
-  isSavingRef.current = isSaving;
+  const clearClient = useCallback(() => {
+    setClient(null);
+    savedClientRef.current = null;
+    setEditedClient(null);
+    setHasUnsavedChanges(false);
+    setError(t('clientQuickView.loadError', { defaultValue: 'Failed to load client details' }));
+  }, [t]);
 
   const handleSave = useCallback(async () => {
-    if (isSavingRef.current || !client?.client_id || !editedClientRef.current) return;
+    if (isSavingRef.current || !client?.client_id || !editedClientRef.current
+      || editedClientRef.current.quickViewAccess?.canUpdate !== true) return;
     setHasAttemptedSubmit(true);
 
     const clientName = editedClientRef.current.client_name?.trim() || '';
-    if (!clientName) {
+    const clientNameIsRedacted = isClientQuickViewFieldHidden(
+      editedClientRef.current.quickViewAccess?.redactedFields ?? [],
+      'client_name',
+    );
+    if (!clientName && !clientNameIsRedacted) {
       setFieldErrors({ client_name: t('clientDetails.clientNameRequired', { defaultValue: 'Client name is required' }) });
       return;
     }
 
     setFieldErrors({});
+    setSaveError(null);
+    isSavingRef.current = true;
     setIsSaving(true);
     try {
-      const { account_manager_full_name, ...restOfEditedClient } = editedClientRef.current;
-      const dataToUpdate: Partial<Omit<IClient, 'account_manager_full_name'>> = {
-        ...restOfEditedClient,
-        properties: restOfEditedClient.properties ? { ...restOfEditedClient.properties } : {},
-        account_manager_id: editedClientRef.current.account_manager_id === '' ? null : editedClientRef.current.account_manager_id,
-      };
       if (!savedClientRef.current) return;
+      const dataToUpdate = changedClientFields(savedClientRef.current, editedClientRef.current);
+      if (dataToUpdate.properties) {
+        const properties = dataToUpdate.properties;
+        dataToUpdate.properties = Object.fromEntries(Object.entries(properties).filter(([key, value]) =>
+          key !== 'primary_contact_name' && JSON.stringify(value) !== JSON.stringify(savedClientRef.current?.properties?.[key]),
+        ));
+      }
+      if (Object.prototype.hasOwnProperty.call(dataToUpdate, 'account_manager_id')) {
+        dataToUpdate.account_manager_id = editedClientRef.current.account_manager_id === ''
+          ? null
+          : editedClientRef.current.account_manager_id;
+      }
       const websiteFields = clientWebsiteFieldsForSave(editedClientRef.current, savedClientRef.current);
       if (!websiteFields.changed) {
         delete dataToUpdate.url;
@@ -624,26 +707,37 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           website: websiteFields.website,
         };
       }
-      const updateResult = await updateClient(client.client_id, dataToUpdate);
-      if (isClientActionError(updateResult)) {
-        handleError(updateResult);
+      if (!updateClientQuickView) throw new Error('Secure client quick-view actions are unavailable');
+      const updateResult = await updateClientQuickView(client.client_id, dataToUpdate, sourceProjectId);
+      if (!updateResult || isActionPermissionError(updateResult)) {
+        clearClient();
+        return;
+      }
+      if (isActionMessageError(updateResult)) {
+        setSaveError(getErrorMessage(updateResult));
+        return;
+      }
+      if (updateResult.client_id !== client.client_id || !updateResult.quickViewAccess) {
+        clearClient();
         return;
       }
 
-      const updatedClient = updateResult as IClient;
+      const updatedClient = updateResult;
       savedClientRef.current = updatedClient;
       setClient(updatedClient);
       setEditedClient(updatedClient);
       setHasUnsavedChanges(false);
       setHasAttemptedSubmit(false);
+      setLocationsRefreshKey((key) => key + 1);
       toast.success(t('clientDetails.saveSuccess', { defaultValue: 'Client details saved successfully.' }));
     } catch (err) {
       console.error('Error saving client:', err);
-      toast.error(t('clientDetails.saveError', { defaultValue: 'Failed to save client details. Please try again.' }));
+      setSaveError(t('clientQuickView.saveRetry', { defaultValue: 'Could not save client details. Try saving again.' }));
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
-  }, [client?.client_id, t]);
+  }, [client?.client_id, clearClient, updateClientQuickView, sourceProjectId, t]);
 
   // Quick views are drawer-hosted, where the panel scope suppresses page.save.
   const insideDrawer = useInsideDrawer();
@@ -753,25 +847,6 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'service usage records'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
 
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
@@ -779,7 +854,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -798,13 +873,13 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -815,8 +890,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -856,9 +931,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   }, [editedClient?.client_id, localizeClientDeleteValidation, t]);
 
   const handleDeleteClient = useCallback(() => {
+    if (editedClient?.quickViewAccess?.canDelete !== true) return;
     setIsDeleteDialogOpen(true);
     void runDeleteValidation();
-  }, [runDeleteValidation]);
+  }, [editedClient?.quickViewAccess?.canDelete, runDeleteValidation]);
 
   const confirmDelete = useCallback(async () => {
     if (!editedClient?.client_id) return;
@@ -895,7 +971,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientInactiveWithContacts(editedClient.client_id, true);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -912,7 +988,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   }, [editedClient?.client_id, resetDeleteState, router, setClientInactiveState, t]);
@@ -922,7 +1000,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientInactiveWithContacts(editedClient.client_id, false);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -934,7 +1012,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   }, [editedClient?.client_id, resetDeleteState, router, setClientInactiveState, t]);
@@ -973,7 +1053,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         return;
       }
 
-      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId);
+      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId, t);
       if (syncState.shouldPoll && syncState.runId) {
         setEntraSyncRunId(syncState.runId);
         setEntraSyncStatus(syncState.statusMessage);
@@ -1001,7 +1081,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
   if (error || !client || !editedClient) {
     return (
-      <div className="p-6">
+      <div>
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error || t('clientQuickView.unknownError', { defaultValue: 'Something went wrong' })}</AlertDescription>
@@ -1011,10 +1091,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   }
 
   return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
-      <div className="flex items-center space-x-5 mb-4 pt-2">
-        <div className="flex items-center space-x-3">
-          <EntityImageUpload
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
+      <DrawerHeader
+        media={(
+          <fieldset disabled={access?.canUpdate !== true}><EntityImageUpload
             entityType="client"
             entityId={editedClient.client_id}
             entityName={editedClient.client_name}
@@ -1028,73 +1108,74 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             onImageChange={(newLogoUrl, newWideUrl) => {
               setEditedClient((prev) => prev ? { ...prev, logoUrl: newLogoUrl, logoWideUrl: newWideUrl ?? null } : prev);
             }}
-            size="md"
-          />
-        </div>
-
-        <div className="flex-1 flex items-center justify-between">
-          <Heading size="6" tabIndex={0} autoFocus>
-            {editedClient.client_name}
-          </Heading>
-
-          {isInDrawer && (
-            <Button
-              id={`${id}-open-in-new-tab-button`}
-              onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
-              variant="soft"
-              size="sm"
-              className="flex items-center ml-4 mr-2"
-            >
-              <ExternalLink className="h-4 w-4 mr-2" />
-              {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
-            </Button>
-          )}
-
-          <div className="flex items-center gap-2 mr-8" data-print-hide>
-            {showEntraSyncAction && (
-              <div className="flex flex-col items-end gap-1">
-                <Button
-                  id={`${id}-sync-entra-now-button`}
-                  onClick={handleSyncEntraNow}
-                  variant="outline"
-                  size="sm"
-                  className="flex items-center"
-                  disabled={isSyncingEntra}
-                >
-                  {isSyncingEntra ? (
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                  )}
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
-                </Button>
-                {entraSyncStatus ? (
-                  <p
-                    className="text-xs text-muted-foreground"
-                    id={`${id}-sync-entra-status`}
-                    title={entraSyncRunId || undefined}
-                  >
-                    {entraSyncStatus}
-                  </p>
-                ) : null}
-              </div>
+            size="sm"
+          /></fieldset>
+        )}
+        title={editedClient.client_name}
+        actions={(
+          <>
+            {isInDrawer && (
+              <Button
+                id={`${id}-open-in-new-tab-button`}
+                onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
+                variant="soft"
+                size="sm"
+              >
+                <ExternalLink className="h-4 w-4" />
+                {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
+              </Button>
             )}
-            <PrintButton id={`${id}-print-button`} variant="outline" size="sm" />
-            <Button
-              id={`${id}-delete-client-button`}
-              onClick={handleDeleteClient}
-              variant="destructive"
-              size="sm"
-              className="flex items-center"
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t('common.actions.delete', { defaultValue: 'Delete' })}
-            </Button>
-          </div>
-        </div>
-      </div>
+            <div className="contents" data-print-hide>
+              {access?.canUpdate === true && showEntraSyncAction && (
+                <div className="flex flex-col items-end gap-fact">
+                  <Button
+                    id={`${id}-sync-entra-now-button`}
+                    onClick={handleSyncEntraNow}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center"
+                    disabled={isSyncingEntra}
+                  >
+                    {isSyncingEntra ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
+                  </Button>
+                  {entraSyncStatus ? (
+                    <p
+                      className="text-xs text-muted-foreground"
+                      id={`${id}-sync-entra-status`}
+                      title={entraSyncRunId || undefined}
+                    >
+                      {entraSyncStatus}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+              <PrintButton id={`${id}-print-button`} variant="outline" size="sm" />
+              {access?.canDelete === true && <Button
+                id={`${id}-delete-client-button`}
+                onClick={handleDeleteClient}
+                variant="destructive"
+                size="sm"
+                className="flex items-center"
+              >
+                <Trash2 className="h-4 w-4" />
+                {t('common.actions.delete', { defaultValue: 'Delete' })}
+              </Button>}
+            </div>
+          </>
+        )}
+      />
 
       <div data-print-region data-print-title={editedClient.client_name}>
+        {saveError && (
+          <Alert variant="destructive">
+            <AlertDescription>{saveError}</AlertDescription>
+          </Alert>
+        )}
         <CustomTabs
           tabs={[{
             id: 'details',
@@ -1102,18 +1183,22 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             content: (
               <ClientDetailsTabContent
                 id={id}
+                enforceQuickViewAccess
                 editedClient={editedClient}
-                tags={tags}
+                tags={canReadTags ? tags : []}
                 internalUsers={internalUsers}
                 isLoadingUsers={isLoadingUsers}
-                clientActiveContacts={clientActiveContacts}
-                setDefaultContactOptions={setDefaultContactOptions}
+                clientActiveContacts={defaultContactOptions}
+                quickViewDefaultContactId={defaultContactOptions.find((contact) => contact.isDefault)?.contact_name_id}
                 fieldErrors={fieldErrors}
                 hasAttemptedSubmit={hasAttemptedSubmit}
                 slaPolicies={slaPolicies}
                 isLoadingSlaPolicies={isLoadingSlaPolicies}
                 isInDrawer={isInDrawer}
                 locationsRefreshKey={locationsRefreshKey}
+                sourceProjectId={sourceProjectId}
+                loadQuickViewLocations={loadAuthorizedQuickViewLocations}
+                updateQuickViewLocation={updateAuthorizedQuickViewLocation}
                 surveySummary={null}
                 inboundDestinationOptions={inboundDestinationOptions}
                 isInboundDestinationOptionsLoading={isInboundDestinationOptionsLoading}
@@ -1129,23 +1214,40 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 isSaving={isSaving}
                 onFieldChange={handleFieldChange}
                 onDefaultContactChange={handleDefaultContactChange}
+                onQuickViewContactAdded={handleQuickViewContactAdded}
                 onAddInboundDomain={handleAddInboundDomain}
                 onRemoveInboundDomain={handleRemoveInboundDomain}
                 onToggleInboundDomainAutoCreate={handleToggleInboundDomainAutoCreate}
                 onAddClientNameAlias={handleAddClientNameAlias}
                 onRemoveClientNameAlias={handleRemoveClientNameAlias}
-                onTagsChange={setTags}
-                onManageLocations={() => setIsLocationsDialogOpen(true)}
+                onTagsChange={canReadTags ? setTags : undefined}
+                onManageLocations={() => { if (access?.canManageLocations === true) setIsLocationsDialogOpen(true); }}
                 onSave={handleSave}
-                onAddTicket={() => setIsQuickAddTicketOpen(true)}
+                contactGroupsRevision={contactGroupsRevision}
+                onContactGroupsChanged={handleContactGroupsChanged}
+                onOpenContactGroups={() => setActiveTab('contact-groups')}
+                onAddTicket={() => { if (access?.canCreateTicket === true) setIsQuickAddTicketOpen(true); }}
                 renderSurveySummaryCard={renderSurveySummaryCard}
               />
             ),
+          }, {
+            id: 'contact-groups',
+            label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
+            content: (
+              <Suspense fallback={<Spinner size="sm" />}>
+                <ClientContactGroupsTab
+                  clientId={editedClient.client_id}
+                  revision={contactGroupsRevision}
+                  onChanged={handleContactGroupsChanged}
+                />
+              </Suspense>
+            ),
           }]}
-          defaultTab="details"
+          value={activeTab}
+          onTabChange={setActiveTab}
         />
 
-        {renderQuickAddTicket({
+        {access?.canCreateTicket === true && isQuickAddTicketOpen && <ForceModalContext value={true}>{renderQuickAddTicket({
           id: `${id}-quick-add-ticket`,
           open: isQuickAddTicketOpen,
           onOpenChange: setIsQuickAddTicketOpen,
@@ -1154,20 +1256,29 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             id: editedClient.client_id,
             name: editedClient.client_name,
           },
-        })}
+        })}</ForceModalContext>}
 
-        <Dialog
-          isOpen={isLocationsDialogOpen}
+        {isLocationsDialogOpen && access?.canManageLocations === true && <Dialog
+          isOpen
           onClose={() => {
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey((prev) => prev + 1);
           }}
-          title={t('clientDetails.manageLocations', { defaultValue: 'Manage Locations' })}
+          title={t('clientDetails.manageLocations', { defaultValue: 'Manage locations' })}
         >
           <DialogContent className="max-w-4xl">
-            <ClientLocations clientId={editedClient.client_id} isEditing={true} />
+            <ClientLocations
+              key={locationsRefreshKey}
+              clientId={editedClient.client_id}
+              isEditing={true}
+              creationAccess={access}
+              loadLocations={loadAuthorizedQuickViewLocations}
+              updateLocation={updateAuthorizedQuickViewLocation}
+              mutateLocation={mutateAuthorizedQuickViewLocation}
+              sourceProjectId={sourceProjectId}
+            />
           </DialogContent>
-        </Dialog>
+        </Dialog>}
 
         <DeleteEntityDialog
           id="delete-client-dialog"
@@ -1186,9 +1297,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           isOpen={isDeactivateDialogOpen}
           onClose={() => setIsDeactivateDialogOpen(false)}
           onConfirm={() => handleDeactivateClient(true)}
-          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate Client' })}
+          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.deactivatePrompt', {
                   defaultValue: 'This client has {{count}} active contact(s). Would you like to deactivate them as well?',
@@ -1196,11 +1307,11 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 })}
               </p>
               {activeContactsToDeactivate.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                <div className="mt-block">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}
@@ -1211,8 +1322,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.deactivateClientAndContacts', { defaultValue: 'Deactivate Client & Contacts' })}
-          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          confirmLabel={t('clientDetails.deactivateClientAndContacts', { defaultValue: 'Deactivate client & contacts' })}
+          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           onCancel={() => handleDeactivateClient(false)}
         />
 
@@ -1221,9 +1332,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           isOpen={isReactivateDialogOpen}
           onClose={() => setIsReactivateDialogOpen(false)}
           onConfirm={() => handleReactivateClient(true)}
-          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate Client' })}
+          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.reactivatePrompt', {
                   defaultValue: 'This client has {{count}} inactive contact(s). Would you like to reactivate them as well?',
@@ -1231,11 +1342,11 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 })}
               </p>
               {inactiveContactsToReactivate.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                <div className="mt-block">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}
@@ -1246,13 +1357,13 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.reactivateClientAndContacts', { defaultValue: 'Reactivate Client & Contacts' })}
-          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          confirmLabel={t('clientDetails.reactivateClientAndContacts', { defaultValue: 'Reactivate client & contacts' })}
+          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           onCancel={() => handleReactivateClient(false)}
         />
       </div>
     </ReflectionContainer>
   );
-};
+}
 
 export default ClientQuickView;

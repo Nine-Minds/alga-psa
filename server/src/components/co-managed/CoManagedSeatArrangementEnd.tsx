@@ -50,7 +50,7 @@ export default function CoManagedSeatArrangementEnd({ arrangementId, onEnded }: 
     } catch { setMessage(failed()); } finally { setBusy(false); setPreview(null); }
   };
 
-  return <div id="co-managed-seat-end" className="space-y-3">
+  return <div id="co-managed-seat-end" className="space-y-field">
     {message && <Alert variant="destructive"><AlertDescription id="co-managed-seat-end-message">{message}</AlertDescription></Alert>}
     {done
       ? <Alert><AlertDescription id="co-managed-seat-end-done">{t('seatEnd.done', { defaultValue: 'The seat arrangement has ended.' })}</AlertDescription></Alert>
@@ -58,9 +58,9 @@ export default function CoManagedSeatArrangementEnd({ arrangementId, onEnded }: 
           {t('seatEnd.start', { defaultValue: 'End seat arrangement' })}</Button>}
     <ConfirmationDialog id="co-managed-seat-end-confirm" isOpen={preview !== null} onClose={() => setPreview(null)} onConfirm={confirm} isConfirming={busy}
       title={t('seatEnd.title', { defaultValue: 'End the seat arrangement for {{name}}?', name: preview?.clientName ?? '' })}
-      message={preview && <div className="space-y-2 text-sm">
+      message={preview && <div className="space-y-head text-sm">
         <p>{t('seatEnd.intro', { defaultValue: "Ending takes effect on each technician's next request and cannot be undone from here." })}</p>
-        <ul className="list-disc pl-5">
+        <ul className="list-disc pl-indent">
           <li>{t('seatEnd.effectTechnicians', { count: preview.technicians, defaultValue: 'Technicians deactivated: {{count}}' })}</li>
           <li>{t('seatEnd.effectInvitations', { count: preview.pendingInvitations, defaultValue: 'Pending invitations withdrawn: {{count}}' })}</li>
           <li>{t('seatEnd.effectTickets', { count: preview.ticketsWithClientIt, defaultValue: 'Tickets handed back to your team: {{count}}' })}</li>

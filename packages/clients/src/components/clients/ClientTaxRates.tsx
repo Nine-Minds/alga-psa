@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ITaxRate, IClientTaxRate } from '@alga-psa/types';
 import { ITaxRegion } from '@alga-psa/types';
 import { getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
@@ -70,14 +71,14 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
 
     const taxRateOptions = isLoadingTaxRegions ? [] : taxRates.map((taxRate): { value: string; label: string } => {
         const taxRegion = taxRegions.find(reg => reg.region_code === taxRate.region_code);
-        const regionLabel = taxRegion?.region_name || taxRate.region_code || t('clientTaxRates.unknownRegion', { defaultValue: 'Unknown Region' });
+        const regionLabel = taxRegion?.region_name || taxRate.region_code || t('clientTaxRates.unknownRegion', { defaultValue: 'Unknown region' });
         return {
             value: taxRate.tax_rate_id || '',
             label: t('clientTaxRates.taxRateOption', {
                 defaultValue: '{{regionLabel}} - {{percentage}}% ({{description}})',
                 regionLabel,
                 percentage: taxRate.tax_percentage,
-                description: taxRate.description || t('clientTaxRates.noDescription', { defaultValue: 'No Description' })
+                description: taxRate.description || t('clientTaxRates.noDescription', { defaultValue: 'No description' })
             })
         };
     });
@@ -116,14 +117,14 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
 
     const handleCreateError = (error: Error) => {
         console.error("Failed to create tax rate:", error);
-        toast.error(t('clientTaxRates.taxRateCreateError', { defaultValue: 'Failed to create tax rate. Please try again.' }));
+        toast.error(t('clientTaxRates.taxRateCreateError', { defaultValue: 'Failed to create tax rate: {{message}}', message: error.message }));
     };
 
     return (
         <Card data-client-id={clientId}>
             <CardHeader>
                 <CardTitle className="flex justify-between items-center">
-                    <span>{t('clientTaxRates.title', { defaultValue: 'Default Client Tax Rate' })}</span>
+                    <span>{t('clientTaxRates.title', { defaultValue: 'Default client tax rate' })}</span>
                     {defaultTaxRateDetails && !isEditing && (
                         <Button id="change-default-tax-rate-button" variant="outline" size="sm" onClick={() => { setSelectedRateToChange(clientTaxRate?.tax_rate_id || ''); setIsEditing(true); }}>
                             {t('clientTaxRates.change', { defaultValue: 'Change' })}
@@ -139,19 +140,23 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                 ) : defaultTaxRateDetails ? (
                     isEditing ? (
                         // Editing Mode
-                        <div className="space-y-4">
+                        <div className="space-y-field">
                             <CustomSelect
                                 value={selectedRateToChange}
                                 onValueChange={setSelectedRateToChange}
                                 options={taxRateOptions}
-                                placeholder={t('clientTaxRates.selectNewDefaultRate', { defaultValue: 'Select New Default Rate' })}
+                                placeholder={t('clientTaxRates.selectNewDefaultRate', { defaultValue: 'Select new default rate' })}
                                 disabled={isSavingChange}
                             />
-                            <div className="flex justify-end gap-2">
+                            <div className="flex justify-end gap-toolbar">
                                 {/* Removed DrawerTrigger wrapper */}
-                                <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                    {t('clientTaxRates.createNewRate', { defaultValue: 'Create New Rate' })}
-                                </Button>
+                                <CreateButton
+                                  id="create-new-tax-rate-button-editing"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setIsCreateDrawerOpen(true)}
+                                  label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
+                                />
                                 <Button id="cancel-change-tax-rate-button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} disabled={isSavingChange}>
                                     {t('clientTaxRates.cancel', { defaultValue: 'Cancel' })}
                                 </Button>
@@ -161,38 +166,38 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                     onClick={handleSaveChangesClick}
                                     disabled={!selectedRateToChange || selectedRateToChange === clientTaxRate?.tax_rate_id || isSavingChange}
                                 >
-                                    {isSavingChange ? t('clientTaxRates.saving', { defaultValue: 'Saving...' }) : t('clientTaxRates.saveChange', { defaultValue: 'Save Change' })}
+                                    {isSavingChange ? t('common:actions.saving') : t('clientTaxRates.saveChange', { defaultValue: 'Save change' })}
                                 </Button>
                             </div>
                         </div>
                     ) : (
                         // Display Mode
-                        <div className="space-y-2">
+                        <div className="space-y-fact">
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.region', { defaultValue: 'Region:' })}</span>
-                                <span className="ml-2 text-sm">{regionName}</span>
+                                <span className="ml-toolbar text-sm">{regionName}</span>
                             </div>
                             <div>
-                                <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.taxPercentage', { defaultValue: 'Tax Percentage:' })}</span>
-                                <span className="ml-2 text-sm">{taxPercentage !== undefined ? `${taxPercentage}%` : t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
+                                <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.taxPercentage', { defaultValue: 'Tax percentage:' })}</span>
+                                <span className="ml-toolbar text-sm">{taxPercentage !== undefined ? `${taxPercentage}%` : t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
                             </div>
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.description', { defaultValue: 'Description:' })}</span>
-                                <span className="ml-2 text-sm">{description || t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
+                                <span className="ml-toolbar text-sm">{description || t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
                             </div>
                         </div>
                     )
                 ) : (
                     // Assigning Mode
-                    <div className="space-y-4">
-                        <p className="mb-4">{t('clientTaxRates.noDefaultAssigned', { defaultValue: 'No default tax rate assigned.' })}</p>
-                        <div className="flex items-center gap-4">
+                    <div className="space-y-field">
+                        <p className="mb-block">{t('clientTaxRates.noDefaultAssigned', { defaultValue: 'No default tax rate assigned.' })}</p>
+                        <div className="flex items-center gap-toolbar">
                             <div className="flex-1">
                                 <CustomSelect
                                     value={selectedRateToAdd}
                                     onValueChange={setSelectedRateToAdd}
                                     options={taxRateOptions}
-                                    placeholder={isLoadingTaxRegions ? t('clientTaxRates.loadingRates', { defaultValue: 'Loading rates...' }) : t('clientTaxRates.selectRateToAssign', { defaultValue: 'Select Tax Rate to Assign' })}
+                                    placeholder={isLoadingTaxRegions ? t('clientTaxRates.loadingRates', { defaultValue: 'Loading rates...' }) : t('clientTaxRates.selectRateToAssign', { defaultValue: 'Select tax rate to assign' })}
                                     disabled={isLoadingTaxRegions || isAssigning}
                                 />
                             </div>
@@ -202,26 +207,31 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                                 disabled={!selectedRateToAdd || isAssigning}
                                 size="default"
                             >
-                                {isAssigning ? t('clientTaxRates.assigning', { defaultValue: 'Assigning...' }) : t('clientTaxRates.assignDefaultRate', { defaultValue: 'Assign Default Rate' })}
+                                {isAssigning ? t('clientTaxRates.assigning', { defaultValue: 'Assigning...' }) : t('clientTaxRates.assignDefaultRate', { defaultValue: 'Assign default rate' })}
                             </Button>
                         </div>
                         <div className="flex justify-start">
                              {/* Removed DrawerTrigger wrapper */}
-                            <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                {t('clientTaxRates.createNewRate', { defaultValue: 'Create New Rate' })}
-                            </Button>
+                            <CreateButton
+                              id="create-new-tax-rate-button-assigning"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setIsCreateDrawerOpen(true)}
+                              label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
+                            />
                         </div>
                     </div>
                 )}
             </CardContent>
 
             {/* Drawer for Creating New Tax Rate */}
-            <Drawer isOpen={isCreateDrawerOpen} onClose={() => setIsCreateDrawerOpen(false)} id="create-tax-rate-drawer">
-                 {/* Use standard elements for header */}
-                 <div className="p-4 border-b"> {/* Added padding and border */}
-                    <h2 className="text-lg font-semibold">{t('clientTaxRates.createDrawerTitle', { defaultValue: 'Create New Tax Rate' })}</h2>
-                    <p className="text-sm text-muted-foreground">{t('clientTaxRates.createDrawerDescription', { defaultValue: 'Enter the details for the new tax rate.' })}</p>
-                 </div>
+            <Drawer
+                isOpen={isCreateDrawerOpen}
+                onClose={() => setIsCreateDrawerOpen(false)}
+                id="create-tax-rate-drawer"
+                title={t('clientTaxRates.createDrawerTitle', { defaultValue: 'Create new tax rate' })}
+            >
+                <p className="mb-block text-sm text-muted-foreground">{t('clientTaxRates.createDrawerDescription', { defaultValue: 'Enter the details for the new tax rate.' })}</p>
                 <TaxRateCreateForm onSuccess={handleCreateSuccess} onError={handleCreateError} onCancel={() => setIsCreateDrawerOpen(false)} />
             </Drawer>
         </Card>

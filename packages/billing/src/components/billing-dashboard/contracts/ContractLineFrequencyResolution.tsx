@@ -94,7 +94,7 @@ export function ContractLineFrequencyResolution({
     // blocked until the user picks a frequency the schedule can actually bill.
     const supported = isSupportedContractCadenceFrequency(selected);
     return (
-      <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-select-${lineId}`}>
+      <div className="mt-head space-y-label" data-automation-id={`contract-line-frequency-select-${lineId}`}>
         <Label className="text-xs uppercase tracking-wide text-muted-foreground">
           {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
         </Label>
@@ -124,7 +124,7 @@ export function ContractLineFrequencyResolution({
             {selected
               ? t('clientCadenceFrequency.contractCadenceFrequencyUnsupported', {
                   defaultValue:
-                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule.",
+                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence owner back to the client's schedule.",
                   frequency: formatCycle(selected),
                 })
               : t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
@@ -148,13 +148,13 @@ export function ContractLineFrequencyResolution({
   const unresolved = intent.status === 'ok-client-cycle' || resolvedToClientCycle ? null : intent;
 
   return (
-    <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
+    <div className="mt-head space-y-head" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
       <Label className="text-xs uppercase tracking-wide text-muted-foreground">
         {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
       </Label>
       <p className="text-sm text-[rgb(var(--color-text-800))]">
         {t('clientCadenceFrequency.billedPerClientPeriod', {
-          defaultValue: 'Billed once per {{cycle}} client billing period.',
+          defaultValue: 'Billed once per {{cycle}} billing period.',
           cycle: formatCycle(clientBillingCycle),
         })}
       </p>
@@ -164,7 +164,7 @@ export function ContractLineFrequencyResolution({
           {unresolved.status === 'unsupported' || !allowContractCadence ? (
             <p className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientCadenceFrequency.confirmOnlyOption', {
-                defaultValue: 'Confirm the rate per client period to clear this flag.',
+                defaultValue: 'Confirm the rate per billing period to clear this flag.',
               })}
             </p>
           ) : null}
@@ -203,7 +203,7 @@ export function ContractLineFrequencyResolution({
               {
                 value: 'client-period',
                 label: t('clientCadenceFrequency.confirmPerClientPeriod', {
-                  defaultValue: 'Confirm the rate is per {{cycle}} client billing period',
+                  defaultValue: 'Confirm the rate is per {{cycle}} billing period',
                   cycle: formatCycle(clientBillingCycle),
                 }),
               },

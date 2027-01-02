@@ -14,6 +14,13 @@ import {
   booleanTransform,
   arrayTransform
 } from './common';
+import {
+  externalLinkActorSchema,
+  externalLinkFieldsSchema,
+  externalLinkLookupQuerySchema,
+  externalLinkRelationshipSchema,
+  updateExternalLinkFieldsSchema,
+} from './externalLink';
 
 const MAX_TICKET_COMMENT_LENGTH = 5000;
 const ticketNotificationSuppressionSchema = {
@@ -68,37 +75,10 @@ function getVisibleCommentLength(value: string): number {
 // Ticket attributes schema (flexible JSON object)
 const ticketAttributesSchema = z.record(z.string(), z.unknown()).optional();
 
-// External system links. `url` is constrained to http(s) so javascript:/data:
-// links can never be persisted; the action layer revalidates.
-const httpUrlSchema = z
-  .string()
-  .url()
-  .refine((value) => /^https?:\/\//i.test(value), 'URL must use http or https');
-
-export const externalLinkRelationshipSchema = z.enum(['origin', 'mirror', 'reference']);
-
-export const externalLinkActorSchema = z.object({
-  id: z.string().nullable().optional(),
-  handle: z.string().nullable().optional(),
-  display_name: z.string().nullable().optional(),
-  url: httpUrlSchema.nullable().optional(),
-});
-
-export const createExternalLinkSchema = z.object({
+export const createExternalLinkSchema = externalLinkFieldsSchema.extend({
   portal_visible: z.boolean().optional(),
   entity_type: z.enum(['ticket', 'comment']).optional(),
   comment_id: uuidSchema.optional(),
-  system: z.string().trim().min(1, 'System is required'),
-  external_id: z.string().trim().min(1, 'External ID is required'),
-  external_parent_id: z.string().nullable().optional(),
-  realm: z.string().nullable().optional(),
-  url: httpUrlSchema.nullable().optional(),
-  title: z.string().trim().max(500).nullable().optional(),
-  relationship: externalLinkRelationshipSchema.optional(),
-  actor: externalLinkActorSchema.nullable().optional(),
-  external_status: z.string().nullable().optional(),
-  external_updated_at: z.string().datetime().nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 }).strict();
 
 /**
@@ -113,23 +93,11 @@ export const createTicketExternalLinkSchema = createExternalLinkSchema.omit({
   portal_visible: true,
 });
 
-export const updateExternalLinkSchema = z.object({
+export const updateExternalLinkSchema = updateExternalLinkFieldsSchema.extend({
   portal_visible: z.boolean().optional(),
-  relationship: externalLinkRelationshipSchema.optional(),
-  url: httpUrlSchema.nullable().optional(),
-  title: z.string().trim().max(500).nullable().optional(),
-  actor: externalLinkActorSchema.nullable().optional(),
-  external_status: z.string().nullable().optional(),
-  external_updated_at: z.string().datetime().nullable().optional(),
-  last_synced_at: z.string().datetime().nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 }).strict();
 
-export const externalLinkLookupQuerySchema = z.object({
-  system: z.string().trim().min(1, 'system is required'),
-  external_id: z.string().trim().min(1, 'external_id is required'),
-  external_parent_id: z.string().optional(),
-});
+export { externalLinkActorSchema, externalLinkLookupQuerySchema, externalLinkRelationshipSchema };
 
 /** Ticket-level links accepted inline on ticket create. */
 export const inlineTicketExternalLinksSchema = z.array(createTicketExternalLinkSchema).optional();
@@ -148,6 +116,8 @@ export const createTicketFieldsSchema = z.object({
   /** Omitted asks the contact where the ticket belongs; null is "explicitly none" and is kept. */
   location_id: uuidSchema.nullish(),
   contact_name_id: uuidSchema.optional(),
+  /** A contact group of the ticket's client. Omitted takes the client's default group; null is "explicitly none" and is kept. */
+  contact_group_id: uuidSchema.nullish(),
   status_id: uuidSchema,
   category_id: uuidSchema.optional(),
   subcategory_id: uuidSchema.optional(),
@@ -342,6 +312,7 @@ export const ticketFilterSchema = baseFilterSchema.extend({
   client_id: uuidSchema.optional(),
   location_id: uuidSchema.optional(),
   contact_name_id: uuidSchema.optional(),
+  contact_group_id: uuidSchema.optional(),
   status_id: uuidSchema.optional(),
   status_ids: arrayTransform(uuidSchema).optional(),
   category_id: uuidSchema.optional(),
@@ -366,6 +337,7 @@ export const ticketFilterSchema = baseFilterSchema.extend({
   board_name: z.string().optional(),
   external_system: z.string().optional(),
   external_id: z.string().optional(),
+  external_realm: z.string().optional(),
   // 'bundled' collapses bundle children under their master (the web list's
   // default); 'individual' lists every ticket. Omitted = individual, which
   // keeps existing API consumers' result sets unchanged.
@@ -392,6 +364,8 @@ export const ticketResponseSchema = z.object({
   client_id: uuidSchema,
   location_id: uuidSchema.nullable(),
   contact_name_id: uuidSchema.nullable(),
+  /** MSP callers only, like contact_group_name; absent for client portal callers. */
+  contact_group_id: uuidSchema.nullable().optional(),
   status_id: uuidSchema,
   category_id: uuidSchema.nullable(),
   subcategory_id: uuidSchema.nullable(),
@@ -413,6 +387,7 @@ export const ticketWithDetailsResponseSchema = ticketResponseSchema.extend({
   // Joined fields
   client_name: z.string().optional(),
   contact_name: z.string().optional(),
+  contact_group_name: z.string().nullable().optional(),
   status_name: z.string().optional(),
   priority_name: z.string().optional(),
   category_name: z.string().optional(),

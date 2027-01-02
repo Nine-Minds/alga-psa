@@ -20,7 +20,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { EmailRecipientsInput } from '@alga-psa/ui/components/EmailRecipientsInput';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import SearchableSelect, { type SelectOption } from '@alga-psa/ui/components/SearchableSelect';
@@ -238,21 +238,12 @@ const TICKET_ORIGIN_OPTIONS: Array<{
   labelKey: string;
   fallback: string;
 }> = [
-  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created Internally' },
-  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via Client Portal' },
-  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via Inbound Email' },
+  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created internally' },
+  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via client portal' },
+  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via inbound email' },
   { value: TICKET_ORIGINS.API, labelKey: 'origin.api', fallback: 'Created via API' },
-  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by Recurring Schedule' },
+  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by recurring schedule' },
 ];
-
-function parseNumericInput(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 function toggleStringSelection(list: string[], value: string, checked: boolean): string[] {
   return checked
@@ -517,15 +508,15 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
   return (
     <div
       id={`board-notification-rule-${index}`}
-      className="space-y-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+      className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
     >
       {/* Header */}
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t('ticketing.boards.editor.sections.notificationsRuleTitle', { defaultValue: 'Rule {{number}}', number: index + 1 })}
         </span>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
+          <div className="flex items-center gap-toolbar">
             <Label htmlFor={`board-notification-rule-${index}-enabled`}>
               {t('ticketing.boards.editor.sections.notificationsRuleEnabled', 'Enabled')}
             </Label>
@@ -539,7 +530,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             id={`board-notification-rule-${index}-remove`}
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             aria-label={t('ticketing.boards.editor.sections.notificationsRemoveRule', 'Remove rule')}
             onClick={onRemove}
           >
@@ -549,10 +540,10 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
       </div>
 
       {/* Triggers */}
-      <div className="space-y-2.5">
+      <div className="space-y-field">
         <Label>{t('ticketing.boards.editor.sections.notificationsTriggersLabel', 'Triggers')}</Label>
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
+        <div className="space-y-field">
+          <div className="flex items-center gap-toolbar">
             <Checkbox
               id={`board-notification-rule-${index}-create`}
               checked={rule.notify_on_create}
@@ -563,7 +554,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             </Label>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Checkbox
               id={`board-notification-rule-${index}-customer-reply`}
               checked={rule.notify_on_customer_reply}
@@ -574,7 +565,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             </Label>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Checkbox
               id={`board-notification-rule-${index}-client-reply`}
               checked={rule.notify_on_unassigned_client_reply}
@@ -588,13 +579,13 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
           <div>
             <Label>{t('ticketing.boards.editor.sections.notificationsOnStatus', 'When a ticket enters')}</Label>
             {boardStatuses.length === 0 ? (
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-fact">
                 {t('ticketing.boards.editor.sections.notificationsNoStatuses', 'Statuses can be selected once the board has been saved.')}
               </p>
             ) : (
-              <div className="mt-1 grid grid-cols-2 gap-1">
+              <div className="mt-fact grid grid-cols-2 gap-fact">
                 {boardStatuses.map((status) => (
-                  <div key={status.status_id} className="flex items-center gap-2">
+                  <div key={status.status_id} className="flex items-center gap-toolbar">
                     <Checkbox
                       id={`board-notification-rule-${index}-status-${status.status_id}`}
                       checked={rule.status_ids.includes(status.status_id)}
@@ -615,13 +606,13 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
           </div>
 
           {/* Unassigned ticket escalation */}
-          <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
-            <div className="flex items-start justify-between gap-3">
+          <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset">
+            <div className="flex items-start justify-between gap-toolbar">
               <div>
                 <Label htmlFor={`board-notification-rule-${index}-escalation-enabled`}>
                   {t('ticketing.boards.editor.sections.notificationsEscalationLabel', 'Unassigned ticket escalation')}
                 </Label>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-title">
                   {t(
                     'ticketing.boards.editor.sections.notificationsEscalationHelp',
                     'Assigning a ticket acknowledges it and stops unassigned reminders.'
@@ -636,51 +627,45 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             </div>
 
             {rule.escalation_enabled && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
                 <div>
                   <Label htmlFor={`board-notification-rule-${index}-escalation-minutes`}>
                     {t('ticketing.boards.editor.sections.notificationsEscalationThresholdLabel', 'Threshold (minutes)')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`board-notification-rule-${index}-escalation-minutes`}
-                    type="number"
+                    maxDecimals={0}
                     min={ESCALATION_MIN_MINUTES}
                     max={ESCALATION_MAX_MINUTES}
-                    value={rule.unassigned_escalation_minutes ?? ''}
-                    onChange={(e) =>
-                      onUpdate({ unassigned_escalation_minutes: parseNumericInput(e.target.value) })
-                    }
+                    value={rule.unassigned_escalation_minutes}
+                    onChange={(value) => onUpdate({ unassigned_escalation_minutes: value ?? null })}
                   />
                 </div>
                 <div>
                   <Label htmlFor={`board-notification-rule-${index}-escalation-repeat-minutes`}>
                     {t('ticketing.boards.editor.sections.notificationsEscalationRepeatLabel', 'Repeat every (minutes)')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`board-notification-rule-${index}-escalation-repeat-minutes`}
-                    type="number"
+                    maxDecimals={0}
                     min={ESCALATION_MIN_MINUTES}
                     max={ESCALATION_MAX_MINUTES}
-                    value={rule.escalation_repeat_minutes ?? ''}
+                    value={rule.escalation_repeat_minutes}
                     placeholder={t('ticketing.boards.editor.sections.notificationsEscalationRepeatPlaceholder', 'Send once')}
-                    onChange={(e) =>
-                      onUpdate({ escalation_repeat_minutes: parseNumericInput(e.target.value) })
-                    }
+                    onChange={(value) => onUpdate({ escalation_repeat_minutes: value ?? null })}
                   />
                 </div>
                 <div>
                   <Label htmlFor={`board-notification-rule-${index}-escalation-max-reminders`}>
                     {t('ticketing.boards.editor.sections.notificationsEscalationMaxRemindersLabel', 'Max reminders')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`board-notification-rule-${index}-escalation-max-reminders`}
-                    type="number"
+                    maxDecimals={0}
                     min={ESCALATION_MIN_MAX_REMINDERS}
                     max={ESCALATION_MAX_MAX_REMINDERS}
-                    value={rule.escalation_max_reminders ?? ''}
-                    onChange={(e) =>
-                      onUpdate({ escalation_max_reminders: parseNumericInput(e.target.value) })
-                    }
+                    value={rule.escalation_max_reminders}
+                    onChange={(value) => onUpdate({ escalation_max_reminders: value ?? null })}
                   />
                 </div>
               </div>
@@ -691,23 +676,24 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
 
       {/* Collapsible Filters */}
       <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]">
-        <button
+        <Button
           id={`board-notification-rule-${index}-filters-toggle`}
-          type="button"
           aria-expanded={filtersExpanded}
           onClick={() => setFiltersExpanded((prev) => !prev)}
-          className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
+          <span className="flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-text-700))]">
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${filtersExpanded ? '' : '-rotate-90'}`} />
             {t('ticketing.boards.editor.sections.notificationsFiltersLabel', 'Filters')}
           </span>
-        </button>
+        </Button>
 
         {filterSummaryPills.length > 0 && (
           <div
             data-testid={`board-notification-rule-${index}-filter-pills`}
-            className="flex flex-wrap gap-1.5 px-3 pb-2.5"
+            className="flex flex-wrap gap-toolbar px-inset-x pb-head"
           >
             {filterSummaryPills.map((pill) => (
               <Badge key={pill.key} variant="secondary" size="md">
@@ -718,8 +704,8 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
         )}
 
         {filtersExpanded && (
-          <div className="space-y-3 border-t border-[rgb(var(--color-border-200))] px-3 py-3">
-            <div className="flex items-center gap-2">
+          <div className="space-y-field border-t border-[rgb(var(--color-border-200))] px-inset-x py-tile-y">
+            <div className="flex items-center gap-toolbar">
               <Checkbox
                 id={`board-notification-rule-${index}-only-unassigned`}
                 checked={rule.only_when_unassigned}
@@ -730,12 +716,12 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               </Label>
             </div>
 
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-toolbar">
               <div>
                 <Label htmlFor={`board-notification-rule-${index}-exclude-automated`}>
                   {t('ticketing.boards.editor.sections.notificationsFilterExcludeAutomated', 'Exclude automated / RMM alerts')}
                 </Label>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-title">
                   {t(
                     'ticketing.boards.editor.sections.notificationsFilterExcludeAutomatedHelp',
                     'Skip tickets from RMM tools, monitoring alerts, recurring schedules, or automated emails.'
@@ -753,13 +739,13 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             <div>
               <Label>{t('ticketing.boards.editor.sections.notificationsFilterPrioritiesLabel', 'Priorities')}</Label>
               {boardPriorities.length === 0 ? (
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t('ticketing.boards.editor.sections.notificationsFilterNoPriorities', 'No ticket priorities are available for this board.')}
                 </p>
               ) : (
-                <div className="mt-1 grid grid-cols-2 gap-1 max-h-40 overflow-y-auto">
+                <div className="mt-fact grid grid-cols-2 gap-fact max-h-40 overflow-y-auto">
                   {boardPriorities.map((priority) => (
-                    <div key={priority.priority_id} className="flex items-center gap-2">
+                    <div key={priority.priority_id} className="flex items-center gap-toolbar">
                       <Checkbox
                         id={`board-notification-rule-${index}-priority-${priority.priority_id}`}
                         checked={rule.filter_priority_ids.includes(priority.priority_id)}
@@ -787,20 +773,20 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             <div>
               <Label>{t('ticketing.boards.editor.sections.notificationsFilterCategoriesLabel', 'Categories')}</Label>
               {!hasSavedBoard ? (
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t(
                     'ticketing.boards.editor.sections.notificationsFilterNoCategoriesUnsaved',
                     'Categories can be selected once the board has been saved.'
                   )}
                 </p>
               ) : boardCategories.length === 0 ? (
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t('ticketing.boards.editor.sections.notificationsFilterNoCategories', 'No categories configured for this board.')}
                 </p>
               ) : (
-                <div className="mt-1 grid grid-cols-2 gap-1 max-h-40 overflow-y-auto">
+                <div className="mt-fact grid grid-cols-2 gap-fact max-h-40 overflow-y-auto">
                   {boardCategories.map((category) => (
-                    <div key={category.category_id} className="flex items-center gap-2">
+                    <div key={category.category_id} className="flex items-center gap-toolbar">
                       <Checkbox
                         id={`board-notification-rule-${index}-category-${category.category_id}`}
                         checked={rule.filter_category_ids.includes(category.category_id)}
@@ -827,9 +813,9 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             {/* Ticket origins */}
             <div>
               <Label>{t('ticketing.boards.editor.sections.notificationsFilterOriginsLabel', 'Ticket origins')}</Label>
-              <div className="mt-1 grid grid-cols-2 gap-1">
+              <div className="mt-fact grid grid-cols-2 gap-fact">
                 {TICKET_ORIGIN_OPTIONS.map((option) => (
-                  <div key={option.value} className="flex items-center gap-2">
+                  <div key={option.value} className="flex items-center gap-toolbar">
                     <Checkbox
                       id={`board-notification-rule-${index}-origin-${option.value}`}
                       checked={rule.filter_ticket_origins.includes(option.value)}
@@ -856,7 +842,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
       </div>
 
       {/* Recipients */}
-      <div className="space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3">
+      <div className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block">
         <div>
           <Label htmlFor={`board-notification-rule-${index}-recipients`}>
             {t('ticketing.boards.editor.sections.notificationsRecipients', 'Notify')}
@@ -873,7 +859,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatch}
             placeholder={t('ticketing.boards.editor.sections.notificationsRecipientsPlaceholder', 'Select users and teams...')}
           />
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-help">
             {t('ticketing.boards.editor.sections.notificationsRecipientsHelp', 'Team members are looked up each time a notification is sent.')}
           </p>
         </div>
@@ -892,9 +878,9 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
           />
           <p
             id={`board-notification-rule-${index}-emails-warning`}
-            className="mt-1 flex items-start gap-1 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-1 text-xs text-[rgb(var(--badge-warning-text))]"
+            className="mt-fact flex items-start gap-toolbar rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-inset-x py-fact text-xs text-[rgb(var(--badge-warning-text))]"
           >
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <AlertTriangle className="mt-title h-3.5 w-3.5 shrink-0" />
             <span>{t('ticketing.boards.editor.sections.notificationsEmailsHelp', 'These addresses receive the full ticket details for every matching ticket on this board, even though they are not Alga users and no permission check applies. Use for distribution lists you control. To notify a person who has an Alga account, choose them above instead.')}</span>
           </p>
         </div>
@@ -903,9 +889,9 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
         {chatChannelProviders.length > 0 && (
           <div
             id={`board-notification-rule-${index}-chat-channels`}
-            className="space-y-2.5 border-t border-[rgb(var(--color-border-200))] pt-3"
+            className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-toolbar">
               <Label htmlFor={`board-notification-rule-${index}-chat-channels-select`}>
                 {t('ticketing.boards.editor.sections.notificationsChatChannelsLabel', 'Chat channels')}
               </Label>
@@ -953,7 +939,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                   dropdownMode="overlay"
                 />
                 {atChatChannelLimit && (
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-help text-xs text-muted-foreground">
                     {t('ticketing.boards.editor.sections.notificationsChatChannelsLimitHelp', {
                       defaultValue: 'A rule can notify at most {{max}} chat channels.',
                       max: MAX_CHAT_CHANNELS_PER_RULE,
@@ -966,7 +952,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             {rule.chat_channels.length > 0 && (
               <div
                 data-testid={`board-notification-rule-${index}-chat-channels-list`}
-                className="space-y-1.5"
+                className="space-y-board-card"
               >
                 {rule.chat_channels.map((channel, channelIndex) => {
                   const channelKey = chatChannelDestinationKey(channel);
@@ -989,10 +975,10 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                   return (
                     <div
                       key={channelKey}
-                      className="flex items-start justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2.5 py-2"
+                      className="flex items-start justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
                             {displayLabel}
@@ -1020,14 +1006,14 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                           )}
                         </div>
                         {readinessHint && (
-                          <p className="mt-1 text-xs text-muted-foreground">{readinessHint}</p>
+                          <p className="mt-fact text-xs text-muted-foreground">{readinessHint}</p>
                         )}
                       </div>
                       <Button
                         id={`board-notification-rule-${index}-chat-channel-remove-${channelIndex}`}
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         aria-label={t(
                           'ticketing.boards.editor.sections.notificationsChatChannelRemove',
                           {
@@ -1058,18 +1044,18 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                 <Alert
                   key={provider.provider}
                   variant={provider.configured && provider.available ? 'info' : 'warning'}
-                  className="py-3"
+                  className="py-tile-y"
                 >
                   <AlertDescription
                     data-testid={`board-notification-rule-${index}-chat-provider-remediation-${providerIndex}`}
-                    className="space-y-1.5 text-xs"
+                    className="space-y-fact text-xs"
                   >
                     <p className="text-[rgb(var(--color-text-800))]">
                       {providerLabel && <span className="font-semibold">{providerLabel}: </span>}
                       <span>{hint.message}</span>
                     </p>
                     {missingPermissions.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="font-medium text-[rgb(var(--color-text-700))]">
                           {t(
                             'ticketing.boards.editor.sections.notificationsChatChannelMissingPermissions',
@@ -1087,7 +1073,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                       <a
                         id={`board-notification-rule-${index}-chat-provider-link-${providerIndex}`}
                         href={settingsHref}
-                        className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:opacity-80"
+                        className="inline-flex items-center gap-toolbar font-medium text-primary underline underline-offset-2 hover:opacity-80"
                       >
                         <span>
                           {t(
@@ -1106,9 +1092,9 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
 
             <p
               id={`board-notification-rule-${index}-chat-channels-privacy`}
-              className="flex items-start gap-1.5 rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] px-2.5 py-1.5 text-xs text-[rgb(var(--badge-info-text))]"
+              className="flex items-start gap-toolbar rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] p-inset text-xs text-[rgb(var(--badge-info-text))]"
             >
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <Info className="mt-title h-3.5 w-3.5 shrink-0" />
               <span>
                 {t(
                   'ticketing.boards.editor.sections.notificationsChatChannelsPrivacyNote',
@@ -1121,34 +1107,34 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
       </div>
 
       {/* Delivery Channels */}
-      <div className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-3">
+      <div className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block">
         <Label>{t('ticketing.boards.editor.sections.notificationsDeliveryChannelsLabel', 'Delivery channels')}</Label>
-        <div className="flex flex-wrap gap-4">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap gap-block">
+          <div className="flex items-center gap-toolbar">
             <Checkbox
               id={`board-notification-rule-${index}-deliver-email`}
               checked={rule.deliver_email}
               onChange={(e) => onUpdate({ deliver_email: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-email`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send Email')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send email')}
             </Label>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Checkbox
               id={`board-notification-rule-${index}-deliver-in-app`}
               checked={rule.deliver_in_app}
               onChange={(e) => onUpdate({ deliver_in_app: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-in-app`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send In-App & Mobile Push')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send in-app & mobile push')}
             </Label>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {t(
             'ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp',
-            'Unchecking Email while keeping In-App & Mobile Push enabled delivers native Alga Mobile push notifications without inbox clutter.'
+            'Unchecking Email while keeping In-app & mobile push enabled delivers native Alga Mobile push notifications without inbox clutter.'
           )}
         </p>
       </div>

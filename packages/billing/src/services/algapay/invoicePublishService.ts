@@ -12,6 +12,7 @@ import {
   type ConsentedContact,
 } from '@alga-psa/shared/lib/algapay';
 import { resolveInvoiceBillingRecipient } from '../invoiceBillingRecipientService';
+import { listOutstandingInvoicePaymentLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import {
   isAlgaPayConfigured,
   loadAlgaPayServerConfig,
@@ -91,7 +92,7 @@ export type RecordAlgaPayFinalizationIntentResult =
     }
   | {
       delegated: false;
-      reason: AlgaPayInvoicePublishExclusionReason | AlgaPayConnectionErrorCode | 'not_configured';
+      reason: AlgaPayInvoicePublishExclusionReason | AlgaPayConnectionErrorCode | 'not_configured' | 'fully_credited';
     };
 
 export interface RecordAlgaPayFinalizationIntentInput {
@@ -100,6 +101,11 @@ export interface RecordAlgaPayFinalizationIntentInput {
   invoice: AlgaPayFinalizationInvoiceRecord;
   /** Net payments recorded in `invoice_payments` (integer minor units). */
   totalPaid: number;
+  /** When supplied, a new delegation waits for auto-apply before it can publish. */
+  /** finalizedAt is the cutoff for refund-derived credit when recovery applies it. */
+  creditResolution?: { actorUserId: string | null; finalizedAt?: string };
+  /** Evaluate publication eligibility for zero-cash credit settlement without creating a request. */
+  checkFullyCredited?: boolean;
   /** Optional explicit server config override (defaults to `loadAlgaPayServerConfig()`). */
   config?: AlgaPayServerConfig;
   /** Optional clock override for deterministic `authority_until` calculation in tests. */
@@ -208,10 +214,7 @@ async function checkDirectPinnedTablesInTx(
     if (attempt) hasOutstandingDirect = true;
   }
   if (!hasOutstandingDirect && flags.has_links) {
-    const link = await db
-      .table('invoice_payment_links')
-      .where({ invoice_id: invoiceId, status: 'active' })
-      .first('link_id');
+    const link = await listOutstandingInvoicePaymentLinks(trx, tenant, invoiceId).first('link.link_id');
     if (link) hasOutstandingDirect = true;
   }
 
@@ -321,7 +324,7 @@ export async function recordAlgaPayFinalizationIntentInTx(
       finalized_at: invoice.finalized_at,
       invoice_type: invoice.invoice_type,
       total_amount: Number(invoice.total_amount),
-      credit_applied: Number(invoice.credit_applied ?? 0),
+      credit_applied: input.checkFullyCredited ? 0 : Number(invoice.credit_applied ?? 0),
       total_paid: totalPaid,
       currency_code: invoice.currency_code,
       payment_method: invoice.payment_method,
@@ -357,7 +360,7 @@ export async function recordAlgaPayFinalizationIntentInTx(
       finalized_at: invoice.finalized_at,
       invoice_type: invoice.invoice_type,
       total_amount: Number(invoice.total_amount),
-      credit_applied: Number(invoice.credit_applied ?? 0),
+      credit_applied: input.checkFullyCredited ? 0 : Number(invoice.credit_applied ?? 0),
       total_paid: totalPaid,
       currency_code: invoice.currency_code,
       payment_method: invoice.payment_method,
@@ -369,6 +372,8 @@ export async function recordAlgaPayFinalizationIntentInTx(
   if ('reason' in decision) {
     return { delegated: false, reason: decision.reason };
   }
+
+  if (input.checkFullyCredited) return { delegated: false, reason: 'fully_credited' };
 
   // Pin exactly one delegation row for (tenant, invoice_id) on `trx`.
   const pinned = await pinInvoiceDelegationInTx(syncTx, config, {
@@ -383,9 +388,11 @@ export async function recordAlgaPayFinalizationIntentInTx(
     state: 'pending',
     revision: 1,
     effectiveAmountMinor: null,
-    pendingAmountMinor: decision.amountMinor,
+    pendingAmountMinor: input.creditResolution ? null : decision.amountMinor,
     requiredGrant: ALGAPAY_PUBLISH_REQUIRED_GRANTS,
   });
+
+  const holdForCredit = pinned.created && input.creditResolution !== undefined;
 
   // Resolve optional consented contact strictly inside `trx` only when share_contact is true.
   let consentedContact: ConsentedContact | undefined;
@@ -490,10 +497,12 @@ export async function recordAlgaPayFinalizationIntentInTx(
         ? new Date(profileAuthz.next_attempt_at).getTime()
         : null;
       if (
-        existingNextAttemptMs === null ||
-        !Number.isFinite(existingNextAttemptMs) ||
-        existingNextAttemptMs < now.getTime() ||
-        scheduledAttemptAt.getTime() < existingNextAttemptMs
+        !holdForCredit && (
+          existingNextAttemptMs === null ||
+          !Number.isFinite(existingNextAttemptMs) ||
+          existingNextAttemptMs < now.getTime() ||
+          scheduledAttemptAt.getTime() < existingNextAttemptMs
+        )
       ) {
         await algapayTables(trx, tenant)
           .billingProfileAuthorizations()
@@ -509,7 +518,7 @@ export async function recordAlgaPayFinalizationIntentInTx(
     }
   }
 
-  const payload: PaymentRequestPublishCommandPayload = {
+  const payload: Omit<PaymentRequestPublishCommandPayload, 'amount'> = {
     version: 1,
     invoice_id: invoice.invoice_id,
     client_id: invoice.client_id,
@@ -518,7 +527,6 @@ export async function recordAlgaPayFinalizationIntentInTx(
     customer_reference: customerReference,
     display_reference: displayReference,
     revision: pinned.delegation.revision,
-    amount: decision.amountMinor,
     currency: decision.currency,
     due_date: dueDate,
     time_zone: timeZone,
@@ -557,7 +565,14 @@ export async function recordAlgaPayFinalizationIntentInTx(
     delegationId: pinned.delegation.delegation_id,
     operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
     idempotencyKey,
-    payload: payload as unknown as Record<string, unknown>,
+    payload: holdForCredit
+      ? {
+          ...payload,
+          credit_actor_user_id: input.creditResolution?.actorUserId ?? null,
+          credit_finalized_at: input.creditResolution?.finalizedAt,
+        }
+      : { ...payload, amount: decision.amountMinor },
+    initialStatus: holdForCredit ? 'held_for_credit' : undefined,
     nextAttemptAt: now,
   });
 

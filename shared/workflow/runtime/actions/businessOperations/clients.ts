@@ -1,4 +1,11 @@
 import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
+import { lockTenantBilling } from '../../../../billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '../../../../billingClients/defaultContract';
+import { INVOICE_COPY_RECIPIENTS_TABLE } from '../../../../billingClients/invoiceCopyRecipients';
 import { assertPaymentTermAssignment } from '../../../../billingClients/paymentTermValidation';
 import { deactivateClientScopedChecklistTemplates } from '../../../../lib/ticketChecklists/clientDeletion';
 import { deactivateClientScopedTicketTemplates } from '../../../../lib/ticketTemplates/clientDeletion';
@@ -17,6 +24,9 @@ import {
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import { ClientModel } from '../../../../models/clientModel';
+import { findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
+import { findClientDefaultContactGroup, setClientDefaultContactGroup } from '../../../../models/clientDefaultContactGroup';
+import { isContactGroupMembershipError } from '../../../../models/contactGroupMembership';
 import {
   buildClientArchivedPayload,
   buildClientCreatedPayload,
@@ -27,7 +37,11 @@ import {
 import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { buildContactArchivedPayload } from '../../../streams/domainEventBuilders/contactEventBuilders';
 import { buildInteractionLoggedPayload, buildNoteCreatedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
-import { ticketUpdateStamp } from '../../../../lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
+import {
+  prepareTicketContactGroupPatch,
+  type TicketContactGroupState,
+} from '../../../../lib/tickets/ticketContactGroup';
 import {
   uuidSchema,
   isoDateTimeSchema,
@@ -36,6 +50,7 @@ import {
   requirePermission,
   writeRunAudit,
   throwActionError,
+  validateInteractionTypeId,
   rethrowAsStandardError,
   parseJsonMaybe,
   normalizePhoneDigits,
@@ -106,6 +121,11 @@ const contactSummarySchema = z.object({
   email: z.string().nullable().describe('Email address'),
   phone: z.string().nullable().describe('Phone number'),
   client_id: withWorkflowPicker(uuidSchema.nullable(), 'Client', 'client'),
+});
+
+const contactGroupSummarySchema = z.object({
+  group_id: withWorkflowPicker(uuidSchema, 'Contact group', 'contact-group'),
+  name: z.string().describe('Group name'),
 });
 
 const matchedLocationSchema = z.object({
@@ -757,6 +777,7 @@ async function cleanupClientDeleteArtifacts(
     .where('client_id', clientId)
     .update({ client_id: null, billing_profile_id: null, updated_at: new Date().toISOString() });
   await deleteFromTenantTableIfExists(trx, tenant, 'rmm_maintenance_windows', { client_id: clientId });
+  await deleteFromTenantTableIfExists(trx, tenant, INVOICE_COPY_RECIPIENTS_TABLE, { client_id: clientId });
   // After every table that references a profile, before the client itself.
   await deleteFromTenantTableIfExists(trx, tenant, 'client_billing_profiles', { client_id: clientId });
   await deleteFromTenantTableIfExists(trx, tenant, 'client_payment_customers', { client_id: clientId });
@@ -1077,7 +1098,10 @@ export function registerClientActions(): void {
           .enum(phoneMatchModes)
           .default('exact')
           .describe('Phone matching mode. last7/last10 can match multiple client locations; branch on matched_count.'),
-        include_primary_contact: z.boolean().default(false),
+        include_primary_contact: z.boolean().default(false)
+          .describe("Return the client's default contact (null when none is set or it is inactive)"),
+        include_default_contact_group: z.boolean().default(false)
+          .describe("Return the client's default contact group for new tickets (null when none is set)"),
         on_not_found: withWorkflowNotFoundPolicy(z.enum(['return_null', 'error']).default('return_null'), 'What to do when nothing is found'),
       })
       .refine((val) => Boolean(val.client_id || val.name || val.external_ref || val.phone), {
@@ -1087,6 +1111,7 @@ export function registerClientActions(): void {
     outputSchema: z.object({
       client: clientSummarySchema.nullable(),
       primary_contact: contactSummarySchema.nullable(),
+      default_contact_group: contactGroupSummarySchema.nullable(),
       matched_location: matchedLocationSchema.nullable().optional(),
       matched_count: z.number().int().nonnegative().optional(),
     }),
@@ -1172,20 +1197,24 @@ export function registerClientActions(): void {
             });
           }
           return matchedBy === 'phone'
-            ? { client: null, primary_contact: null, matched_location: null, matched_count: matchedCount }
-            : { client: null, primary_contact: null };
+            ? { client: null, primary_contact: null, default_contact_group: null, matched_location: null, matched_count: matchedCount }
+            : { client: null, primary_contact: null, default_contact_group: null };
         }
 
         const parsedClient = clientToSummary(client);
 
         let primaryContact: any = null;
         if (input.include_primary_contact) {
-          primaryContact = await tenantScopedTable(tx, 'contacts')
-            .where('client_id', client.client_id)
-            .orderBy('is_inactive', 'asc')
-            .orderBy('created_at', 'asc')
-            .first();
+          const defaultContactId = await findValidClientDefaultContactId(tx.trx, tx.tenantId, client.client_id);
+          if (defaultContactId) {
+            primaryContact = await tenantScopedTable(tx, 'contacts')
+              .where('contact_name_id', defaultContactId)
+              .first();
+          }
         }
+        const defaultContactGroup = input.include_default_contact_group
+          ? await findClientDefaultContactGroup(tx.trx, tx.tenantId, client.client_id)
+          : null;
 
         const parsedPrimaryContact = primaryContact
           ? contactSummarySchema.parse({
@@ -1201,6 +1230,7 @@ export function registerClientActions(): void {
           duration_ms: Date.now() - startedAt,
           matched_by: matchedBy,
           include_primary_contact: input.include_primary_contact,
+          include_default_contact_group: input.include_default_contact_group,
           matched_count: matchedBy === 'phone' ? matchedCount : undefined,
         });
 
@@ -1208,10 +1238,11 @@ export function registerClientActions(): void {
           ? {
               client: parsedClient,
               primary_contact: parsedPrimaryContact,
+              default_contact_group: defaultContactGroup,
               matched_location: matchedLocation,
               matched_count: matchedCount,
             }
-          : { client: parsedClient, primary_contact: parsedPrimaryContact };
+          : { client: parsedClient, primary_contact: parsedPrimaryContact, default_contact_group: defaultContactGroup };
       }),
   });
 
@@ -1508,14 +1539,62 @@ export function registerClientActions(): void {
           new Set([...CLIENT_TABLE_ALLOWED_FIELDS, 'updated_at'])
         );
 
+        if (Object.prototype.hasOwnProperty.call(clientPatch, 'default_currency_code')) {
+          const rawCurrency = clientPatch.default_currency_code;
+          if (typeof rawCurrency === 'string' && rawCurrency.trim().length > 0) {
+            clientPatch.default_currency_code = normalizeBillingCurrencyCode(rawCurrency);
+          } else {
+            delete clientPatch.default_currency_code;
+          }
+        }
+
         for (const key of Object.keys(clientPatch)) {
           if (key !== 'updated_at') changedFields.push(key);
+        }
+
+        // The billing columns this action can write. Asked only when one of them would actually change,
+        // so automations that leave billing alone do not need billing:update.
+        const changesBilling = (['billing_email', 'payment_terms'] as const).some(
+          (column) => column in clientPatch && (clientPatch[column] || null) !== (before[column] || null)
+        );
+        if (changesBilling) {
+          await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
         }
 
         if (Object.keys(clientPatch).length > 0) {
           // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
           await assertPaymentTermAssignment(tx.trx, tx.tenantId, clientPatch.payment_terms, before.payment_terms);
           await refuseStrandingSeatArrangement(ctx, tx, input.client_id, clientPatch);
+
+          const previousCurrencyCode = normalizeBillingCurrencyCode(before.default_currency_code);
+          const nextCurrencyCode = typeof clientPatch.default_currency_code === 'string'
+            ? clientPatch.default_currency_code
+            : previousCurrencyCode;
+          if (nextCurrencyCode !== previousCurrencyCode) {
+            try {
+              await syncSystemManagedDefaultContractCurrency(tx.trx, {
+                tenant: tx.tenantId,
+                clientId: input.client_id,
+                targetCurrencyCode: nextCurrencyCode,
+                onBlocked: 'throw',
+              });
+            } catch (error) {
+              if (error instanceof SystemManagedDefaultContractCurrencyConflictError) {
+                throwActionError(ctx, {
+                  category: 'ValidationError',
+                  code: 'CONFLICT',
+                  message: error.message,
+                  details: {
+                    client_id: input.client_id,
+                    reason: error.reason,
+                    target_currency_code: error.targetCurrencyCode,
+                  },
+                });
+              }
+              throw error;
+            }
+          }
+
           try {
             await tenantScopedTable(tx, 'clients')
               .where('client_id', input.client_id)
@@ -1687,6 +1766,8 @@ export function registerClientActions(): void {
       withTenantTransaction(ctx, async (tx) => {
         await requirePermission(ctx, tx, { resource: 'client', action: 'delete' });
 
+        // Deletion locks the client row, and billing writers lock billing first.
+        await lockTenantBilling(tx.trx, tx.tenantId);
         const client = await tenantScopedTable(tx, 'clients')
           .where('client_id', input.client_id)
           .select('client_id')
@@ -1713,7 +1794,7 @@ export function registerClientActions(): void {
             category: 'ValidationError',
             code: 'VALIDATION_ERROR',
             message:
-              'Cannot delete the default client. Please set another client as default in General Settings first.',
+              'Cannot delete the default client. Please set another client as default in General settings first.',
           });
         }
 
@@ -1992,6 +2073,69 @@ export function registerClientActions(): void {
   });
 
   // ---------------------------------------------------------------------------
+  // clients.set_default_contact_group
+  // ---------------------------------------------------------------------------
+  registry.register({
+    id: 'clients.set_default_contact_group',
+    version: 1,
+    inputSchema: z.object({
+      client_id: withWorkflowPicker(uuidSchema, 'Client id', 'client'),
+      contact_group_id: withWorkflowPicker(
+        uuidSchema.nullable(),
+        'Contact group of the client that new tickets are shared with. Null removes the default',
+        'contact-group',
+        ['client_id']
+      ),
+    }),
+    outputSchema: z.object({
+      client_id: withWorkflowPicker(uuidSchema, 'Client id', 'client'),
+      previous_contact_group: contactGroupSummarySchema.nullable(),
+      default_contact_group: contactGroupSummarySchema.nullable(),
+    }),
+    sideEffectful: true,
+    idempotency: { mode: 'engineProvided' },
+    ui: {
+      label: 'Set Default Contact Group',
+      category: 'Business Operations',
+      description: "Set or remove the client's default contact group for new tickets",
+    },
+    handler: async (input, ctx) =>
+      withTenantTransaction(ctx, async (tx) => {
+        // The permission the client's groups are edited with on the client screen.
+        await requirePermission(ctx, tx, { resource: 'contact', action: 'update' });
+        await ensureClientExists(ctx, tx, input.client_id);
+
+        const { previous, current } = await setClientDefaultContactGroup(tx.trx, tx.tenantId, {
+          clientId: input.client_id,
+          groupId: input.contact_group_id,
+          actorUserId: tx.actorUserId,
+        }).catch((error) => {
+          if (isContactGroupMembershipError(error)) {
+            throwActionError(ctx, {
+              category: 'ValidationError',
+              code: 'VALIDATION_ERROR',
+              message: 'The contact group does not belong to this client',
+              details: { field: 'contact_group_id' },
+            });
+          }
+          throw error;
+        });
+
+        await writeRunAudit(ctx, tx, {
+          operation: 'workflow_action:clients.set_default_contact_group',
+          changedData: {
+            client_id: input.client_id,
+            previous_group_id: previous?.group_id ?? null,
+            group_id: current?.group_id ?? null,
+          },
+          details: { action_id: 'clients.set_default_contact_group', action_version: 1, client_id: input.client_id },
+        });
+
+        return { client_id: input.client_id, previous_contact_group: previous, default_contact_group: current };
+      }),
+  });
+
+  // ---------------------------------------------------------------------------
   // A17 — clients.assign_to_ticket
   // ---------------------------------------------------------------------------
   registry.register({
@@ -2078,10 +2222,10 @@ export function registerClientActions(): void {
           }
         }
 
-        const patch: Record<string, unknown> = {
+        const patch: Record<string, unknown> & TicketContactGroupState = {
           client_id: input.client_id,
-          ...ticketUpdateStamp(tx.trx, tx.actorUserId),
         };
+        await prepareTicketContactGroupPatch(tx.trx, tx.tenantId, ticket, patch);
 
         if (Object.prototype.hasOwnProperty.call(input, 'contact_id')) {
           patch.contact_name_id = input.contact_id ?? null;
@@ -2091,9 +2235,25 @@ export function registerClientActions(): void {
           patch.location_id = input.location_id ?? null;
         }
 
-        await tenantScopedTable(tx, 'tickets').where('ticket_id', input.ticket_id).update(patch);
-        // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-        await releaseSeatTicketOnMove(tx.trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+        await applyTicketPatch(tx.trx, {
+          tenant: tx.tenantId,
+          ticketId: input.ticket_id,
+          patch,
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
+          source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+          stampUserId: tx.actorUserId ?? null,
+          // A client move can strand a seat technician. The release clears the assignee and team on
+          // the same ticket; `settle` hands that back so the client change and the cleared assignee
+          // read as one entry at the one stamp. A no-op (same client) skips this and writes nothing.
+          // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
+          settle: async (trx) => {
+            const released = await releaseSeatTicketOnMove(trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+            return released.assigneeCleared ? { assigned_to: null, assigned_team_id: null } : undefined;
+          },
+        });
+
+        // A contact group dropped by the client move is in `patch`, and contact_group_id is a curated
+        // field, so the entry applyTicketPatch wrote above already carries it. No second entry.
 
         const after = await ensureTicketExists(ctx, tx, input.ticket_id);
 
@@ -2291,6 +2451,7 @@ export function registerClientActions(): void {
           }
         }
 
+        await validateInteractionTypeId(ctx, tx, input.type_id, 'type_id');
         const statusId = input.status_id ?? (await getDefaultInteractionStatusId(ctx, tx));
         const interactionDate = input.interaction_date ?? new Date().toISOString();
 

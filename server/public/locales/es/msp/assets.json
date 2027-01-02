@@ -13,8 +13,6 @@
       "refresh": "Actualizar",
       "remove": "Quitar",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "search": "Buscar",
       "select": "Seleccionar",
       "update": "Actualizar",
@@ -85,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Crear activo",
+        "label": "Nuevo activo",
         "description": "Abra el complemento rápido para registrar un nuevo activo"
       },
       "refreshData": {
@@ -117,8 +115,7 @@
     "description": "Envoltorio de panel de activos de nivel superior que presenta la experiencia de activos del cliente"
   },
   "assetDashboardClient": {
-    "title": "Cliente del panel de activos",
-    "description": "Página principal de lista de activos con filtros, vistas de tabla y cuadrícula, acciones masivas y flujos de cajones",
+    "title": "Espacio de trabajo de activos",
     "reflection": {
       "label": "Panel de activos"
     },
@@ -146,7 +143,7 @@
       "openActionsForAsset": "Acciones abiertas para el activo {{name}}",
       "viewDetails": "Ver detalles",
       "editAsset": "Editar activo",
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "refreshData": "Actualizar datos",
       "fullAdd": "Alta completa"
     },
@@ -157,6 +154,7 @@
       "details": "Detalles",
       "status": "Estado",
       "agent": "Agente",
+      "agentStatus": "Estado del agente",
       "client": "Cliente",
       "location": "Ubicación",
       "actions": "Acciones",
@@ -204,18 +202,15 @@
     },
     "filters": {
       "searchPlaceholder": "Buscar por nombre, etiqueta, número de serie o ID de origen",
-      "reset": "Reiniciar",
       "status": "Estado",
       "type": "Tipo",
       "agent": "Agente",
-      "columns": "columnas",
       "client": {
         "loading": "Cargando clientes…",
-        "placeholder": "Cliente",
-        "clear": "Borrar filtro de cliente"
+        "placeholder": "Cliente"
       },
       "rmmManaged": {
-        "managed": "RMM Gestionado",
+        "managed": "RMM gestionado",
         "unmanaged": "No gestionado"
       },
       "allGroups": "Todos los grupos",
@@ -237,46 +232,15 @@
         "stale": "Sin auditar en los últimos 90 días"
       },
       "sourceIdPlaceholder": "ID de origen",
-      "sourceIdLabel": "Filtrar por ID de origen",
       "holderKind": {
         "any": "Cualquier titular"
       },
       "overdue": {
-        "any": "Cualquier fecha de vencimiento",
         "overdue": "Vencido"
       },
       "acceptance": {
         "any": "Cualquier aceptación"
       }
-    },
-    "activeFilters": {
-      "status": "Estado: {{value}}",
-      "type": "Tipo: {{value}}",
-      "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}",
-      "sourceId": "ID de origen: {{value}}"
-    },
-    "types": {
-      "workstation": "Puesto de trabajo",
-      "server": "Servidor",
-      "network_device": "Dispositivo de red",
-      "mobile_device": "Dispositivo móvil",
-      "printer": "Impresora"
-    },
-    "columns": {
-      "select": "seleccionar",
-      "name": "nombre",
-      "asset_tag": "etiqueta de activo",
-      "asset_type": "tipo de activo",
-      "details": "detalles",
-      "status": "estado",
-      "agent_status": "estado del agente",
-      "client_name": "nombre del cliente",
-      "location": "ubicación",
-      "actions": "acciones",
-      "import_source": "origen de importación",
-      "held_by": "En poder de",
-      "due": "Vence"
     },
     "print": {
       "title": "Activos",
@@ -516,11 +480,9 @@
   "assetDetailHeader": {
     "title": "Encabezado de detalle de activo",
     "description": "Encabezado cromado para la experiencia detallada de los activos, incluidas identidades, insignias y acciones de actualización",
-    "backToAssets": "Volver a Activos",
     "assetTag": "Etiqueta de activo: {{tag}}",
     "actions": {
-      "createTicket": "Crear ticket",
-      "menu": "Acciones",
+      "createTicket": "Agregar ticket",
       "refreshing": "Actualizando...",
       "refreshData": "Actualizar datos",
       "rebootDevice": "Reiniciar dispositivo",
@@ -597,7 +559,7 @@
       "portCount": "Recuento de puertos",
       "powerDraw": "Consumo de energía",
       "firmwareVersion": "Versión de firmware",
-      "poeSupport": "PoE Soporte",
+      "poeSupport": "PoE soporte",
       "type": "Tipo",
       "hypervisor": "Hipervisor",
       "primaryIp": "IP principal",
@@ -693,8 +655,7 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Administrar ubicaciones de clientes",
-      "saveChanges": "Guardar cambios",
-      "createVendor": "Crear proveedor",
+      "createVendor": "Nuevo proveedor",
       "clearHolder": "Quitar titular"
     },
     "alerts": {
@@ -702,20 +663,20 @@
     },
     "sections": {
       "basicInformation": "Información básica",
-      "clientAndLocation": "Cliente y Ubicación",
+      "clientAndLocation": "Cliente y ubicación",
       "assetBasics": "Conceptos básicos de activos",
       "procurement": "Fabricante y compra"
     },
     "fields": {
       "customLocationOption": "Ubicación personalizada",
-      "osType": "OS Tipo",
-      "osVersion": "OS Versión",
-      "cpuModel": "CPU Modelo",
-      "cpuCores": "CPU Núcleos",
+      "osType": "OS tipo",
+      "osVersion": "OS versión",
+      "cpuModel": "CPU modelo",
+      "cpuCores": "CPU núcleos",
       "ramGb": "RAM (GB)",
       "storageType": "Tipo de almacenamiento",
       "storageCapacityGb": "Capacidad de almacenamiento (GB)",
-      "gpuModel": "GPU Modelo",
+      "gpuModel": "GPU modelo",
       "deviceType": "Tipo de dispositivo",
       "managementIp": "IP de gestión",
       "portCount": "Recuento de puertos",
@@ -768,7 +729,6 @@
       "selectContact": "Seleccione un contacto",
       "noVendor": "Sin proveedor",
       "selectVendor": "Seleccione un proveedor",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Predeterminado del cliente",
       "loadingOwnCompany": "Cargando su empresa…"
     },
@@ -847,12 +807,12 @@
     },
     "securityStatuses": {
       "secure": "Seguro",
-      "missingPatches": "{{count}} Parches faltantes",
+      "missingPatches": "{{count}} parches faltantes",
       "critical": "Crítico",
       "unknown": "Desconocido"
     },
     "openTickets": {
-      "active": "[{{count}} Activo]"
+      "active": "[{{count}} activo]"
     },
     "warrantyStatuses": {
       "expiresIn": "Vence en {{count}} días",
@@ -935,7 +895,6 @@
       "addTitle": "Agregar enlace de acceso remoto",
       "editTitle": "Editar enlace de acceso remoto",
       "cancel": "Cancelar",
-      "save": "Guardar",
       "label": "Etiqueta del botón",
       "template": "Plantilla de URL",
       "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya app en el host por su región de NinjaOne: app, eu, ca, oc o us2.",
@@ -1037,13 +996,6 @@
       "type": "Tipo",
       "status": "Estado"
     },
-    "assetTypes": {
-      "workstation": "Puesto de trabajo",
-      "server": "Servidor",
-      "network_device": "Dispositivo de red",
-      "mobile_device": "Dispositivo móvil",
-      "printer": "Impresora"
-    },
     "relationshipTypes": {
       "affected": "Afectado",
       "related": "Relacionado"
@@ -1058,7 +1010,7 @@
     },
     "defaultTitle": "Problema con {{name}}",
     "actions": {
-      "open": "Crear ticket",
+      "open": "Agregar ticket",
       "create": "Crear ticket",
       "creating": "Creando..."
     },
@@ -1110,7 +1062,7 @@
     "title": "Agregar recurso rápidamente",
     "description": "Flujo de activos de creación rápida con campos esenciales para agregar un nuevo registro de activos",
     "actions": {
-      "addAsset": "Agregar activo",
+      "addAsset": "Nuevo activo",
       "creating": "Creando...",
       "createAsset": "Crear activo"
     },
@@ -1127,8 +1079,8 @@
       "requiredFields": "Por favor complete los campos requeridos:"
     },
     "fields": {
-      "osType": "OS Tipo",
-      "osVersion": "OS Versión",
+      "osType": "OS tipo",
+      "osVersion": "OS versión",
       "deviceType": "Tipo de dispositivo",
       "managementIp": "IP de gestión",
       "model": "Modelo",
@@ -1175,7 +1127,6 @@
       "modelName": "p. ej., ThinkPad T14",
       "noVendor": "Sin proveedor",
       "selectVendor": "Seleccione proveedor",
-      "purchaseCost": "0,00",
       "orderNumber": "Introduzca el número de pedido"
     },
     "sections": {
@@ -1211,7 +1162,7 @@
     "description": "Lanzador de acceso remoto para activos con integraciones de conexión compatibles"
   },
   "rmmStatusIndicator": {
-    "title": "RMM Indicador de estado",
+    "title": "RMM indicador de estado",
     "description": "Chip de estado RMM conectado/desconectado y etiquetas de estado de soporte",
     "titles": {
       "unknown": "Estado del agente desconocido",
@@ -1269,7 +1220,7 @@
     "values": {
       "unknownCpu": "CPU desconocida",
       "unknown": "Desconocido",
-      "unifiedMemory": "{{size}}GB Memoria unificada",
+      "unifiedMemory": "{{size}}GB memoria unificada",
       "memoryUsed": "({{size}}GB usado)",
       "freeStorage": "{{size}} GB gratis",
       "totalStorage": "{{size}} GB"
@@ -1282,7 +1233,7 @@
     "syncedAt": "Última sincronización desde Hudu: {{value}}"
   },
   "rmmVitalsPanel": {
-    "title": "RMM Vitales y conectividad",
+    "title": "RMM vitales y conectividad",
     "description": "RMM panel de signos vitales para detalles de latidos, monitoreo y estado del endpoint",
     "actions": {
       "refresh": "Actualizar"
@@ -1298,10 +1249,11 @@
       "taniumCriticality": "Criticidad de Tanium"
     },
     "values": {
-      "never": "Nunca"
+      "never": "Nunca",
+      "unknown": "Desconocido"
     },
     "empty": {
-      "title": "RMM Vitales",
+      "title": "RMM vitales",
       "notConnected": "No conectado a RMM"
     },
     "uptime": "{{days}} días, {{hours}} horas, {{minutes}} minutos"
@@ -1310,7 +1262,7 @@
     "title": "Seguridad y parches",
     "description": "Panel de postura de seguridad y parches para indicadores de vulnerabilidad y estado de actualización",
     "fields": {
-      "osVersion": "OS Versión",
+      "osVersion": "OS versión",
       "antivirus": "antivirus",
       "patchStatus": "Estado del parche",
       "firewall": "Cortafuegos"
@@ -1326,7 +1278,7 @@
     "patchStatus": {
       "critical": "Crítico",
       "atRisk": "En riesgo",
-      "missingPatches": "- {{count}} Crítico OS Faltan parches.",
+      "missingPatches": "- {{count}} crítico OS faltan parches.",
       "upToDate": "✔ Actualizado"
     },
     "firewall": {
@@ -1393,7 +1345,6 @@
       "description": "Descripción opcional...",
       "maintenanceType": "Seleccione el tipo de mantenimiento",
       "frequency": "Seleccionar frecuencia",
-      "interval": "1",
       "nextMaintenanceDate": "Seleccionar fecha"
     },
     "frequencyOptions": {
@@ -1434,10 +1385,14 @@
       "noneScheduled": "Ninguno programado"
     },
     "actions": {
-      "scheduleMaintenance": "Programar mantenimiento"
+      "scheduleMaintenance": "Programar mantenimiento",
+      "pause": "Pausar plan de mantenimiento",
+      "reactivate": "Reactivar plan de mantenimiento"
     },
     "errors": {
-      "deleteFailed": "No se pudo eliminar el programa de mantenimiento"
+      "deleteFailed": "No se pudo eliminar el programa de mantenimiento",
+      "noOpenOccurrence": "No se encontró ninguna ocurrencia de mantenimiento abierta para esta programación",
+      "completeFailed": "No se pudo completar el mantenimiento"
     },
     "table": {
       "scheduleName": "Nombre del horario",
@@ -1536,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centro de control de mantenimiento",
-    "description": "La próxima fecha de vencimiento se calcula a partir de la fecha de finalización real.",
     "assetsLink": "Activos",
     "notRecorded": "Sin registrar",
     "system": "Sistema",
@@ -1573,6 +1527,11 @@
       "dueToday": "vence hoy",
       "inDays": "en {{count}} d"
     },
+    "statuses": {
+      "completed": "Completada",
+      "skipped": "Omitida",
+      "cancelled": "Cancelada"
+    },
     "actions": {
       "cancel": "Cancelar",
       "refresh": "Actualizar",
@@ -1580,7 +1539,7 @@
       "skip": "Omitir",
       "skipTooltip": "Omitir con un motivo obligatorio — el plan avanza a su próxima ocurrencia",
       "complete": "Completar mantenimiento",
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "openTicket": "Abrir ticket ↗",
       "pausePlan": "Pausar plan"
     },
@@ -1615,14 +1574,13 @@
       "allStatuses": "Todos los estados",
       "completed": "Completadas",
       "skipped": "Omitidas",
-      "button": "Filtros",
-      "allClients": "Todos los clientes",
       "allAssetTypes": "Todos los tipos de activos",
       "allPlanTypes": "Todos los tipos de planes",
       "due": "Vencimiento",
-      "clearAll": "Limpiar todo",
-      "done": "Listo",
-      "clientChip": "Cliente"
+      "clientChip": "Cliente",
+      "status": "Estado",
+      "assetType": "Tipo de activo",
+      "planType": "Tipo de plan"
     },
     "viewMode": {
       "list": "Lista",
@@ -1685,7 +1643,8 @@
       "noChecklistPrefix": "Este plan no tiene una lista de verificación —",
       "addStepsLink": "agregue pasos en el activo",
       "noChecklistSuffix": "para guiar a los técnicos.",
-      "timeline": "Cronología"
+      "timeline": "Cronología",
+      "ticketRestricted": "Hay un ticket vinculado, pero usted no tiene acceso a él."
     },
     "timeline": {
       "created": "Ocurrencia creada",
@@ -1718,7 +1677,13 @@
     "errors": {
       "performedDateRequired": "Se requiere una fecha de realización.",
       "completeFailed": "No se pudo completar el mantenimiento."
-    }
+    },
+    "nextDue": "A partir de esta fecha de finalización, el próximo vencimiento pasa al {{date}}.",
+    "nextDueUnavailable": "No se puede calcular el próximo vencimiento a partir de esta fecha de finalización.",
+    "complete": "Completar",
+    "performedDate": "Fecha de realización",
+    "checklist": "Lista de verificación",
+    "notes": "Notas"
   },
   "relatedAssetsTab": {
     "title": "Activos relacionados ({{count}})",
@@ -1778,7 +1743,7 @@
     "title": "Historial de servicio",
     "description": "Pestaña de historial de servicio que resume la actividad de mantenimiento y tickets del activo",
     "actions": {
-      "createTicket": "Crear ticket"
+      "createTicket": "Agregar ticket"
     },
     "table": {
       "ticketId": "ID del ticket",
@@ -1827,8 +1792,6 @@
     "dialog": {
       "addTitle": "Agregar software",
       "editTitle": "Editar software",
-      "cancel": "Cancelar",
-      "save": "Guardar",
       "clear": "Borrar",
       "clearHint": "Un campo vacío borra el valor almacenado para este dispositivo.",
       "installDatePlaceholder": "Seleccione una fecha",
@@ -1872,7 +1835,30 @@
     },
     "activeAlerts": "Alertas activas",
     "acknowledge": "Confirmar",
-    "createTicket": "Crear ticket"
+    "createTicket": "Crear ticket",
+    "loading": "Cargando alertas...",
+    "empty": "No hay alertas activas",
+    "acknowledged": "Reconocida",
+    "ticketCreated": "Ticket creado",
+    "severities": {
+      "critical": "Crítica",
+      "major": "Alta",
+      "moderate": "Moderada",
+      "minor": "Baja",
+      "none": "Ninguna"
+    },
+    "activityTypes": {
+      "condition": "Alerta de condición",
+      "deviceOffline": "Dispositivo sin conexión",
+      "monitor": "Alerta de monitoreo",
+      "dattoAlert": "Alerta de Datto",
+      "tacticalRmmAlert": "Alerta de Tactical RMM",
+      "levelAlert": "Alerta de Level.io",
+      "endpointOffline": "Endpoint sin conexión",
+      "rebootRequired": "Reinicio necesario",
+      "missingCriticalUpdates": "Actualizaciones críticas pendientes",
+      "criticalVulnerabilities": "Vulnerabilidades críticas"
+    }
   },
   "actions": {
     "print": "Imprimir",
@@ -1972,7 +1958,8 @@
     "owner": "Propietario",
     "ownerMsp": "MSP",
     "physicalLocation": "Ubicación física",
-    "inCustody": "En custodia"
+    "inCustody": "En custodia",
+    "diskFree": "{{free}} GB libres de {{total}} GB"
   },
   "assetTimeline": {
     "title": "Cronología",
@@ -2031,6 +2018,10 @@
       "shippedVendor": "Enviado al proveedor",
       "returnedTo": "Devuelto al cliente ({{counterparty}})",
       "returned": "Devuelto al cliente",
+      "sealed": "Sellado en {{box}}",
+      "unsealed": "Caja reabierta: {{box}}",
+      "installedAtClient": "Instalado en las instalaciones del cliente",
+      "aBox": "una caja de preparación",
       "updated": "Detalles de custodia actualizados",
       "fields": {
         "purpose": "finalidad",
@@ -2132,7 +2123,10 @@
       "workspaceMember": "Este activo pertenece a un espacio de trabajo compartido, por lo que no se puede asignar a una sola persona.",
       "billingProfileUnavailable": "El perfil de facturación seleccionado no está disponible para este cliente.",
       "mspDefaultCompanyMissing": "No se puede guardar un activo propiedad del MSP porque este inquilino no tiene una empresa predeterminada configurada.",
-      "mspClientMismatch": "Los activos propiedad del MSP deben pertenecer al registro de cliente de su propia empresa."
+      "mspClientMismatch": "Los activos propiedad del MSP deben pertenecer al registro de cliente de su propia empresa.",
+      "ticketUpdateDenied": "No tiene permiso para actualizar este ticket.",
+      "projectUpdateDenied": "No tiene permiso para actualizar este proyecto.",
+      "removeLinkDenied": "No tiene permiso para quitar este vínculo del activo."
     },
     "assetGroup": {
       "not_found": "Grupo de activos no encontrado.",
@@ -2218,7 +2212,7 @@
       "kind": "Ciclo de vida"
     },
     "actions": {
-      "add": "Añadir estado",
+      "add": "Nuevo estado",
       "rename": "Renombrar",
       "archive": "Archivar",
       "openMenu": "Abrir menú",
@@ -2315,7 +2309,7 @@
       "accessoryPlaceholder": "p. ej., Adaptador de corriente",
       "accessoryQuantity": "Cantidad",
       "removeAccessory": "Quitar accesorio",
-      "addAccessory": "Añadir accesorio",
+      "addAccessory": "Agregar accesorio",
       "note": "Nota (opcional)"
     },
     "errors": {
@@ -2323,7 +2317,6 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Guardando...",
       "move": "Mover",
       "handOff": "Traspasar",
       "ship": "Enviar al proveedor",
@@ -2363,8 +2356,7 @@
       "collectedBy": "Recogido por (opcional)"
     },
     "edit": {
-      "title": "Editar detalles de custodia",
-      "submit": "Guardar"
+      "title": "Editar detalles de custodia"
     },
     "open": {
       "title": "Recibir en custodia",
@@ -2428,7 +2420,8 @@
         "allLocations": "Todas las ubicaciones",
         "holder": "Responsable",
         "allPurposes": "Todas las finalidades",
-        "mine": "Míos"
+        "mine": "Míos",
+        "anyHolder": "Cualquier responsable"
       },
       "empty": "No hay equipos en custodia en esta vista."
     },
@@ -2502,7 +2495,8 @@
       "expected": "Esperados",
       "present": "Presentes",
       "missing": "Faltantes",
-      "unexpected": "No esperados"
+      "unexpected": "No esperados",
+      "portalShared": "Compartida"
     },
     "filters": {
       "client": "Cliente",
@@ -2582,9 +2576,18 @@
       "empty": "No hay activos en esta vista.",
       "markPresent": "Marcar como presente",
       "undoMark": "Deshacer",
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "ticketTitle": "Faltante en la auditoría de sitio: {{asset}}",
       "ticketDescription": "No se encontró durante la auditoría de sitio iniciada el {{date}}."
+    },
+    "portalShare": {
+      "shared": "Compartida en el portal",
+      "listShared": "Sí",
+      "share": "Compartir con el portal del cliente",
+      "unshare": "Dejar de compartir con el cliente",
+      "label": "Portal del cliente",
+      "sharedOn": "Compartida el {{date}}",
+      "notShared": "No compartida"
     }
   },
   "scanLookup": {
@@ -2599,8 +2602,7 @@
   },
   "fullIntake": {
     "title": "Añadir activo",
-    "description": "Elija un número del inquilino o conserve una etiqueta ya impresa.",
-    "back": "Volver a activos"
+    "description": "Elija un número del inquilino o conserve una etiqueta ya impresa."
   },
   "labelFirstIntake": {
     "start": "Recepción con etiqueta previa",
@@ -2667,8 +2669,6 @@
       "title": "Editar devolución prevista",
       "dateLabel": "Fecha prevista de devolución",
       "heldBy": "En poder de:",
-      "submit": "Guardar",
-      "submitting": "Guardando...",
       "success": "Fecha prevista de devolución actualizada",
       "errors": {
         "dateRequired": "Elija una fecha prevista de devolución.",
@@ -2774,7 +2774,8 @@
       "requiresAcceptanceLabel": "Requiere aceptación",
       "requiresAcceptanceHint": "Se pide al titular que acepte el acuerdo de salida.",
       "resend": "Reenviar",
-      "resendSuccess": "Nuevo enlace de aceptación emitido",
+      "resendEmailed": "Nuevo enlace de aceptación enviado por correo al titular",
+      "resendIssuedOnly": "Nuevo enlace de aceptación emitido, pero no enviado por correo",
       "resendFailed": "No se pudo reenviar la solicitud de aceptación.",
       "markAccepted": "Marcar como aceptado",
       "markAcceptedTitle": "Marcar la salida como aceptada",
@@ -2783,7 +2784,6 @@
       "notePlaceholder": "¿Cómo aceptó el titular? Por ejemplo, de palabra en el sitio.",
       "noteRequired": "Escriba una nota que explique cómo aceptó el titular.",
       "markAcceptedSubmit": "Marcar como aceptado",
-      "markAcceptedSubmitting": "Guardando...",
       "markAcceptedSuccess": "Salida marcada como aceptada",
       "markAcceptedFailed": "No se pudo marcar la salida como aceptada."
     }
@@ -2814,12 +2814,12 @@
       "location": "Esta ubicación no tiene equipamiento asignado actualmente."
     },
     "errors": {
+      "load": "No se pudo cargar el equipamiento.",
       "permissionDenied": "No tiene permiso para ver el equipamiento asignado."
     },
     "sheet": {
       "title": "Equipamiento en posesión — {{name}}",
       "fallbackTitle": "Equipamiento en posesión",
-      "back": "Volver",
       "previewCaption": "Resumen imprimible de equipamiento en posesión",
       "direct": "Directo",
       "holderKinds": {
@@ -2869,7 +2869,6 @@
     "title": "Licencias",
     "mspInternal": "Interna del MSP",
     "loading": "Cargando licencia...",
-    "backToList": "Todas las licencias",
     "search": "Buscar licencias",
     "empty": "No se encontraron licencias.",
     "noExpiry": "Sin caducidad",
@@ -2891,7 +2890,7 @@
       "expiringSoon": "Caduca pronto"
     },
     "actions": {
-      "create": "Crear licencia",
+      "create": "Nueva licencia",
       "edit": "Editar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
@@ -2918,8 +2917,6 @@
       "createTitle": "Crear licencia",
       "editTitle": "Editar licencia",
       "create": "Crear licencia",
-      "save": "Guardar cambios",
-      "saving": "Guardando...",
       "name": "Nombre de la licencia",
       "client": "Cliente",
       "clientPlaceholder": "Interna del MSP (sin cliente)",
@@ -3002,6 +2999,58 @@
       "expectedCheckin": "vence el {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Aceptación del equipo",
+      "intro": "Revise los elementos siguientes y el acuerdo, y luego acepte o rechace.",
+      "heldBy": "Entregado a",
+      "items": "Elementos",
+      "tag": "Etiqueta",
+      "agreement": "Acuerdo",
+      "version": "Versión",
+      "signerName": "Escriba su nombre completo para aceptar",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "declineComment": "Motivo del rechazo",
+      "confirmDecline": "Enviar rechazo",
+      "cancel": "Volver",
+      "nameRequired": "Escriba su nombre para aceptar.",
+      "commentRequired": "Escriba un motivo para rechazar.",
+      "error": "Algo salió mal. Inténtelo de nuevo.",
+      "acceptedTitle": "Gracias, queda aceptado",
+      "acceptedBody": "Su aceptación se ha registrado. Puede cerrar esta página.",
+      "declinedTitle": "Su respuesta se envió",
+      "declinedBody": "Ha rechazado. Se ha avisado al remitente.",
+      "changed": "El acuerdo ha cambiado. Vuelva a cargar esta página.",
+      "outcome": {
+        "invalid": {
+          "title": "Este enlace no está disponible",
+          "body": "Puede que el enlace esté mal escrito o que ya no esté activo."
+        },
+        "expired": {
+          "title": "Este enlace ha caducado",
+          "body": "Por seguridad, los enlaces de aceptación dejan de funcionar con el tiempo. Pida uno nuevo al remitente."
+        },
+        "revoked": {
+          "title": "Este enlace fue reemplazado",
+          "body": "Se ha enviado un enlace más reciente. Use el enlace del último correo."
+        },
+        "used": {
+          "title": "Este enlace ya se utilizó",
+          "body": "Ya se registró una respuesta para este enlace."
+        },
+        "decided": {
+          "title": "Esto ya fue respondido",
+          "body": "Ya se registró una respuesta, por lo que no se puede cambiar desde este enlace."
+        },
+        "rate_limited": {
+          "title": "Demasiados intentos",
+          "body": "Espere unos minutos e inténtelo de nuevo."
+        },
+        "help": "¿Necesita ayuda? Responda al correo en el que recibió este enlace."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Cadena de custodia",
     "empty": "Aún no hay actividad de custodia registrada para este activo.",
@@ -3049,7 +3098,6 @@
   },
   "checkoutLedger": {
     "title": "Entregas",
-    "description": "Todas las entregas de activos, licencias y existencias: quién tiene qué, cuándo vence y si se ha aceptado.",
     "filters": {
       "itemKind": "Tipo de elemento",
       "holderKind": "Tipo de titular",
@@ -3058,10 +3106,8 @@
       "acceptance": "Aceptación",
       "from": "Entregado desde",
       "to": "Entregado hasta",
-      "clear": "Borrar filtros",
       "allItemKinds": "Todos los tipos de elemento",
       "allHolderKinds": "Todos los tipos de titular",
-      "allClients": "Todos los clientes",
       "allStatuses": "Todos los estados",
       "allAcceptance": "Todos los estados de aceptación"
     },
@@ -3095,5 +3141,10 @@
     "loadError": "No se pudo cargar el registro de entregas.",
     "exportFailed": "No se pudo exportar el registro de entregas.",
     "exportTruncated": "Solo se exportaron las primeras {{cap}} de {{total}} entregas. Acote los filtros para exportar el resto."
+  },
+  "assetTagPreview": {
+    "loading": "Cargando la siguiente etiqueta…",
+    "notAllowed": "No tiene permiso para crear activos para este cliente.",
+    "failed": "No se pudo cargar la siguiente etiqueta."
   }
 }

@@ -27,9 +27,9 @@ function ZoomQrButton({ id, ariaLabel, onZoom }: ZoomQrButtonProps) {
     <Button
       id={id}
       variant="ghost"
-      size="xs"
+      size="icon-xs"
       onClick={onZoom}
-      className="absolute right-1.5 top-1.5 w-7 px-0"
+      className="absolute right-1.5 top-1.5"
       aria-label={ariaLabel}
     >
       <ZoomIn className="h-4 w-4" />
@@ -54,7 +54,7 @@ function StoreLink({ url, label, qrAlt, qrDataUrl, zoomId, zoomAriaLabel, onZoom
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex flex-col items-center gap-2 rounded-md border border-slate-200 bg-white p-4 transition-colors hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className="flex flex-col items-center gap-head rounded-md border border-slate-200 bg-white p-tile transition-colors hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500"
       >
         {qrDataUrl ? (
           <img
@@ -134,27 +134,27 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
     t('mobileApp.zoomAria', { label, defaultValue: 'Enlarge the {{label}} QR code' });
 
   return (
-    <div className="relative rounded-xl border border-slate-200 bg-white p-6 shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
+    <div className="relative rounded-xl border border-slate-200 bg-white p-card shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
       <Button
         id="dismiss-dashboard-mobile-app-card"
         variant="outline"
         size="xs"
         onClick={onDismiss}
         disabled={isDismissing}
-        className="absolute right-4 top-4 z-10 gap-1"
+        className="absolute right-4 top-4 z-10"
         aria-label={t('mobileApp.dismissAria', { defaultValue: 'Hide mobile app card' })}
       >
         <EyeOff className="h-3.5 w-3.5" />
         {hideLabel}
       </Button>
 
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-head flex items-center gap-toolbar">
         <Smartphone className="h-5 w-5 text-slate-700" />
         <h2 className="text-xl font-semibold" style={{ color: 'rgb(var(--color-text-900))' }}>
-          {t('mobileApp.title', { defaultValue: 'Get the mobile app' })}
+          {t('mobileApp.title', { defaultValue: 'Download AlgaPSA mobile app' })}
         </h2>
       </div>
-      <p className="mb-6 text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>
+      <p className="mb-block text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>
         {selfHost
           ? t('mobileApp.selfHostDescription', {
               defaultValue:
@@ -164,7 +164,7 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
               defaultValue: 'Scan a QR code with your phone to download the AlgaPSA mobile app.',
             })}
       </p>
-      <div className="flex flex-wrap items-start justify-center gap-12 py-2">
+      <div className="flex flex-wrap items-start justify-center gap-block py-list-row">
         <StoreLink
           url={APP_STORE_URL}
           label={appStoreLabel}
@@ -188,7 +188,7 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
         {selfHost ? (
           <div
             data-testid="connect-server-qr"
-            className="relative flex flex-col items-center gap-2 rounded-md border border-slate-200 bg-white p-4"
+            className="relative flex flex-col items-center gap-head rounded-md border border-slate-200 bg-white p-tile"
           >
             {connectQr ? (
               <img

@@ -10,6 +10,8 @@
  */
 
 import React from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -30,15 +32,15 @@ const SkeletonLine: React.FC<{
  * Skeleton card for a mapping field
  */
 const SkeletonField: React.FC = () => (
-  <div className="border border-[rgb(var(--color-border-200))] rounded-lg p-3 space-y-2 bg-[rgb(var(--color-card))]">
+  <div className="border border-[rgb(var(--color-border-200))] rounded-lg p-tile space-y-head bg-[rgb(var(--color-card))]">
     <div className="flex items-center justify-between">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <SkeletonLine width="16px" height="16px" />
         <SkeletonLine width="120px" height="14px" />
       </div>
       <SkeletonLine width="80px" height="28px" className="rounded-md" />
     </div>
-    <div className="pl-6 space-y-2">
+    <div className="pl-indent space-y-head">
       <SkeletonLine width="60%" height="12px" />
       <SkeletonLine width="100%" height="64px" className="rounded-md" />
     </div>
@@ -49,12 +51,12 @@ const SkeletonField: React.FC = () => (
  * Skeleton for the source data tree
  */
 const SkeletonTree: React.FC = () => (
-  <div className="space-y-2 p-2">
+  <div className="space-y-head p-inset">
     {/* Search bar */}
     <SkeletonLine width="100%" height="32px" className="rounded-md" />
 
     {/* Section header */}
-    <div className="flex items-center gap-2 py-2 px-3 bg-[rgb(var(--color-border-50))] rounded-lg">
+    <div className="flex items-center gap-toolbar py-list-row px-inset-x bg-[rgb(var(--color-border-50))] rounded-lg">
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="80px" height="14px" />
@@ -63,9 +65,9 @@ const SkeletonTree: React.FC = () => (
     </div>
 
     {/* Tree items */}
-    <div className="space-y-1 pl-4">
+    <div className="space-y-fact pl-indent">
       {[1, 2, 3, 4, 5].map(i => (
-        <div key={i} className="flex items-center gap-2 py-1 px-2">
+        <div key={i} className="flex items-center gap-toolbar py-fact px-inset-x">
           <SkeletonLine width="16px" height="16px" />
           <SkeletonLine width="14px" height="14px" />
           <SkeletonLine width={`${60 + Math.random() * 40}%`} height="14px" />
@@ -74,7 +76,7 @@ const SkeletonTree: React.FC = () => (
     </div>
 
     {/* Another section */}
-    <div className="flex items-center gap-2 py-2 px-3 bg-[rgb(var(--color-border-50))] rounded-lg">
+    <div className="flex items-center gap-toolbar py-list-row px-inset-x bg-[rgb(var(--color-border-50))] rounded-lg">
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="100px" height="14px" />
@@ -107,11 +109,11 @@ export const MappingEditorSkeleton: React.FC<MappingEditorSkeletonProps> = ({
   message
 }) => {
   return (
-    <div className="space-y-4 animate-in fade-in duration-300">
+    <div className="space-y-field animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex items-center justify-between">
         <SkeletonLine width="100px" height="16px" />
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-block">
           <SkeletonLine width="80px" height="28px" className="rounded-md" />
           <SkeletonLine width="100px" height="14px" />
         </div>
@@ -119,16 +121,16 @@ export const MappingEditorSkeleton: React.FC<MappingEditorSkeletonProps> = ({
 
       {/* Optional message */}
       {message && (
-        <div className="flex items-center justify-center py-4">
-          <div className="flex items-center gap-2 text-gray-500">
-            <div className="w-4 h-4 border-2 border-[rgb(var(--color-border-300))] border-t-primary-500 rounded-full animate-spin" />
+        <div className="flex items-center justify-center py-empty">
+          <div className="flex items-center gap-toolbar text-gray-500">
+            <Spinner size="button" />
             <span className="text-sm">{message}</span>
           </div>
         </div>
       )}
 
       {/* Two-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-block">
         {/* Source tree panel */}
         {showSourceTree && (
           <div className="border border-[rgb(var(--color-border-200))] rounded-lg bg-[rgb(var(--color-card))] overflow-hidden">
@@ -137,21 +139,21 @@ export const MappingEditorSkeleton: React.FC<MappingEditorSkeletonProps> = ({
         )}
 
         {/* Target fields panel */}
-        <div className={`space-y-3 ${showSourceTree ? '' : 'lg:col-span-2'}`}>
+        <div className={`space-y-field ${showSourceTree ? '' : 'lg:col-span-2'}`}>
           {Array.from({ length: fieldCount }).map((_, i) => (
             <SkeletonField key={i} />
           ))}
 
           {/* Unmapped fields section */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
+          <div className="space-y-head">
+            <div className="flex items-center gap-toolbar">
               <SkeletonLine width="16px" height="16px" />
               <SkeletonLine width="140px" height="12px" />
             </div>
-            <div className="space-y-1 pl-5">
+            <div className="space-y-fact pl-indent">
               {[1, 2].map(i => (
-                <div key={i} className="flex items-center justify-between py-1.5 px-2">
-                  <div className="flex items-center gap-2">
+                <div key={i} className="flex items-center justify-between py-list-row px-inset-x">
+                  <div className="flex items-center gap-toolbar">
                     <SkeletonLine width={`${80 + Math.random() * 40}px`} height="14px" />
                     <SkeletonLine width="40px" height="16px" className="rounded-full" />
                   </div>
@@ -190,8 +192,8 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
   const canRetry = onRetry && retryCount < maxRetries;
 
   return (
-    <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
-      <div className="w-12 h-12 rounded-full bg-destructive/15 flex items-center justify-center mb-4">
+    <div className="flex flex-col items-center justify-center p-empty text-center">
+      <div className="w-control-lg h-control-lg rounded-full bg-destructive/15 flex items-center justify-center mb-head">
         <svg
           className="w-6 h-6 text-destructive"
           fill="none"
@@ -207,19 +209,19 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
         </svg>
       </div>
 
-      <h3 className="text-lg font-semibold text-gray-900 mb-2">
-        {t('mappingEditor.error.title', { defaultValue: 'Failed to Load Schema' })}
+      <h3 className="text-lg font-semibold text-gray-900 mb-title">
+        {t('mappingEditor.error.title', { defaultValue: 'Failed to load schema' })}
       </h3>
 
-      <p className="text-sm text-gray-500 mb-4 max-w-md">
+      <p className="text-sm text-gray-500 mb-block max-w-md">
         {message}
       </p>
 
       {canRetry && (
-        <div className="space-y-2">
-          <button
+        <div className="space-y-head">
+          <Button
+            id="mapping-editor-retry"
             onClick={onRetry}
-            className="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
           >
             {retryCount > 0
               ? t('mappingEditor.error.retryWithCount', {
@@ -228,7 +230,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
                   defaultValue: 'Retry ({{retryCount}}/{{maxRetries}})',
                 })
               : t('mappingEditor.error.retry', { defaultValue: 'Retry' })}
-          </button>
+          </Button>
 
           {retryCount > 0 && (
             <p className="text-xs text-gray-400">
@@ -243,7 +245,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
       )}
 
       {!canRetry && retryCount >= maxRetries && (
-        <div className="space-y-2">
+        <div className="space-y-text">
           <p className="text-sm text-gray-500">
             {t('mappingEditor.error.maxRetriesReached', {
               defaultValue: 'Maximum retry attempts reached.',
@@ -255,7 +257,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
             rel="noopener noreferrer"
             className="text-sm text-primary-600 hover:text-primary-700 hover:underline"
           >
-            {t('mappingEditor.error.contactSupport', { defaultValue: 'Contact Support →' })}
+            {t('mappingEditor.error.contactSupport', { defaultValue: 'Contact support →' })}
           </a>
         </div>
       )}

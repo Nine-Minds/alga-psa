@@ -2,7 +2,7 @@
 
 import { delegateToTimeSource } from '../lib/timeSource';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 // Bucket usage MUST go through the shared canonical service. This package used
 // to carry a local fork (src/services/bucketUsageService.ts) that kept querying
 // the dropped `client_contract_lines` table and caused a prod outage on
@@ -17,23 +17,25 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { formatISO } from 'date-fns';
 import { validateData } from '@alga-psa/validation';
+import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   fetchTimeEntriesParamsSchema,
   FetchTimeEntriesParams,
-  saveTimeEntryParamsSchema,
-  saveOperationalTimeEntryParamsSchema,
   SaveTimeEntryParams,
   updateTimeEntryApprovalStatusParamsSchema,
   UpdateTimeEntryApprovalStatusParams,
 } from './timeEntrySchemas'; // Import schemas
-import { assertCanActOnBehalf, assertCanApproveSubject } from './timeEntryDelegationAuth';
+import { assertCanActOnBehalf } from './timeEntryDelegationAuth';
+import { runTimeSheetTransition, TimeSheetTransitionError, type TimeSheetLifecycleOperation } from '../lib/timeSheetApprovalTransition';
+import { sessionLifecycleActor } from '../lib/timeSheetLifecycleActor';
 import {
   createTimeEntryChangeRequestRecord,
   fetchTimeEntryChangeRequestsForEntryIdsFromDb,
 } from './timeEntryChangeRequestActions';
-import { deleteTimeEntryCore, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
+import { deleteTimeEntryCore, TimeEntryDeleteError, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
 import { logSession } from '../lib/stopwatch/stopwatchCore';
-import { resolveTimeEntryMode, serviceRequiredForTimeEntry } from '../lib/timeEntryMode';
+import { assertAdmissibleSubmittedApprovalStatus } from '../lib/timeEntryApprovalStatusInput';
+import { prepareTimeEntryForSave, type PreparedTimeEntrySave } from '../lib/timeEntrySavePreparation';
 import { commercialEntriesOnly } from '../lib/timeApprovalScope';
 import { assertSeatOwnOperationalEntry, isSeatTimePrincipal } from '../lib/seatTimeAccess';
 import { attachTimeEntryChangeRequests } from '../lib/timeEntryChangeRequests';
@@ -53,6 +55,12 @@ function captureAnalytics(_event: string, _properties?: Record<string, any>, _us
 }
 
 const NON_BILLABLE_FALLBACK_WORK_ITEM_ID = '__non_billable__';
+
+/** Approver review outcomes for a single entry; every other status is set only by sheet transitions. */
+const ENTRY_REVIEW_OPERATIONS: Partial<Record<ITimeEntry['approval_status'], TimeSheetLifecycleOperation>> = {
+  APPROVED: 'approveEntries',
+  CHANGES_REQUESTED: 'requestEntryChanges',
+};
 
 type TimeEntrySearchEventType =
   | 'TIME_ENTRY_CREATED'
@@ -257,7 +265,7 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
           console.warn(`Interaction not found for time entry: ${entry.work_item_id}`);
           workItem = {
             work_item_id: entry.work_item_id,
-            name: 'Deleted Interaction',
+            name: 'Deleted interaction',
             description: '',
             type: 'interaction'
           };
@@ -338,56 +346,6 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
   }
 });
 
-interface PreparedTimeEntrySave {
-  mode: Awaited<ReturnType<typeof resolveTimeEntryMode>>;
-  requestCache: RequestLocalAuthorizationCache;
-  validatedTimeEntry: SaveTimeEntryParams;
-}
-
-/**
- * The preamble every time-entry save runs: permission for the create/update, the billing mode
- * from the authenticated principal, payload validation and the service requirement. Shared by
- * saveTimeEntry and logStopwatchSession so a stopwatch entry is checked exactly like a manual one.
- */
-async function prepareTimeEntryForSave(
-  db: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
-  tenant: string,
-  user: IUser,
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null },
-  requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache(),
-): Promise<PreparedTimeEntrySave> {
-  // Check permission based on whether this is a create or update operation
-  if (timeEntry.entry_id) {
-    // Update operation
-    if (!await hasPermission(user, 'time_entry', 'update', db)) {
-      throw new Error('Permission denied: Cannot update time entries');
-    }
-  } else {
-    // Create operation
-    if (!await hasPermission(user, 'time_entry', 'create', db)) {
-      throw new Error('Permission denied: Cannot create time entries');
-    }
-  }
-
-  // The billing mode is decided here from the authenticated principal, never from the payload: a seat
-  // technician always writes operational, everyone else always commercial. A commercial field arriving
-  // on a seat save is rejected by the write core (OPERATIONAL_TIME_COMMERCIAL_FIELDS), not dropped.
-  const mode = await resolveTimeEntryMode(db, tenant, user.user_id, requestCache);
-  const serviceRequired = serviceRequiredForTimeEntry({ participates: mode === 'operational', mode });
-
-  // Validate input
-  const validatedTimeEntry = validateData<SaveTimeEntryParams>(
-    mode === 'operational' ? saveOperationalTimeEntryParamsSchema : saveTimeEntryParamsSchema,
-    timeEntry,
-  );
-
-  if (serviceRequired && !validatedTimeEntry.service_id?.trim()) {
-    throw new Error('Service is required for time entries');
-  }
-
-  return { mode, requestCache, validatedTimeEntry };
-}
-
 /** Work item details, analytics and the client-facing shape of one just-persisted entry. */
 async function buildSavedTimeEntryResult(
   db: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
@@ -437,7 +395,7 @@ async function buildSavedTimeEntryResult(
         .first();
       workItemDetails = {
         work_item_id: entry.work_item_id,
-        name: schedule?.title || 'Ad Hoc Entry',
+        name: schedule?.title || 'Ad hoc entry',
         description: '',
         type: 'ad_hoc',
         is_billable: entry.billable_duration > 0
@@ -548,7 +506,9 @@ async function logPreparedStopwatchEntries(
   if (prepared.length === 0) {
     throw new Error('Validation failed: a stopwatch session needs at least one time entry');
   }
-  for (const { validatedTimeEntry } of prepared) {
+  for (const { validatedTimeEntry, submittedApprovalStatus } of prepared) {
+    // A stopwatch log only creates entries: a submitted status is admitted only when it is the new-entry DRAFT.
+    assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, null);
     if (validatedTimeEntry.entry_id) {
       throw new Error('Validation failed: a stopwatch session can only be logged as a new time entry');
     }
@@ -558,7 +518,8 @@ async function logPreparedStopwatchEntries(
     }
   }
 
-  const persisted = await db.transaction(async (trx) => {
+  // withTransaction, not db.transaction: it sends the events the write core queues for after the commit.
+  const persisted = await withTransaction(db, async (trx) => {
     const logged = await logSession(trx, tenant, user, sessionId, {
       entries: prepared.map(({ validatedTimeEntry: entry }) => ({
         work_item_id: entry.work_item_id,
@@ -593,16 +554,35 @@ async function logPreparedStopwatchEntries(
 export const saveTimeEntry = withAuth(async (
   user,
   { tenant },
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null }
+  rawTimeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { approval_status?: unknown; stopwatch_session_id?: string | null }
 ): Promise<ITimeEntryWithWorkItem | TimeSheetActionError> => {
+  // A submitted approval_status is never written: prepareTimeEntryForSave records it and the write core checks it
+  // against the locked stored row (new entry: DRAFT only; existing entry: its current status only).
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+  const { approval_status: submittedApprovalStatus, ...timeEntry } = rawTimeEntry;
+  // A submitted status is refused before a time source sees the call or anything is written. It is read only when one
+  // was sent, so an ordinary save keeps its statement count. An entry with no native row is left to its owner.
+  if (submittedApprovalStatus !== undefined) {
+    try {
+      const { knex: statusDb } = await createTenantKnex();
+      const stored = timeEntry.entry_id
+        ? await (tenantDb(statusDb, tenant) as any).table('time_entries').where({ entry_id: timeEntry.entry_id }).first('approval_status')
+        : null;
+      if (!timeEntry.entry_id || stored) assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, stored?.approval_status ?? null);
+    } catch (error) {
+      console.error('Error saving time entry:', error);
+      const expected = timeSheetActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  }
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id, workItemType: timeEntry.work_item_type, workItemId: timeEntry.work_item_id }, (source, ctx) => source.entries.admit(ctx, timeEntry));
   if (delegated.handled) return delegated.value;
   const {knex: db} = await createTenantKnex();
   const tenantScopedDb = tenantDb(db, tenant) as any;
 
   try {
-    const prepared = await prepareTimeEntryForSave(db, tenant, user, timeEntry);
+    const prepared = await prepareTimeEntryForSave(db, tenant, user, rawTimeEntry);
     const { mode, requestCache, validatedTimeEntry } = prepared;
 
     // With a stopwatch session the entry and the session close together: a one-element call to the
@@ -620,8 +600,8 @@ export const saveTimeEntry = withAuth(async (
       const target = await tenantScopedDb.table('time_entries').where({ entry_id: validatedTimeEntry.entry_id }).first('user_id', 'billing_mode');
       if (target) assertSeatOwnOperationalEntry(target, user.user_id);
     }
-    const persisted = await db.transaction(async (trx) =>
-      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
+    const persisted = await withTransaction(db, async (trx) =>
+      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, submittedApprovalStatus: prepared.submittedApprovalStatus, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
     );
 
     // Post-commit: publish only after the transaction above has committed.
@@ -645,7 +625,7 @@ export const logStopwatchSession = withAuth(async (
   user,
   { tenant },
   sessionId: string,
-  entries: Array<Omit<ITimeEntry, 'tenant'>>,
+  entries: Array<Omit<ITimeEntry, 'tenant' | 'approval_status'>>,
 ): Promise<ITimeEntryWithWorkItem[] | TimeSheetActionError> => {
   const { knex: db } = await createTenantKnex();
   try {
@@ -692,7 +672,7 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
       .where({
         entry_id: validatedParams.entryId,
       })
-      .select('entry_id', 'user_id', 'invoiced', 'time_sheet_id', 'work_item_id', 'work_item_type', 'billing_mode')
+      .select('entry_id', 'user_id', 'time_sheet_id', 'work_item_id', 'work_item_type', 'billing_mode')
       .first();
 
     if (!existingEntry) {
@@ -704,48 +684,27 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
       throw new Error('Permission denied: Operational time entries are not part of timesheet approval.');
     }
 
-    if (validatedParams.approvalStatus === 'APPROVED') {
-      await assertCanApproveSubject(user, tenant, existingEntry.user_id, db);
-    } else {
-      await assertCanActOnBehalf(user, tenant, existingEntry.user_id, db);
+    const operation = ENTRY_REVIEW_OPERATIONS[validatedParams.approvalStatus];
+    if (!operation) {
+      throw new TimeSheetTransitionError('wrong_state', `Time entries cannot be reviewed to ${validatedParams.approvalStatus}`);
     }
-
-    if (existingEntry.invoiced) {
-      throw new Error('This time entry has already been invoiced and cannot be modified.');
-    }
-
+    // The engine locks the parent sheet (when the entry has one) and its entries, then re-checks the actor,
+    // the sheet state and entry eligibility before any entry or parent-sheet write. An entry that belongs
+    // to no sheet is reviewed through the same engine with the same permission and self-approval checks.
     await db.transaction(async (trx) => {
-      const trxTenantDb = tenantDb(trx, tenant) as any;
-
-      await trxTenantDb.table('time_entries')
-        .where({
-          entry_id: validatedParams.entryId,
-        })
-        .update({
-          approval_status: validatedParams.approvalStatus,
-          updated_at: new Date(),
-          updated_by: user.user_id,
-        });
-
-      if (
-        validatedParams.approvalStatus === 'CHANGES_REQUESTED' &&
-        existingEntry.time_sheet_id
-      ) {
-        await trxTenantDb.table('time_sheets')
-          .where({
-            id: existingEntry.time_sheet_id,
-          })
-          .update({
-            approval_status: 'CHANGES_REQUESTED',
-            approved_at: null,
-            approved_by: null,
-          });
-      }
+      await runTimeSheetTransition({
+        knex: trx,
+        tenant,
+        timeSheetId: existingEntry.time_sheet_id ?? null,
+        operation,
+        actor: sessionLifecycleActor(user, tenant),
+        entryIds: [validatedParams.entryId],
+      });
 
       if (
         validatedParams.approvalStatus === 'CHANGES_REQUESTED' &&
         validatedParams.changeRequestComment &&
-        existingEntry.time_sheet_id
+        existingEntry.time_sheet_id // change requests hang off a sheet; a sheetless entry has none to attach to
       ) {
         await createTimeEntryChangeRequestRecord(trx, {
           tenant,
@@ -810,10 +769,6 @@ export const deleteTimeEntry = withAuth(async (
           // A seat technician deletes only their own operational entries (checked first: no delegation can widen it).
           if (seatPrincipal) assertSeatOwnOperationalEntry(entry, user.user_id);
           await assertCanActOnBehalf(user, tenant, entry.user_id, trx);
-
-          if (entry.invoiced) {
-            throw new Error('This time entry has already been invoiced and cannot be deleted.');
-          }
         },
       });
 
@@ -853,6 +808,7 @@ export const deleteTimeEntry = withAuth(async (
     console.error('Error deleting time entry:', error);
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;
+    if (error instanceof TimeEntryDeleteError) return actionError(error.message);
     throw error;
   }
 });
@@ -928,7 +884,7 @@ export const getTimeEntryById = withAuth(async (
             .first();
           workItemDetails = {
             work_item_id: entry.work_item_id,
-            name: schedule?.title || 'Ad Hoc Entry',
+            name: schedule?.title || 'Ad hoc entry',
             description: '',
             type: 'ad_hoc',
             is_billable: entry.billable_duration > 0

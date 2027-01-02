@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -49,7 +49,7 @@ export function CatalogTaxRateBackfill() {
       setPreview(result);
       setExcluded(new Set());
     } catch (err) {
-      handleError(err, t('tax.backfill.errors.preview', { defaultValue: 'Failed to load the backfill preview.' }));
+      handleError(err, t('tax.backfill.errors.preview', { defaultValue: 'Failed to preview catalog items.' }));
     } finally {
       setIsLoading(false);
     }
@@ -89,9 +89,7 @@ export function CatalogTaxRateBackfill() {
       }
       toast.success(
         t('tax.backfill.toast.applied', {
-          defaultValue: 'Applied the default tax rate to {{changed}} item(s); {{skipped}} skipped.',
-          changed: result.changed,
-          skipped: result.skipped,
+          defaultValue: 'Default tax rate applied to selected items.',
         }),
       );
       await loadPreview();
@@ -109,7 +107,7 @@ export function CatalogTaxRateBackfill() {
     : '';
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="cancel-catalog-tax-backfill-button" variant="ghost" onClick={() => setIsOpen(false)}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -120,43 +118,38 @@ export function CatalogTaxRateBackfill() {
       >
         {isApplying
           ? t('tax.backfill.actions.applying', { defaultValue: 'Applying...' })
-          : t('tax.backfill.actions.apply', { defaultValue: 'Apply to selected' })}
+          : t('tax.backfill.actions.apply', { defaultValue: 'Apply selected' })}
       </Button>
     </div>
   );
 
   return (
     <>
-      <Card id="catalog-tax-rate-backfill-card">
-        <CardHeader>
-          <CardTitle>
-            {t('tax.backfill.title', { defaultValue: 'Apply default to existing products and services' })}
-          </CardTitle>
-          <CardDescription>
-            {t('tax.backfill.description', {
-              defaultValue:
-                'Fill the tax rate on existing products and services that currently have none. This changes future billing taxability and does not rewrite issued invoices.',
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection
+        id="catalog-tax-rate-backfill-card"
+        title={t('tax.backfill.title', { defaultValue: 'Apply default to existing catalog items' })}
+        description={t('tax.backfill.description', {
+          defaultValue: 'Preview products and services that currently have no tax rate.',
+        })}
+      >
+        <SettingsRow>
           <Button id="preview-catalog-tax-backfill-button" variant="outline" onClick={open}>
-            {t('tax.backfill.actions.preview', { defaultValue: 'Preview affected items…' })}
+            {t('tax.backfill.actions.preview', { defaultValue: 'Preview existing items' })}
           </Button>
-        </CardContent>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
 
       <Dialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title={t('tax.backfill.dialog.title', { defaultValue: 'Apply default tax rate to existing items' })}
+        title={t('tax.backfill.dialog.title', { defaultValue: 'Apply default tax rate' })}
         className="max-w-2xl"
         footer={footer}
       >
         <DialogContent>
           {isLoading ? (
-            <div className="p-4 text-center text-muted-foreground">
-              {t('tax.backfill.loading', { defaultValue: 'Loading affected items...' })}
+            <div className="p-empty text-center text-muted-foreground">
+              {t('tax.backfill.loading', { defaultValue: 'Loading preview...' })}
             </div>
           ) : error ? (
             <Alert variant="destructive" showIcon>
@@ -166,38 +159,37 @@ export function CatalogTaxRateBackfill() {
             <Alert variant="info" showIcon>
               <AlertDescription>
                 {t('tax.backfill.empty', {
-                  defaultValue: 'No products or services currently have an unset tax rate.',
+                  defaultValue: 'No eligible products or services found.',
                 })}
               </AlertDescription>
             </Alert>
           ) : preview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               <Alert variant="warning" showIcon>
                 <AlertDescription>
                   {t('tax.backfill.warning', {
                     defaultValue:
-                      'A NULL tax rate may mean intentionally non-taxable, not just unset. Review the list and clear any item you want to leave alone.',
+                      'This changes future billing taxability and does not rewrite issued invoices.',
                   })}
                 </AlertDescription>
               </Alert>
               <p className="text-sm">
                 {t('tax.backfill.target', {
-                  defaultValue: 'Target default: {{rate}}',
+                  defaultValue: 'Target rate: {{rate}}',
                   rate: targetLabel,
                 })}
               </p>
               <p className="text-sm text-muted-foreground">
                 {t('tax.backfill.count', {
-                  defaultValue: '{{selected}} of {{total}} item(s) selected.',
-                  selected: eligibleIds.length,
-                  total: preview.items.length,
+                  defaultValue: '{{count}} eligible item(s)',
+                  count: eligibleIds.length,
                 })}
               </p>
               <div className="max-h-[45vh] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
                 {preview.items.map((item) => (
                   <label
                     key={item.service_id}
-                    className="flex items-center gap-3 border-b border-[rgb(var(--color-border-200))] px-3 py-2 last:border-b-0"
+                    className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row last:border-b-0"
                   >
                     <Checkbox
                       id={`catalog-tax-backfill-${item.service_id}`}
@@ -206,7 +198,7 @@ export function CatalogTaxRateBackfill() {
                     />
                     <span className="text-sm">
                       <span className="font-medium">{item.service_name}</span>
-                      <span className="ml-2 text-muted-foreground">({item.item_kind})</span>
+                      <span className="ml-toolbar text-muted-foreground">({item.item_kind})</span>
                     </span>
                   </label>
                 ))}

@@ -40,7 +40,8 @@
     "sessionDetails": "Sitzungsdetails (für den Support)",
     "sessionId": "Sitzungs-ID:",
     "goToAccountManagement": "Zur Kontoverwaltung",
-    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar."
+    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar.",
+    "backToUsers": "Zurück zu Benutzern"
   },
   "subscriptionForm": {
     "title": "Lizenzabonnement verwalten",
@@ -238,11 +239,11 @@
   },
   "managementPage": {
     "metaTitle": "Lizenz",
-    "eyebrow": "Appliance-Lizenzierung",
     "title": "Lizenz",
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {
       "title": "Lizenz",
+      "sectionDescription": "Die Lizenz bestimmt, welche Funktionen eine selbst gehostete Installation hat.",
       "description": "Die Lizenzverwaltung ist nur für selbst gehostete Installationen verfügbar."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-Testversion",
         "title": "Ihre Pro-Testversion ist aktiv",
         "description_one": "Ihnen bleibt noch {{count}} Tag, um alle Pro-Funktionen zu nutzen.",
         "description_other": "Ihnen bleiben noch {{count}} Tage, um alle Pro-Funktionen zu nutzen.",
@@ -263,7 +263,6 @@
         "description_many": "Ihnen bleiben noch {{count}} Tage, um alle Pro-Funktionen zu nutzen."
       },
       "licensed": {
-        "eyebrow": "Kostenpflichtige Lizenz",
         "title": "{{tier}} ist aktiv",
         "description": "Ihre kostenpflichtige Lizenz ist auf dieser Appliance aktiv.",
         "descriptionWithExpiry": "Ihre Lizenz ist bis zum {{date}} aktiv.",
@@ -274,34 +273,33 @@
         "descriptionPaymentFailedEnded": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen. Pro bleibt bis zum {{date}} aktiv."
       },
       "licenseExpired": {
-        "eyebrow": "Lizenz erfordert Ihre Aufmerksamkeit",
         "title": "Ihre Lizenz ist abgelaufen",
         "description": "Die Appliance verwendet Essentials-Funktionen, bis Sie einen neuen Lizenzschlüssel oder Aktivierungscode aktivieren.",
         "badge": "Abgelaufen"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Lizenz erfordert Ihre Aufmerksamkeit",
         "title": "Diese Lizenz ist hier nicht gültig",
         "description": "Die gespeicherte Lizenz wurde für einen anderen Appliance-Mandanten ausgestellt. Aktivieren Sie die richtige Lizenz, um kostenpflichtige Funktionen freizuschalten.",
         "badge": "Falsche Installation"
       },
       "trialExpired": {
-        "eyebrow": "Essentials-Tarif",
         "title": "Sie verwenden Essentials",
         "description": "Ihre Pro-Testversion ist abgelaufen. Essentials bleibt für den zentralen PSA-Funktionsumfang aktiv.",
         "badge": "Essentials aktiv"
       },
       "essentials": {
-        "eyebrow": "Essentials-Tarif",
         "title": "Sie verwenden Essentials",
         "description": "Essentials ist auf dieser Appliance aktiv. Nutzen Sie weiterhin den zentralen Funktionsumfang oder starten Sie einmalig eine 15-tägige Pro-Testversion.",
         "badge": "Essentials aktiv"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement beendet",
         "title": "Sie nutzen jetzt die kostenlose Edition",
         "description": "Ihr Pro-Abonnement ist beendet. Ihre Daten bleiben erhalten, und die Pro-Funktionen werden mit einem neuen Abonnement wieder aktiviert.",
         "badge": "Kostenlose Edition"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "Die gespeicherte Lizenz gehört zu einer anderen Registrierung",
+        "description": "Ihre Pro-Testversion läuft noch bis zum {{date}}, die gespeicherte Lizenz greift danach jedoch nicht. Aktivieren Sie vor dem Ende der Testversion die richtige Lizenz, um Pro zu behalten."
       }
     },
     "trialCta": {
@@ -329,6 +327,7 @@
     },
     "advanced": {
       "summary": "Haben Sie einen Lizenzcode oder -schlüssel?",
+      "description": "Aktivieren Sie diese Installation mit einem Aktivierungscode oder, wenn sie nicht mit dem Internet verbunden ist, mit einem Lizenzschlüssel.",
       "introPrefix": "Geben Sie den Aktivierungscode oder Offline-Lizenzschlüssel ein, den Sie vom",
       "introLink": "Lizenzportal",
       "introSuffix": "oder vom Nine-Minds-Support erhalten haben.",
@@ -376,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen.",
       "subscriptionEndedPaymentFailed": "Pro wurde beendet — Zahlung fehlgeschlagen. Ihre Appliance nutzt Essentials.",
       "resubscribeAt": "Erneut abonnieren unter {{url}}.",
-      "resubscribeToRestore": "Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen."
+      "resubscribeToRestore": "Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen.",
+      "claimCodeTenantMismatch": "Dieser Aktivierungscode gehört zu einer anderen Registrierung. An dieser Appliance wurde daher nichts geändert. Öffnen Sie im Lizenzportal die Registrierung dieser Appliance und stellen Sie dort einen Aktivierungscode aus. Wenn Pro unter der anderen Registrierung gekauft wurde, wenden Sie sich zur Übertragung an den Support von Nine Minds.",
+      "installCodeNotActivation": "Dies ist ein Installationscode, kein Aktivierungscode. Es wurde daher nichts aktiviert. Nach dem Kauf von Pro erhalten Sie im Lizenzportal einen Aktivierungscode, den Sie hier eingeben können.",
+      "claimCodeSuperseded": "Dieser Aktivierungscode wurde durch einen neueren ersetzt. Verwenden Sie den neuesten Code aus dem Lizenzportal.",
+      "claimCodeInvalid": "Ungültiger Aktivierungscode. Prüfen Sie den Code und versuchen Sie es erneut.",
+      "claimCodeExpired": "Dieser Aktivierungscode ist abgelaufen. Fordern Sie im Lizenzportal einen neuen an.",
+      "claimCodeConsumed": "Dieser Aktivierungscode wurde bereits verwendet.",
+      "claimCodeLicenseUnusable": "Der Lizenzdienst hat eine Lizenz zurückgegeben, die auf dieser Appliance nicht verwendet werden kann. Es wurde daher nichts geändert. Wenden Sie sich an den Support von Nine Minds.",
+      "licenseServiceUnavailable": "Der Lizenzdienst ist derzeit nicht verfügbar. Versuchen Sie es in Kürze erneut.",
+      "claimCodeRejected": "Die Registrierung ist fehlgeschlagen. Prüfen Sie den Aktivierungscode und versuchen Sie es erneut.",
+      "otherRegistrationEnded": "Das beendete Pro-Abonnement gehört zu einer anderen Registrierung, nicht zu dieser Appliance.",
+      "trialNotAffected": "Ihre Pro-Testversion ist davon nicht betroffen und läuft noch bis zum {{date}}.",
+      "activateCorrectLicense": "Aktivieren Sie die richtige Lizenz, um kostenpflichtige Funktionen freizuschalten.",
+      "licenseServiceUnreachable": "Diese Appliance konnte den Lizenzdienst nicht erreichen. Prüfen Sie die Internetverbindung der Appliance und versuchen Sie es erneut."
     },
     "lapse": {
       "lapsedTitle": "Sie nutzen jetzt die kostenlose Edition. Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen.",
@@ -662,7 +674,6 @@
       "client": "Kunde",
       "empty": "Keine Co-Managed-Kunden entsprechen dieser Suche.",
       "loadError": "Co-Managed-Kunden konnten nicht geladen werden.",
-      "search": "Kunden suchen",
       "seats": "Plätze",
       "status": "Status",
       "unnamed": "Kunde",
@@ -870,7 +881,15 @@
       "target": "Datensatz",
       "technician": "Techniker",
       "unavailable": "Nicht mehr verfügbar",
-      "userProfile": "Benutzerprofil"
+      "userProfile": "Benutzerprofil",
+      "fields": {
+        "board_name": "Board-Name",
+        "description": "Beschreibung",
+        "enable_live_ticket_timer": "Live-Ticket-Timer",
+        "first_name": "Vorname",
+        "last_name": "Nachname",
+        "timezone": "Zeitzone"
+      }
     },
     "policy": {
       "access": "Zugriff",
@@ -918,7 +937,6 @@
       "role": "Rolle",
       "saved": "Gespeichert.",
       "saveError": "Speichern fehlgeschlagen. Laden Sie neu und versuchen Sie es erneut.",
-      "save": "Speichern",
       "search": "Suchen",
       "shareTitle": "Was Sie teilen",
       "team": "Team",
@@ -930,7 +948,21 @@
       "viewOnly": "Nur Ansicht",
       "visibility": "Ticket-Sichtbarkeit",
       "whyTitle": "Warum kann jemand dies nicht sehen?",
-      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern."
+      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern.",
+      "reasons": {
+        "relationship_not_active": "Die Beziehung ist nicht aktiv.",
+        "workspace_unavailable": "Einer der Workspaces ist nicht verfügbar.",
+        "no_staff_assignment": "Diese Person ist dem Kunden nicht zugewiesen.",
+        "no_customer_grant": "Der Kunde hat dieses Board nicht geteilt.",
+        "grant_dormant_escalation_only": "Der Kunde teilt nur einzelne Tickets, die er eskaliert; die Board-Freigabe ruht.",
+        "home_permission_denied": "Dieser Person fehlt die Ticket-Berechtigung in Ihrem Workspace."
+      },
+      "layers": {
+        "lifecycle": "Beziehung",
+        "staff": "Zuweisung",
+        "grant": "Freigabe durch den Kunden",
+        "home": "Ihre Berechtigungen"
+      }
     },
     "sharedTasks": {
       "link": "Geteilte Aufgaben",
@@ -956,7 +988,6 @@
       "due": "Fällig",
       "unassigned": "Nicht zugewiesen",
       "projectHeading": "Aufgaben des geteilten Projekts",
-      "back": "Zurück zu Geteilte Aufgaben",
       "search": "Geteilte Projekte durchsuchen",
       "searchSubmit": "Suchen",
       "resultCount": "{{count}} Ergebnisse",
@@ -965,6 +996,7 @@
       "noTasks": "Dieses Projekt enthält keine Aufgaben, die Sie sehen können.",
       "assignment": "Zuweisung",
       "assignedTo": "Zugewiesen an {{name}}",
+      "assignmentUnavailable": "Zuweisung nicht verfügbar",
       "assignedHidden": "Zugewiesen (Name ausgeblendet)",
       "assignConflict": "Diese Aufgabe wurde von jemand anderem zugewiesen oder geändert. Sie wurde neu geladen; versuchen Sie es erneut, falls nötig.",
       "assignFailed": "Diese Aufgabe konnte nicht zugewiesen werden.",
@@ -986,7 +1018,6 @@
       "reloadLatest": "Neueste Version laden",
       "rejected": "Diese Aufgabe konnte nicht gespeichert werden.",
       "saved": "Gespeichert.",
-      "save": "Speichern",
       "projectNotFound": "Dieses Projekt ist nicht verfügbar. Es wird möglicherweise nicht mehr mit Ihnen geteilt."
     },
     "sla": {
@@ -1023,7 +1054,6 @@
       "note": "Übergabenotiz",
       "noteAudience": "Für berechtigte IT-Mitarbeitende beider Organisationen sichtbar. Diese Notiz wird nicht an Anfragende gesendet.",
       "uncertain": "Das Ergebnis konnte nicht bestätigt werden. Wiederholen Sie dieselbe Anfrage oder laden Sie den aktuellen Stand, bevor Sie weitere Änderungen vornehmen.",
-      "saving": "Wird gespeichert…",
       "retry": "Erneut versuchen",
       "reload": "Aktuellen Stand laden",
       "cancel": "Abbrechen",
@@ -1055,7 +1085,9 @@
         "capabilityUnavailable": "Dies ist für Ihren Arbeitsbereich derzeit nicht verfügbar.",
         "notAvailable": "Dieses Ticket wird nicht mehr geteilt oder ist für Sie nicht mehr verfügbar.",
         "readOnly": "Dieses Ticket ist derzeit schreibgeschützt, daher kann diese Änderung nicht vorgenommen werden."
-      }
+      },
+      "sharingLocked": "Einige Felder können aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht geändert werden.",
+      "sharingRefused": "Ihre Änderungen wurden aufgrund der Freigabeeinstellungen dieses Arbeitsbereichs nicht gespeichert."
     },
     "callout": {
       "title": "Kundentickets brauchen Sie",
@@ -1082,7 +1114,6 @@
       "direction": "Reihenfolge",
       "asc": "Aufsteigend",
       "desc": "Absteigend",
-      "search": "Tickets suchen",
       "loadError": "Tickets konnten nicht geladen werden. Aktualisieren Sie die Ansicht, um Ihren Zugriff zu prüfen.",
       "counts_one": "{{count}} Ticket · {{open}} offen · {{closed}} geschlossen",
       "counts_other": "{{count}} Tickets · {{open}} offen · {{closed}} geschlossen",
@@ -1132,7 +1163,11 @@
       "searchPlaceholder": "Nach Nummer oder Titel suchen",
       "mspAlsoAssigned": "MSP ebenfalls zugewiesen",
       "unavailableWorkspace": "Nicht verfügbarer Arbeitsbereich",
-      "reset": "Zurücksetzen"
+      "signals": {
+        "escalatedUnassigned": "Eskaliert, nicht zugewiesen",
+        "awaitingReply": "Wartet auf Ihre Antwort"
+      },
+      "client": "Kunde"
     },
     "projects": {
       "assignment": {
@@ -1331,11 +1366,13 @@
       "label": "Wer braucht einen Platz?",
       "answer": "Nur die Techniker Ihrer Kunden. Wer nur Tickets einreicht, ist kostenlos, und Ihre eigenen Techniker sind durch Ihre AlgaPSA-Lizenzen abgedeckt."
     },
-    "backToOverview": "Gemeinsam verwaltete IT",
     "trialSeatsNote": "Ihr Platz aus der kostenlosen Testversion kommt hinzu und wird hier nicht gezählt."
   },
   "common": {
-    "cancel": "Abbrechen",
-    "save": "Speichern"
+    "cancel": "Abbrechen"
+  },
+  "billingErrors": {
+    "customerUnverified": "Wir konnten das Abrechnungskonto dieses Arbeitsbereichs nicht verifizieren, daher sind Änderungen an der Abrechnung ausgesetzt. Ein erneuter Versuch hilft nicht: Unser Support-Team muss das Konto prüfen und verknüpfen.",
+    "contactSupport": "Nine Minds Support kontaktieren"
   }
 }

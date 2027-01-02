@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getTaskDetails, claimTask, unclaimTask } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import type { TaskDetails as TaskDetailsType } from '@alga-psa/workflows/persistence';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -10,14 +11,7 @@ import { TaskForm } from './TaskForm';
 import { TaskHistory } from './TaskHistory';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-
-// Simple Spinner component
-function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizeClass = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
-  return (
-    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-primary-500 ${sizeClass}`}></div>
-  );
-}
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 interface TaskDetailsProps {
   taskId: string;
@@ -84,7 +78,8 @@ export function TaskDetailsComponent({
       });
     } catch (err) {
       setError(t('taskDetails.errors.claimFailed', {
-        defaultValue: 'Failed to claim task. Please try again.',
+        defaultValue: 'Failed to claim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error claiming task:', err);
     } finally {
@@ -109,7 +104,8 @@ export function TaskDetailsComponent({
       });
     } catch (err) {
       setError(t('taskDetails.errors.unclaimFailed', {
-        defaultValue: 'Failed to unclaim task. Please try again.',
+        defaultValue: 'Failed to unclaim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error unclaiming task:', err);
     } finally {
@@ -206,7 +202,7 @@ export function TaskDetailsComponent({
           onClick={handleClaimTask}
           disabled={isActionDisabled}
         >
-          {actionInProgress === 'claim' ? <Spinner size="sm" /> : t('taskDetails.actions.claim', { defaultValue: 'Claim Task' })}
+          {actionInProgress === 'claim' ? <Spinner size="button" /> : t('taskDetails.actions.claim', { defaultValue: 'Claim task' })}
         </Button>
       );
     }
@@ -219,7 +215,7 @@ export function TaskDetailsComponent({
           onClick={handleUnclaimTask}
           disabled={isActionDisabled}
         >
-          {actionInProgress === 'unclaim' ? <Spinner size="sm" /> : t('taskDetails.actions.unclaim', { defaultValue: 'Unclaim Task' })}
+          {actionInProgress === 'unclaim' ? <Spinner size="button" /> : t('taskDetails.actions.unclaim', { defaultValue: 'Unclaim task' })}
         </Button>
       );
     }
@@ -230,8 +226,8 @@ export function TaskDetailsComponent({
   // Render loading state
   if (loading) {
     return (
-      <div className={`flex justify-center items-center p-8 ${className}`}>
-        <Spinner size="lg" />
+      <div className={`flex justify-center items-center p-empty ${className}`}>
+        <Spinner size="sm" />
       </div>
     );
   }
@@ -246,7 +242,7 @@ export function TaskDetailsComponent({
             id="retry-load-task"
             variant="outline"
             onClick={fetchTaskDetails}
-            className="mt-2"
+            className="mt-head"
           >
             {t('taskDetails.retry', { defaultValue: 'Retry' })}
           </Button>
@@ -258,7 +254,7 @@ export function TaskDetailsComponent({
   // Render not found state
   if (!task) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskDetails.notFound', { defaultValue: 'Task not found' })}</p>
       </div>
     );
@@ -269,12 +265,12 @@ export function TaskDetailsComponent({
 
   return (
     <div className={className}>
-      <Card className="p-6">
-        <div className="flex justify-between items-start mb-4">
+      <Card className="p-card">
+        <div className="flex justify-between items-start mb-head">
           <div>
             <h2 className="text-2xl font-bold">{task.title}</h2>
             {task.description && (
-              <p className="text-gray-600 mt-1">{task.description}</p>
+              <p className="text-gray-600 mt-title">{task.description}</p>
             )}
           </div>
           <div>
@@ -282,42 +278,42 @@ export function TaskDetailsComponent({
           </div>
         </div>
         
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-2 gap-block mb-block">
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.status', { defaultValue: 'Status' })}</p>
-            <div className="mt-1">{renderStatusBadge(task.status)}</div>
+            <div className="mt-fact">{renderStatusBadge(task.status)}</div>
           </div>
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.priority', { defaultValue: 'Priority' })}</p>
-            <div className="mt-1">{renderPriorityBadge(task.priority)}</div>
+            <div className="mt-fact">{renderPriorityBadge(task.priority)}</div>
           </div>
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.created', { defaultValue: 'Created' })}</p>
-            <p className="mt-1">{formatDate(task.createdAt)}</p>
+            <p className="mt-fact">{formatDate(task.createdAt)}</p>
           </div>
           {task.dueDate && (
             <div>
-              <p className="text-sm text-gray-500">{t('taskDetails.fields.dueDate', { defaultValue: 'Due Date' })}</p>
-              <p className="mt-1">{formatDate(task.dueDate)}</p>
+              <p className="text-sm text-gray-500">{t('taskDetails.fields.dueDate', { defaultValue: 'Due date' })}</p>
+              <p className="mt-fact">{formatDate(task.dueDate)}</p>
             </div>
           )}
           {task.claimedBy && (
             <div>
-              <p className="text-sm text-gray-500">{t('taskDetails.fields.claimedBy', { defaultValue: 'Claimed By' })}</p>
-              <p className="mt-1">{task.claimedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.claimedBy}</p>
+              <p className="text-sm text-gray-500">{t('taskDetails.fields.claimedBy', { defaultValue: 'Claimed by' })}</p>
+              <p className="mt-fact">{task.claimedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.claimedBy}</p>
             </div>
           )}
           {task.completedBy && (
             <div>
-              <p className="text-sm text-gray-500">{t('taskDetails.fields.completedBy', { defaultValue: 'Completed By' })}</p>
-              <p className="mt-1">{task.completedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.completedBy}</p>
+              <p className="text-sm text-gray-500">{t('taskDetails.fields.completedBy', { defaultValue: 'Completed by' })}</p>
+              <p className="mt-fact">{task.completedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.completedBy}</p>
             </div>
           )}
         </div>
         
         {/* Tabs for different sections */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-4">
+          <TabsList className="mb-head">
             <TabsTrigger value="details">{t('taskDetails.tabs.details', { defaultValue: 'Details' })}</TabsTrigger>
             <TabsTrigger value="form">{t('taskDetails.tabs.form', { defaultValue: 'Form' })}</TabsTrigger>
             <TabsTrigger value="history">{t('taskDetails.tabs.history', { defaultValue: 'History' })}</TabsTrigger>
@@ -325,24 +321,20 @@ export function TaskDetailsComponent({
           
           <TabsContent value="details">
             {task.contextData && Object.keys(task.contextData).length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-lg font-medium mb-2">{t('taskDetails.contextData', { defaultValue: 'Context Data' })}</h3>
-                <div className="bg-gray-50 p-4 rounded-md">
-                  <pre className="text-sm whitespace-pre-wrap">
-                    {JSON.stringify(task.contextData, null, 2)}
-                  </pre>
-                </div>
+              <div className="mt-block">
+                <h3 className="text-lg font-medium mb-head">{t('taskDetails.contextData', { defaultValue: 'Context data' })}</h3>
+                <CodeBlock className="text-sm">
+                  {JSON.stringify(task.contextData, null, 2)}
+                </CodeBlock>
               </div>
             )}
             
             {task.responseData && Object.keys(task.responseData).length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-lg font-medium mb-2">{t('taskDetails.responseData', { defaultValue: 'Response Data' })}</h3>
-                <div className="bg-gray-50 p-4 rounded-md">
-                  <pre className="text-sm whitespace-pre-wrap">
-                    {JSON.stringify(task.responseData, null, 2)}
-                  </pre>
-                </div>
+              <div className="mt-block">
+                <h3 className="text-lg font-medium mb-head">{t('taskDetails.responseData', { defaultValue: 'Response data' })}</h3>
+                <CodeBlock className="text-sm">
+                  {JSON.stringify(task.responseData, null, 2)}
+                </CodeBlock>
               </div>
             )}
           </TabsContent>

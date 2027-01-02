@@ -66,6 +66,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -80,9 +81,6 @@ vi.mock('react-hot-toast', () => ({
   },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => null,
@@ -100,7 +98,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -281,5 +279,17 @@ describe('AssetForm MSP ownership binding (F087)', () => {
       expect(mockCreateAsset).not.toHaveBeenCalled();
       expect(mockToastError).toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    ['a refusal', () => Promise.resolve({ permissionError: 'Permission denied: Cannot create assets' }), 'You do not have permission to create assets for this client.'],
+    ['another failure', () => Promise.reject(new Error('digest only')), 'The next tag could not be loaded.'],
+    ['a pending preview', () => new Promise(() => {}), 'Loading the next tag…'],
+  ])('explains the asset form tag preview for %s instead of asking for a client', async (_case, answer, message) => {
+    mockPreviewAssetNumber.mockImplementation(answer);
+    render(<AssetForm createMode />);
+    fireEvent.change(document.getElementById('asset-client-select')!, { target: { value: CUSTOMER_CLIENT_ID } });
+    expect(await screen.findByText(message, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/Select a client to preview/)).toBeNull();
   });
 });

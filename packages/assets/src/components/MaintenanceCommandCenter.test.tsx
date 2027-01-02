@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SWRConfig } from 'swr';
 
@@ -10,6 +10,11 @@ const listMaintenanceOccurrences = vi.fn();
 const listAssets = vi.fn();
 const setOccurrenceTicketAssignee = vi.fn();
 const toastError = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('react-hot-toast', () => ({ default: { error: (...args: unknown[]) => toastError(...args) } }));
 
 vi.mock('next/link', () => ({
@@ -80,6 +85,9 @@ const completedOccurrence = {
   frequency_interval: 1,
 };
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('MaintenanceCommandCenter', () => {
   afterEach(() => {
     cleanup();
@@ -112,20 +120,33 @@ describe('MaintenanceCommandCenter', () => {
       total: filters.search ? 0 : 1,
     }));
 
-    const user = userEvent.setup();
-    render(
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <MaintenanceCommandCenter />
-      </SWRConfig>,
-    );
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        render(
+          <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+            <MaintenanceCommandCenter />
+          </SWRConfig>,
+        );
+      });
 
-    const search = await screen.findByPlaceholderText('Search plans, assets, or clients');
-    await user.type(search, 'no matching queue occurrence');
-    await waitFor(() => expect(screen.getByText('No maintenance occurrences match these filters. Clear a filter or widen the due-date range.')).toBeTruthy());
+      const search = screen.getByPlaceholderText('Search plans, assets, or clients');
+      const query = 'no matching queue occurrence';
+      fireEvent.change(search, { target: { value: query } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(listMaintenanceOccurrences).toHaveBeenLastCalledWith(expect.objectContaining({ search: query, limit: 100 }));
+      expect(screen.getByText('No maintenance occurrences match these filters. Clear a filter or widen the due-date range.')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: /History/ }));
-    await waitFor(() => expect(screen.getAllByText('Completed workstation cleaning').length).toBeGreaterThan(0));
-    await waitFor(() => expect(listMaintenanceOccurrences).toHaveBeenLastCalledWith({ limit: 100 }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /History/ }));
+      });
+      expect(listMaintenanceOccurrences).toHaveBeenLastCalledWith({ limit: 100 });
+      expect(screen.getAllByText('Completed workstation cleaning').length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the queue empty state instead of an empty calendar grid for a no-match search', async () => {
@@ -162,5 +183,25 @@ describe('MaintenanceCommandCenter', () => {
     await user.click(screen.getByRole('button', { name: 'New maintenance plan' }));
 
     expect((await screen.findByPlaceholderText('Search by name, tag, or serial number') as HTMLInputElement).value).toBe('');
+  });
+
+  it.each([
+    ['restricted', { ticket_restricted: true }],
+    ['readable', { ticket_restricted: false, ticket_id: 'ticket-1', ticket_number: 'T-100', ticket_closed: false }],
+    ['absent', { ticket_restricted: false }],
+  ])('renders the linked ticket when it is %s', async (state, ticket) => {
+    listMaintenanceOccurrences.mockResolvedValue({
+      occurrences: [{ ...completedOccurrence, status: 'open', ...ticket }], total: 1,
+    });
+    const { container } = render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><MaintenanceCommandCenter /></SWRConfig>);
+    await screen.findByRole('button', { name: 'Complete maintenance' });
+
+    const restricted = screen.queryByText('A ticket is linked, but you do not have access to it.');
+    expect(Boolean(restricted)).toBe(state === 'restricted');
+    expect(Boolean(screen.queryByText('None yet'))).toBe(state === 'absent');
+    expect(Boolean(screen.queryByText('Assign via ticket'))).toBe(state === 'absent');
+    expect(Boolean(container.querySelector('#maintenance-create-ticket'))).toBe(state === 'absent');
+    expect(Boolean(container.querySelector('#maintenance-linked-ticket'))).toBe(state === 'readable');
+    expect(Boolean(container.querySelector('#maintenance-assignee-select'))).toBe(state === 'readable');
   });
 });

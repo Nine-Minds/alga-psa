@@ -2,16 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   clearThreecxPbxCredentials,
   completeThreecxPendingContact,
@@ -37,7 +44,6 @@ import type {
   ThreecxCardState,
   ThreecxContactQueueItem,
 } from '../../../../actions/integrations/telephonyActions';
-import { TelephonyStatusBadge } from './TelephonyStatusBadge';
 import { AutoTicketCallKinds } from './AutoTicketCallKinds';
 
 type TFn = ReturnType<typeof useTranslation>['t'];
@@ -93,26 +99,9 @@ function capabilityBlock(
   return probe.reason ?? t(fallbackKey, { defaultValue: fallback });
 }
 
-function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <h4 id={id} className="text-base font-semibold text-foreground">
-      {children}
-    </h4>
-  );
-}
-
-/** Each PBX area gets its own full-width card on the settings page. */
-function SectionCard({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <Card id={id}>
-      <CardContent className="space-y-2 pt-6 text-sm text-muted-foreground">{children}</CardContent>
-    </Card>
-  );
-}
-
 function NotConnectedHint({ t }: { t: TFn }) {
   return (
-    <p className="italic" id="threecx-pbx-not-connected-hint">
+    <p className="text-sm text-muted-foreground" id="threecx-pbx-not-connected-hint">
       {t('integrations.telephony.providers.threecx.pbx.notConnectedHint', {
         defaultValue: 'Connect the PBX API above to use this feature.',
       })}
@@ -181,57 +170,72 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
     });
 
   return (
-    <div className="space-y-2" id="threecx-pbx-section">
-      <div className="flex items-center justify-between">
-        <SectionTitle id="threecx-pbx-title">
-          {t('integrations.telephony.providers.threecx.pbx.title', { defaultValue: 'PBX API (3CX Enterprise/AI)' })}
-        </SectionTitle>
-        {pbxStatusBadge()}
-      </div>
+    <SettingsSection
+      id="threecx-pbx-section"
+      title={t('integrations.telephony.providers.threecx.pbx.title', { defaultValue: 'PBX API (3CX Enterprise/AI)' })}
+      badges={pbxStatusBadge()}
+      description={t('integrations.telephony.providers.threecx.pbx.description', {
+        defaultValue:
+          'Connects AlgaPSA to the 3CX Call Control and Configuration APIs. Screen pop, click-to-call, call history import and phonebook sync need this connection.',
+      })}
+    >
       <SectionError id="threecx-pbx-error" error={error} />
-      <p>
+      <p className="text-sm text-muted-foreground">
         {t('integrations.telephony.providers.threecx.pbx.help', {
           defaultValue:
             'Screen pop, click-to-call, call-history import and phonebook sync use the 3CX Call Control and Configuration APIs, which need a 3CX Enterprise or AI license (8SC+). Create an API app in the 3CX Admin Console under Integrations → API, tick both API accesses, and list every extension you want to monitor.',
         })}
       </p>
-      <Input
-        id="threecx-pbx-base-url"
+      <SettingsField
         label={t('integrations.telephony.providers.threecx.pbx.baseUrl', { defaultValue: 'PBX address' })}
-        placeholder="https://pbx.example.com"
-        value={baseUrl}
-        disabled={!canManage || busy}
-        onChange={(event) => setBaseUrl(event.target.value)}
-      />
-      <Input
-        id="threecx-pbx-client-id"
-        label={t('integrations.telephony.providers.threecx.pbx.clientId', { defaultValue: 'Client id (API app extension)' })}
-        value={clientId}
-        disabled={!canManage || busy}
-        onChange={(event) => setClientId(event.target.value)}
-      />
-      {replacingSecret ? (
+        htmlFor="threecx-pbx-base-url"
+      >
         <Input
-          id="threecx-pbx-client-secret"
-          type="password"
-          autoComplete="new-password"
-          label={t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
-          value={clientSecret}
+          id="threecx-pbx-base-url"
+          placeholder="https://pbx.example.com"
+          value={baseUrl}
           disabled={!canManage || busy}
-          onChange={(event) => setClientSecret(event.target.value)}
+          onChange={(event) => setBaseUrl(event.target.value)}
         />
+      </SettingsField>
+      <SettingsField
+        label={t('integrations.telephony.providers.threecx.pbx.clientId', { defaultValue: 'Client id (API app extension)' })}
+        htmlFor="threecx-pbx-client-id"
+      >
+        <Input
+          id="threecx-pbx-client-id"
+          value={clientId}
+          disabled={!canManage || busy}
+          onChange={(event) => setClientId(event.target.value)}
+        />
+      </SettingsField>
+      {replacingSecret ? (
+        <SettingsField
+          label={t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
+          htmlFor="threecx-pbx-client-secret"
+        >
+          <Input
+            id="threecx-pbx-client-secret"
+            type="password"
+            autoComplete="new-password"
+            value={clientSecret}
+            disabled={!canManage || busy}
+            onChange={(event) => setClientSecret(event.target.value)}
+          />
+        </SettingsField>
       ) : (
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-foreground/80">
-            {t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
-          </span>
-          <code id="threecx-pbx-client-secret-masked" className="rounded bg-muted px-2 py-1">••••••••</code>
-          <Button id="threecx-pbx-replace-secret" variant="outline" size="sm" disabled={!canManage || busy} onClick={() => setReplacingSecret(true)}>
-            {t('integrations.telephony.providers.threecx.pbx.replaceSecret', { defaultValue: 'Replace' })}
-          </Button>
-        </div>
+        <SettingsField
+          label={t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
+        >
+          <div className="flex items-center gap-toolbar">
+            <Code boxed id="threecx-pbx-client-secret-masked" className="text-sm">••••••••</Code>
+            <Button id="threecx-pbx-replace-secret" variant="outline" size="sm" disabled={!canManage || busy} onClick={() => setReplacingSecret(true)}>
+              {t('integrations.telephony.providers.threecx.pbx.replaceSecret', { defaultValue: 'Replace' })}
+            </Button>
+          </div>
+        </SettingsField>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <SettingsRow>
         <Button id="threecx-pbx-save" size="sm" disabled={!canManage || busy || !baseUrl || !clientId} onClick={() => void save()}>
           {t('integrations.telephony.providers.threecx.pbx.save', { defaultValue: 'Save credentials' })}
         </Button>
@@ -241,8 +245,8 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
         <Button id="threecx-pbx-clear" variant="ghost" size="sm" disabled={!canManage || busy || !state.pbx.baseUrl} onClick={() => void clear()}>
           {t('integrations.telephony.providers.threecx.pbx.clear', { defaultValue: 'Remove' })}
         </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
+      </SettingsRow>
+      <div className="flex flex-wrap items-center gap-toolbar">
         <CapabilityChip id="threecx-pbx-capability-callcontrol" label={t('integrations.telephony.providers.threecx.pbx.callControl', { defaultValue: 'Call control' })} granted={state.pbx.capabilities.callControl} t={t} />
         <CapabilityChip id="threecx-pbx-capability-xapi" label={t('integrations.telephony.providers.threecx.pbx.xapi', { defaultValue: 'Configuration API' })} granted={state.pbx.capabilities.xapi} t={t} />
         <span id="threecx-pbx-last-checked">
@@ -267,9 +271,9 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
         );
       })}
       {state.pbx.lastError && (
-        <p id="threecx-pbx-last-error" className="text-[rgb(var(--color-accent-600))]">{state.pbx.lastError}</p>
+        <p id="threecx-pbx-last-error" className="text-sm text-[rgb(var(--color-accent-600))]">{state.pbx.lastError}</p>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -302,79 +306,85 @@ function ExtensionsSection({ state, t, busy, canManage, pbxConnected, runBusy, e
     });
 
   return (
-    <div className="space-y-2" id="threecx-extensions-section">
-      <SectionTitle id="threecx-extensions-title">
-        {t('integrations.telephony.providers.threecx.extensions.title', { defaultValue: 'Extensions' })}
-      </SectionTitle>
+    <SettingsSection
+      id="threecx-extensions-section"
+      title={t('integrations.telephony.providers.threecx.extensions.title', { defaultValue: 'Extensions' })}
+      description={t('integrations.telephony.providers.threecx.extensions.description', {
+        defaultValue:
+          'Match each 3CX extension to an AlgaPSA user, so that a call on that extension is shown to and recorded for that user. Extensions are matched by email where they can be.',
+      })}
+    >
       <SectionError id="threecx-extensions-error" error={error} />
       {!pbxConnected ? (
         <NotConnectedHint t={t} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          <SettingsRow>
             <Button id="threecx-extensions-sync" variant="outline" size="sm" disabled={!canManage || busy || !state.pbx.capabilities.xapi || Boolean(usersBlock)} tooltipText={usersBlock ?? undefined} onClick={() => void sync()}>
               {t('integrations.telephony.providers.threecx.extensions.sync', { defaultValue: 'Sync from PBX' })}
             </Button>
-            {usersBlock && (
-              <span id="threecx-extensions-sync-disabled-reason" className="text-[rgb(var(--color-accent-600))]">{usersBlock}</span>
-            )}
-            <span id="threecx-extensions-synced-at">
-              {t('integrations.telephony.providers.threecx.extensions.lastSync', { defaultValue: 'Last sync' })}: {formatWhen(state.extensionsSyncedAt)}
-            </span>
-          </div>
+          </SettingsRow>
+          {usersBlock && (
+            <p id="threecx-extensions-sync-disabled-reason" className="text-sm text-[rgb(var(--color-accent-600))]">{usersBlock}</p>
+          )}
+          <p id="threecx-extensions-synced-at" className="text-sm text-muted-foreground">
+            {t('integrations.telephony.providers.threecx.extensions.lastSync', { defaultValue: 'Last sync' })}: {formatWhen(state.extensionsSyncedAt)}
+          </p>
           {state.extensions.length === 0 ? (
             state.extensionsSyncedAt ? (
-              <p id="threecx-extensions-empty-synced">
+              <p id="threecx-extensions-empty-synced" className="text-sm text-muted-foreground">
                 {t('integrations.telephony.providers.threecx.extensions.emptyAfterSync', {
                   defaultValue: "3CX returned no enabled users; check the API app's permissions",
                 })}
               </p>
             ) : (
-              <p id="threecx-extensions-empty">
+              <p id="threecx-extensions-empty" className="text-sm text-muted-foreground">
                 {t('integrations.telephony.providers.threecx.extensions.empty', { defaultValue: 'No extensions synced yet.' })}
               </p>
             )
           ) : (
-            <table className="w-full text-left" id="threecx-extensions-table">
-              <thead>
-                <tr className="text-foreground/80">
-                  <th className="py-1 pr-2">{t('integrations.telephony.providers.threecx.extensions.dn', { defaultValue: 'Extension' })}</th>
-                  <th className="py-1 pr-2">{t('integrations.telephony.providers.threecx.extensions.pbxUser', { defaultValue: 'PBX user' })}</th>
-                  <th className="py-1">{t('integrations.telephony.providers.threecx.extensions.algaUser', { defaultValue: 'AlgaPSA user' })}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.extensions.map((row) => (
-                  <tr
-                    key={row.dn}
-                    id={`threecx-extension-row-${row.dn}`}
-                    className={row.userId ? '' : 'bg-[rgb(var(--badge-warning-bg))]'}
-                  >
-                    <td className="py-1 pr-2 font-medium text-foreground/80">{row.dn}</td>
-                    <td className="py-1 pr-2">
-                      {row.pbxDisplayName || '—'}
-                      {row.pbxEmail ? <span className="block">{row.pbxEmail}</span> : null}
-                    </td>
-                    <td className="py-1">
-                      <CustomSelect
-                        id={`threecx-extension-user-${row.dn}`}
-                        options={userOptions}
-                        value={row.userId ?? ''}
-                        disabled={!canManage || busy}
-                        onValueChange={(value) => void setUser(row.dn, value)}
-                      />
-                      {row.mappedBy === 'auto' && (
-                        <span className="block">{t('integrations.telephony.providers.threecx.extensions.auto', { defaultValue: 'matched by email' })}</span>
-                      )}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm" id="threecx-extensions-table">
+                <thead>
+                  <tr className="text-foreground/80">
+                    <th className="py-list-row pr-cell-x">{t('integrations.telephony.providers.threecx.extensions.dn', { defaultValue: 'Extension' })}</th>
+                    <th className="py-list-row pr-cell-x">{t('integrations.telephony.providers.threecx.extensions.pbxUser', { defaultValue: 'PBX user' })}</th>
+                    <th className="py-list-row">{t('integrations.telephony.providers.threecx.extensions.algaUser', { defaultValue: 'AlgaPSA user' })}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {state.extensions.map((row) => (
+                    <tr
+                      key={row.dn}
+                      id={`threecx-extension-row-${row.dn}`}
+                      className={row.userId ? '' : 'bg-[rgb(var(--badge-warning-bg))]'}
+                    >
+                      <td className="py-list-row pr-cell-x font-medium text-foreground/80">{row.dn}</td>
+                      <td className="py-list-row pr-cell-x">
+                        {row.pbxDisplayName || '—'}
+                        {row.pbxEmail ? <span className="block">{row.pbxEmail}</span> : null}
+                      </td>
+                      <td className="py-list-row">
+                        <CustomSelect
+                          id={`threecx-extension-user-${row.dn}`}
+                          options={userOptions}
+                          value={row.userId ?? ''}
+                          disabled={!canManage || busy}
+                          onValueChange={(value) => void setUser(row.dn, value)}
+                        />
+                        {row.mappedBy === 'auto' && (
+                          <span className="block">{t('integrations.telephony.providers.threecx.extensions.auto', { defaultValue: 'matched by email' })}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -390,46 +400,48 @@ function CallHistorySection({ state, t, busy, canManage, pbxConnected, runBusy, 
     });
 
   return (
-    <div className="space-y-2" id="threecx-cdr-section">
-      <div className="flex items-center justify-between">
-        <SectionTitle id="threecx-cdr-title">
-          {t('integrations.telephony.providers.threecx.cdr.title', { defaultValue: 'Call history import' })}
-        </SectionTitle>
-        <Switch
-          id="threecx-cdr-toggle"
-          checked={state.cdr.enabled}
-          disabled={!canManage || busy || !pbxConnected || !state.pbx.capabilities.xapi}
-          onCheckedChange={(checked) => void toggle(checked)}
-        />
-      </div>
+    <SettingsSection
+      id="threecx-cdr-section"
+      title={t('integrations.telephony.providers.threecx.cdr.title', { defaultValue: 'Call history import' })}
+      description={t('integrations.telephony.providers.threecx.cdr.help', {
+        defaultValue:
+          'Reads the PBX call log every hour and journals external calls that are not in the ledger yet.',
+      })}
+    >
       <SectionError id="threecx-cdr-error" error={error} />
+      <SettingsSwitchField
+        id="threecx-cdr-toggle"
+        checked={state.cdr.enabled}
+        disabled={!canManage || busy || !pbxConnected || !state.pbx.capabilities.xapi}
+        onCheckedChange={(checked) => void toggle(checked)}
+        label={t('integrations.telephony.providers.threecx.cdr.title', { defaultValue: 'Call history import' })}
+      />
       {!pbxConnected ? (
         <NotConnectedHint t={t} />
       ) : (
         <>
-          <p>
-            {t('integrations.telephony.providers.threecx.cdr.help', {
-              defaultValue: 'Reads the PBX call log every hour and journals external calls that are not in the ledger yet.',
-            })}
-          </p>
-          <Input
-            id="threecx-cdr-lookback"
-            type="number"
-            min={1}
-            max={365}
+          <SettingsField
             label={t('integrations.telephony.providers.threecx.cdr.lookback', { defaultValue: 'Days of history on the first run' })}
-            value={lookback}
-            disabled={!canManage || busy || state.cdr.enabled}
-            onChange={(event) => setLookback(event.target.value)}
-          />
-          <p id="threecx-cdr-last-run">
+            htmlFor="threecx-cdr-lookback"
+          >
+            <NumericInput
+              id="threecx-cdr-lookback"
+              disabled={!canManage || busy || state.cdr.enabled}
+              maxDecimals={0}
+              min={1}
+              max={365}
+              value={textToNumber(lookback)}
+              onChange={(value) => setLookback(numberToText(value))}
+            />
+          </SettingsField>
+          <p id="threecx-cdr-last-run" className="text-sm text-muted-foreground">
             {t('integrations.telephony.providers.threecx.cdr.lastRun', { defaultValue: 'Last run' })}: {formatWhen(state.cdr.lastRunAt)}
             {' · '}
             {t('integrations.telephony.providers.threecx.cdr.added', { defaultValue: 'Records added' })}: {state.cdr.lastRunAdded}
           </p>
         </>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -468,60 +480,62 @@ function PhonebookSection({ state, t, busy, canManage, pbxConnected, runBusy, er
     value ? `${value.created}/${value.updated}/${value.deleted}/${value.imported}/${value.skipped}` : '—';
 
   return (
-    <div className="space-y-2" id="threecx-phonebook-section">
-      <div className="flex items-center justify-between">
-        <SectionTitle id="threecx-phonebook-title">
-          {t('integrations.telephony.providers.threecx.phonebook.title', { defaultValue: 'Phonebook sync' })}
-        </SectionTitle>
-        <Switch
-          id="threecx-phonebook-toggle"
-          checked={state.phonebook.enabled}
-          disabled={!canManage || busy || !pbxConnected || !state.pbx.capabilities.xapi}
-          onCheckedChange={(checked) => void update(checked, state.phonebook.schedule)}
-        />
-      </div>
+    <SettingsSection
+      id="threecx-phonebook-section"
+      title={t('integrations.telephony.providers.threecx.phonebook.title', { defaultValue: 'Phonebook sync' })}
+      description={t('integrations.telephony.providers.threecx.phonebook.help', {
+        defaultValue:
+          'Pushes contacts with phone numbers to the 3CX company phonebook and adds numbers found only in the PBX to matching contacts.',
+      })}
+    >
       <SectionError id="threecx-phonebook-error" error={error} />
+      <SettingsSwitchField
+        id="threecx-phonebook-toggle"
+        checked={state.phonebook.enabled}
+        disabled={!canManage || busy || !pbxConnected || !state.pbx.capabilities.xapi}
+        onCheckedChange={(checked) => void update(checked, state.phonebook.schedule)}
+        label={t('integrations.telephony.providers.threecx.phonebook.title', { defaultValue: 'Phonebook sync' })}
+      />
       {!pbxConnected ? (
         <NotConnectedHint t={t} />
       ) : (
         <>
-          <p>
-            {t('integrations.telephony.providers.threecx.phonebook.help', {
-              defaultValue: 'Pushes contacts with phone numbers to the 3CX company phonebook and adds numbers found only in the PBX to matching contacts.',
-            })}
-          </p>
-          <CustomSelect
-            id="threecx-phonebook-schedule"
+          <SettingsField
             label={t('integrations.telephony.providers.threecx.phonebook.schedule', { defaultValue: 'Reconcile schedule' })}
-            options={scheduleOptions}
-            value={state.phonebook.schedule}
-            disabled={!canManage || busy}
-            onValueChange={(value) => void update(state.phonebook.enabled, value === 'hourly' ? 'hourly' : 'daily')}
-          />
-          <div className="flex flex-wrap items-center gap-2">
+            htmlFor="threecx-phonebook-schedule"
+          >
+            <CustomSelect
+              id="threecx-phonebook-schedule"
+              options={scheduleOptions}
+              value={state.phonebook.schedule}
+              disabled={!canManage || busy}
+              onValueChange={(value) => void update(state.phonebook.enabled, value === 'hourly' ? 'hourly' : 'daily')}
+            />
+          </SettingsField>
+          <SettingsRow>
             <Button id="threecx-phonebook-push" variant="outline" size="sm" disabled={!canManage || busy || !state.pbx.capabilities.xapi || Boolean(contactsBlock)} tooltipText={contactsBlock ?? undefined} onClick={() => void push()}>
               {t('integrations.telephony.providers.threecx.phonebook.pushNow', { defaultValue: 'Push now' })}
             </Button>
             <Button id="threecx-phonebook-import" variant="outline" size="sm" disabled={!canManage || busy || !state.pbx.capabilities.xapi || Boolean(contactsBlock)} tooltipText={contactsBlock ?? undefined} onClick={() => void importNow()}>
               {t('integrations.telephony.providers.threecx.phonebook.importNow', { defaultValue: 'Import now' })}
             </Button>
-          </div>
+          </SettingsRow>
           {contactsBlock && (
-            <span id="threecx-phonebook-push-disabled-reason" className="text-[rgb(var(--color-accent-600))]">{contactsBlock}</span>
+            <p id="threecx-phonebook-push-disabled-reason" className="text-sm text-[rgb(var(--color-accent-600))]">{contactsBlock}</p>
           )}
-          <p id="threecx-phonebook-last-push">
+          <p id="threecx-phonebook-last-push" className="text-sm text-muted-foreground">
             {t('integrations.telephony.providers.threecx.phonebook.lastPush', { defaultValue: 'Last push' })}: {formatWhen(state.phonebook.lastPushAt)} ({counts(state.phonebook.lastPushCounts)})
           </p>
-          <p id="threecx-phonebook-last-import">
+          <p id="threecx-phonebook-last-import" className="text-sm text-muted-foreground">
             {t('integrations.telephony.providers.threecx.phonebook.lastImport', { defaultValue: 'Last import' })}: {formatWhen(state.phonebook.lastImportAt)} ({counts(state.phonebook.lastImportCounts)})
           </p>
-          <p>{t('integrations.telephony.providers.threecx.phonebook.countsLegend', { defaultValue: 'Counts: created/updated/deleted/imported/skipped' })}</p>
+          <p className="text-sm text-muted-foreground">{t('integrations.telephony.providers.threecx.phonebook.countsLegend', { defaultValue: 'Counts: created/updated/deleted/imported/skipped' })}</p>
           {state.phonebook.lastError && (
-            <p id="threecx-phonebook-last-error" className="text-[rgb(var(--color-accent-600))]">{state.phonebook.lastError}</p>
+            <p id="threecx-phonebook-last-error" className="text-sm text-[rgb(var(--color-accent-600))]">{state.phonebook.lastError}</p>
           )}
         </>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -588,22 +602,26 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
   if (!canManage) return null;
 
   return (
-    <div className="space-y-2" id="threecx-contact-queue-section">
-      <SectionTitle id="threecx-contact-queue-title">
-        {t('integrations.telephony.providers.threecx.queue.title', { defaultValue: 'Contacts created from 3CX' })}
-      </SectionTitle>
+    <SettingsSection
+      id="threecx-contact-queue-section"
+      title={t('integrations.telephony.providers.threecx.queue.title', { defaultValue: 'Contacts created from 3CX' })}
+      description={t('integrations.telephony.providers.threecx.queue.description', {
+        defaultValue:
+          'Contacts added from the 3CX client that have no client or no email yet. Choose a client, complete the contact or dismiss it.',
+      })}
+    >
       <SectionError id="threecx-contact-queue-error" error={error} />
       {items.length === 0 ? (
-        <p id="threecx-contact-queue-empty">
+        <p id="threecx-contact-queue-empty" className="text-sm text-muted-foreground">
           {t('integrations.telephony.providers.threecx.queue.empty', { defaultValue: 'Nothing waiting. Contacts created from the 3CX client without a matching client show up here.' })}
         </p>
       ) : (
-        <ul className="divide-y" id="threecx-contact-queue-list">
+        <ul className="divide-y text-sm" id="threecx-contact-queue-list">
           {items.map((item) => {
             const key = item.kind === 'pending' ? item.pendingId : item.contactId;
             return (
-              <li key={key} id={`threecx-contact-queue-row-${key}`} className="space-y-2 py-2">
-                <div className="flex flex-wrap items-center gap-2">
+              <li key={key} id={`threecx-contact-queue-row-${key}`} className="space-y-head py-list-row">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   <span className="font-medium text-foreground/80">
                     {item.kind === 'pending' ? `${item.firstName} ${item.lastName}`.trim() || item.number : item.fullName}
                   </span>
@@ -620,8 +638,8 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
                   )}
                 </div>
                 {item.kind === 'unmapped' ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="max-w-sm">
+                  <SettingsRow>
+                    <div>
                       <ClientPicker
                         id={`threecx-contact-queue-client-${key}`}
                         selectedClientId={selection[key] ?? null}
@@ -636,16 +654,16 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
                     <Button id={`threecx-contact-queue-skip-${key}`} variant="ghost" size="sm" disabled={busy} onClick={() => void apply(item, null)}>
                       {t('integrations.telephony.providers.threecx.queue.leaveWithoutClient', { defaultValue: 'Leave without client' })}
                     </Button>
-                  </div>
+                  </SettingsRow>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <SettingsRow>
                     <Button id={`threecx-contact-queue-complete-${key}`} size="sm" disabled={busy} onClick={() => setCompleting(item)}>
                       {t('integrations.telephony.providers.threecx.queue.complete', { defaultValue: 'Complete' })}
                     </Button>
                     <Button id={`threecx-contact-queue-dismiss-${key}`} variant="ghost" size="sm" disabled={busy} onClick={() => void dismiss(item)}>
                       {t('integrations.telephony.providers.threecx.queue.dismiss', { defaultValue: 'Dismiss' })}
                     </Button>
-                  </div>
+                  </SettingsRow>
                 )}
               </li>
             );
@@ -669,7 +687,7 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
           }
         />
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -700,7 +718,7 @@ function CompletePendingContactDialog({
       onClose={onClose}
       title={t('integrations.telephony.providers.threecx.queue.completeTitle', { defaultValue: 'Complete contact from 3CX' })}
     >
-      <DialogContent className="space-y-3">
+      <DialogContent className="space-y-field">
         <Input
           id="threecx-complete-first-name"
           label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}
@@ -758,7 +776,7 @@ function CompletePendingContactDialog({
  * template basics it hosts the PBX API sections: credentials, extension map,
  * call-history import, phonebook sync and the contact queue.
  */
-export function ThreecxIntegrationSettings() {
+export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Promise<void> }) {
   const { t } = useTranslation('msp/integrations');
   const searchParams = useSearchParams();
   const [state, setState] = useState<ThreecxCardState | null>(null);
@@ -791,6 +809,11 @@ export function ThreecxIntegrationSettings() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** After an action: the state in the line above the settings may have changed too. */
+  const reload = useCallback(async () => {
+    await Promise.all([load(), onChange?.()]);
+  }, [load, onChange]);
 
   // Only a new action in a section clears that section's error.
   const runBusyFor = useCallback(
@@ -837,19 +860,19 @@ export function ThreecxIntegrationSettings() {
       if (!resultError(result, setError) && result.apiKey) {
         setFullKey(result.apiKey);
       }
-      await load();
+      await reload();
     });
 
   const toggleAutoTicket = (checked: boolean) =>
     runBusy(async () => {
       await setTelephonyAutoCreateTickets({ provider: '3cx', autoCreateTickets: checked });
-      await load();
+      await reload();
     });
 
   const saveAutoTicketKinds = (directions: string[]) =>
     runBusy(async () => {
       resultError(await setTelephonyAutoTicketDirections({ provider: '3cx', directions }), setError);
-      await load();
+      await reload();
     });
 
   const rotate = () =>
@@ -858,7 +881,7 @@ export function ThreecxIntegrationSettings() {
       if (!resultError(result, setError) && result.apiKey) {
         setFullKey(result.apiKey);
       }
-      await load();
+      await reload();
     });
 
   const download = () =>
@@ -877,7 +900,7 @@ export function ThreecxIntegrationSettings() {
         anchor.click();
         URL.revokeObjectURL(url);
       }
-      await load();
+      await reload();
     });
 
   const copy = (value: string) => {
@@ -887,138 +910,117 @@ export function ThreecxIntegrationSettings() {
   };
 
   return (
-    <div className="space-y-6" id="threecx-integration-settings">
+    <div className="space-y-block" id="threecx-integration-settings">
       <SectionError id="threecx-state-error" error={stateError} />
-      <Card id="threecx-overview-card">
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle>
-                {t('integrations.telephony.providers.threecx.label', { defaultValue: '3CX' })}
-              </CardTitle>
-              <CardDescription>
-                {t('integrations.telephony.providers.threecx.description', {
-                  defaultValue: 'Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.',
-                })}
-              </CardDescription>
-            </div>
-            <TelephonyStatusBadge status={status} />
+      <SettingsSection
+        id="threecx-overview-card"
+        title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
+        description={t('integrations.telephony.providers.threecx.description', {
+          defaultValue: 'Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.',
+        })}
+      >
+        <SectionError id="threecx-overview-error" error={actionErrors.overview ?? null} />
+        {!canManage && (
+          <p id="threecx-permission-message" className="text-sm text-muted-foreground">
+            {t('integrations.telephony.providers.threecx.permission', {
+              defaultValue: 'You need the system settings permission to manage the 3CX integration.',
+            })}
+          </p>
+        )}
+
+        <SettingsField
+          label={t('integrations.telephony.providers.threecx.endpoint', { defaultValue: 'Endpoint base URL' })}
+        >
+          <div className="flex items-center gap-toolbar">
+            <Code boxed id="threecx-endpoint-url" className="truncate text-sm">
+              {state?.endpointBaseUrl ?? ''}
+            </Code>
+            <Button
+              id="threecx-copy-endpoint"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => copy(state?.endpointBaseUrl ?? '')}
+            >
+              {t('integrations.telephony.providers.threecx.copy', { defaultValue: 'Copy' })}
+            </Button>
           </div>
-        </CardHeader>
+        </SettingsField>
 
-        <CardContent className="space-y-4 text-sm text-muted-foreground">
-          <SectionError id="threecx-overview-error" error={actionErrors.overview ?? null} />
-          {!canManage && (
-            <p id="threecx-permission-message">
-              {t('integrations.telephony.providers.threecx.permission', {
-                defaultValue: 'You need the system settings permission to manage the 3CX integration.',
-              })}
-            </p>
-          )}
-
-          <div className="space-y-1">
-            <span className="font-medium text-foreground/80">
-              {t('integrations.telephony.providers.threecx.endpoint', { defaultValue: 'Endpoint base URL' })}
-            </span>
-            <div className="flex items-center gap-2">
-              <code id="threecx-endpoint-url" className="truncate rounded bg-muted px-2 py-1">
-                {state?.endpointBaseUrl ?? ''}
-              </code>
+        {hasKey && (
+          <SettingsField label={t('integrations.telephony.providers.threecx.apiKey', { defaultValue: 'API key' })}>
+            <div className="flex items-center gap-toolbar">
+              <Code boxed id="threecx-api-key-masked" className="text-sm">
+                {`••••${state?.keyLastFour ?? ''}`}
+              </Code>
               <Button
-                id="threecx-copy-endpoint"
+                id="threecx-rotate-key"
                 variant="outline"
                 size="sm"
-                disabled={busy}
-                onClick={() => copy(state?.endpointBaseUrl ?? '')}
+                disabled={!canManage || busy}
+                onClick={() => void rotate()}
               >
+                {t('integrations.telephony.providers.threecx.rotate', { defaultValue: 'Rotate' })}
+              </Button>
+            </div>
+          </SettingsField>
+        )}
+
+        {fullKey && (
+          <div className="space-y-fact rounded border border-[rgb(var(--color-primary-300))] p-inset" id="threecx-full-key">
+            <p className="text-sm font-medium">
+              {t('integrations.telephony.providers.threecx.fullKeyWarning', {
+                defaultValue: 'Copy this key now — it will not be shown again.',
+              })}
+            </p>
+            <div className="flex items-center gap-toolbar">
+              <Code boxed id="threecx-full-key-value" className="truncate text-sm">{fullKey}</Code>
+              <Button id="threecx-copy-key" variant="outline" size="sm" onClick={() => copy(fullKey)}>
                 {t('integrations.telephony.providers.threecx.copy', { defaultValue: 'Copy' })}
               </Button>
             </div>
           </div>
+        )}
 
-          {hasKey && (
-            <div className="space-y-1">
-              <span className="font-medium text-foreground/80">
-                {t('integrations.telephony.providers.threecx.apiKey', { defaultValue: 'API key' })}
-              </span>
-              <div className="flex items-center gap-2">
-                <code id="threecx-api-key-masked" className="rounded bg-muted px-2 py-1">
-                  {`••••${state?.keyLastFour ?? ''}`}
-                </code>
-                <Button
-                  id="threecx-rotate-key"
-                  variant="outline"
-                  size="sm"
-                  disabled={!canManage || busy}
-                  onClick={() => void rotate()}
-                >
-                  {t('integrations.telephony.providers.threecx.rotate', { defaultValue: 'Rotate' })}
-                </Button>
-              </div>
-            </div>
-          )}
+        <SettingsSwitchField
+          id="threecx-auto-ticket-toggle"
+          checked={Boolean(state?.autoCreateTickets)}
+          disabled={!canManage || busy || !isActive}
+          onCheckedChange={(checked) => void toggleAutoTicket(checked)}
+          label={t('integrations.telephony.autoTicket', { defaultValue: 'Create a ticket automatically for matched calls' })}
+        />
 
-          {fullKey && (
-            <div className="space-y-1 rounded border border-[rgb(var(--color-primary-300))] p-2" id="threecx-full-key">
-              <p className="font-medium text-foreground/80">
-                {t('integrations.telephony.providers.threecx.fullKeyWarning', {
-                  defaultValue: 'Copy this key now — it will not be shown again.',
-                })}
-              </p>
-              <div className="flex items-center gap-2">
-                <code id="threecx-full-key-value" className="truncate rounded bg-muted px-2 py-1">{fullKey}</code>
-                <Button id="threecx-copy-key" variant="outline" size="sm" onClick={() => copy(fullKey)}>
-                  {t('integrations.telephony.providers.threecx.copy', { defaultValue: 'Copy' })}
-                </Button>
-              </div>
-            </div>
-          )}
+        {Boolean(state?.autoCreateTickets) && (
+          <AutoTicketCallKinds
+            idPrefix="threecx"
+            directions={state?.autoTicketDirections ?? null}
+            disabled={!canManage || busy || !isActive}
+            onChange={(directions) => void saveAutoTicketKinds(directions)}
+          />
+        )}
 
-          <div className="flex items-center justify-between gap-2 pt-2">
-            <span className="font-medium text-foreground/80">
-              {t('integrations.telephony.autoTicket', { defaultValue: 'Create a ticket automatically for matched calls' })}
-            </span>
-            <Switch
-              id="threecx-auto-ticket-toggle"
-              checked={Boolean(state?.autoCreateTickets)}
-              disabled={!canManage || busy || !isActive}
-              onCheckedChange={(checked) => void toggleAutoTicket(checked)}
-            />
-          </div>
+        <SettingsRow>
+          <Button
+            id="threecx-download-template"
+            variant="outline"
+            size="sm"
+            disabled={!canManage || busy}
+            onClick={() => void download()}
+          >
+            {t('integrations.telephony.providers.threecx.download', { defaultValue: 'Download template' })}
+          </Button>
+        </SettingsRow>
+        {templateStale && (
+          <p id="threecx-template-stale" className="text-sm text-[rgb(var(--color-accent-600))]">
+            {t('integrations.telephony.providers.threecx.templateStale', {
+              defaultValue: 'A newer template is available. Download and re-upload it in the 3CX console.',
+            })}
+          </p>
+        )}
 
-          {Boolean(state?.autoCreateTickets) && (
-            <AutoTicketCallKinds
-              idPrefix="threecx"
-              directions={state?.autoTicketDirections ?? null}
-              disabled={!canManage || busy || !isActive}
-              onChange={(directions) => void saveAutoTicketKinds(directions)}
-            />
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              id="threecx-download-template"
-              variant="outline"
-              size="sm"
-              disabled={!canManage || busy}
-              onClick={() => void download()}
-            >
-              {t('integrations.telephony.providers.threecx.download', { defaultValue: 'Download template' })}
-            </Button>
-            {templateStale && (
-              <span id="threecx-template-stale" className="text-[rgb(var(--color-accent-600))]">
-                {t('integrations.telephony.providers.threecx.templateStale', {
-                  defaultValue: 'A newer template is available. Download and re-upload it in the 3CX console.',
-                })}
-              </span>
-            )}
-          </div>
-        </CardContent>
-
-        <CardFooter>
+        <SettingsRow>
           <Button
             id="threecx-enable-toggle"
-            className="w-full"
             variant={isActive ? 'outline' : 'default'}
             disabled={!canManage || busy}
             onClick={() => void toggleEnabled()}
@@ -1027,35 +1029,25 @@ export function ThreecxIntegrationSettings() {
               ? t('integrations.telephony.actions.disable', { defaultValue: 'Disable' })
               : t('integrations.telephony.actions.enable', { defaultValue: 'Enable' })}
           </Button>
-        </CardFooter>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
 
       {isActive && state && (
         <>
-          <SectionCard id="threecx-pbx-card">
-            <PbxSection state={state} t={t} busy={busy} canManage={canManage} runBusy={sectionProps.pbx.runBusy} error={actionErrors.pbx ?? null} setError={sectionProps.pbx.setError} reload={load} />
-          </SectionCard>
-          <SectionCard id="threecx-extensions-card">
-            <ExtensionsSection state={state} t={t} busy={busy} canManage={canManage} pbxConnected={pbxConnected} runBusy={sectionProps.extensions.runBusy} error={actionErrors.extensions ?? null} setError={sectionProps.extensions.setError} reload={load} />
-          </SectionCard>
-          <SectionCard id="threecx-cdr-card">
-            <CallHistorySection state={state} t={t} busy={busy} canManage={canManage} pbxConnected={pbxConnected} runBusy={sectionProps.callHistory.runBusy} error={actionErrors.callHistory ?? null} setError={sectionProps.callHistory.setError} reload={load} />
-          </SectionCard>
-          <SectionCard id="threecx-phonebook-card">
-            <PhonebookSection state={state} t={t} busy={busy} canManage={canManage} pbxConnected={pbxConnected} runBusy={sectionProps.phonebook.runBusy} error={actionErrors.phonebook ?? null} setError={sectionProps.phonebook.setError} reload={load} />
-          </SectionCard>
+          <PbxSection state={state} t={t} busy={busy} canManage={canManage} runBusy={sectionProps.pbx.runBusy} error={actionErrors.pbx ?? null} setError={sectionProps.pbx.setError} reload={reload} />
+          <ExtensionsSection state={state} t={t} busy={busy} canManage={canManage} pbxConnected={pbxConnected} runBusy={sectionProps.extensions.runBusy} error={actionErrors.extensions ?? null} setError={sectionProps.extensions.setError} reload={reload} />
+          <CallHistorySection state={state} t={t} busy={busy} canManage={canManage} pbxConnected={pbxConnected} runBusy={sectionProps.callHistory.runBusy} error={actionErrors.callHistory ?? null} setError={sectionProps.callHistory.setError} reload={reload} />
+          <PhonebookSection state={state} t={t} busy={busy} canManage={canManage} pbxConnected={pbxConnected} runBusy={sectionProps.phonebook.runBusy} error={actionErrors.phonebook ?? null} setError={sectionProps.phonebook.setError} reload={reload} />
           {canManage && (
-            <SectionCard id="threecx-contact-queue-card">
-              <ContactQueueSection
-                t={t}
-                busy={busy}
-                canManage={canManage}
-                runBusy={sectionProps.contactQueue.runBusy}
-                error={actionErrors.contactQueue ?? null}
-                setError={sectionProps.contactQueue.setError}
-                initialPendingId={searchParams?.get('threecxPending') ?? null}
-              />
-            </SectionCard>
+            <ContactQueueSection
+              t={t}
+              busy={busy}
+              canManage={canManage}
+              runBusy={sectionProps.contactQueue.runBusy}
+              error={actionErrors.contactQueue ?? null}
+              setError={sectionProps.contactQueue.setError}
+              initialPendingId={searchParams?.get('threecxPending') ?? null}
+            />
           )}
         </>
       )}

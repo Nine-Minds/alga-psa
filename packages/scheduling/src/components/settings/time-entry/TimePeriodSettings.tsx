@@ -1,8 +1,10 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -201,7 +203,7 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('timeEntry.timePeriods.loading')}
@@ -212,63 +214,59 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('timeEntry.timePeriods.title')}</CardTitle>
-        <CardDescription>{t('timeEntry.timePeriods.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {/* Help Text Section */}
-          <Alert variant="info" className="mb-4">
-            <AlertTitle>{t('timeEntry.timePeriods.help.title')}</AlertTitle>
-            <AlertDescription>
-              <p className="text-xs mb-1">{t('timeEntry.timePeriods.help.intro')}</p>
-              <p className="text-xs mb-1">{t('timeEntry.timePeriods.help.exampleIntro')}</p>
-              <ul className="list-disc list-inside text-xs mt-1 space-y-1">
-                <li>
-                  <strong>{t('timeEntry.timePeriods.help.firstSettingLabel')}</strong>{' '}
-                  {t('timeEntry.timePeriods.help.firstSetting')}
-                </li>
-                <li>
-                  <strong>{t('timeEntry.timePeriods.help.secondSettingLabel')}</strong>{' '}
-                  {t('timeEntry.timePeriods.help.secondSetting')}
-                </li>
-              </ul>
-              <p className="text-xs mt-1">{t('timeEntry.timePeriods.help.outro')}</p>
-            </AlertDescription>
-          </Alert>
-          {/* End Help Text Section */}
+    <SettingsSection title={t('timeEntry.timePeriods.title')} description={t('timeEntry.timePeriods.description')}>
+      <Alert variant="info">
+        <AlertTitle>{t('timeEntry.timePeriods.help.title')}</AlertTitle>
+        <AlertDescription>
+          <p className="text-xs mb-fact">{t('timeEntry.timePeriods.help.intro')}</p>
+          <p className="text-xs mb-fact">{t('timeEntry.timePeriods.help.exampleIntro')}</p>
+          <ul className="list-disc list-inside text-xs mt-fact space-y-fact">
+            <li>
+              <strong>{t('timeEntry.timePeriods.help.firstSettingLabel')}</strong>{' '}
+              {t('timeEntry.timePeriods.help.firstSetting')}
+            </li>
+            <li>
+              <strong>{t('timeEntry.timePeriods.help.secondSettingLabel')}</strong>{' '}
+              {t('timeEntry.timePeriods.help.secondSetting')}
+            </li>
+          </ul>
+          <p className="text-xs mt-fact">{t('timeEntry.timePeriods.help.outro')}</p>
+        </AlertDescription>
+      </Alert>
 
-          {settings.map((setting): React.JSX.Element => (
-            <TimePeriodSettingItem
-              key={setting.time_period_settings_id}
-              setting={setting}
-              onUpdate={handleUpdateSetting}
-              onDelete={handleDeleteSetting}
-              canManage={canManage}
-            />
-          ))}
-          {!canManage ? null : showNewSettingForm ? (
-            <NewTimePeriodSettingForm
-              newSetting={newSetting}
-              setNewSetting={setNewSetting}
-              onAdd={handleAddSetting}
-              onCancel={() => {
-                setShowNewSettingForm(false);
-                setHasAttemptedSubmit(false);
-                setValidationErrors([]);
-              }}
-              hasAttemptedSubmit={hasAttemptedSubmit}
-              validationErrors={validationErrors}
-            />
-          ) : (
-            <Button id="add-new-setting-button" onClick={() => setShowNewSettingForm(true)}>{t('timeEntry.timePeriods.addNew')}</Button>
-          )}
-          {error && <div className="text-red-500">{error}</div>}
-        </div>
-      </CardContent>
-    </Card>
+      {settings.map((setting): React.JSX.Element => (
+        <TimePeriodSettingItem
+          key={setting.time_period_settings_id}
+          setting={setting}
+          onUpdate={handleUpdateSetting}
+          onDelete={handleDeleteSetting}
+          canManage={canManage}
+        />
+      ))}
+      {!canManage ? null : showNewSettingForm ? (
+        <NewTimePeriodSettingForm
+          newSetting={newSetting}
+          setNewSetting={setNewSetting}
+          onAdd={handleAddSetting}
+          onCancel={() => {
+            setShowNewSettingForm(false);
+            setHasAttemptedSubmit(false);
+            setValidationErrors([]);
+          }}
+          hasAttemptedSubmit={hasAttemptedSubmit}
+          validationErrors={validationErrors}
+        />
+      ) : (
+        <SettingsRow>
+          <CreateButton id="add-new-setting-button" onClick={() => setShowNewSettingForm(true)} label={t('timeEntry.timePeriods.addNew')} />
+        </SettingsRow>
+      )}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+    </SettingsSection>
   );
 };
 
@@ -287,9 +285,8 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
   const [useEndOfPeriod, setUseEndOfPeriod] = useState<boolean>(newSetting.end_day === END_OF_PERIOD);
   const [useEndOfMonthForYear, setUseEndOfMonthForYear] = useState<boolean>(newSetting.end_day_of_month === END_OF_PERIOD);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setNewSetting({ ...newSetting, [name]: parseInt(value, 10) });
+  const handleNumberChange = (name: string) => (value: number | undefined) => {
+    setNewSetting({ ...newSetting, [name]: value });
   };
 
   const handleEndOfPeriodChange = (checked: boolean) => {
@@ -323,12 +320,12 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onAdd(); }} className="border p-4 rounded-md space-y-4" noValidate>
+    <form onSubmit={(e) => { e.preventDefault(); onAdd(); }} className="space-y-field rounded-md border p-tile" noValidate>
       {hasAttemptedSubmit && validationErrors.length > 0 && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('timeEntry.timePeriods.form.requiredFields')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('timeEntry.timePeriods.form.requiredFields')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {validationErrors.map((err, index) => (
                 <li key={index}>{err}</li>
               ))}
@@ -336,34 +333,34 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
           </AlertDescription>
         </Alert>
       )}
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="frequency">{t('timeEntry.timePeriods.form.frequency')}</Label>
-        <Input
+        <NumericInput
           id="frequency"
           name="frequency"
-          type="number"
+          maxDecimals={0}
           min={1}
           value={newSetting.frequency}
-          onChange={handleInputChange}
+          onChange={handleNumberChange('frequency')}
           placeholder={t('timeEntry.timePeriods.form.frequencyPlaceholder')}
-          className={`!w-24 ${hasAttemptedSubmit && (!newSetting.frequency || newSetting.frequency < 1) ? 'border-red-500' : ''}`}
+          className={hasAttemptedSubmit && (!newSetting.frequency || newSetting.frequency < 1) ? 'border-red-500' : ''}
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label>{t('timeEntry.timePeriods.form.frequencyUnit')}</Label>
         <CustomSelect
           value={newSetting.frequency_unit}
           onValueChange={handleSelectChange('frequency_unit')}
           options={frequencyUnitOptions}
           placeholder={t('timeEntry.timePeriods.form.frequencyUnitPlaceholder')}
-          className={`!w-fit ${hasAttemptedSubmit && !newSetting.frequency_unit ? 'border-red-500' : ''}`}
+          className={hasAttemptedSubmit && !newSetting.frequency_unit ? 'border-red-500' : ''}
         />
       </div>
 
       {(newSetting.frequency_unit === 'week' || newSetting.frequency_unit === 'month') && (
         <>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="start_day">{t('timeEntry.timePeriods.form.startDay')}</Label>
             {newSetting.frequency_unit === 'week' ? (
               <CustomSelect
@@ -372,25 +369,25 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
                 onValueChange={handleSelectChange('start_day')}
                 options={weekDayOptions}
                 placeholder={t('timeEntry.timePeriods.form.selectDay')}
-                className={`!w-fit ${hasAttemptedSubmit && !newSetting.start_day ? 'border-red-500' : ''}`}
+                className={hasAttemptedSubmit && !newSetting.start_day ? 'border-red-500' : ''}
               />
             ) : (
-              <Input
+              <NumericInput
                 id="start_day"
                 name="start_day"
-                type="number"
+                maxDecimals={0}
                 min={1}
                 max={31}
                 value={newSetting.start_day}
-                onChange={handleInputChange}
+                onChange={handleNumberChange('start_day')}
                 placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
-                className={`!w-20 ${hasAttemptedSubmit && !newSetting.start_day ? 'border-red-500' : ''}`}
+                className={hasAttemptedSubmit && !newSetting.start_day ? 'border-red-500' : ''}
               />
             )}
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2">
+          <div className="space-y-label">
+            <div className="flex items-center space-x-toolbar">
               <Checkbox
                 id="use_end_of_period"
                 checked={useEndOfPeriod}
@@ -400,7 +397,7 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
             </div>
 
             {!useEndOfPeriod && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="end_day">{t('timeEntry.timePeriods.form.endDay')}</Label>
                 {newSetting.frequency_unit === 'week' ? (
                   <CustomSelect
@@ -409,19 +406,19 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
                     onValueChange={handleSelectChange('end_day')}
                     options={weekDayOptions}
                     placeholder={t('timeEntry.timePeriods.form.selectDay')}
-                    className={`!w-fit ${hasAttemptedSubmit && (newSetting.end_day === undefined || newSetting.end_day === null) ? 'border-red-500' : ''}`}
+                    className={hasAttemptedSubmit && (newSetting.end_day === undefined || newSetting.end_day === null) ? 'border-red-500' : ''}
                   />
                 ) : (
-                  <Input
+                  <NumericInput
                     id="end_day"
                     name="end_day"
-                    type="number"
+                    maxDecimals={0}
                     min={1}
                     max={31}
-                    value={newSetting.end_day === END_OF_PERIOD ? '' : newSetting.end_day}
-                    onChange={handleInputChange}
+                    value={newSetting.end_day === END_OF_PERIOD ? undefined : newSetting.end_day}
+                    onChange={handleNumberChange('end_day')}
                     placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
-                    className={`!w-20 ${hasAttemptedSubmit && (newSetting.end_day === undefined || newSetting.end_day === null) ? 'border-red-500' : ''}`}
+                    className={hasAttemptedSubmit && (newSetting.end_day === undefined || newSetting.end_day === null) ? 'border-red-500' : ''}
                   />
                 )}
               </div>
@@ -432,43 +429,41 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
 
       {newSetting.frequency_unit === 'year' && (
         <>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label>{t('timeEntry.timePeriods.form.startMonth')}</Label>
             <CustomSelect
               value={(newSetting.start_month || 1).toString()}
               onValueChange={handleSelectChange('start_month')}
               options={monthOptions}
-              className="!w-fit"
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="start_day_of_month">{t('timeEntry.timePeriods.form.startDayOfMonth')}</Label>
-            <Input
+            <NumericInput
               id="start_day_of_month"
               name="start_day_of_month"
-              type="number"
+              maxDecimals={0}
               min={1}
               max={31}
               value={newSetting.start_day_of_month}
-              onChange={handleInputChange}
+              onChange={handleNumberChange('start_day_of_month')}
               placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
-              className={`!w-20 ${hasAttemptedSubmit && !newSetting.start_day_of_month ? 'border-red-500' : ''}`}
+              className={hasAttemptedSubmit && !newSetting.start_day_of_month ? 'border-red-500' : ''}
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label>{t('timeEntry.timePeriods.form.endMonth')}</Label>
             <CustomSelect
               value={(newSetting.end_month || 12).toString()}
               onValueChange={handleSelectChange('end_month')}
               options={monthOptions}
-              className="!w-fit"
             />
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2">
+          <div className="space-y-label">
+            <div className="flex items-center space-x-toolbar">
               <Checkbox
                 id="use_end_of_month_for_year"
                 checked={useEndOfMonthForYear}
@@ -478,18 +473,18 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
             </div>
 
             {!useEndOfMonthForYear && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="end_day_of_month">{t('timeEntry.timePeriods.form.endDayOfMonth')}</Label>
-                <Input
+                <NumericInput
                   id="end_day_of_month"
                   name="end_day_of_month"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={31}
-                  value={newSetting.end_day_of_month === END_OF_PERIOD ? '' : newSetting.end_day_of_month}
-                  onChange={handleInputChange}
+                  value={newSetting.end_day_of_month === END_OF_PERIOD ? undefined : newSetting.end_day_of_month}
+                  onChange={handleNumberChange('end_day_of_month')}
                   placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
-                  className={`!w-20 ${hasAttemptedSubmit && (newSetting.end_day_of_month === undefined || newSetting.end_day_of_month === null) ? 'border-red-500' : ''}`}
+                  className={hasAttemptedSubmit && (newSetting.end_day_of_month === undefined || newSetting.end_day_of_month === null) ? 'border-red-500' : ''}
                 />
               </div>
             )}
@@ -497,7 +492,7 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
         </>
       )}
 
-      <div className="space-x-2">
+      <SettingsRow>
         <Button 
           id="add-setting-button" 
           type="submit"
@@ -506,7 +501,7 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
           {t('timeEntry.timePeriods.form.add')}
         </Button>
         <Button id="cancel-add-button" onClick={onCancel} variant="outline" type="button">{t('common:actions.cancel')}</Button>
-      </div>
+      </SettingsRow>
     </form>
   );
 };
@@ -531,9 +526,8 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setEditedSetting({ ...editedSetting, [name]: parseInt(value, 10) });
+  const handleNumberChange = (name: string) => (value: number | undefined) => {
+    setEditedSetting({ ...editedSetting, [name]: value });
   };
 
   const handleEndOfPeriodChange = (checked: boolean) => {
@@ -611,14 +605,14 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
   };
 
   return (
-    <div className="border p-4 rounded-md">
+    <div className="rounded-md border p-tile">
       {isEditing ? (
-        <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="space-y-4" noValidate>
+        <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="space-y-field" noValidate>
           {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">{t('timeEntry.timePeriods.form.requiredFields')}</p>
-                <ul className="list-disc list-inside space-y-1">
+                <p className="font-medium mb-head">{t('timeEntry.timePeriods.form.requiredFields')}</p>
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -626,35 +620,35 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
               </AlertDescription>
             </Alert>
           )}
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="frequency">{t('timeEntry.timePeriods.form.frequency')}</Label>
-              <Input
+              <NumericInput
                 id="frequency"
                 name="frequency"
-                type="number"
+                maxDecimals={0}
                 min={1}
                 value={editedSetting.frequency}
-                onChange={handleInputChange}
+                onChange={handleNumberChange('frequency')}
                 placeholder={t('timeEntry.timePeriods.form.frequencyPlaceholder')}
-                className={`!w-24 ${hasAttemptedSubmit && (!editedSetting.frequency || editedSetting.frequency < 1) ? 'border-red-500' : ''}`}
+                className={hasAttemptedSubmit && (!editedSetting.frequency || editedSetting.frequency < 1) ? 'border-red-500' : ''}
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>{t('timeEntry.timePeriods.form.frequencyUnit')}</Label>
               <CustomSelect
                 value={editedSetting.frequency_unit}
                 onValueChange={handleSelectChange('frequency_unit')}
                 options={frequencyUnitOptions}
                 placeholder={t('timeEntry.timePeriods.form.frequencyUnitPlaceholder')}
-                className={`!w-fit ${hasAttemptedSubmit && !editedSetting.frequency_unit ? 'border-red-500' : ''}`}
+                className={hasAttemptedSubmit && !editedSetting.frequency_unit ? 'border-red-500' : ''}
               />
             </div>
 
             {(editedSetting.frequency_unit === 'week' || editedSetting.frequency_unit === 'month') && (
               <>
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="start_day">{t('timeEntry.timePeriods.form.startDay')}</Label>
                   {editedSetting.frequency_unit === 'week' ? (
                     <CustomSelect
@@ -663,25 +657,25 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                       onValueChange={handleSelectChange('start_day')}
                       options={weekDayOptions}
                       placeholder={t('timeEntry.timePeriods.form.selectDay')}
-                      className={`!w-fit ${hasAttemptedSubmit && !editedSetting.start_day ? 'border-red-500' : ''}`}
+                      className={hasAttemptedSubmit && !editedSetting.start_day ? 'border-red-500' : ''}
                     />
                   ) : (
-                    <Input
+                    <NumericInput
                       id="start_day"
                       name="start_day"
-                      type="number"
+                      maxDecimals={0}
                       min={1}
                       max={31}
                       value={editedSetting.start_day}
-                      onChange={handleInputChange}
+                      onChange={handleNumberChange('start_day')}
                       placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
-                      className={`!w-20 ${hasAttemptedSubmit && !editedSetting.start_day ? 'border-red-500' : ''}`}
+                      className={hasAttemptedSubmit && !editedSetting.start_day ? 'border-red-500' : ''}
                     />
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center space-x-2">
+                <div className="space-y-label">
+                  <div className="flex items-center space-x-toolbar">
                     <Checkbox
                       id="use_end_of_period_edit"
                       checked={useEndOfPeriod}
@@ -691,7 +685,7 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                   </div>
 
                   {!useEndOfPeriod && (
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <Label htmlFor="end_day">{t('timeEntry.timePeriods.form.endDay')}</Label>
                       {editedSetting.frequency_unit === 'week' ? (
                         <CustomSelect
@@ -700,19 +694,19 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                           onValueChange={handleSelectChange('end_day')}
                           options={weekDayOptions}
                           placeholder={t('timeEntry.timePeriods.form.selectDay')}
-                          className={`!w-fit ${hasAttemptedSubmit && (editedSetting.end_day === undefined || editedSetting.end_day === null) ? 'border-red-500' : ''}`}
+                          className={hasAttemptedSubmit && (editedSetting.end_day === undefined || editedSetting.end_day === null) ? 'border-red-500' : ''}
                         />
                       ) : (
-                        <Input
+                        <NumericInput
                           id="end_day"
                           name="end_day"
-                          type="number"
+                          maxDecimals={0}
                           min={1}
                           max={31}
-                          value={editedSetting.end_day === END_OF_PERIOD ? '' : editedSetting.end_day}
-                          onChange={handleInputChange}
+                          value={editedSetting.end_day === END_OF_PERIOD ? undefined : editedSetting.end_day}
+                          onChange={handleNumberChange('end_day')}
                           placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
-                          className={`!w-20 ${hasAttemptedSubmit && (editedSetting.end_day === undefined || editedSetting.end_day === null) ? 'border-red-500' : ''}`}
+                          className={hasAttemptedSubmit && (editedSetting.end_day === undefined || editedSetting.end_day === null) ? 'border-red-500' : ''}
                         />
                       )}
                     </div>
@@ -723,43 +717,41 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
 
             {editedSetting.frequency_unit === 'year' && (
               <>
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label>{t('timeEntry.timePeriods.form.startMonth')}</Label>
                   <CustomSelect
                     value={(editedSetting.start_month || 1).toString()}
                     onValueChange={handleSelectChange('start_month')}
                     options={monthOptions}
-                    className="!w-fit"
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="start_day_of_month">{t('timeEntry.timePeriods.form.startDayOfMonth')}</Label>
-                  <Input
+                  <NumericInput
                     id="start_day_of_month"
                     name="start_day_of_month"
-                    type="number"
+                    maxDecimals={0}
                     min={1}
                     max={31}
                     value={editedSetting.start_day_of_month}
-                    onChange={handleInputChange}
+                    onChange={handleNumberChange('start_day_of_month')}
                     placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
-                    className={`!w-20 ${hasAttemptedSubmit && !editedSetting.start_day_of_month ? 'border-red-500' : ''}`}
+                    className={hasAttemptedSubmit && !editedSetting.start_day_of_month ? 'border-red-500' : ''}
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label>{t('timeEntry.timePeriods.form.endMonth')}</Label>
                   <CustomSelect
                     value={(editedSetting.end_month || 12).toString()}
                     onValueChange={handleSelectChange('end_month')}
                     options={monthOptions}
-                    className="!w-fit"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center space-x-2">
+                <div className="space-y-label">
+                  <div className="flex items-center space-x-toolbar">
                     <Checkbox
                       id="use_end_of_month_for_year_edit"
                       checked={useEndOfMonthForYear}
@@ -769,18 +761,18 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                   </div>
 
                   {!useEndOfMonthForYear && (
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <Label htmlFor="end_day_of_month">{t('timeEntry.timePeriods.form.endDayOfMonth')}</Label>
-                      <Input
+                      <NumericInput
                         id="end_day_of_month"
                         name="end_day_of_month"
-                        type="number"
+                        maxDecimals={0}
                         min={1}
                         max={31}
-                        value={editedSetting.end_day_of_month === END_OF_PERIOD ? '' : editedSetting.end_day_of_month}
-                        onChange={handleInputChange}
+                        value={editedSetting.end_day_of_month === END_OF_PERIOD ? undefined : editedSetting.end_day_of_month}
+                        onChange={handleNumberChange('end_day_of_month')}
                         placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
-                        className={`!w-20 ${hasAttemptedSubmit && (editedSetting.end_day_of_month === undefined || editedSetting.end_day_of_month === null) ? 'border-red-500' : ''}`}
+                        className={hasAttemptedSubmit && (editedSetting.end_day_of_month === undefined || editedSetting.end_day_of_month === null) ? 'border-red-500' : ''}
                       />
                     </div>
                   )}
@@ -788,31 +780,21 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
               </>
             )}
 
-            <div className="space-x-2">
-              <Button 
-                id="save-setting-button" 
-                type="submit"
-                className={!editedSetting.frequency || editedSetting.frequency < 1 ? 'opacity-50' : ''}
-              >
-                {t('common:actions.save')}
-              </Button>
-              <Button 
-                id="cancel-edit-button" 
-                onClick={() => {
-                  setIsEditing(false);
-                  setHasAttemptedSubmit(false);
-                  setValidationErrors([]);
-                }} 
-                variant="outline" 
-                type="button"
-              >
-                {t('common:actions.cancel')}
-              </Button>
-            </div>
+            <FormActions
+              id="time-period-setting"
+              cancelId="cancel-edit-button"
+              saveId="save-setting-button"
+              mode="edit"
+              onCancel={() => {
+                setIsEditing(false);
+                setHasAttemptedSubmit(false);
+                setValidationErrors([]);
+              }}
+            />
           </div>
         </form>
       ) : (
-        <>
+        <div className="space-y-label">
           <p>{t('timeEntry.timePeriods.summary.frequency', { count: setting.frequency, unit: t(`timeEntry.timePeriods.units.${setting.frequency_unit}`) })}</p>
           {(setting.frequency_unit === 'week' || setting.frequency_unit === 'month') && (
             <>
@@ -833,12 +815,12 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
           <p>{t('timeEntry.timePeriods.summary.effectiveFrom', { value: parseISO(setting.effective_from).toLocaleString() })}</p>
           <p>{t('timeEntry.timePeriods.summary.effectiveTo', { value: setting.effective_to ? parseISO(setting.effective_to).toLocaleString() : t('timeEntry.timePeriods.summary.noEnd') })}</p>
           {canManage && (
-            <div className="space-x-2 mt-2">
+            <SettingsRow>
               <Button id="edit-setting-button" onClick={() => setIsEditing(true)}>{t('common:actions.edit')}</Button>
               <Button id="delete-setting-button" onClick={() => onDelete(setting.time_period_settings_id)} variant="destructive">{t('common:actions.delete')}</Button>
-            </div>
+            </SettingsRow>
           )}
-        </>
+        </div>
       )}
     </div>
   );

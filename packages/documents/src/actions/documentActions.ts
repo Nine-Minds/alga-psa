@@ -1,5 +1,6 @@
 'use server'
 
+import { lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import {
   applyAssociationTargetSearchScope,
   assertAuthorizedAssociationTarget,
@@ -9,11 +10,13 @@ import {
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import type { DocumentReadOptions } from '@shared/lib/documentAuthorization';
 import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
 import { assertDocumentUploadAllowed } from '../lib/documentUploadAuthorization';
 import { createDocumentFromCommittedFile, ensureEntityFoldersInitializedInternal, publishDocumentUpdatedSearchEvent } from '../lib/createDocumentFromCommittedFile';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { assertFilesCanBackDocument } from '@alga-psa/storage/productArtifacts';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import { createAssetReadContext, isAssetMutationAllowed } from '@alga-psa/authorization/assetReadAuthorization';
@@ -75,6 +78,7 @@ import {
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { authorizeDocumentsForAction, loadAuthorizedDocumentById } from '@shared/lib/documentAccess';
 import { applyDocumentProductReadScope } from '@shared/lib/documentProductReadScope';
+import { isHiddenInvoiceDocument } from '@shared/lib/invoiceDocumentAuthorization';
 import { getContactAvatarUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
 
@@ -118,7 +122,7 @@ type SafeDocumentSortField = NonNullable<DocumentFilters['sortBy']>;
 type SafeSortOrder = 'asc' | 'desc';
 type SearchableDocumentAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface DocumentAssociationEntitySearchOption {
@@ -144,11 +148,12 @@ const SEARCHABLE_ASSOCIATION_ENTITY_TYPES = new Set<SearchableDocumentAssociatio
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DOCUMENT_ASSOCIATION_ENTITY_TYPES = new Set<DocumentAssociationEntityType>([
   'user', 'ticket', 'client', 'contact', 'asset', 'project_task', 'contract', 'tenant',
-  'quote', 'invoice', 'sales_order', 'document', 'opportunity',
+  'quote', 'invoice', 'sales_order', 'document', 'opportunity', 'product',
 ]);
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
@@ -158,6 +163,18 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+// PostgreSQL clears these with ON DELETE SET NULL. On Citus import_jobs is
+// local and its parents are distributed, so the key never fires.
+async function clearImportJobReferences(
+  trx: Knex.Transaction,
+  tenant: string,
+  column: 'source_document_id' | 'source_document_association_id',
+  deletedIds: string[],
+): Promise<void> {
+  if (!deletedIds.length) return;
+  await tenantScopedTable(trx, 'import_jobs', tenant).whereIn(column, deletedIds).update({ [column]: null });
 }
 
 export const getDocumentAssociationContactsForPicker = withAuth(async (
@@ -232,16 +249,19 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
   tenant: string,
   user: IUser,
   documents: T[],
-  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>
+  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
-  return authorizeDocumentsForAction(trx, tenant, user, documents, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant), verifiedRecipientLifecycleAccess);
+  return authorizeDocumentsForAction(trx, tenant, user, documents, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant),
+    verifiedRecipientLifecycleAccess, undefined, options);
 }
 
 export async function getAuthorizedDocumentByFileId(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
-  fileId: string
+  fileId: string,
+  options?: DocumentReadOptions,
 ): Promise<IDocument | null> {
   const document = await tenantScopedTable(trx, 'documents', tenant)
     .modify(query => applyDocumentProductReadScope(query, trx, user))
@@ -252,7 +272,7 @@ export async function getAuthorizedDocumentByFileId(
     return null;
   }
 
-  const [authorizedDocument] = await authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument]);
+  const [authorizedDocument] = await authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument], undefined, options);
   return authorizedDocument ?? null;
 }
 
@@ -260,9 +280,11 @@ export async function getAuthorizedDocumentById(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
-  documentId: string
+  documentId: string,
+  options?: DocumentReadOptions,
 ): Promise<IDocument | null> {
-  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant));
+  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant),
+    undefined, options);
 }
 
 function isActionPermissionErrorResult(value: unknown): value is ActionPermissionError {
@@ -432,6 +454,9 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         document_id: documentId
       };
 
+      await assertFilesCanBackDocument(trx, tenant, [
+        new_document.file_id, new_document.thumbnail_file_id, new_document.preview_file_id,
+      ]);
       console.log('Adding document:', new_document);
       await tenantScopedTable(trx, 'documents', tenant).insert(new_document);
 
@@ -600,6 +625,7 @@ export const replaceDocumentFile = withAuth(async (user, { tenant }, documentId:
       if (target.file_id === fileId) {
         return { changed: false as const };
       }
+      await assertFilesCanBackDocument(trx, tenant, [fileId]);
 
       // Copy the bytes into a file of the target's own. Sharing one external_files row between two
       // documents lets deleting either of them destroy the other's bytes.
@@ -782,7 +808,7 @@ export const deleteDocument = withAuth(async (
 
       const document = await tenantScopedTable(trx, 'documents', tenantId)
         .where({ document_id: documentId })
-        .first();
+        .forUpdate().first();
       if (!document) {
         throw new Error('Document not found');
       }
@@ -818,6 +844,9 @@ export const deleteDocument = withAuth(async (
         entityType: row.entity_type,
       }));
 
+      await clearImportJobReferences(trx, tenantId, 'source_document_association_id',
+        detachedAssociations.map(row => row.associationId));
+      await clearImportJobReferences(trx, tenantId, 'source_document_id', [document.document_id]);
       await DocumentAssociation.deleteByDocument(trx, document.document_id);
       // Inline images point back at the document they were pasted into, so
       // deleting an article has to take those links with it or they outlive
@@ -1474,7 +1503,7 @@ export const getDocumentPreview = withAuth(async (
         return {
           success: true,
           previewImage: base64Image,
-          content: 'Cached Preview'
+          content: 'Cached preview'
         };
       }
     }
@@ -1502,7 +1531,7 @@ export const getDocumentPreview = withAuth(async (
           return {
             success: true,
             previewImage: base64Image,
-            content: `Cached Preview (${document.document_name || 'document'})`
+            content: `Cached preview (${document.document_name || 'document'})`
           };
         }
       } catch (cacheError) {
@@ -1632,9 +1661,10 @@ export const getDocumentPreviewUrl = withAuth(async (user, { tenant }, documentI
 
 // Download document
 export const downloadDocument = withAuth(async (user, { tenant }, documentIdOrFileId: string) => {
+    const options = { allowServiceRequestCommentAttachments: true };
     try {
         // Check permission for document reading/download
-        if (!await canReadDocument(user, documentIdOrFileId)) {
+        if (!await canReadDocument(user, documentIdOrFileId, options)) {
           return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
         }
 
@@ -1655,9 +1685,13 @@ export const downloadDocument = withAuth(async (user, { tenant }, documentIdOrFi
         }
 
         const [authorizedDocument] = await withTransaction(knex, async (trx: Knex.Transaction) =>
-          authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument])
+          authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument], undefined, options)
         );
         if (!authorizedDocument) {
+          // Another profile's invoice file answers like a document that does not exist.
+          if (await isHiddenInvoiceDocument(knex, tenant, user, document.document_id)) {
+            throw new Error('Document not found or has no associated file');
+          }
           return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
         }
 
@@ -2286,6 +2320,20 @@ export const searchDocumentAssociationEntities = withAuth(async (
       return { options: rows, total };
     }
 
+    if (entityType === 'product') {
+      let query = tenantScopedTable(trx, 'service_catalog as sc', tenant)
+        .select(
+          'sc.service_id as value',
+          trx.raw("CASE WHEN sc.sku IS NOT NULL AND sc.sku <> '' THEN CONCAT(sc.service_name, ' (', sc.sku, ')') ELSE sc.service_name END as label")
+        )
+        .orderBy('sc.service_name', 'asc');
+      if (!await scoped(query, 'sc')) return { options: [], total: 0 };
+      query = applySearch(query, ['sc.service_name', 'sc.sku']);
+      const total = await countRows(query, 'sc.service_id');
+      const rows = await query.limit(safeLimit).offset(offset);
+      return { options: rows, total };
+    }
+
     let quoteQuery = tenantScopedTable(trx, 'quotes as q', tenant);
     db.tenantJoin(quoteQuery, 'clients as cl', 'q.client_id', 'cl.client_id', { type: 'left' });
     quoteQuery = quoteQuery
@@ -2535,6 +2583,11 @@ export const removeDocumentAssociations = withAuth(async (
         if (associationIds.length > 0) {
           await tenantScopedTable(trx, 'document_associations', tenant).whereIn('association_id', associationIds).delete();
         }
+      } else if (entity_type === 'client') {
+        // Only detach the client links locked and authorized above.
+        const ids = rows.map((row: { association_id: string }) => row.association_id);
+        await clearImportJobReferences(trx, tenant, 'source_document_association_id', ids);
+        await query.whereIn('association_id', ids).delete();
       } else {
         await query.delete();
       }
@@ -2606,10 +2659,12 @@ export const uploadDocument = withAuth(async (
     projectTaskId?: string;
     contractId?: string;
     opportunityId?: string;
+    productId?: string;
     folder_path?: string | null;
     /** The document this upload is embedded in — inline editor images point at their article. */
     parentDocumentId?: string;
     commentAttachmentDraft?: boolean;
+    taskDescriptionUpload?: TaskDescriptionUploadScope;
     /** Forces client visibility — used for images embedded in client-facing content. */
     isClientVisible?: boolean;
   }
@@ -2625,6 +2680,19 @@ export const uploadDocument = withAuth(async (
     const { knex } = await createTenantKnex();
     const uploadDenied = await assertDocumentUploadAllowed(user, tenant, knex, options);
     if (uploadDenied) return uploadDenied;
+    if (options.taskDescriptionUpload) {
+      await withTransaction(knex, async trx => {
+        const session = await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload!);
+        if (session.state !== 'open') throw new Error('Description upload session is closed');
+      });
+      const image = file.get('file') as File | null;
+      if (!image?.type.startsWith('image/') || image.size > 10 * 1024 * 1024) {
+        throw new Error('Description uploads must be images smaller than 10 MB');
+      }
+      if (options.commentAttachmentDraft || options.projectTaskId || options.ticketId) {
+        throw new Error('Description uploads cannot use comment or task attachment targets');
+      }
+    }
 
       const authenticatedUserId = user.user_id;
       if (!authenticatedUserId) {

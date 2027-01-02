@@ -2243,6 +2243,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
+      "hh",
+      "AlgaPay",
       "true",
       "A4",
       ", ",
@@ -2251,6 +2255,7 @@
       "Actor",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "API",
@@ -2286,6 +2291,7 @@
       "Datto",
       "Huntress",
       "Teams",
+      "Zoom Phone",
       "Outlook",
       "Gmail",
       "IMAP",
@@ -2409,6 +2415,7 @@
       "primary",
       "sk_live_... or sk_test_...",
       "smtp.example.com",
+      "mx.example.net",
       "task_name",
       "token",
       "workflow-id",
@@ -2446,7 +2453,15 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Action1",
-      "{{kilobytes}} KB"
+      "Salesbuildr",
+      "{{kilobytes}} KB",
+      "SHA-256",
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "api",

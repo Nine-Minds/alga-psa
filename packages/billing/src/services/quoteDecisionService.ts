@@ -1,3 +1,4 @@
+import { captureQuoteDecisionSnapshot } from './quoteDecisionSnapshots';
 /**
  * Quote decision service: the one place a sent quote is accepted or rejected.
  *
@@ -25,14 +26,20 @@ import { enqueueQuoteDecisionMspNotification } from './quoteDecisionNotification
 import { getClientIdFromPortalUser, hasClientBillingReadPermission } from '../lib/clientPortalAccess';
 
 export type QuoteDecisionAction = 'accept' | 'reject';
-export type QuoteDecisionMethod = 'portal' | 'email_link' | 'msp_marked';
+export type QuoteDecisionMethod = 'portal' | 'email_link' | 'msp_marked' | 'external';
 
 export type QuoteDecisionActor =
   | { kind: 'portal_user'; userId: string }
   /** The caller has already validated the link; the service does not re-check the token. */
   | { kind: 'access_link'; linkId: string; contactId?: string | null; email: string }
   /** The caller has already done the MSP permission checks. */
-  | { kind: 'msp_user'; userId: string | null };
+  | { kind: 'msp_user'; userId: string | null }
+  /**
+   * The client ordered this quote in an outside quoting tool and it is being imported (accept only,
+   * from `draft`). `userId` is who the import runs as, never the person who accepted: that is `signer`.
+   * The caller has already done the permission checks.
+   */
+  | { kind: 'external'; userId: string; sourceSystem: string; externalQuoteId: string };
 
 export interface QuoteDecisionSigner {
   name?: string | null;
@@ -44,6 +51,7 @@ export interface QuoteDecisionContext {
   ip?: string | null;
   userAgent?: string | null;
   agreementTextHash?: string | null;
+  agreementText?: string | null;
   /** Version of the agreement wording the hash was computed from. */
   agreementVersion?: string | null;
   /** sha256 of the public quote content the signer was shown (email-link decisions only). */
@@ -65,6 +73,17 @@ export interface DecideQuoteInput {
   comment?: string | null;
   signer?: QuoteDecisionSigner;
   context?: QuoteDecisionContext;
+  /** When the client accepted. Honoured only for an `external` actor; every other decision is made now. */
+  decidedAt?: string;
+  /** Total the client was shown, in minor units. When set, an accept at any other total is refused. */
+  expectedTotalAmount?: number;
+}
+
+export interface QuoteDecisionTotals {
+  subtotal: number;
+  discount_total: number;
+  tax: number;
+  total_amount: number;
 }
 
 export type QuoteDecisionResult =
@@ -75,7 +94,9 @@ export type QuoteDecisionResult =
   | { status: 'not_pending'; currentStatus: string | null }
   /** Missing, other tenant/client, draft, or a template. */
   | { status: 'not_found' }
-  | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason };
+  | { status: 'forbidden'; reason: QuoteDecisionForbiddenReason }
+  /** The total differs from `expectedTotalAmount`. The quote is still `sent`; `totals` are for the submitted selection. */
+  | { status: 'total_changed'; totals: QuoteDecisionTotals };
 
 export type QuoteDecisionForbiddenReason = 'no_client' | 'no_billing_permission' | 'unsupported_action';
 
@@ -120,7 +141,6 @@ export async function authorizePortalUserForQuote(
 async function persistOptionalQuoteSelections(
   trx: Knex.Transaction,
   tenant: string,
-  quoteId: string,
   quoteItems: IQuoteItem[],
   selectedOptionalQuoteItemIds: string[],
 ): Promise<{ selectedIds: string[]; deselectedIds: string[] }> {
@@ -137,8 +157,6 @@ async function persistOptionalQuoteSelections(
         updated_at: trx.fn.now(),
       });
   }
-
-  await recalculateQuoteFinancials(trx, tenant, quoteId);
 
   return {
     selectedIds,
@@ -214,11 +232,16 @@ async function authorizeActor(
     return { ok: false, result: { status: 'not_found' } };
   }
 
-  if (quote.status !== 'sent') {
+  if (quote.status !== expectedStatusFor(actor)) {
     return { ok: false, result: { status: 'not_pending', currentStatus: quote.status ?? null } };
   }
 
   return { ok: true, quote, lifecycleActor: lifecycleActorFor(actor) };
+}
+
+/** A client decides a quote that was sent; an external order arrives already accepted, from draft. */
+function expectedStatusFor(actor: QuoteDecisionActor): 'sent' | 'draft' {
+  return actor.kind === 'external' ? 'draft' : 'sent';
 }
 
 function lifecycleActorFor(actor: Exclude<QuoteDecisionActor, { kind: 'portal_user' }>): QuoteActor {
@@ -239,6 +262,8 @@ function methodFor(actor: QuoteDecisionActor): QuoteDecisionMethod {
       return 'email_link';
     case 'msp_user':
       return 'msp_marked';
+    case 'external':
+      return 'external';
   }
 }
 
@@ -283,6 +308,16 @@ function buildAcceptedActivity(
           note,
         },
       };
+    case 'external':
+      return {
+        description: `Quote ordered in ${actor.sourceSystem} and imported as accepted`,
+        metadata: {
+          accepted_via: 'external',
+          accepted_at: acceptedAt,
+          source_system: actor.sourceSystem,
+          external_quote_id: actor.externalQuoteId,
+        },
+      };
     case 'access_link':
       return {
         description: 'Quote accepted by client via email link for MSP review',
@@ -316,13 +351,32 @@ function buildRejectedActivity(actor: QuoteDecisionActor, reason: string | null)
   };
 }
 
+async function readQuoteTotals(
+  trx: Knex.Transaction,
+  tenant: string,
+  quoteId: string,
+): Promise<QuoteDecisionTotals> {
+  const row = await tenantDb(trx, tenant).table('quotes')
+    .where({ quote_id: quoteId })
+    .first('subtotal', 'discount_total', 'tax', 'total_amount') as
+      Record<keyof QuoteDecisionTotals, number | string> | undefined;
+  if (!row) throw new Error('Quote not found after recalculation');
+  // bigint columns: a string unless the int8 type parser is installed.
+  return {
+    subtotal: Number(row.subtotal),
+    discount_total: Number(row.discount_total),
+    tax: Number(row.tax),
+    total_amount: Number(row.total_amount),
+  };
+}
+
 async function decideInTransaction(
   trx: Knex.Transaction,
   input: DecideQuoteInput,
 ): Promise<QuoteDecisionResult> {
   const { tenantId, quoteId, action, actor } = input;
 
-  if (action === 'reject' && actor.kind === 'msp_user') {
+  if (action === 'reject' && (actor.kind === 'msp_user' || actor.kind === 'external')) {
     return { status: 'forbidden', reason: 'unsupported_action' };
   }
 
@@ -339,7 +393,10 @@ async function decideInTransaction(
 
   const userId = actingUserId(actor);
   const comment = trimmedOrNull(input.comment);
-  const decidedAt = new Date().toISOString();
+  const isExternal = actor.kind === 'external';
+  const decidedAt = isExternal && input.decidedAt
+    ? new Date(input.decidedAt).toISOString()
+    : new Date().toISOString();
 
   // 1. Selections, under the row lock and before the transition: the QUOTE_ACCEPTED
   // event recorded by the transition reports the selected optional items.
@@ -347,23 +404,52 @@ async function decideInTransaction(
     ? await persistOptionalQuoteSelections(
         trx,
         tenantId,
-        quoteId,
         authorized.quote.quote_items || [],
         input.selections.selectedOptionalQuoteItemIds,
       )
     : null;
+  // Persist the final amounts before the decision freezes the quote.
+  await recalculateQuoteFinancials(trx, tenantId, quoteId);
 
-  // 2. The transition (with its lifecycle event). Null means the quote left `sent`:
+  // Compare the amounts that would be frozen, not an earlier read: tax inputs can change at any time.
+  if (action === 'accept' && input.expectedTotalAmount !== undefined) {
+    const totals = await readQuoteTotals(trx, tenantId, quoteId);
+    if (totals.total_amount !== input.expectedTotalAmount) {
+      // Only an accept keeps the client's choices. Put the stored selection back and return
+      // (not throw), so the corrected figures for it commit.
+      if (selection) {
+        const quoteItems = authorized.quote.quote_items || [];
+        await persistOptionalQuoteSelections(
+          trx,
+          tenantId,
+          quoteItems,
+          quoteItems.filter((item) => item.is_selected).map((item) => item.quote_item_id),
+        );
+        await recalculateQuoteFinancials(trx, tenantId, quoteId);
+      }
+      return { status: 'total_changed', totals };
+    }
+  }
+
+  // 2. The transition (with its lifecycle event). Null means the quote left its pending status:
   // throw so the selection writes above roll back with it.
   const lifecycle: QuoteLifecycleOptions = {
     actor: authorized.lifecycleActor,
     acceptedOnBehalf: actor.kind === 'msp_user',
+    ...(isExternal
+      ? {
+          system: true,
+          externalOrder: true,
+          acceptedByName: trimmedOrNull(input.signer?.name) ?? trimmedOrNull(input.signer?.email),
+        }
+      : {}),
   };
   const transitioned = action === 'accept'
-    ? await Quote.updateIfStatus(trx, tenantId, quoteId, 'sent', {
+    ? await Quote.updateIfStatus(trx, tenantId, quoteId, expectedStatusFor(actor), {
         status: 'accepted',
         accepted_at: decidedAt,
-        accepted_by: userId,
+        // The importing user did not accept anything; the buyer is the decision's signer.
+        accepted_by: isExternal ? null : userId,
         updated_by: userId,
       }, lifecycle)
     : await Quote.updateIfStatus(trx, tenantId, quoteId, 'sent', {
@@ -379,6 +465,21 @@ async function decideInTransaction(
     return { status: 'already_decided' };
   }
 
+  const decidedQuote = await Quote.getById(trx, tenantId, quoteId);
+  if (!decidedQuote) throw new Error('Quote not found after decision');
+  const snapshot = await captureQuoteDecisionSnapshot(trx, tenantId, decidedQuote, action === 'accept' ? {
+    acceptedAt: decidedAt,
+    method: methodFor(actor),
+    signerName: trimmedOrNull(input.signer?.name),
+    signerEmail: trimmedOrNull(input.signer?.email),
+    signerTitle: trimmedOrNull(input.signer?.title),
+    signerContactId: actor.kind === 'access_link' ? actor.contactId ?? null : null,
+    ipAddress: input.context?.ip ?? null,
+  } : null, {
+    version: input.context?.agreementVersion ?? null,
+    text: input.context?.agreementText ?? null,
+    hash: input.context?.agreementTextHash ?? null,
+  });
   // 3. Audit row.
   const [decision] = await tenantDb(trx, tenantId).table('quote_decisions')
     .insert({
@@ -405,6 +506,7 @@ async function decideInTransaction(
       ip: input.context?.ip ?? null,
       user_agent: input.context?.userAgent ?? null,
       decided_at: decidedAt,
+      ...snapshot,
     })
     .returning('decision_id') as Array<{ decision_id: string }>;
 
@@ -421,11 +523,7 @@ async function decideInTransaction(
     metadata: { ...activity.metadata, decision_id: decision.decision_id },
   });
 
-  // 5. Hook, last, on the committed-in-this-transaction state.
-  const decidedQuote = await Quote.getById(trx, tenantId, quoteId);
-  if (!decidedQuote) {
-    throw new Error(action === 'accept' ? 'Quote not found after acceptance' : 'Quote not found after rejection');
-  }
+  // 5. Hook on the decided state within the transaction.
   if (action === 'accept') {
     await onQuoteAccepted(trx, decidedQuote);
   }

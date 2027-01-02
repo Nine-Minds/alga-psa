@@ -1,25 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  createClient: vi.fn(),
+  getSharedRedisClient: vi.fn(),
 }));
 
-vi.mock('redis', () => ({
-  createClient: mocks.createClient,
+vi.mock('@alga-psa/core/redis', () => ({
+  getSharedRedisClient: mocks.getSharedRedisClient,
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-}));
-
-vi.mock('@alga-psa/core/secrets', () => ({
-  getSecretProviderInstance: async () => ({
-    getAppSecret: async () => null,
-  }),
-}));
-
-vi.mock('@alga-psa/event-bus', () => ({
-  getRedisConfig: () => ({ url: 'redis://localhost:6379' }),
 }));
 
 import {
@@ -47,9 +37,7 @@ function makeAttempt(overrides: Record<string, unknown> = {}): any {
 describe('Xero connect attempt store', () => {
   beforeEach(() => {
     _resetXeroConnectAttemptStoreForTests();
-    mocks.createClient.mockImplementation(() => {
-      throw new Error('redis unavailable');
-    });
+    mocks.getSharedRedisClient.mockReset().mockRejectedValue(new Error('redis unavailable'));
   });
 
   describe('memory fallback', () => {
@@ -90,28 +78,63 @@ describe('Xero connect attempt store', () => {
     });
   });
 
+  // Connecting, deadlines and reconnects belong to @alga-psa/core/redis and are tested there.
   describe('Redis path', () => {
-    it('consumes atomically via GETDEL and rejects a replay', async () => {
-      const redisData = new Map<string, string>();
-      const fakeClient = {
-        connect: async () => {},
-        on: () => {},
-        set: async (key: string, value: string) => {
-          redisData.set(key, value);
+    function fakeRedis() {
+      const data = new Map<string, string>();
+      return {
+        set: vi.fn(async (key: string, value: string) => {
+          data.set(key, value);
           return 'OK';
-        },
-        getDel: async (key: string) => {
-          const value = redisData.get(key);
-          redisData.delete(key);
+        }),
+        getDel: vi.fn(async (key: string) => {
+          const value = data.get(key);
+          data.delete(key);
           return value ?? null;
-        },
+        }),
       };
-      mocks.createClient.mockReturnValue(fakeClient as any);
+    }
+
+    it('consumes atomically via GETDEL and rejects a replay', async () => {
+      const client = fakeRedis();
+      mocks.getSharedRedisClient.mockResolvedValue(client);
 
       await storeXeroConnectAttempt('nonce-redis', makeAttempt());
+      expect(_peekXeroConnectAttemptForTests('nonce-redis')).toBeNull();
 
       expect(await consumeXeroConnectAttempt('nonce-redis')).toMatchObject({ tenantId: 'tenant-1' });
       expect(await consumeXeroConnectAttempt('nonce-redis')).toBeNull();
+    });
+
+    it('falls back to memory while Redis is unavailable and recovers on later calls', async () => {
+      const client = fakeRedis();
+      mocks.getSharedRedisClient
+        .mockRejectedValueOnce(new Error('Redis connect timed out'))
+        .mockResolvedValue(client);
+
+      await storeXeroConnectAttempt('nonce-stalled', makeAttempt());
+      expect(_peekXeroConnectAttemptForTests('nonce-stalled')).toMatchObject({ tenantId: 'tenant-1' });
+
+      // Redis is back: GETDEL misses, and the attempt preserved in memory is consumed once.
+      expect(await consumeXeroConnectAttempt('nonce-stalled')).toMatchObject({ tenantId: 'tenant-1' });
+      expect(client.getDel).toHaveBeenCalledTimes(1);
+      expect(await consumeXeroConnectAttempt('nonce-stalled')).toBeNull();
+
+      await storeXeroConnectAttempt('nonce-recovered', makeAttempt({ userId: 'user-2' }));
+      expect(client.set).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for the shared client on every operation instead of caching it', async () => {
+      const first = fakeRedis();
+      const second = fakeRedis();
+      mocks.getSharedRedisClient.mockResolvedValueOnce(first).mockResolvedValue(second);
+
+      await storeXeroConnectAttempt('nonce-1', makeAttempt());
+      await storeXeroConnectAttempt('nonce-2', makeAttempt({ userId: 'user-2' }));
+
+      expect(first.set).toHaveBeenCalledTimes(1);
+      expect(second.set).toHaveBeenCalledTimes(1);
+      expect(await consumeXeroConnectAttempt('nonce-2')).toMatchObject({ userId: 'user-2' });
     });
   });
 });

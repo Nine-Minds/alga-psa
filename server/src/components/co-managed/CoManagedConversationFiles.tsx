@@ -57,7 +57,7 @@ export default function CoManagedConversationFiles({ session, resource, staging,
   const writeAudiences = session.writeAudiences();
   const maxBytes = coManagedAttachmentUploadLimit();
   void staged;
-  return <section id="co-managed-conversation-files" className="space-y-4 p-4">
+  return <section id="co-managed-conversation-files" className="space-y-field p-tile">
     {writeAudiences.length > 0 && <CoManagedDraftRestore resource={resource} version={version} refreshKey={unsent}
       onPublished={() => { void session.load().catch(() => undefined).then(() => onCommentsChanged?.()); }} />}
     {unsent && <Alert variant="destructive" role="alert"><AlertDescription>{t(['forbidden', 'readOnly', 'invalid', 'operationConflict'].includes(unsent.code)
@@ -68,7 +68,7 @@ export default function CoManagedConversationFiles({ session, resource, staging,
       const thread = items.filter(item => `${item.storeTenant}:${item.threadId}` === key);
       const root = thread[0];
       const ref = { storeTenant: root.storeTenant, threadId: root.threadId };
-      return <div key={key} id={`co-managed-thread-${root.threadId}-files`} className="space-y-2">
+      return <div key={key} id={`co-managed-thread-${root.threadId}-files`} className="space-y-board-card">
         {headerSlots.map(slot => {
           const Slot = COMPONENTS[slot.props?.component ?? ''];
           if (!Slot) return null;

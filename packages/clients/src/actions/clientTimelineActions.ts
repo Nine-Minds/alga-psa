@@ -3,6 +3,8 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { createRmaReadNarrowing, filterReadableRmaCases } from '@alga-psa/inventory/lib/rma/rmaReadAccess';
+import type { IRmaCase, IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
   actionError,
@@ -303,6 +305,7 @@ async function listInvoiceCreatedEvents(
         'i.invoice_id',
         'i.invoice_number',
         'i.total_amount',
+        'i.currency_code',
         'i.status',
         'i.finalized_at',
         'i.created_at'
@@ -326,6 +329,7 @@ async function listInvoiceCreatedEvents(
       refLabel: label,
       summary: label,
       amountCents: Number(row.total_amount ?? 0),
+      currencyCode: row.currency_code,
       status: invoiceStatus(row),
     };
   });
@@ -347,6 +351,7 @@ async function listInvoiceFinalizedEvents(
         'i.invoice_id',
         'i.invoice_number',
         'i.total_amount',
+        'i.currency_code',
         'i.status',
         'i.finalized_at'
       ),
@@ -369,6 +374,7 @@ async function listInvoiceFinalizedEvents(
       refLabel: label,
       summary: label,
       amountCents: Number(row.total_amount ?? 0),
+      currencyCode: row.currency_code,
       status: invoiceStatus(row),
     };
   });
@@ -462,98 +468,123 @@ async function listSalesOrderCreatedEvents(
   });
 }
 
-async function listRmaOpenedEvents(
+type RmaReadNarrowing = Awaited<ReturnType<typeof createRmaReadNarrowing>>;
+
+type RmaTimelineConfig = {
+  type: 'rma_opened' | 'rma_closed';
+  timestampColumn: 'r.opened_at' | 'r.closed_at';
+  idSuffix: '' | ':closed';
+  idExpression: string;
+};
+
+type RmaTimelineRow = Pick<IRmaCase, 'asset_id' | 'client_id' | 'returned_unit_id'> & {
+  rma_id: string;
+  rma_reference: string | null;
+  reason: string | null;
+  status: string | null;
+  occurred_at: unknown;
+  service_name: string | null;
+};
+
+const RMA_TIMELINE_CONFIGS: Record<'rma_opened' | 'rma_closed', RmaTimelineConfig> = {
+  rma_opened: {
+    type: 'rma_opened',
+    timestampColumn: 'r.opened_at',
+    idSuffix: '',
+    idExpression: "concat('rma_cases:', r.rma_id::text)",
+  },
+  rma_closed: {
+    type: 'rma_closed',
+    timestampColumn: 'r.closed_at',
+    idSuffix: ':closed',
+    idExpression: "concat('rma_cases:', r.rma_id::text, ':closed')",
+  },
+};
+
+async function listRmaTimelineEvents(
   trx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string,
+  rmaNarrowing: RmaReadNarrowing,
   cursor: CursorParts | null,
-  sourceLimit: number
+  sourceLimit: number,
+  config: RmaTimelineConfig,
 ): Promise<ClientTimelineEvent[]> {
-  const idExpression = "concat('rma_cases:', r.rma_id::text)";
-  const rows = await finishSourceQuery(
-    trx('rma_cases as r')
-      .leftJoin('service_catalog as sc', function () {
+  const batchLimit = Math.min(200, Math.max(sourceLimit * 2, 50));
+  const collected: ClientTimelineEvent[] = [];
+  let batchCursor: CursorParts | null = cursor;
+
+  while (collected.length < sourceLimit) {
+    const baseQuery = trx('rma_cases as r')
+      .join('clients as c', function joinClient() {
+        this.on('c.client_id', '=', 'r.client_id').andOn('c.tenant', '=', 'r.tenant');
+      })
+      .leftJoin('service_catalog as sc', function joinService() {
         this.on('sc.service_id', '=', 'r.service_id')
           .andOn('sc.tenant', '=', 'r.tenant');
       })
       .where({ 'r.tenant': tenant, 'r.client_id': clientId })
-      .whereNotNull('r.opened_at')
+      .whereNotNull(config.timestampColumn)
       .select(
         'r.rma_id',
         'r.rma_reference',
         'r.reason',
         'r.status',
-        'r.opened_at',
-        'sc.service_name'
-      ),
-    'r.opened_at',
-    idExpression,
-    cursor,
-    sourceLimit
-  );
+        'r.asset_id',
+        'r.client_id',
+        'r.returned_unit_id',
+        trx.raw(`${config.timestampColumn} as occurred_at`),
+        'sc.service_name',
+      );
 
-  return rows.map((row: TimelineRow) => {
-    const rmaId = String(row.rma_id);
-    const label = firstNonEmpty(row.rma_reference, shortId(rmaId));
+    rmaNarrowing.apply(baseQuery, 'r');
 
-    return {
-      id: `rma_cases:${rmaId}`,
-      type: 'rma_opened',
-      occurredAt: toIsoString(row.opened_at),
-      refType: 'rma',
-      refId: rmaId,
-      refLabel: label,
-      summary: firstNonEmpty(row.reason, row.service_name, label),
-      status: row.status === null || row.status === undefined ? null : String(row.status),
+    const rawRows = (await finishSourceQuery(
+      baseQuery,
+      config.timestampColumn,
+      config.idExpression,
+      batchCursor,
+      batchLimit,
+    )) as RmaTimelineRow[];
+
+    if (rawRows.length === 0) {
+      break;
+    }
+
+    const readableRows = await filterReadableRmaCases(trx, tenant, user, rawRows, { unitCases: true });
+    for (const row of readableRows) {
+      const rmaId = String(row.rma_id);
+      const label = firstNonEmpty(row.rma_reference, shortId(rmaId));
+
+      collected.push({
+        id: `rma_cases:${rmaId}${config.idSuffix}`,
+        type: config.type,
+        occurredAt: toIsoString(row.occurred_at),
+        refType: 'rma',
+        refId: rmaId,
+        refLabel: label,
+        summary: firstNonEmpty(row.reason, row.service_name, label),
+        status: row.status === null || row.status === undefined ? null : String(row.status),
+      });
+
+      if (collected.length >= sourceLimit) {
+        break;
+      }
+    }
+
+    if (collected.length >= sourceLimit || rawRows.length < batchLimit) {
+      break;
+    }
+
+    const tail = rawRows[rawRows.length - 1];
+    batchCursor = {
+      occurredAt: toIsoString(tail.occurred_at),
+      id: `rma_cases:${String(tail.rma_id)}${config.idSuffix}`,
     };
-  });
-}
+  }
 
-async function listRmaClosedEvents(
-  trx: Knex.Transaction,
-  tenant: string,
-  clientId: string,
-  cursor: CursorParts | null,
-  sourceLimit: number
-): Promise<ClientTimelineEvent[]> {
-  const idExpression = "concat('rma_cases:', r.rma_id::text, ':closed')";
-  const rows = await finishSourceQuery(
-    trx('rma_cases as r')
-      .leftJoin('service_catalog as sc', function () {
-        this.on('sc.service_id', '=', 'r.service_id')
-          .andOn('sc.tenant', '=', 'r.tenant');
-      })
-      .where({ 'r.tenant': tenant, 'r.client_id': clientId })
-      .whereNotNull('r.closed_at')
-      .select(
-        'r.rma_id',
-        'r.rma_reference',
-        'r.reason',
-        'r.status',
-        'r.closed_at',
-        'sc.service_name'
-      ),
-    'r.closed_at',
-    idExpression,
-    cursor,
-    sourceLimit
-  );
-
-  return rows.map((row: TimelineRow) => {
-    const rmaId = String(row.rma_id);
-    const label = firstNonEmpty(row.rma_reference, shortId(rmaId));
-
-    return {
-      id: `rma_cases:${rmaId}:closed`,
-      type: 'rma_closed',
-      occurredAt: toIsoString(row.closed_at),
-      refType: 'rma',
-      refId: rmaId,
-      refLabel: label,
-      summary: firstNonEmpty(row.reason, row.service_name, label),
-      status: row.status === null || row.status === undefined ? null : String(row.status),
-    };
-  });
+  return collected.slice(0, sourceLimit);
 }
 
 async function listInteractionEvents(
@@ -686,6 +717,12 @@ export const listClientTimeline = withAuth(async (
 
   const { knex: db } = await createTenantKnex();
   const events = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const includeRmaOpened = canReadInventory && typeAllowed(allowedTypes, 'rma_opened');
+    const includeRmaClosed = canReadInventory && typeAllowed(allowedTypes, 'rma_closed');
+    const rmaNarrowing = includeRmaOpened || includeRmaClosed
+      ? await createRmaReadNarrowing(trx, tenant, user as IUserWithRoles, { unitCases: true })
+      : null;
+
     const sourceQueries: Array<Promise<ClientTimelineEvent[]>> = [];
 
     if (canReadTickets) {
@@ -719,11 +756,33 @@ export const listClientTimeline = withAuth(async (
       if (typeAllowed(allowedTypes, 'so_created')) {
         sourceQueries.push(listSalesOrderCreatedEvents(trx, tenant, clientId, cursor, sourceLimit));
       }
-      if (typeAllowed(allowedTypes, 'rma_opened')) {
-        sourceQueries.push(listRmaOpenedEvents(trx, tenant, clientId, cursor, sourceLimit));
+      if (includeRmaOpened && rmaNarrowing) {
+        sourceQueries.push(
+          listRmaTimelineEvents(
+            trx,
+            tenant,
+            user as IUserWithRoles,
+            clientId,
+            rmaNarrowing,
+            cursor,
+            sourceLimit,
+            RMA_TIMELINE_CONFIGS.rma_opened,
+          )
+        );
       }
-      if (typeAllowed(allowedTypes, 'rma_closed')) {
-        sourceQueries.push(listRmaClosedEvents(trx, tenant, clientId, cursor, sourceLimit));
+      if (includeRmaClosed && rmaNarrowing) {
+        sourceQueries.push(
+          listRmaTimelineEvents(
+            trx,
+            tenant,
+            user as IUserWithRoles,
+            clientId,
+            rmaNarrowing,
+            cursor,
+            sourceLimit,
+            RMA_TIMELINE_CONFIGS.rma_closed,
+          )
+        );
       }
     }
 

@@ -1,7 +1,10 @@
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from './invoiceService';
 import { TaxService } from './taxService';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
@@ -65,13 +68,17 @@ export async function createPrepaidBlockFollowOnInvoice(
   const currencyCode = config.contract_currency_code as string;
 
   const invoiceId = uuidv4();
-  const today = Temporal.Now.plainDateISO().toString();
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+    clientId: issuance.client_id,
+  });
   await db.table('invoices').insert({
     invoice_id: invoiceId,
     tenant,
     client_id: issuance.client_id,
-    invoice_date: today,
-    due_date: today,
+    billing_profile_id: billingTerms!.billingProfileId,
+    payment_method: billingTerms!.paymentMethod,
+    invoice_date: invoiceDate,
+    ...invoiceTermSnapshot(billingTerms!),
     invoice_number: invoiceNumber,
     status: 'draft',
     currency_code: currencyCode,
@@ -83,6 +90,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     is_prepayment: false,
     credit_expiration_date: null,
     tax_source: 'internal',
+    ...(await resolveTaxProviderStamp(trx, tenant, issuance.client_id, 'internal')),
   });
 
   const sessionLike = { user: { id: createdBy } } as any;
@@ -117,6 +125,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     });
 
   await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
   await invoiceService.updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, invoiceNumber);
 
   const now = new Date().toISOString();

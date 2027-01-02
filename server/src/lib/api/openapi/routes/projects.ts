@@ -1,8 +1,12 @@
 import type { ZodTypeAny } from 'zod';
+import { externalLinkLookupQuerySchema, externalLinkRelationshipSchema, updateExternalLinkFieldsSchema } from '../../schemas/externalLink';
 import {
+  createProjectExternalLinkSchema,
   createProjectMaterialSchema,
+  createProjectTaskExternalLinkSchema,
   createProjectTaskSchema,
   projectMaterialResponseSchema,
+  projectTaskListQuerySchema,
   projectTaskStatusMappingResponseSchema,
   projectTaskResponseSchema,
   updateProjectTaskSchema,
@@ -43,6 +47,8 @@ export function registerProjectRoutes(
       taskId: zOpenApi.string().guid().describe('Project task UUID.'),
     }),
   );
+
+  const ProjectTaskListQuery = registry.registerSchema('ProjectTaskListQuery', projectTaskListQuerySchema);
 
   const ProjectTaskApiResponse = registry.registerSchema(
     'ProjectTaskApiResponse',
@@ -89,9 +95,14 @@ export function registerProjectRoutes(
   const ProjectTaskCreateRequest = registry.registerSchema(
     'ProjectTaskCreateRequest',
     createProjectTaskSchema.describe(
-      'Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task.',
+      'Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task. external_links creates links to records in other systems together with the task.',
     ),
   );
+
+  const externalLinkConflict = {
+    description: 'duplicate_external_link (that external record is already linked) or origin_exists (the project, task or comment already has an origin link).',
+    schema: deps.ErrorResponse,
+  };
 
   registry.registerRoute({
     method: 'get',
@@ -138,11 +149,12 @@ export function registerProjectRoutes(
     path: '/api/v1/projects/{id}/tasks',
     summary: 'List project tasks',
     description:
-      'Returns all tasks for the specified project UUID. Use this endpoint to identify a task by task_name before fetching or updating it.',
+      'Returns all tasks for the specified project UUID. Use this endpoint to identify a task by task_name before fetching or updating it. external_system, external_id and external_realm keep only tasks linked to that external record.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
       params: ProjectIdParams,
+      query: ProjectTaskListQuery,
     },
     responses: {
       200: {
@@ -178,7 +190,7 @@ export function registerProjectRoutes(
     path: '/api/v1/projects/{id}/phases/{phaseId}/tasks',
     summary: 'Create project phase task',
     description:
-      'Creates a new task in the specified project phase. Resolve phaseId from the project phases and project_status_mapping_id from the project task status mappings before calling this endpoint.',
+      'Creates a new task in the specified project phase. Resolve phaseId from the project phases and project_status_mapping_id from the project task status mappings before calling this endpoint. Links in external_links are created in the same transaction: if one is refused, no task is created. Callers who may not see project links get 403 when they send any.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -209,6 +221,7 @@ export function registerProjectRoutes(
         description: 'Project or phase not found.',
         schema: deps.ErrorResponse,
       },
+      409: externalLinkConflict,
     },
     extensions: {
       'x-tenant-header-required': true,
@@ -226,11 +239,12 @@ export function registerProjectRoutes(
     path: '/api/v1/projects/{id}/phases/{phaseId}/tasks',
     summary: 'List project phase tasks',
     description:
-      'Returns all tasks for the specified project phase. Both id and phaseId must be UUID path parameters.',
+      'Returns all tasks for the specified project phase. Both id and phaseId must be UUID path parameters. external_system, external_id and external_realm keep only tasks linked to that external record.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
       params: ProjectPhaseTaskParams,
+      query: ProjectTaskListQuery,
     },
     responses: {
       200: {
@@ -353,7 +367,7 @@ export function registerProjectRoutes(
     path: '/api/v1/projects/tasks/{taskId}',
     summary: 'Delete project task',
     description:
-      'Permanently deletes a project task by task UUID. The controller resolves the task\'s parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. Returns 204 No Content on success.',
+      'Permanently deletes a project task by task UUID. The controller resolves the task\'s parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. The task\'s comments, checklist items, resources, dependencies, ticket links and tags are deleted with it. A task with logged time entries is not deleted: the request fails with 409. Returns 204 No Content on success.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -374,6 +388,10 @@ export function registerProjectRoutes(
       },
       404: {
         description: 'Project task not found, or its parent project could not be resolved.',
+        schema: deps.ErrorResponse,
+      },
+      409: {
+        description: 'Time entries are logged on the task, so it cannot be deleted. Nothing was changed.',
         schema: deps.ErrorResponse,
       },
     },
@@ -604,4 +622,278 @@ export function registerProjectRoutes(
     extensions: commentExtensions,
     edition: 'both',
   });
+
+  // ---------------------------------------------------------------------------
+  // Task documents (file attachments).
+  // ---------------------------------------------------------------------------
+  const ProjectTaskDocumentParams = registry.registerSchema(
+    'ProjectTaskDocumentParams',
+    zOpenApi.object({
+      taskId: zOpenApi.string().guid().describe('Project task UUID.'),
+      documentId: zOpenApi.string().guid().describe('Document UUID.'),
+    }),
+  );
+  const ProjectTaskDocumentResource = registry.registerSchema(
+    'ProjectTaskDocumentResource',
+    zOpenApi.object({
+      document_id: zOpenApi.string().guid(),
+      document_name: zOpenApi.string(),
+      type_name: zOpenApi.string().nullable().optional(),
+      type_icon: zOpenApi.string().nullable().optional(),
+      mime_type: zOpenApi.string().nullable().optional(),
+      file_size: zOpenApi.union([zOpenApi.number(), zOpenApi.string()]).nullable().optional(),
+      file_id: zOpenApi.string().guid().nullable().optional(),
+      created_by_full_name: zOpenApi.string().nullable().optional(),
+      updated_at: zOpenApi.string().nullable().optional(),
+    }),
+  );
+  const documentErrors = (notFound: string) => ({
+    400: { description: 'Invalid identifiers or request payload.', schema: deps.ErrorResponse },
+    401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+    403: { description: 'Caller lacks the required project or document permission.', schema: deps.ErrorResponse },
+    404: { description: notFound, schema: deps.ErrorResponse },
+  });
+  const documentExtensions = (action: 'read' | 'update') => ({
+    'x-tenant-header-required': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': action,
+  });
+
+  registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/projects/tasks/{taskId}/documents',
+    summary: 'List project task documents',
+    description: 'Returns the files attached to a task, newest first, including images pasted into its description. Requires project:read and document:read.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectTaskIdParams },
+    responses: {
+      200: {
+        description: 'Task documents returned.',
+        schema: registry.registerSchema('ProjectTaskDocumentListEnvelope', zOpenApi.object({ data: zOpenApi.array(ProjectTaskDocumentResource) })),
+      },
+      ...documentErrors('Task not found.'),
+    },
+    extensions: documentExtensions('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post',
+    path: '/api/v1/projects/tasks/{taskId}/documents',
+    summary: 'Upload a project task document',
+    description: 'Attaches a file to a task. Send multipart/form-data with a `file` field. The document is internal only. Requires project:update and document:create. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectTaskIdParams },
+    responses: {
+      201: {
+        description: 'Document uploaded.',
+        schema: registry.registerSchema('ProjectTaskDocumentEnvelope', zOpenApi.object({ data: ProjectTaskDocumentResource })),
+      },
+      ...documentErrors('Task not found.'),
+      413: { description: 'File exceeds the upload size limit.', schema: deps.ErrorResponse },
+    },
+    extensions: { ...documentExtensions('update'), 'x-request-content-type': 'multipart/form-data' },
+    edition: 'both',
+  });
+
+  for (const file of [
+    { suffix: '', summary: 'Download a project task document', description: 'Downloads a file attached to a task as binary data.', type: 'application/octet-stream' },
+    { suffix: '/thumbnail', summary: 'Get a project task document thumbnail', description: 'Serves the cached 200x200 thumbnail of an image, PDF or video document. Returns 404 for types that have none.', type: 'image/jpeg' },
+    { suffix: '/preview', summary: 'Get a project task document preview', description: 'Serves the cached 800x600 preview of an image, PDF or video document. Returns 404 for types that have none.', type: 'image/jpeg' },
+  ]) {
+    registry.registerRoute({
+      method: 'get',
+      path: `/api/v1/projects/tasks/{taskId}/documents/{documentId}${file.suffix}`,
+      summary: file.summary,
+      description: `${file.description} Requires project:read and document:read.`,
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: ProjectTaskDocumentParams },
+      responses: {
+        200: { description: 'Binary file content.', contentType: file.type, schema: zOpenApi.string() },
+        ...documentErrors('Task not found, or the document is not on this task.'),
+      },
+      extensions: documentExtensions('read'),
+      edition: 'both',
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // External links of projects and tasks.
+  // ---------------------------------------------------------------------------
+  const ProjectExternalLinkResource = registry.registerSchema(
+    'ProjectExternalLinkResource',
+    zOpenApi.object({
+      link_id: zOpenApi.string().guid(),
+      entity_type: zOpenApi.enum(['project', 'project_task', 'project_task_comment']),
+      entity_id: zOpenApi.string().guid().describe('The project, task or task comment the link is on.'),
+      project_id: zOpenApi.string().guid(),
+      task_id: zOpenApi.string().guid().nullable(),
+      system: zOpenApi.string(),
+      external_id: zOpenApi.string(),
+      external_parent_id: zOpenApi.string().nullable(),
+      realm: zOpenApi.string().nullable(),
+      url: zOpenApi.string().nullable().describe('Stored address; display.href is the one to open.'),
+      title: zOpenApi.string().nullable(),
+      relationship: externalLinkRelationshipSchema,
+      actor: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable(),
+      external_status: zOpenApi.string().nullable(),
+      external_updated_at: zOpenApi.string().nullable(),
+      last_synced_at: zOpenApi.string().nullable(),
+      metadata: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable(),
+      created_at: zOpenApi.string().nullable(),
+      updated_at: zOpenApi.string().nullable(),
+      display: zOpenApi.object({
+        label: zOpenApi.string(),
+        icon: zOpenApi.string(),
+        href: zOpenApi.string().nullable(),
+        realmLabel: zOpenApi.string().nullable(),
+      }),
+    }),
+  );
+  const ProjectExternalLinkEnvelope = registry.registerSchema(
+    'ProjectExternalLinkEnvelope',
+    zOpenApi.object({ data: ProjectExternalLinkResource }),
+  );
+  const ProjectExternalLinkListEnvelope = registry.registerSchema(
+    'ProjectExternalLinkListEnvelope',
+    zOpenApi.object({ data: zOpenApi.array(ProjectExternalLinkResource) }),
+  );
+  const ProjectExternalLinkDeletedEnvelope = registry.registerSchema(
+    'ProjectExternalLinkDeletedEnvelope',
+    zOpenApi.object({ data: zOpenApi.object({ link_id: zOpenApi.string().guid() }) }),
+  );
+  const ProjectExternalLinkUpdateBody = registry.registerSchema('ProjectExternalLinkUpdateBody', updateExternalLinkFieldsSchema);
+  const ProjectExternalLinkLookupQuery = registry.registerSchema('ProjectExternalLinkLookupQuery', externalLinkLookupQuerySchema);
+  const linkErrors = (notFound: string) => ({
+    400: { description: 'Invalid identifiers or request payload.', schema: deps.ErrorResponse },
+    401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+    403: { description: 'Caller is a client user, lacks the required project permission, or may not see project links.', schema: deps.ErrorResponse },
+    404: { description: notFound, schema: deps.ErrorResponse },
+  });
+  const linkExtensions = (action: 'read' | 'update', displayName: string) => ({
+    'x-tenant-header-required': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': action,
+    'x-chat-callable': true,
+    'x-chat-display-name': displayName,
+    'x-chat-rbac-resource': 'project',
+    'x-chat-approval-required': action === 'update',
+  });
+
+  for (const owner of [
+    {
+      name: 'project', title: 'Project', path: '/api/v1/projects/{id}/external-links', lookup: '/api/v1/projects/by-external-link',
+      params: ProjectIdParams,
+      linkParams: registry.registerSchema('ProjectExternalLinkParams', zOpenApi.object({
+        id: zOpenApi.string().guid().describe('Project UUID.'),
+        linkId: zOpenApi.string().guid().describe('External link UUID.'),
+      })),
+      createBody: registry.registerSchema('ProjectExternalLinkCreateBody', createProjectExternalLinkSchema),
+      match: registry.registerSchema('ProjectExternalLinkMatchEnvelope', zOpenApi.object({
+        data: zOpenApi.object({ project_id: zOpenApi.string().guid(), link: ProjectExternalLinkResource }),
+      })),
+      listNote: 'Links on its tasks are listed per task.',
+      createNote: '',
+    },
+    {
+      name: 'project task', title: 'Project Task', path: '/api/v1/projects/tasks/{taskId}/external-links', lookup: '/api/v1/projects/tasks/by-external-link',
+      params: ProjectTaskIdParams,
+      linkParams: registry.registerSchema('ProjectTaskExternalLinkParams', zOpenApi.object({
+        taskId: zOpenApi.string().guid().describe('Project task UUID.'),
+        linkId: zOpenApi.string().guid().describe('External link UUID.'),
+      })),
+      createBody: registry.registerSchema('ProjectTaskExternalLinkCreateBody', createProjectTaskExternalLinkSchema),
+      match: registry.registerSchema('ProjectTaskExternalLinkMatchEnvelope', zOpenApi.object({
+        data: zOpenApi.object({ project_id: zOpenApi.string().guid(), task_id: zOpenApi.string().guid(), link: ProjectExternalLinkResource }),
+      })),
+      listNote: 'Links on the task\'s comments are included when the caller may read the comment.',
+      createNote: ' To link one of the task\'s comments, send entity_type project_task_comment with comment_id.',
+    },
+  ]) {
+    registry.registerRoute({
+      method: 'get',
+      path: owner.path,
+      summary: `List ${owner.name} external links`,
+      description: `Returns the links from the ${owner.name} to records in other systems, each with a display label, icon and address to open. ${owner.listNote} The list is empty when the caller's read policy hides project links. Requires project:read.`,
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: owner.params },
+      responses: {
+        200: { description: 'External links returned.', schema: ProjectExternalLinkListEnvelope },
+        ...linkErrors(`${owner.title} not found.`),
+      },
+      extensions: linkExtensions('read', `List ${owner.title} External Links`),
+      edition: 'both',
+    });
+
+    registry.registerRoute({
+      method: 'post',
+      path: owner.path,
+      summary: `Add a ${owner.name} external link`,
+      description: `Links the ${owner.name} to a record in another system. A record is identified by system, realm (the site) and external_id together. As origin or mirror it can be linked to one ${owner.name} only; a reference may cite it from many, once each. A ${owner.name} has at most one origin link.${owner.createNote} Requires project:update.`,
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: owner.params, body: { schema: owner.createBody } },
+      responses: {
+        201: { description: 'External link created.', schema: ProjectExternalLinkEnvelope },
+        ...linkErrors(`${owner.title} not found.`),
+        409: externalLinkConflict,
+      },
+      extensions: linkExtensions('update', `Add ${owner.title} External Link`),
+      edition: 'both',
+    });
+
+    registry.registerRoute({
+      method: 'patch',
+      path: `${owner.path}/{linkId}`,
+      summary: `Update a ${owner.name} external link`,
+      description: 'Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata. The system, realm and external_id of a link are fixed. Requires project:update.',
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: owner.linkParams, body: { schema: ProjectExternalLinkUpdateBody } },
+      responses: {
+        200: { description: 'External link updated.', schema: ProjectExternalLinkEnvelope },
+        ...linkErrors(`${owner.title} not found, or the link is not on it.`),
+        409: externalLinkConflict,
+      },
+      extensions: linkExtensions('update', `Update ${owner.title} External Link`),
+      edition: 'both',
+    });
+
+    registry.registerRoute({
+      method: 'delete',
+      path: `${owner.path}/{linkId}`,
+      summary: `Remove a ${owner.name} external link`,
+      description: 'Removes the link. The record in the other system is not changed. Requires project:update.',
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: owner.linkParams },
+      responses: {
+        200: { description: 'External link removed.', schema: ProjectExternalLinkDeletedEnvelope },
+        ...linkErrors(`${owner.title} not found, or the link is not on it.`),
+      },
+      extensions: linkExtensions('update', `Remove ${owner.title} External Link`),
+      edition: 'both',
+    });
+
+    registry.registerRoute({
+      method: 'get',
+      path: owner.lookup,
+      summary: `Find a ${owner.name} by external link`,
+      description: `Returns the ${owner.name} linked to an external record, with the link. The same id can exist on several sites: pass realm to choose one. Requires project:read.`,
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { query: ProjectExternalLinkLookupQuery },
+      responses: {
+        200: { description: `Matching ${owner.name} and link.`, schema: owner.match },
+        ...linkErrors(`No ${owner.name} the caller may see carries the record.`),
+        409: { description: 'ambiguous_external_link: the record exists on more than one site; pass realm.', schema: deps.ErrorResponse },
+      },
+      extensions: linkExtensions('read', `Find ${owner.title} By External Link`),
+      edition: 'both',
+    });
+  }
 }

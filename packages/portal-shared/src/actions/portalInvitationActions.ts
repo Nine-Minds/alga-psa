@@ -18,6 +18,10 @@ import { getTenantSlugForTenant } from '@alga-psa/db';
 import { getTenantPortalBaseUrl, resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import { getSystemEmailService, TenantEmailService, sendPortalInvitationEmail } from '@alga-psa/email';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { isValidEmail } from '@alga-psa/core';
 import { assertContactIsNotSharedMailbox, isSharedMailboxContact } from '@alga-psa/shared/models/contactModel';
@@ -30,6 +34,7 @@ import { resolvePortalInvitationValidityDays } from '../lib/portalInvitationVali
 import {
   classifyPortalInvitationState,
   invitationRefusedAtUseTime,
+  invitationRevokedForMainEmailChange,
   invitationStateHaving,
   LATEST_INVITATION_EXPIRES_AT_SQL,
   LATEST_INVITATION_STATE_SQL,
@@ -727,7 +732,7 @@ async function resolvePortalInvitationBatchContext(
 
   if (!tenantDefaultClient) {
     throw new PortalInvitationError(
-      'No default client configured for this tenant. Please set a default client in General Settings.',
+      'No default client configured for this tenant. Please set a default client in General settings.',
       'NO_DEFAULT_CLIENT'
     );
   }
@@ -761,7 +766,7 @@ async function resolvePortalInvitationBatchContext(
 
   if (!supportEmail) {
     throw new PortalInvitationError(
-      'A support email must be configured in Client Portal settings, or on the default client\'s location',
+      'A support email must be configured in Client portal settings, or on the default client\'s location',
       'NO_LOCATION_EMAIL'
     );
   }
@@ -937,6 +942,8 @@ async function sendPortalInvitationForContact(
     invitationValidityDays,
   } = batchContext;
 
+  const deliveryEmail = contact.email;
+
   // Use a transaction to ensure atomicity
   const result: SendInvitationResult = await knex.transaction(async (trx) => {
     const scopedDb = tenantDb(trx, tenant);
@@ -951,7 +958,8 @@ async function sendPortalInvitationForContact(
     const invitationResult = await PortalInvitationService.createInvitationWithTransaction(
       contactId,
       trx,
-      invitationValidityDays
+      invitationValidityDays,
+      deliveryEmail
     );
     if (!invitationResult.success) {
       const reason = invitationResult.error ?? '';
@@ -988,7 +996,7 @@ async function sendPortalInvitationForContact(
     // The validity is the one the invitation was just stored with, and the
     // email renders it in the recipient's own language.
     await sendPortalInvitationEmail({
-      email: contact.email,
+      email: deliveryEmail,
       contactName: contact.full_name,
       clientName: clientClient?.client_name || tenantDefaultClient.client_name,  // Recipient's own client name
       tenantName: tenantDefaultClient.client_name,  // MSP name (sender of the invitation)
@@ -1022,17 +1030,7 @@ async function sendPortalInvitationForContact(
   return { outcome: result.success ? 'sent' : 'failed', email: contact.email, result };
 }
 
-/**
- * Everything the state rule in portalInvitationStateQuery reads about a
- * contact: every invitation it ever had (alias `pi`) and every additional
- * address it can receive at (alias `cea`).
- *
- * The classification needs the LATEST invitation, so the join cannot pre-filter
- * to the unused ones — a newer revoked or accepted invitation is exactly what
- * makes an older lapsed row irrelevant. The addresses travel with it because a
- * link mailed to an address the MSP later kept as an additional one still
- * reaches the contact, and the state expression says so.
- */
+/** Keep all invitation rows so a newer accepted or revoked row supersedes older links. */
 function joinContactInvitationState(
   scopedDb: ReturnType<typeof tenantDb>,
   query: Knex.QueryBuilder
@@ -1040,13 +1038,6 @@ function joinContactInvitationState(
   scopedDb.tenantJoin(query, 'portal_invitations as pi', 'pi.contact_id', 'c.contact_name_id', {
     type: 'left',
   });
-  scopedDb.tenantJoin(
-    query,
-    'contact_additional_email_addresses as cea',
-    'cea.contact_name_id',
-    'c.contact_name_id',
-    { type: 'left' }
-  );
 }
 
 /** Narrows a grouped contact query to the asked-for invitation states. */
@@ -1488,7 +1479,7 @@ export async function verifyPortalToken(token: string): Promise<VerifyTokenResul
  * Complete portal setup by creating user account
  */
 export async function completePortalSetup(
-  token: string, 
+  token: string,
   password?: string
 ): Promise<CompleteSetupResult> {
   try {
@@ -1500,337 +1491,307 @@ export async function completePortalSetup(
       };
     }
 
-    // Verify token first and derive tenant from it
-    const verificationResult = await PortalInvitationService.verifyToken(token);
-    if (!verificationResult.valid || !verificationResult.contact || !verificationResult.tenant) {
-      return {
-        success: false,
-        error: 'Invalid or expired invitation token',
-        errorCode: 'INVALID_OR_EXPIRED_TOKEN'
-      };
+    // Preliminary verification identifies the tenant and contact to lock.
+    const preliminary = await PortalInvitationService.verifyToken(token);
+    if (!preliminary.valid || !preliminary.contact || !preliminary.tenant) {
+      throw new PortalInvitationError('Invalid or expired invitation token', 'INVALID_OR_EXPIRED_TOKEN');
     }
 
-    const tenantFromInvitation = verificationResult.tenant;
-    const contact = verificationResult.contact;
-    const prelinkedOAuth = (verificationResult.invitation?.metadata?.entraPrelink ??
-      null) as PortalInvitationEntraPrelink | null;
-    const normalizedPassword = typeof password === 'string' ? password : '';
-    const hasPrelinkedOAuth = Boolean(prelinkedOAuth?.providerAccountId);
-
-    if (!hasPrelinkedOAuth && !normalizedPassword) {
-      return {
-        success: false,
-        error: 'Token and password are required',
-        errorCode: 'TOKEN_AND_PASSWORD_REQUIRED'
-      };
-    }
-    if (normalizedPassword && normalizedPassword.length < 8) {
-      return {
-        success: false,
-        error: 'Password must be at least 8 characters long',
-        errorCode: 'PASSWORD_TOO_SHORT'
-      };
-    }
-
-    // Run the rest of the flow in the invitation's tenant context
-    const result = await runWithTenant(tenantFromInvitation, async () => {
+    const tenantFromInvitation = preliminary.tenant;
+    const contactId = preliminary.contact.contact_name_id;
+    const result = await runWithTenant(tenantFromInvitation, async (): Promise<CompleteSetupResult> => {
       const { knex, tenant } = await createTenantKnex();
-
-      if (!tenant) {
-        return {
-          success: false,
-          error: 'Tenant context is required',
-          errorCode: 'TENANT_CONTEXT_REQUIRED'
-        } as CompleteSetupResult;
+      if (tenant !== tenantFromInvitation) {
+        throw new PortalInvitationError('Tenant context is required', 'TENANT_CONTEXT_REQUIRED');
       }
 
-      const scopedDb = tenantDb(knex, tenant);
-
-      if (await isSharedMailboxContact(knex, tenant, contact.contact_name_id)) {
-        return {
-          success: false,
-          error: 'Shared mailbox contacts cannot have a client portal user.',
-          errorCode: 'PERMISSION_DENIED_CREATE',
-        } as CompleteSetupResult;
-      }
-
-      const assertMicrosoftOAuthLinkAvailable = async (
-        userId?: string,
-        db: DbConnection = knex
-      ) => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
-          return;
-        }
-
-        const existingProviderAccountQuery = tenantDb(db, tenant).table('user_auth_accounts')
-          .where({
-            provider: 'microsoft',
-            provider_account_id: prelinkedOAuth.providerAccountId,
-          });
-        if (userId) {
-          existingProviderAccountQuery.whereNot('user_id', userId);
-        }
-
-        const existingProviderAccount = await existingProviderAccountQuery.first(['user_id']);
-        if (existingProviderAccount?.user_id) {
-          throw new PortalInvitationError(
-            'This Microsoft account is already linked to another portal user',
-            'SETUP_FAILED'
-          );
-        }
-      };
-
-      const acquireMicrosoftOAuthLinkLock = async (db: DbConnection = knex) => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
-          return;
-        }
-
-        await db.raw(
-          'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
-          [
-            'oauth_account_link',
-            `${tenant}:microsoft:${prelinkedOAuth.providerAccountId}`,
-          ]
+      const normalizedPassword = typeof password === 'string' ? password : '';
+      const setup = await withTransaction(knex, async (trx) => {
+        // Match the role/link writers' lock order before taking the contact row lock.
+        await lockClientPortalMutations(trx, tenant);
+        const { valid, contact, invitation } = await PortalInvitationService.verifyTokenForCompletion(
+          trx, tenant, contactId, token
         );
-      };
-
-      const upsertMicrosoftOAuthLink = async (userId: string, trx: DbConnection = knex) => {
-        if (!prelinkedOAuth?.providerAccountId || prelinkedOAuth.provider !== 'microsoft') {
-          return;
+        if (!valid || !contact || !invitation) {
+          throw new PortalInvitationError('Invalid or expired invitation token', 'INVALID_OR_EXPIRED_TOKEN');
         }
 
-        try {
-          await tenantDb(trx, tenant).table('user_auth_accounts')
-            .insert({
-              tenant,
-              user_id: userId,
-              provider: 'microsoft',
-              provider_account_id: prelinkedOAuth.providerAccountId,
-              metadata: {},
-              created_at: trx.raw('now()'),
-              updated_at: trx.raw('now()')
-            })
-            .onConflict(['tenant', 'user_id', 'provider'])
-            // Citus rejects STABLE functions (now() → CURRENT_TIMESTAMP) inside
-            // ON CONFLICT DO UPDATE SET on distributed tables — must pass a literal.
-            .merge({
-              provider_account_id: prelinkedOAuth.providerAccountId,
-              updated_at: new Date().toISOString()
+        const prelinkedOAuth = invitation.metadata?.entraPrelink as PortalInvitationEntraPrelink | undefined;
+        const normalizedProviderAccountId =
+          prelinkedOAuth?.provider === 'microsoft' && typeof prelinkedOAuth.providerAccountId === 'string'
+            ? prelinkedOAuth.providerAccountId.trim().toLowerCase()
+            : '';
+
+        if (!normalizedProviderAccountId && !normalizedPassword) {
+          throw new PortalInvitationError('Token and password are required', 'TOKEN_AND_PASSWORD_REQUIRED');
+        }
+        if (normalizedPassword && normalizedPassword.length < 8) {
+          throw new PortalInvitationError('Password must be at least 8 characters long', 'PASSWORD_TOO_SHORT');
+        }
+
+        if (await isSharedMailboxContact(trx, tenant, contact.contact_name_id)) {
+          throw new PortalInvitationError('Shared mailbox contacts cannot have a client portal user.', 'PERMISSION_DENIED_CREATE');
+        }
+
+        const scopedDb = tenantDb(trx, tenant);
+        const assertMicrosoftOAuthLinkAvailable = async (userId: string) => {
+          if (!normalizedProviderAccountId) {
+            return;
+          }
+
+          const existingProviderAccountQuery = scopedDb
+            .table('user_auth_accounts')
+            .where({ provider: 'microsoft' });
+          if (typeof (existingProviderAccountQuery as any).andWhereRaw === 'function') {
+            (existingProviderAccountQuery as any).andWhereRaw(
+              MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+              [normalizedProviderAccountId]
+            );
+          } else {
+            existingProviderAccountQuery.where({
+              provider_account_id: normalizedProviderAccountId,
             });
-        } catch (error) {
-          if ((error as { code?: string })?.code === '23505') {
+          }
+
+          const existingProviderAccount = await existingProviderAccountQuery
+            .whereNot('user_id', userId)
+            .first(['user_id']);
+          if (existingProviderAccount?.user_id) {
             throw new PortalInvitationError(
               'This Microsoft account is already linked to another portal user',
               'SETUP_FAILED'
             );
           }
-          throw error;
-        }
-      };
 
-      const createDefaultUserPreferences = async (userId: string, db: DbConnection = knex) => {
-        const defaultPreferences = {
-          theme: 'light',
-          language: 'en',
-          timezone: 'UTC',
-          notifications_email: true,
-          notifications_browser: true,
-          dashboard_layout: 'default'
-        };
+          const existingUserLink = await scopedDb
+            .table('user_auth_accounts')
+            .where({
+              provider: 'microsoft',
+              user_id: userId,
+            })
+            .first(['provider_account_id']);
 
-        for (const [settingName, settingValue] of Object.entries(defaultPreferences)) {
-          await tenantDb(db, tenant).table('user_preferences').insert({
-            user_id: userId,
-            setting_name: settingName,
-            setting_value: JSON.stringify(settingValue),
-            tenant,
-            updated_at: new Date()
-          });
-        }
-      };
-
-      const createPortalUserInTransaction = async (db: DbConnection = knex) => {
-        const { hashPassword } = await import('@alga-psa/core/encryption');
-        const passwordForStorage = normalizedPassword || randomBytes(32).toString('hex');
-        const hashedPassword = await hashPassword(passwordForStorage);
-        const fullName = String(contact.full_name || '').trim() || String(contact.email || '').trim();
-        const nameParts = fullName.split(' ');
-        const firstName = nameParts[0] || fullName;
-        const lastName = nameParts.slice(1).join(' ') || null;
-
-        const [user] = await tenantDb(db, tenant).table('users')
-          .insert({
-            user_id: db.raw('gen_random_uuid()'),
-            username: contact.email.toLowerCase(),
-            email: contact.email.toLowerCase(),
-            first_name: firstName,
-            last_name: lastName,
-            hashed_password: hashedPassword,
-            user_type: 'client',
-            contact_id: contact.contact_name_id,
-            is_inactive: false,
-            two_factor_enabled: false,
-            is_google_user: false,
-            tenant,
-            created_at: db.raw('now()'),
-            updated_at: db.raw('now()')
-          })
-          .returning('*');
-
-        if (!user || !user.user_id) {
-          throw new Error('Failed to create user account');
-        }
-
-        await createDefaultUserPreferences(user.user_id, db);
-        return user;
-      };
-
-      // Treat as a password reset for an existing client user when a password is
-      // supplied. For Entra pre-link invitations, password setup is optional.
-      // `relinkContactId` re-points an account orphaned by a contact delete.
-      const completeSetupForExistingUser = async (
-        existingUser: { user_id: string; username?: string | null },
-        relinkContactId?: string
-      ): Promise<CompleteSetupResult> => {
-        try {
-          await knex.transaction(async (trx) => {
-            await lockClientPortalMutations(trx, tenant);
-            await acquireMicrosoftOAuthLinkLock(trx);
-            await assertMicrosoftOAuthLinkAvailable(existingUser.user_id, trx);
-
-            if (relinkContactId) {
-              await relinkOrphanedPortalUser(trx, tenant, existingUser.user_id, relinkContactId);
-            }
-
-            if (normalizedPassword) {
-              const { hashPassword } = await import('@alga-psa/core/encryption');
-              const hashedPassword = await hashPassword(normalizedPassword);
-              await tenantDb(trx, tenant).table('users')
-                .where({ user_id: existingUser.user_id })
-                .update({ hashed_password: hashedPassword, is_inactive: false, updated_at: trx.raw('now()') });
-            } else {
-              await tenantDb(trx, tenant).table('users')
-                .where({ user_id: existingUser.user_id })
-                .update({ is_inactive: false, updated_at: trx.raw('now()') });
-            }
-
-            await upsertMicrosoftOAuthLink(existingUser.user_id, trx);
-          });
-
-          // Mark invitation as used
-          const tokenMarked = await PortalInvitationService.markTokenAsUsed(token);
-          if (!tokenMarked) {
-            console.warn('Failed to mark invitation token as used for existing user');
-          }
-
-          // Ensure password reset preference is set
-          try {
-            const UserPreferences = await import('@alga-psa/db').then(m => m.UserPreferences);
-            await UserPreferences.upsert(knex, {
-              user_id: existingUser.user_id,
-              setting_name: 'has_reset_password',
-              setting_value: true,
-              updated_at: new Date()
-            });
-          } catch (prefError) {
-            console.warn('Failed to set password reset preference for existing user:', prefError);
-          }
-
-          return {
-            success: true,
-            userId: existingUser.user_id,
-            username: existingUser.username ?? undefined,
-            message: normalizedPassword
-              ? 'Password updated. You can now sign in.'
-              : 'Portal account is ready. Continue with Microsoft sign in.'
-          } as CompleteSetupResult;
-        } catch (e) {
-          if (e instanceof PortalInvitationError) {
-            return {
-              success: false,
-              error: e.message,
-              errorCode: e.errorCode
-            } as CompleteSetupResult;
-          }
-          console.error('Error resetting password for existing user:', e);
-          return {
-            success: false,
-            error: 'Failed to reset password for existing account',
-            errorCode: 'RESET_PASSWORD_FAILED'
-          } as CompleteSetupResult;
-        }
-      };
-
-      // Check if user already exists
-      const existingUser = await scopedDb.table('users')
-        .where({ contact_id: contact.contact_name_id })
-        .first();
-
-      if (existingUser) {
-        return completeSetupForExistingUser(existingUser);
-      }
-
-      const existingEmailOwner = await findPortalEmailOwner(knex, tenant, contact.email);
-      if (existingEmailOwner) {
-        // An account orphaned by a contact delete still owns this email: relink it
-        // and let the invitation act as the password-setup link it promised to be.
-        if (classifyPortalEmailOwner(existingEmailOwner, contact.contact_name_id) === 'orphaned') {
-          return completeSetupForExistingUser(existingEmailOwner, contact.contact_name_id);
-        }
-        return {
-          success: false,
-          error: 'An account already exists for this email address. Sign in instead, or reset your password from the sign-in page.',
-          errorCode: 'PORTAL_USER_ALREADY_EXISTS'
-        } as CompleteSetupResult;
-      }
-
-      let newUser;
-      try {
-        // The Entra pre-link and the role have to land in the same transaction
-        // as the user row: a portal user created without its provider link
-        // would be a passwordless account nobody can sign in to, and one
-        // created without a role is an account with no portal access at all —
-        // and, when the contact was pre-marked as a portal admin, a flagged
-        // contact whose user holds nothing. So a failed role assignment rolls
-        // the account back instead of being logged and shrugged off.
-        newUser = await knex.transaction(async (trx) => {
-          await assertClientPortalContactAvailable(trx, tenant, 'client', contact.contact_name_id);
-          await acquireMicrosoftOAuthLinkLock(trx);
-          await assertMicrosoftOAuthLinkAvailable(undefined, trx);
-          const user = await createPortalUserInTransaction(trx);
-
-          // The contact's portal-admin pre-mark picks 'Admin', otherwise
-          // 'User'; the shared write then re-derives the flag from the role
-          // that was actually assigned.
-          const roleId = await resolveInitialPortalRoleId(trx, tenant, contact.contact_name_id);
-          if (!roleId) {
+          const storedProviderAccountId = resolveEffectiveMicrosoftProviderAccountId(
+            existingUserLink?.provider_account_id,
+            userId
+          );
+          if (
+            storedProviderAccountId &&
+            storedProviderAccountId.toLowerCase() !== normalizedProviderAccountId
+          ) {
             throw new PortalInvitationError(
-              'No client portal role is configured for this organization. Ask your administrator to set one up, then use this link again.',
-              'CREATE_USER_FAILED'
+              'This portal user is already linked to a different Microsoft account',
+              'SETUP_FAILED'
             );
           }
-          // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
-          await addUserRoles(trx, tenant, user.user_id, [roleId]);
+        };
 
-          await upsertMicrosoftOAuthLink(user.user_id, trx);
-          return user;
-        });
-      } catch (error) {
-        console.error('Error creating user account:', error);
-        const normalized = normalizeCreateClientPortalUserError(error);
-        return {
-          success: false,
-          error: normalized.message,
-          errorCode: normalized.errorCode
-        } as CompleteSetupResult;
-      }
+        const acquireMicrosoftOAuthLinkLock = async (userId: string) => {
+          if (!normalizedProviderAccountId) {
+            return;
+          }
 
-      // Mark that the user has set their password only when a real password was provided.
-      if (normalizedPassword) {
+          // Acquire advisory locks in the same fixed hierarchy as oauthAccountLinks.ts
+          // (user slot -> provider account) so concurrent invitation completion and
+          // OAuth sign-in/sync writers serialize cleanly without deadlocking.
+          await trx.raw(
+            'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+            [
+              'oauth_account_link_user',
+              `${tenant}:microsoft:${userId.trim().toLowerCase()}`,
+            ]
+          );
+          await trx.raw(
+            'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+            [
+              'oauth_account_link',
+              `${tenant}:microsoft:${normalizedProviderAccountId}`,
+            ]
+          );
+        };
+
+        const upsertMicrosoftOAuthLink = async (userId: string) => {
+          if (!normalizedProviderAccountId) {
+            return;
+          }
+
+          try {
+            await scopedDb.table('user_auth_accounts')
+              .insert({
+                tenant,
+                user_id: userId,
+                provider: 'microsoft',
+                provider_account_id: normalizedProviderAccountId,
+                metadata: {},
+                created_at: trx.raw('now()'),
+                updated_at: trx.raw('now()')
+              })
+              .onConflict(['tenant', 'user_id', 'provider'])
+              // Citus rejects STABLE functions (now() → CURRENT_TIMESTAMP) inside
+              // ON CONFLICT DO UPDATE SET on distributed tables — must pass a literal.
+              .merge({
+                provider_account_id: normalizedProviderAccountId,
+                updated_at: new Date().toISOString()
+              });
+          } catch (error) {
+            if ((error as { code?: string })?.code === '23505') {
+              throw new PortalInvitationError(
+                'This Microsoft account is already linked to another portal user',
+                'SETUP_FAILED'
+              );
+            }
+            throw error;
+          }
+        };
+
+        const createDefaultUserPreferences = async (userId: string) => {
+          const defaultPreferences = {
+            theme: 'light',
+            language: 'en',
+            timezone: 'UTC',
+            notifications_email: true,
+            notifications_browser: true,
+            dashboard_layout: 'default'
+          };
+
+          for (const [settingName, settingValue] of Object.entries(defaultPreferences)) {
+            await scopedDb.table('user_preferences').insert({
+              user_id: userId,
+              setting_name: settingName,
+              setting_value: JSON.stringify(settingValue),
+              tenant,
+              updated_at: new Date()
+            });
+          }
+        };
+
+        const createPortalUser = async () => {
+          const { hashPassword } = await import('@alga-psa/core/encryption');
+          const passwordForStorage = normalizedPassword || randomBytes(32).toString('hex');
+          const hashedPassword = await hashPassword(passwordForStorage);
+          const fullName = String(contact.full_name || '').trim() || String(contact.email || '').trim();
+          const nameParts = fullName.split(' ');
+          const firstName = nameParts[0] || fullName;
+          const lastName = nameParts.slice(1).join(' ') || null;
+
+          const [user] = await scopedDb.table('users')
+            .insert({
+              user_id: trx.raw('gen_random_uuid()'),
+              username: contact.email.toLowerCase(),
+              email: contact.email.toLowerCase(),
+              first_name: firstName,
+              last_name: lastName,
+              hashed_password: hashedPassword,
+              user_type: 'client',
+              contact_id: contact.contact_name_id,
+              is_inactive: false,
+              two_factor_enabled: false,
+              is_google_user: false,
+              tenant,
+              created_at: trx.raw('now()'),
+              updated_at: trx.raw('now()')
+            })
+            .returning('*');
+
+          if (!user || !user.user_id) {
+            throw new Error('Failed to create user account');
+          }
+
+          await createDefaultUserPreferences(user.user_id);
+          return user as Pick<IUser, 'user_id' | 'username'>;
+        };
+
+        const linkedUser = await scopedDb.table('users')
+          .where({ contact_id: contact.contact_name_id })
+          .first<Pick<IUser, 'user_id' | 'username'>>();
+        const emailOwner = linkedUser ? null : await findPortalEmailOwner(trx, tenant, contact.email);
+        if (emailOwner && classifyPortalEmailOwner(emailOwner, contact.contact_name_id) !== 'orphaned') {
+          throw new PortalInvitationError(
+            'An account already exists for this email address. Sign in instead, or reset your password from the sign-in page.',
+            'PORTAL_USER_ALREADY_EXISTS'
+          );
+        }
+
+        const existingUser = linkedUser ?? emailOwner;
+        const completeExistingUser = async (userId: string) => {
+          try {
+            await acquireMicrosoftOAuthLinkLock(userId);
+            await assertMicrosoftOAuthLinkAvailable(userId);
+
+            if (emailOwner) {
+              await relinkOrphanedPortalUser(trx, tenant, userId, contact.contact_name_id);
+            }
+
+            const updates: { hashed_password?: string; is_inactive: boolean; updated_at: Knex.Raw } = {
+              is_inactive: false,
+              updated_at: trx.raw('now()'),
+            };
+            if (normalizedPassword) {
+              const { hashPassword } = await import('@alga-psa/core/encryption');
+              updates.hashed_password = await hashPassword(normalizedPassword);
+            }
+            const updated = await scopedDb.table('users')
+              .where({ user_id: userId, contact_id: contact.contact_name_id })
+              .update(updates);
+            if (updated !== 1) {
+              throw new Error('Portal user no longer exists');
+            }
+
+            await upsertMicrosoftOAuthLink(userId);
+          } catch (error) {
+            if (error instanceof PortalInvitationError) throw error;
+            console.error('Error resetting password for existing user:', error);
+            throw new PortalInvitationError('Failed to reset password for existing account', 'RESET_PASSWORD_FAILED');
+          }
+        };
+
+        const completeNewUser = async () => {
+          try {
+            await assertClientPortalContactAvailable(trx, tenant, 'client', contact.contact_name_id);
+            const user = await createPortalUser();
+            await acquireMicrosoftOAuthLinkLock(user.user_id);
+            await assertMicrosoftOAuthLinkAvailable(user.user_id);
+
+            // The contact's portal-admin pre-mark picks 'Admin', otherwise
+            // 'User'; the shared write then re-derives the flag from the role
+            // that was actually assigned.
+            const roleId = await resolveInitialPortalRoleId(trx, tenant, contact.contact_name_id);
+            if (!roleId) {
+              throw new PortalInvitationError(
+                'No client portal role is configured for this organization. Ask your administrator to set one up, then use this link again.',
+                'CREATE_USER_FAILED'
+              );
+            }
+            // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+            await addUserRoles(trx, tenant, user.user_id, [roleId]);
+
+            await upsertMicrosoftOAuthLink(user.user_id);
+            return user;
+          } catch (error) {
+            console.error('Error creating user account:', error);
+            const normalized = normalizeCreateClientPortalUserError(error);
+            throw new PortalInvitationError(normalized.message, normalized.errorCode);
+          }
+        };
+
+        const user = existingUser ?? await completeNewUser();
+        if (existingUser) {
+          await completeExistingUser(existingUser.user_id);
+        }
+
+        if (!await PortalInvitationService.markTokenAsUsed(trx, tenant, invitation)) {
+          throw new PortalInvitationError('Invalid or expired invitation token', 'INVALID_OR_EXPIRED_TOKEN');
+        }
+
+        return { userId: user.user_id, username: user.username, created: !existingUser };
+      });
+
+      // This preference has always been best-effort after the account commits.
+      if (!setup.created || normalizedPassword) {
         try {
-          const UserPreferences = await import('@alga-psa/db').then(m => m.UserPreferences);
+          const { UserPreferences } = await import('@alga-psa/db');
           await UserPreferences.upsert(knex, {
-            user_id: newUser.user_id,
+            user_id: setup.userId,
             setting_name: 'has_reset_password',
             setting_value: true,
             updated_at: new Date()
@@ -1840,23 +1801,18 @@ export async function completePortalSetup(
         }
       }
 
-      // Mark invitation as used (tenant context is active)
-      const tokenMarked = await PortalInvitationService.markTokenAsUsed(token);
-      if (!tokenMarked) {
-        console.warn('Failed to mark invitation token as used');
+      if (setup.created) {
+        await PortalInvitationService.cleanupExpiredTokens();
       }
-
-      // Trigger token cleanup
-      await PortalInvitationService.cleanupExpiredTokens();
 
       return {
         success: true,
-        userId: newUser.user_id,
-        username: contact.email.toLowerCase(),
+        userId: setup.userId,
+        username: setup.username ?? undefined,
         message: normalizedPassword
-          ? 'Portal account created successfully'
+          ? (setup.created ? 'Portal account created successfully' : 'Password updated. You can now sign in.')
           : 'Portal account is ready. Continue with Microsoft sign in.'
-      } as CompleteSetupResult;
+      };
     });
 
     return result;
@@ -1891,24 +1847,22 @@ export const getPortalInvitations = withAuth(async (
       let unusableReason: InvitationUseTimeRefusal | undefined;
 
       if (invitation.used_at) {
-        status = invitation.metadata?.revoked ? 'revoked' : 'used';
+        if (index === 0 && invitationRevokedForMainEmailChange(invitation.metadata)) {
+          status = 'expired';
+          unusableReason = 'email_changed';
+        } else {
+          status = invitation.metadata?.revoked ? 'revoked' : 'used';
+        }
       } else if (index > 0) {
         // A newer row supersedes this token, whether that row is pending,
         // expired, used or explicitly revoked. verifyToken applies the same rule.
         status = 'revoked';
-      } else if (new Date(invitation.expires_at) < new Date()) {
+      } else if (new Date(invitation.expires_at) <= new Date()) {
         status = 'expired';
       } else {
-        // The expiry is not the only thing that kills a link: verifyToken also
-        // refuses a deactivated contact and an address the contact no longer
-        // has, and with a multi-day validity such a row sits here looking
-        // perfectly live. Reporting it as pending with a future expiry would
-        // tell the MSP there is nothing to do about a link that cannot be
-        // opened, while the client's contact list already calls it expired.
-        // Same rule, one row at a time.
         unusableReason = invitationRefusedAtUseTime({
           contactInactive: invitation.contact_inactive,
-          contactEmails: invitation.contact_emails,
+          contactEmail: invitation.contact_email,
           invitationEmail: invitation.email,
         }) ?? undefined;
         if (unusableReason) {
@@ -1927,7 +1881,7 @@ export const getPortalInvitations = withAuth(async (
         email: invitation.email,
         created_at: invitation.created_at.toISOString(),
         expires_at: invitation.expires_at.toISOString(),
-        used_at: invitation.used_at?.toISOString(),
+        used_at: status === 'expired' ? undefined : invitation.used_at?.toISOString(),
         last_sent_at: typeof lastSentAt === 'string' ? lastSentAt : undefined,
         resend_count: resendCount > 0 ? resendCount : undefined,
         status,

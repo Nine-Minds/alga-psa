@@ -16,8 +16,11 @@
  * definition page.
  */
 import React from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { useFormBuilderTranslation } from './i18n';
@@ -89,7 +92,7 @@ export function FormBuilderVisibilityRules({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       {rules.length === 0 ? (
         <p className="text-xs text-[rgb(var(--color-text-600))]">
           {t('formBuilder.inspector.visibilityAlways')}
@@ -110,10 +113,10 @@ export function FormBuilderVisibilityRules({
         return (
           <div
             key={idBase}
-            className="space-y-1.5 rounded-md border border-[rgb(var(--color-border-200))] p-2"
+            className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-inset"
           >
-            <div className="flex items-start gap-1.5">
-              <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-start gap-toolbar">
+              <div className="min-w-0 flex-1 space-y-field">
                 <CustomSelect
                   id={`${idBase}-source`}
                   label={t('formBuilder.inspector.visibilityWhen')}
@@ -159,19 +162,15 @@ export function FormBuilderVisibilityRules({
                       onValueChange={(value) => updateRule(index, { value: value === 'true' })}
                     />
                   ) : NUMERIC_VISIBILITY_OPERATORS.has(rule.operator) ? (
-                    <Input
+                    <NumericInput
                       id={`${idBase}-value`}
-                      type="number"
                       label={t('formBuilder.inspector.visibilityValue')}
                       containerClassName="mb-0"
+                      maxDecimals={20}
                       // A score comparison stores a real number, so the
                       // evaluator never has to parse the author's typing.
-                      value={rule.value === undefined || rule.value === null ? '' : String(rule.value)}
-                      onChange={(event) =>
-                        updateRule(index, {
-                          value: event.target.value === '' ? undefined : Number(event.target.value),
-                        })
-                      }
+                      value={textToNumber(String(rule.value ?? ''))}
+                      onChange={(value) => updateRule(index, { value })}
                     />
                   ) : getFieldType(source?.type)?.supportsOptions && source?.options ? (
                     <CustomSelect
@@ -204,7 +203,7 @@ export function FormBuilderVisibilityRules({
               <Button
                 id={`${idBase}-remove`}
                 variant="ghost"
-                size="icon"
+                size="icon-bare"
                 tooltipText={t('editor.form.visibility.removeRule')}
                 onClick={() => onChange(rules.filter((_rule, ruleIndex) => ruleIndex !== index))}
               >
@@ -214,7 +213,7 @@ export function FormBuilderVisibilityRules({
           </div>
         );
       })}
-      <Button
+      <CreateButton
         id="service-request-form-builder-visibility-add"
         variant="outline"
         size="sm"
@@ -231,10 +230,8 @@ export function FormBuilderVisibilityRules({
             },
           ]);
         }}
-      >
-        <Plus className="h-4 w-4" />
-        {t('formBuilder.inspector.addVisibilityRule')}
-      </Button>
+        label={t('formBuilder.inspector.addVisibilityRule')}
+      />
     </div>
   );
 }

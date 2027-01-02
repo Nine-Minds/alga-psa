@@ -18,6 +18,7 @@ import type { ITicketLinkedTask } from '@alga-psa/types';
 import { getLinkedTasksForTicketAction, getTaskWithDetails } from '../actions/projectTaskActions';
 import { getProjectDetails } from '../actions/projectActions';
 import TaskEdit from './TaskEdit';
+import { ProjectDataSourceProvider, useProjectDataSource } from '../context/ProjectDataSourceContext';
 
 interface TicketLinkedTasksBadgeProps {
   ticketId: string;
@@ -38,6 +39,7 @@ export default function TicketLinkedTasksBadge({
   const [loading, setLoading] = useState(true);
   const [openingTaskId, setOpeningTaskId] = useState<string | null>(null);
   const { openDrawer, closeDrawer } = useDrawer();
+  const projectSource = useProjectDataSource();
   // Inside a tile the linked tasks are the tile body, not a popover behind a button.
   const inTile = useActionSurface() === 'tile';
 
@@ -128,25 +130,27 @@ export default function TicketLinkedTasksBadge({
       const users = projectDetails.users || [];
 
       openDrawer(
-        <TaskEdit
-          task={taskDetails}
-          phase={phase}
-          phases={projectDetails.phases}
-          onClose={closeDrawer}
-          onTaskUpdated={() => {
-            closeDrawer();
-          }}
-          projectStatuses={statuses}
-          users={users}
-          inDrawer
-        />
+        <ProjectDataSourceProvider dataSource={projectSource}>
+          <TaskEdit
+            task={taskDetails}
+            phase={phase}
+            phases={projectDetails.phases}
+            onClose={closeDrawer}
+            onTaskUpdated={() => {
+              closeDrawer();
+            }}
+            projectStatuses={statuses}
+            users={users}
+            inDrawer
+          />
+        </ProjectDataSourceProvider>
       );
     } catch (error) {
       handleError(error, t('dialogs.ticketLinkedTasks.openFailed', 'Failed to open task'));
     } finally {
       setOpeningTaskId(null);
     }
-  }, [openDrawer, closeDrawer]);
+  }, [openDrawer, closeDrawer, projectSource, t]);
 
   if (loading) {
     return null;
@@ -167,7 +171,7 @@ export default function TicketLinkedTasksBadge({
               return (
                 <div
                   key={task.link_id}
-                  className="w-full text-left px-3 py-2 flex items-center justify-between gap-2 border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+                  className="w-full text-left px-inset-x py-list-row flex items-center justify-between gap-toolbar border-b border-[rgb(var(--color-border-100))] last:border-b-0"
                   title={restrictedLabel}
                 >
                   <div className="min-w-0 flex-1">
@@ -180,10 +184,12 @@ export default function TicketLinkedTasksBadge({
               );
             }
             return (
-              <button
+              <Button
+                id={`linked-task-${task.link_id}`}
                 key={task.link_id}
-                type="button"
-                className="w-full text-left px-3 py-2 hover:bg-[rgb(var(--color-border-100))] flex items-center justify-between gap-2 border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+                variant="ghost"
+                size="row"
+                className="justify-between border-b border-[rgb(var(--color-border-100))] last:border-b-0 font-normal"
                 onClick={() => handleOpenTask(task)}
                 disabled={openingTaskId === task.task_id}
               >
@@ -212,7 +218,7 @@ export default function TicketLinkedTasksBadge({
                     <ExternalLink className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
                   )}
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -231,13 +237,13 @@ export default function TicketLinkedTasksBadge({
           variant="soft"
           className="flex items-center"
         >
-          <ClipboardList className="h-4 w-4 mr-1" />
+          <ClipboardList className="h-4 w-4" />
           {linkedTasks.length} {linkedTasks.length === 1 ? t('dialogs.ticketLinkedTasks.task', 'Task') : t('dialogs.ticketLinkedTasks.tasks', 'Tasks')}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-0">
-        <div className="px-3 py-2 border-b border-[rgb(var(--color-border-200))]">
-          <h4 className="text-sm font-medium">{t('dialogs.ticketLinkedTasks.title', 'Linked Project Tasks')}</h4>
+        <div className="px-inset-x py-list-row border-b border-[rgb(var(--color-border-200))]">
+          <h4 className="text-sm font-medium">{t('dialogs.ticketLinkedTasks.title', 'Linked project tasks')}</h4>
         </div>
         {taskList}
       </PopoverContent>

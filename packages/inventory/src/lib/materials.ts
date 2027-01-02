@@ -1,3 +1,5 @@
+import { canReadCatalogCost, queryAuthorizedCatalog, type CatalogPrincipal, type CatalogQueryOptions } from '@alga-psa/authorization/catalogQuery';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   admitOperationalWrite,
   registerAfterCommit,
@@ -128,6 +130,11 @@ export interface AddMaterialInternalOptions {
    * transaction, so read it after that one commits.
    */
   assetWarnings?: string[];
+  /**
+   * The accepted quote line this material delivers (ordered-quote import). Quote conversions skip
+   * lines recorded here, so the line is not invoiced or put on a sales order as well.
+   */
+  quoteItemId?: string | null;
 }
 
 export interface UpdateProjectMaterialBillingInput {
@@ -217,9 +224,11 @@ export async function listMaterials(
   tenant: string,
   parentType: MaterialParentType,
   parentId: string,
+  user?: IUserWithRoles,
 ): Promise<MaterialRow[]> {
   const cfg = PARENTS[parentType];
   return runInTransaction(db, async (trx: Knex.Transaction) => {
+    const canReadCost = user && await canReadCatalogCost(trx, tenant, user);
     const scoped = tenantDb(trx, tenant);
     const query = scoped.table(`${cfg.table} as m`)
       .where({ [`m.${cfg.parentCol}`]: parentId })
@@ -227,8 +236,6 @@ export async function listMaterials(
         'm.*',
         'sc.service_name as service_name',
         'sc.sku as sku',
-        'sc.cost as catalog_unit_cost',
-        'sc.cost_currency as catalog_cost_currency',
         // Citus only plans this correlated EXISTS when the subquery is pinned to the
         // tenant shard by a literal parameter, not just the correlation to m.tenant.
         trx.raw(`(COALESCE(pis.is_serialized, false) OR EXISTS (
@@ -238,6 +245,9 @@ export async function listMaterials(
         )) as is_serialized`, [tenant, cfg.sourceDocType, cfg.pk]),
       )
       .orderBy('m.created_at', 'desc');
+    if (canReadCost) {
+      query.select('sc.cost as catalog_unit_cost', 'sc.cost_currency as catalog_cost_currency');
+    }
     scoped.tenantJoin(query, 'service_catalog as sc', 'm.service_id', 'sc.service_id', { type: 'left' });
     scoped.tenantJoin(query, 'product_inventory_settings as pis', 'm.service_id', 'pis.service_id', { type: 'left' });
     if (parentType === 'ticket') {
@@ -306,12 +316,16 @@ export async function addMaterial(
     await admitOperationalWrite(trx, tenant, cfg.table, 'add-material');
     const parent = await trx(cfg.parentTable)
       .where({ tenant, [cfg.parentPk]: input.parent_id })
+      .forUpdate()
       .select(cfg.parentPk, 'client_id')
       .first();
     if (!parent) {
       throw new MaterialValidationError(`${cfg.label} not found`, cfg.parentCol);
     }
-    const clientId = input.client_id ?? parent.client_id ?? null;
+    const clientId = parent.client_id ?? null;
+    if (input.client_id !== undefined && input.client_id !== clientId) {
+      throw new MaterialValidationError('Material client must match its parent', 'client_id');
+    }
     if (!clientId) {
       throw new MaterialValidationError(`${cfg.label} must be associated with a client`, 'client_id');
     }
@@ -408,6 +422,7 @@ export async function addMaterial(
         currency_code: materialCurrency,
         description: input.description ?? null,
         is_billed: false,
+        ...(internal.quoteItemId ? { quote_item_id: internal.quoteItemId } : {}),
         ...(ticketBilling ? { billing_mode: ticketBilling.billing_mode, contract_id: ticketBilling.contract_id } : {}),
         ...(projectBillingDestination ? {
           billing_destination: projectBillingDestination,
@@ -711,127 +726,23 @@ export async function deleteMaterial(
 
 // ---- Shared picker queries (single implementation behind the tickets/projects wrappers) ----
 
-export interface CatalogPickerSearchOptions {
-  category_id?: string;
-  search?: string;
-  page?: number;
-  limit?: number;
-  is_active?: boolean;
-  item_kinds?: Array<'service' | 'product'>;
-  billing_methods?: Array<'fixed' | 'hourly' | 'usage' | 'per_unit'>;
-}
-
-export interface CatalogPickerQueryRow {
-  service_id: string;
-  service_name: string;
-  billing_method: string | null;
-  unit_of_measure: string | null;
-  item_kind: string;
-  sku: string | null;
-  product_category?: string | null;
-  default_rate: number;
-  cost: number | null;
-  cost_currency: string | null;
-  track_stock?: boolean;
-  on_hand_total?: number | null;
-  free_total?: number | null;
-  reorder_point?: number | null;
-  creates_asset_on_delivery?: boolean;
-  default_asset_ownership?: AssetOwnership | null;
-}
-
 export async function queryCatalogPickerItems(
   trx: Knex.Transaction,
   tenant: string,
-  options: CatalogPickerSearchOptions = {},
-): Promise<{ items: CatalogPickerQueryRow[]; totalCount: number }> {
-  const page = options.page ?? 1;
-  const limit = options.limit ?? 10;
-  const offset = (page - 1) * limit;
-  const searchTerm = options.search?.trim() ? `%${options.search.trim()}%` : null;
+  user: CatalogPrincipal,
+  options: CatalogQueryOptions = {},
+) {
+  return await queryAuthorizedCatalog(trx, tenant, user, 'material', options) ?? { items: [], totalCount: 0 };
+}
 
-  const base = trx('service_catalog as sc').where({ 'sc.tenant': tenant });
-
-  if (options.is_active !== undefined) {
-    base.andWhere('sc.is_active', options.is_active);
-  }
-  if (options.item_kinds?.length) {
-    base.andWhere((qb) => qb.whereIn('sc.item_kind', options.item_kinds!));
-  }
-  if (options.billing_methods?.length) {
-    base.andWhere((qb) => qb.whereIn('sc.billing_method', options.billing_methods!));
-  }
-  if (options.category_id) {
-    base.andWhere('sc.category_id', options.category_id);
-  }
-  if (searchTerm) {
-    base.andWhere((qb) => {
-      qb.whereILike('sc.service_name', searchTerm)
-        .orWhereILike('sc.description', searchTerm)
-        .orWhereILike('sc.sku', searchTerm)
-        .orWhereILike('sc.product_category', searchTerm);
-    });
-  }
-
-  const countResult = await base.clone().count('sc.service_id as count').first();
-  const totalCount = parseInt(countResult?.count as string) || 0;
-
-  const rows = await base
-    .clone()
-    .leftJoin('product_inventory_settings as pis', function () {
-      this.on('pis.service_id', '=', 'sc.service_id').andOn('pis.tenant', '=', 'sc.tenant');
-    })
-    .select(
-      'sc.service_id',
-      'sc.service_name',
-      'sc.billing_method',
-      'sc.unit_of_measure',
-      'sc.item_kind',
-      'sc.sku',
-      'sc.product_category',
-      trx.raw('CAST(sc.default_rate AS FLOAT) as default_rate'),
-      trx.raw('CAST(sc.cost AS FLOAT) as cost'),
-      'sc.cost_currency',
-      'pis.track_stock',
-      'pis.reorder_point',
-      'pis.creates_asset_on_delivery',
-      'pis.default_asset_ownership',
-      trx.raw(
-        `(SELECT COALESCE(SUM(sl.quantity_on_hand), 0) FROM stock_levels sl
-          WHERE sl.tenant = sc.tenant AND sl.service_id = sc.service_id) as on_hand_total`
-      ),
-      // Free stock at the location recordStockConsumption will lock: the product's default
-      // location, else the tenant default. Same formula as levels.availableQuantity.
-      trx.raw(
-        `(SELECT COALESCE(SUM(sl.quantity_on_hand - sl.reserved_quantity - sl.held_quantity), 0) FROM stock_levels sl
-          WHERE sl.tenant = sc.tenant AND sl.service_id = sc.service_id
-            AND sl.location_id = COALESCE(
-              pis.default_location_id,
-              (SELECT loc.location_id FROM stock_locations loc WHERE loc.tenant = sc.tenant AND loc.is_default = true LIMIT 1)
-            )) as free_total`
-      ),
-    )
-    // An exact SKU hit (a scanned barcode) outranks the name order.
-    .modify((qb) => {
-      const exactSku = options.search?.trim();
-      if (exactSku) qb.orderByRaw('CASE WHEN LOWER(sc.sku) = LOWER(?) THEN 0 ELSE 1 END', [exactSku]);
-    })
-    .orderBy('sc.service_name', 'asc')
-    .limit(limit)
-    .offset(offset);
-
-  return {
-    items: rows.map((r: any) => ({
-      ...r,
-      track_stock: !!r.track_stock,
-      on_hand_total: r.track_stock ? Number(r.on_hand_total ?? 0) : null,
-      free_total: r.track_stock ? Number(r.free_total ?? 0) : null,
-      reorder_point: r.reorder_point ?? null,
-      creates_asset_on_delivery: !!r.creates_asset_on_delivery,
-      default_asset_ownership: r.default_asset_ownership ?? null,
-    })) as CatalogPickerQueryRow[],
-    totalCount,
-  };
+/** The project picker is open to catalog readers; stock quantities still need inventory:read. */
+export async function queryProjectCatalogPickerItems(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: CatalogPrincipal,
+  options: CatalogQueryOptions = {},
+) {
+  return await queryAuthorizedCatalog(trx, tenant, user, 'projectMaterial', options) ?? { items: [], totalCount: 0 };
 }
 
 export async function queryServicePrices(
@@ -846,12 +757,15 @@ export async function queryServicePrices(
   return rows as IServicePrice[];
 }
 
+export type MaterialStockUnitChoice = Pick<IStockUnit, 'unit_id' | 'serial_number' | 'mac_address'>;
+
 export async function queryAvailableStockUnits(
   trx: Knex.Transaction,
   tenant: string,
   serviceId: string,
-): Promise<IStockUnit[]> {
-  return (await trx('stock_units')
+): Promise<MaterialStockUnitChoice[]> {
+  return trx<IStockUnit>('stock_units')
     .where({ tenant, service_id: serviceId, status: 'in_stock' })
-    .orderBy('received_at', 'asc')) as IStockUnit[];
+    .select('unit_id', 'serial_number', 'mac_address')
+    .orderBy('received_at', 'asc');
 }

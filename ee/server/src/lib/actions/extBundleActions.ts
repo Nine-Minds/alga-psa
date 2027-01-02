@@ -3,38 +3,52 @@
 /**
  * Server actions for extension bundle upload flow.
  * - Business logic and IO live here.
- * - API routes handle RBAC/rate-limiting/logging and delegate to these actions.
+ * - Every export is callable from the browser, so each action authenticates and authorizes its caller.
+ * - API routes add API-key auth/rate-limiting/logging and delegate to these actions.
  */
 
+import { randomUUID } from "node:crypto";
 import { CopyObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { createS3BundleStore } from "../storage/bundles/s3-bundle-store";
 import { isValidSha256Hash, objectKeyFor, normalizeBasePrefix } from "../storage/bundles/types";
 import { Readable } from "node:stream";
 import { effectiveBufferedCap, serverActionFileLimitBytes } from "@alga-psa/storage/ingest/bufferedCap";
 import { UploadSizeLimitError } from "@alga-psa/storage/ingest/errors";
-import * as fzstd from "fzstd";
-import * as tarStream from "tar-stream";
 import { getS3Client, getBundleBucket } from "../storage/s3-client";
 import { createTenantKnex } from '@/lib/db/index';
+import { isClientUserType } from '@alga-psa/types';
 import { HeadBucketCommand } from "@aws-sdk/client-s3";
+import { BundlePolicyError, hashSha256Stream } from "../extensions/bundles/verify";
 import {
-  hashSha256Stream,
-  loadTrustBundle,
-  verifySignature,
-} from "../extensions/bundles/verify";
+  assertSameManifest,
+  assertStagingUnchanged,
+  checkPublishSignature,
+  copyPrecondition,
+  deriveManifestFields,
+  readBundledManifest,
+  registerBundleManifestExtractor,
+} from "../extensions/bundles/publishPolicy";
+import { stagingObjectChanged } from "../storage/bundles/pinned-etag";
 import {
-  parseManifestJson,
-  extractEndpoints,
-  getUiEntry,
-  getUiHooks,
-  getRuntime,
-  getCapabilities,
-  type ManifestV2,
-} from "../extensions/bundles/manifest";
-import { upsertVersionFromManifest } from "../extensions/registry-v2";
+  inspectBundle,
+  BundleArchiveError,
+  BundleInspectionUnavailableError,
+  BundleLimitError,
+  DEFAULT_BUNDLE_LIMITS,
+  type BundleInspection,
+  type BundleLimits,
+} from "../extensions/bundles/inspect-bundle";
+import { parseManifestJson, type ManifestV2 } from "../extensions/bundles/manifest";
+import {
+  ExtensionEntryRefusedError,
+  isDuplicateExtensionVersionError,
+  upsertVersionFromManifest,
+} from "../extensions/registry-v2";
 import { ensureRegistryV2KnexRepo } from "../extensions/registry-v2-repo-knex";
 import type { Knex } from "knex";
 import { getAdminConnection } from '@alga-psa/db/admin';
+import { hasPermission, withAuth } from '@alga-psa/auth';
+import type { IUserWithRoles } from '@alga-psa/types';
 // import { createTenantKnex } from '@/lib/db/index';
 
 //
@@ -80,82 +94,66 @@ export async function extGetUploadLimit(): Promise<{ maxBytes: number }> {
 }
 const BASE_PREFIX = "sha256/";
 
-/**
- * Extract manifest.json from a .tar.zst bundle stored in S3.
- * Returns the manifest JSON string, or null if not found.
- */
-async function extractManifestFromBundle(key: string): Promise<string | null> {
-  const store = createS3BundleStore();
-
-  // Get the bundle stream from S3
-  const got = await store.getObjectStream(key);
-  const nodeStream = got.stream as NodeJS.ReadableStream;
-
-  // Collect the entire bundle into memory for zstd decompression
-  // (fzstd requires the full buffer, not streaming)
-  const chunks: Buffer[] = [];
-  for await (const chunk of nodeStream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+/** Bundles are published by staff holding extension:write, never by client-portal users. */
+async function assertCanPublish(user: IUserWithRoles, tenant: string): Promise<void> {
+  if (!isClientUserType(user.user_type)) {
+    const { knex } = await createTenantKnex(tenant);
+    if (await hasPermission(user, 'extension', 'write', knex)) return;
   }
-  const compressedData = Buffer.concat(chunks);
-
-  // Decompress with fzstd (pure JS, no system dependency)
-  const decompressed = fzstd.decompress(new Uint8Array(compressedData));
-  const tarData = Buffer.from(decompressed);
-
-  // Parse tar and find manifest.json (at root or nested one level)
-  return new Promise<string | null>((resolve, reject) => {
-    const extract = tarStream.extract();
-    let manifestContent: string | null = null;
-    let resolved = false;
-
-    extract.on('entry', (header, stream, next) => {
-      // Normalize path: remove leading ./ and trailing slashes
-      const name = header.name.replace(/^\.\//, '').replace(/\/$/, '');
-      // Match manifest.json at root or one level deep (e.g., "package/manifest.json")
-      const isManifest = name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name);
-
-      if (isManifest && !manifestContent) {
-        const chunks: Buffer[] = [];
-        stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-        stream.on('end', () => {
-          manifestContent = Buffer.concat(chunks).toString('utf-8');
-          resolved = true;
-          // Stop processing further entries
-          extract.destroy();
-          resolve(manifestContent);
-        });
-        stream.on('error', next);
-      } else {
-        // Drain the stream and move to next entry
-        stream.on('end', next);
-        stream.resume();
-      }
-    });
-
-    extract.on('finish', () => {
-      if (!resolved) resolve(manifestContent);
-    });
-    extract.on('error', (err) => {
-      // Ignore errors after we've resolved (from destroy())
-      if (!resolved) reject(err);
-    });
-
-    // Feed tar data to extractor
-    const readable = Readable.from(tarData);
-    readable.pipe(extract);
-  });
+  throw new HttpError(403, 'FORBIDDEN', 'Insufficient permissions');
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Which of the tenant's own storage areas a bundle key names; null for any other key. */
+function bundleKeyArea(key: string, tenant: string): "staging" | "canonical" | null {
+  const [root, owner, area, id, ...rest] = key.split('/');
+  if (root !== 'tenants' || owner !== tenant || !UUID_PATTERN.test(id ?? '')) return null;
+  if (area === '_staging') {
+    return rest.length === 1 && rest[0] === 'bundle.tar.zst' ? 'staging' : null;
+  }
+  if (area === 'extensions') {
+    const [algorithm, hash, file] = rest;
+    return rest.length === 3 && algorithm === 'sha256' && isValidSha256Hash(hash) && file === 'bundle.tar.zst'
+      ? 'canonical'
+      : null;
+  }
+  return null;
+}
+
+const bundleLimitExceeded = (limit: keyof BundleLimits, max: number) =>
+  new HttpError(413, "BUNDLE_LIMIT_EXCEEDED", `Bundle exceeds the ${limit} limit of ${max}`, { limit, max });
+
+/** Read the staged bundle under fixed limits, mapping refusals to HTTP errors. */
+async function inspectStagedBundle(key: string): Promise<BundleInspection> {
+  try {
+    const got = await createS3BundleStore().getObjectStream(key);
+    return await inspectBundle(got.stream as Readable, { compressedBytes: MAX_BUNDLE_SIZE_BYTES });
+  } catch (e: any) {
+    // The store's ETag pin refuses a changed object with its own status and code.
+    if (e instanceof BundlePolicyError) throw e;
+    if (e instanceof BundleLimitError) throw bundleLimitExceeded(e.limit, e.max);
+    if (e instanceof BundleArchiveError) throw new HttpError(400, "INVALID_BUNDLE_ARCHIVE", e.message);
+    if (e instanceof BundleInspectionUnavailableError) throw new HttpError(500, "ZSTD_UNAVAILABLE", e.message);
+    throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
+  }
+}
+
+const readStagedManifestJson = async (key: string) => (await inspectStagedBundle(key)).manifestJson;
+
+registerBundleManifestExtractor(readStagedManifestJson);
 
 // Types
 // Initiate/presign flow removed; uploads now use server-proxied streaming.
-export async function extUploadProxy(formData: FormData): Promise<{ upload: { key: string; strategy: "staging" }; filename: string; size: number; declaredHash?: string; }> {
+export const extUploadProxy = withAuth(async (user, { tenant }, formData: FormData): Promise<{ upload: { key: string; strategy: "staging" }; filename: string; size: number; declaredHash?: string; }> => {
+  await assertCanPublish(user, tenant);
+
   const filename = String(formData.get("filename") ?? "").trim();
   const sizeRaw = String(formData.get("size") ?? "").trim();
   const declaredHashRaw = formData.get("declaredHash");
   const file = formData.get("file") as unknown as File | null;
 
-  try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.entry", filenamePresent: filename.length > 0, sizeRaw, hasFile: Boolean(file) })); } catch {}
+  try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.entry", tenant, userId: user.user_id, filenamePresent: filename.length > 0, sizeRaw, hasFile: Boolean(file) })); } catch {}
 
   if (!filename) throw new Error("filename is required");
   if (!sizeRaw) throw new Error("size is required");
@@ -173,10 +171,7 @@ export async function extUploadProxy(formData: FormData): Promise<{ upload: { ke
   if (!file || typeof (file as any).stream !== "function") throw new Error("file is required and must be a File");
   if ((file as any).size > uploadLimit) throw new UploadSizeLimitError(uploadLimit);
 
-  const { tenant } = await createTenantKnex();
-  if (!tenant) throw new Error('Tenant not found');
-  const id = (globalThis as any).crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const key = `tenants/${tenant}/_staging/${id}/bundle.tar.zst`;
+  const key = `tenants/${tenant}/_staging/${randomUUID()}/bundle.tar.zst`;
 
   const contentType: string = (file as any).type || "application/octet-stream";
 
@@ -210,17 +205,17 @@ export async function extUploadProxy(formData: FormData): Promise<{ upload: { ke
   } catch (e: any) {
     const status = e?.httpStatusCode ?? e?.statusCode;
     const code = (e?.code || e?.name || '').toString();
-    try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.s3_error", message: typeof e?.message === "string" ? e.message : String(e), status, code })); } catch {}
+    try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.s3_error", tenant, userId: user.user_id, message: typeof e?.message === "string" ? e.message : String(e), status, code })); } catch {}
     if (code === 'NoSuchBucket' || status === 404) {
       throw new HttpError(500, 'BUCKET_NOT_FOUND', 'Storage bucket not found. Please contact an administrator to configure extension storage.');
     }
     throw new HttpError(500, 'S3_PUT_FAILED', 'Failed to store upload. Please try again.');
   }
 
-  try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.success", key, filename, size, durationMs: Date.now() - started })); } catch {}
+  try { console.log(JSON.stringify({ ts: new Date().toISOString(), event: "ext_bundles.upload_proxy.action.success", tenant, userId: user.user_id, key, filename, size, durationMs: Date.now() - started })); } catch {}
 
   return { upload: { key, strategy: "staging" }, filename, size, ...(declaredHash ? { declaredHash } : {}) };
-}
+});
 
 export type FinalizeParams = {
   key: string;
@@ -245,13 +240,21 @@ export type FinalizeUploadResponse =
 type FinalizeParamsInternal = Omit<FinalizeParams, "responseMode">;
 
 function formatFinalizeError(err: unknown): { message: string; code?: string; details?: unknown } {
-  if (err instanceof HttpError) {
+  if (err instanceof HttpError || err instanceof BundlePolicyError) {
     const payload: { message: string; code?: string; details?: unknown } = {
       message: err.message,
     };
     if (err.code) payload.code = err.code;
-    if (typeof err.details !== "undefined") payload.details = err.details;
+    if (err instanceof HttpError && typeof err.details !== "undefined") payload.details = err.details;
     return payload;
+  }
+
+  if (err instanceof ExtensionEntryRefusedError) {
+    return { message: err.message, code: err.code };
+  }
+
+  if (isDuplicateExtensionVersionError(err)) {
+    return { message: err.message, code: err.code, details: { version: err.version } };
   }
 
   if (err && typeof err === "object") {
@@ -271,7 +274,7 @@ function formatFinalizeError(err: unknown): { message: string; code?: string; de
   return { message: "Unexpected error finalizing upload" };
 }
 
-async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<FinalizeResult> {
+async function finalizeUploadInternal(params: FinalizeParamsInternal, tenant: string): Promise<FinalizeResult> {
   // Ensure Registry v2 repository is wired before any DB writes
   await ensureRegistryV2KnexRepo(getAdminKnex);
   const { key, size, declaredHash, manifestJson, signature } = params ?? ({} as any);
@@ -287,7 +290,7 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
   if (typeof key !== "string" || key.trim().length === 0) {
     throw new HttpError(400, "BAD_REQUEST", "key is required");
   }
-  if (!key.includes('/_staging/') || !key.endsWith('/bundle.tar.zst')) {
+  if (bundleKeyArea(key, tenant) !== 'staging') {
     throw new HttpError(400, "BAD_REQUEST", 'invalid staging key (expected tenants/<tenant>/_staging/<id>/bundle.tar.zst)');
   }
 
@@ -326,6 +329,9 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     if (!h.exists) {
       throw new HttpError(400, "STAGING_NOT_FOUND", "Uploaded staging object not found in storage");
     }
+    if (h.contentLength !== undefined && h.contentLength > MAX_BUNDLE_SIZE_BYTES) {
+      throw bundleLimitExceeded("compressedBytes", MAX_BUNDLE_SIZE_BYTES);
+    }
   } catch (e: any) {
     if (e instanceof HttpError) throw e;
     throw new HttpError(500, "S3_HEAD_FAILED", e?.message || "Failed to head staging object");
@@ -344,7 +350,18 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     throw new HttpError(500, 'S3_GET_FAILED', e?.message || 'Failed to read uploaded object');
   }
   const nodeStream = got.stream as NodeJS.ReadableStream;
-  const hashResult = await hashSha256Stream(nodeStream, { maxBytes: MAX_BUNDLE_SIZE_BYTES });
+  // Past the cap, hashSha256Stream destroys the stream with an error after removing
+  // its own listener; without this one that 'error' event would be uncaught.
+  nodeStream.on("error", () => {});
+  let hashResult: Awaited<ReturnType<typeof hashSha256Stream>>;
+  try {
+    hashResult = await hashSha256Stream(nodeStream, { maxBytes: MAX_BUNDLE_SIZE_BYTES });
+  } catch (e: any) {
+    if (e?.message === "Bundle size exceeds maximum allowed") {
+      throw bundleLimitExceeded("compressedBytes", MAX_BUNDLE_SIZE_BYTES);
+    }
+    throw e;
+  }
   const computedHash = hashResult.hashHex;
 
   if (declared && declared !== computedHash) {
@@ -356,22 +373,25 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
 
   // canonical copy moved below after registry upsert to know tenant/extension
 
-  // Extract manifest from bundle if not provided
-  let resolvedManifestJson = manifestJson;
-  if (typeof resolvedManifestJson === "undefined" || (typeof resolvedManifestJson === "string" && resolvedManifestJson.trim().length === 0)) {
-    try {
-      console.info("ext.finalize.extracting_manifest", { key });
-      const extracted = await extractManifestFromBundle(key);
-      if (!extracted) {
-        throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
-      }
-      resolvedManifestJson = extracted;
-      console.info("ext.finalize.manifest_extracted", { key, length: extracted.length });
-    } catch (e: any) {
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
-    }
+  // Signature policy, over the computed hash and before anything is decompressed
+  const signatureCheck = checkPublishSignature(computedHash, signature?.text);
+
+  if (typeof manifestJson === "string" && Buffer.byteLength(manifestJson, "utf-8") > DEFAULT_BUNDLE_LIMITS.manifestBytes) {
+    throw bundleLimitExceeded("manifestBytes", DEFAULT_BUNDLE_LIMITS.manifestBytes);
   }
+
+  // The manifest always comes from the hashed bytes, read under fixed limits
+  const resolvedManifestJson = await readBundledManifest({
+    key,
+    eTag: got.eTag,
+    enforced: signatureCheck.enforced,
+    extract: readStagedManifestJson,
+  });
+  if (!resolvedManifestJson) {
+    throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
+  }
+  console.info("ext.finalize.manifest_extracted", { key, length: resolvedManifestJson.length });
+  assertSameManifest(resolvedManifestJson, manifestJson);
 
   // Temporary debug logging to disambiguate flows and surface parse issues
   try {
@@ -402,38 +422,18 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
   }
 
   const manifest = parsed.manifest as ManifestV2;
-  const parsedEndpoints = extractEndpoints(manifest);
-  const parsedUiEntry = getUiEntry(manifest);
-  // Build a sanitized UI object (type/entry/known hooks only) for persistence
-  const parsedUi = (() => {
-    try {
-      const ui = (manifest as any).ui;
-      if (!ui || ui.type !== 'iframe') return undefined;
-      const entry = parsedUiEntry ?? (typeof ui.entry === 'string' ? ui.entry : undefined);
-      if (!entry) return undefined;
-      const hooks = getUiHooks(manifest);
-      return hooks ? { type: 'iframe' as const, entry, hooks } : { type: 'iframe' as const, entry };
-    } catch {
-      return undefined;
-    }
-  })();
-  const parsedRuntime = getRuntime(manifest);
-  const parsedCapabilities = getCapabilities(manifest);
+  signatureCheck.authorizeManifest(manifest);
+  const {
+    ui: parsedUi,
+    uiEntry: parsedUiEntry,
+    endpoints: parsedEndpoints,
+    runtime,
+    capabilities: parsedCapabilities,
+  } = deriveManifestFields(manifest);
 
   // manifest write moved below after canonical copy
 
-  // Signature policy
-  const trustBundle = loadTrustBundle(process.env as any);
-  const sigResult = await verifySignature({
-    bundleBytes: undefined,
-    signatureText: signature?.text,
-    algorithm: signature?.algorithm,
-    trustBundle,
-  });
-
   // Registry upsert
-  const runtime = parsedRuntime ?? manifest.runtime;
-
   try {
     // eslint-disable-next-line no-console
     console.info("ext.finalize.debug.upsert_start", {
@@ -449,7 +449,10 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     // ignore
   }
 
+  await assertStagingUnchanged(key, got.eTag);
+
   const upsertResult = await upsertVersionFromManifest({
+    tenantId: tenant,
     manifest,
     contentHash: computedHash,
     parsed: {
@@ -459,24 +462,31 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
       runtime,
       capabilities: parsedCapabilities,
     },
-    signature: sigResult,
+    signature: signatureCheck.signature,
   });
 
   try { console.info("ext.finalize.debug.upsert_ok", { extensionId: upsertResult.extension.id, versionId: upsertResult.version.id }); } catch {}
 
   // Compute tenant-local canonical key and copy staging → canonical
-  const { tenant } = await createTenantKnex();
-  if (!tenant) throw new HttpError(500, 'INTERNAL', 'Tenant not found during finalize');
   const canonicalKey = `tenants/${tenant}/extensions/${upsertResult.extension.id}/sha256/${computedHash}/bundle.tar.zst`;
   if (key !== canonicalKey) {
     const s3 = getS3Client();
     const bucket = getBundleBucket();
     // Pass CopySource without encoding slashes to avoid invalid source path
-    const cmd = new CopyObjectCommand({ Bucket: bucket, Key: canonicalKey, CopySource: `${bucket}/${key}` } as any);
+    const cmd = new CopyObjectCommand({ Bucket: bucket, Key: canonicalKey, CopySource: `${bucket}/${key}`, ...copyPrecondition(got.eTag) } as any);
     const mwName = `copy-if-none-match-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     s3.middlewareStack.addRelativeTo((next: any) => async (args: any) => { const req = args.request as any; req.headers = { ...(req.headers ?? {}), 'if-none-match': '*' }; return next(args); }, { name: mwName, relation: 'after', toMiddleware: 'contentLengthMiddleware' });
-    try { await s3.send(cmd); } finally { s3.middlewareStack.remove(mwName); }
+    try {
+      await s3.send(cmd);
+    } catch (e: any) {
+      // 412 covers both preconditions; report the one about the source.
+      if (e?.$metadata?.httpStatusCode === 412) {
+        const source = await store.headObject(key);
+        if (got.eTag && source.eTag !== got.eTag) throw stagingObjectChanged();
+      }
+      throw e;
+    } finally { s3.middlewareStack.remove(mwName); }
     // Verify
     try { const h2 = await store.headObject(canonicalKey); try { console.info("ext.finalize.debug.canonical_head", { key: canonicalKey, exists: h2.exists, contentLength: h2.contentLength, eTag: h2.eTag }); } catch {}; if (!h2.exists) throw new Error('canonical missing'); }
     catch (e: any) { throw new HttpError(500, 'CANONICAL_MISSING', e?.message || 'Canonical object missing'); }
@@ -508,12 +518,21 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
   };
 }
 
+const finalizeAsCaller = withAuth(async (user, { tenant }, params: FinalizeParamsInternal): Promise<FinalizeResult> => {
+  await assertCanPublish(user, tenant);
+  try { console.info("ext.finalize.request", { tenant, userId: user.user_id }); } catch {}
+  return finalizeUploadInternal(params, tenant);
+});
+
 export async function extFinalizeUpload(params: FinalizeParams & { responseMode: "result" }): Promise<FinalizeUploadResponse>;
 export async function extFinalizeUpload(params: FinalizeParams & { responseMode?: "throw" }): Promise<FinalizeResult>;
 export async function extFinalizeUpload(params: FinalizeParams): Promise<FinalizeResult | FinalizeUploadResponse> {
   const { responseMode = "throw", ...rest } = (params ?? {}) as FinalizeParams;
   try {
-    const result = await finalizeUploadInternal(rest as FinalizeParamsInternal);
+    const result = await finalizeAsCaller(rest as FinalizeParamsInternal);
+    // withAuth returns, rather than throws, a refused write in a co-managed workspace.
+    const refusal = (result as { actionError?: unknown }).actionError;
+    if (typeof refusal === "string") throw new HttpError(403, "FORBIDDEN", refusal);
     if (responseMode === "result") {
       return { success: true, data: result };
     }
@@ -529,16 +548,21 @@ export async function extFinalizeUpload(params: FinalizeParams): Promise<Finaliz
 export type AbortParams = { key: string; reason?: string };
 export type AbortResult = { status: "deleted" | "noop"; key: string; area: "staging" | "canonical" };
 
-export async function extAbortUpload(params: AbortParams): Promise<AbortResult> {
+export const extAbortUpload = withAuth(async (user, { tenant }, params: AbortParams): Promise<AbortResult> => {
+  await assertCanPublish(user, tenant);
   const { key } = params ?? ({} as any);
 
   if (!key || typeof key !== "string") {
     throw new HttpError(400, "BAD_REQUEST", "Missing or invalid 'key' (string required)");
   }
-  const isStaging = key.includes("/_staging/");
-  if (!isStaging) {
-    return { status: "noop", key, area: "canonical" };
+  const area = bundleKeyArea(key, tenant);
+  if (area === "canonical") {
+    return { status: "noop", key, area };
   }
+  if (area !== "staging") {
+    throw new HttpError(400, "BAD_REQUEST", "Invalid key");
+  }
+  try { console.info("ext.abort.request", { tenant, userId: user.user_id, key }); } catch {}
 
   const client = getS3Client();
   // Ensure deletion targets the bundle bucket (not the docs bucket)
@@ -556,4 +580,4 @@ export async function extAbortUpload(params: AbortParams): Promise<AbortResult> 
     }
     throw new HttpError(500, "INTERNAL_ERROR", "Failed to clean up the staged upload. Please try again.");
   }
-}
+});

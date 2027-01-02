@@ -18,11 +18,11 @@ import { getConnection } from '@/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { readOperatorStripeConfig } from '../payments/operatorStripeConfig';
+import { createStripeClient } from '../payments/stripeClient';
 import { startTenantDeletionWorkflow } from '@ee/lib/tenant-management/workflowClient';
 import { ADD_ONS, type AddOnKey, type TenantTier } from '@alga-psa/types';
 import { tierFromStripeProduct } from './stripeTierMapping';
-import { stripeApiOverride } from './stripeApiOverride';
 import { countLicensedInternalUsers, lockCoManagedSponsorPool, reconcileHostedCoManagedEntitlement, runCoManagedPurchase, type CoManagedPurchaseResult } from '@alga-psa/licensing';
 import { bindTrialPurchase, reconcileTrialPurchase, releaseTrialPurchase, type SeatTrialQuote } from '../co-managed/seatTrialConversion';
 import { billingPeriodEnd, coManagedSnapshotFromStripe, isCoManagedSubscription, assertCoManagedPrice, currentProSubscriptionExpiry, recognizesPrice } from './coManagedSubscription';
@@ -33,14 +33,16 @@ import {
   selectOwnedCustomer,
   stripeMetadataClaimsOtherTenant,
   stripeMetadataTenant,
+  stripeMetadataTenants,
 } from './stripeCustomerOwnership';
+import { repairStripeCustomerTenantMetadata, type StripeCustomerMetadataRepairResult } from './stripeCustomerMetadataRepair';
 import { dispatchPaymentEvent } from './paymentEventRegistry';
 import { createCoManagedPaymentHandlers } from './coManagedPaymentEvents';
 import { bindPortalPurchase, deliverPendingFulfillments, handlePortalPurchaseEvent, PortalFulfillmentRetryableError, portalPurchaseIdOfEvent, reconcilePortalPurchase } from './coManagedFulfillment';
 import {
   CO_MANAGED_SEAT_OFFER_KEY, OfferTermsChangedError, UnmappedPriceError, type CatalogOperator, type OfferCatalog, type ResolvedOffer,
 } from './offerCatalog';
-import { createBillingOfferCatalog, resolveStripeSecretKey } from './offerCatalog/catalogFactory';
+import { createBillingOfferCatalog } from './offerCatalog/catalogFactory';
 
 /** The one supported co-managed seat cadence. A new cadence is a new catalog identity, not a flag. */
 const CO_MANAGED_SEAT_INTERVAL = 'month' as const;
@@ -117,21 +119,7 @@ function getStripeReturnBaseUrl(): string {
 
 // Stripe configuration with secret provider support
 async function getStripeConfig() {
-  const secretProvider = await getSecretProviderInstance();
-
-  // Get secrets using the secret provider system (supports env, filesystem, vault)
-  // Try secret provider first, fall back to environment variables
-  const secretKey = await resolveStripeSecretKey();
-
-  let webhookSecret = await secretProvider.getAppSecret('stripe_webhook_secret');
-  if (!webhookSecret && process.env.STRIPE_WEBHOOK_SECRET) {
-    webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  }
-
-  let publishableKey = await secretProvider.getAppSecret('stripe_publishable_key');
-  if (!publishableKey && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
-    publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-  }
+  const { secretKey, webhookSecret, publishableKey } = await readOperatorStripeConfig();
 
   // These are non-sensitive config, can come from env vars
   const masterTenantId = process.env.MASTER_BILLING_TENANT_ID;
@@ -350,13 +338,7 @@ export class StripeService {
 
   private async initialize() {
     this.config = await getStripeConfig();
-    const clientOptions: Stripe.StripeConfig = {
-      apiVersion: '2024-12-18.acacia' as any,
-      typescript: true,
-    };
-    // Defaults to real Stripe; honoured only for a loopback endpoint with an sk_test_ key.
-    Object.assign(clientOptions, stripeApiOverride(this.config.secretKey));
-    this.stripe = new Stripe(this.config.secretKey, clientOptions);
+    this.stripe = createStripeClient(this.config.secretKey);
     await this.cleanupRetiredPremiumSchedules();
   }
 
@@ -538,11 +520,14 @@ export class StripeService {
 
       const remoteCustomer = response as Stripe.Customer;
       if (remoteCustomer.id !== stripeCustomerId || stripeMetadataTenant(remoteCustomer) !== tenantId) {
+        const unstamped = remoteCustomer.id === stripeCustomerId && stripeMetadataTenants(remoteCustomer).length === 0;
         const err = new StripeOwnershipError(
-          'not_owned', tenantId, [stripeCustomerId],
+          unstamped ? 'unstamped' : 'not_owned', tenantId, [stripeCustomerId],
           remoteCustomer.id !== stripeCustomerId
             ? 'Stripe returned a different customer id for the existing mapping.'
-            : 'Stripe customer metadata does not name this tenant.',
+            : unstamped
+              ? 'Stripe customer metadata names no tenant.'
+              : 'Stripe customer metadata does not name this tenant.',
         );
         logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
         throw err;
@@ -578,7 +563,8 @@ export class StripeService {
       logger.warn(`[StripeService] More than ${stripeCustomers.data.length} Stripe customers share the email for tenant ${tenantId}; only the first page is considered`);
     }
 
-    const selection = selectOwnedCustomer(tenantId, stripeCustomers.data);
+    const accountId = (await this.stripe.accounts.retrieve()).id;
+    const selection = selectOwnedCustomer({ tenantId, accountId, purpose: 'saas_billing' }, stripeCustomers.data);
     if (selection.error) {
       logger.warn(`[StripeService] Refusing Stripe customer import: ${selection.error.detail}`);
       throw selection.error;
@@ -706,6 +692,7 @@ export class StripeService {
       throw new StripeOwnershipError('customer_deleted', tenantId, [stripeCustomerId], 'Stripe customer is deleted.');
     }
     const stripeCustomer = response as Stripe.Customer;
+    const accountId = (await this.stripe.accounts.retrieve()).id;
 
     const boundTo = await tenantDb(knex, tenantId)
       .unscoped('stripe_customer_bindings', 'Operator link: refuse customers already bound to another tenant')
@@ -715,12 +702,16 @@ export class StripeService {
       throw new StripeOwnershipError('already_bound', tenantId, [stripeCustomerId], `Stripe customer is already bound to tenant ${boundTo.tenant}.`);
     }
 
+    if (stripeCustomer.metadata.stripe_account_id !== undefined && stripeCustomer.metadata.stripe_account_id !== accountId) {
+      throw new StripeOwnershipError('not_owned', tenantId, [stripeCustomerId], 'Stripe customer metadata names a different Stripe account.');
+    }
+
     if (stripeMetadataClaimsOtherTenant(stripeCustomer, tenantId)) {
       throw new StripeOwnershipError('not_owned', tenantId, [stripeCustomerId], 'Stripe customer metadata names a different tenant; the operator path never overwrites it.');
     }
-    if (stripeMetadataTenant(stripeCustomer) !== tenantId) {
+    if (stripeMetadataTenant(stripeCustomer) !== tenantId || stripeCustomer.metadata.stripe_account_id !== accountId || stripeCustomer.metadata.purpose !== 'saas_billing') {
       await this.stripe.customers.update(stripeCustomerId, {
-        metadata: { tenant_id: tenantId, linked_by_operator: actor },
+        metadata: { tenant_id: tenantId, stripe_account_id: accountId, purpose: 'saas_billing', linked_by_operator: actor },
       });
     }
 
@@ -747,6 +738,24 @@ export class StripeService {
       });
       return customer;
     });
+  }
+
+  /**
+   * Operator-only repair for an EXISTING mapping whose Stripe customer carries
+   * no tenant metadata. Stamps tenant_id only when the proof in
+   * stripeCustomerMetadataRepair holds; otherwise returns a refusal and writes
+   * nothing.
+   *
+   * AUTHORIZATION IS THE CALLER'S JOB: this method trusts `actor`; only call it
+   * from an authenticated operator surface.
+   */
+  async repairStripeCustomerMetadata(
+    tenantId: string,
+    options: { actor: string; reason: string; dryRun?: boolean },
+  ): Promise<StripeCustomerMetadataRepairResult> {
+    await this.ensureInitialized();
+    const knex = await getConnection(tenantId);
+    return repairStripeCustomerTenantMetadata(knex, this.stripe, tenantId, options);
   }
 
   /**
@@ -3223,7 +3232,7 @@ export class StripeService {
     // Stripe subscription in trial mode aligned to Apple's expiry. Action
     // layer is responsible for calling startIapToStripeTransition instead.
     await this.refuseIfIapBilled(tenantId, knex, 'iap_upgrade_requires_transition',
-      'Your subscription is managed by Apple. To upgrade, start the Apple → Stripe transition from Account Management.',
+      'Your subscription is managed by Apple. To upgrade, start the Apple → Stripe transition from Account management.',
     );
 
     const customer = await this.getOrImportCustomer(tenantId);
@@ -3603,6 +3612,8 @@ export class StripeService {
       };
     } catch (error: any) {
       logger.error(`[StripeService] Failed to get upgrade preview for tenant ${tenantId}:`, error);
+      // The action turns it into a code the screen translates; its message is not for display.
+      if (error instanceof StripeOwnershipError) throw error;
       return { success: false, error: error.message || 'Failed to get upgrade preview' };
     }
   }
@@ -3951,6 +3962,7 @@ export class StripeService {
       };
     } catch (error: any) {
       logger.error(`[StripeService] Failed to purchase add-on ${addOn} for tenant ${tenantId}:`, error);
+      if (error instanceof StripeOwnershipError) throw error;
       return {
         success: false,
         error: error.message || 'Failed to purchase add-on',

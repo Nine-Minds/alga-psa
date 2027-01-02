@@ -59,10 +59,10 @@ export function PlanTypeSelector({
   if (showCards) {
     return (
       <div className={className}>
-        <label className="block mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
-          {t('typeSelector.label', { defaultValue: 'Contract Line Type' })}
+        <label className="block mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
+          {t('typeSelector.label', { defaultValue: 'Contract line type' })}
         </label>
-        <div className="grid grid-cols-2 gap-4 mt-2"> {/* Use gap-4 like the original proposal */}
+        <div className="grid grid-cols-2 gap-block mt-label">
           {(Object.keys(PLAN_TYPE_DESCRIPTION_DEFAULTS) as PlanType[]).map((planType) => {
             const IconComponent = PLAN_TYPE_ICONS[planType];
             const isSelected = value === planType;
@@ -75,8 +75,8 @@ export function PlanTypeSelector({
                 key={planType}
                 id={`plan-type-card-${planType.toLowerCase()}`} // Add ID for consistency
                 className={`
-                  border rounded-lg p-4 transition-all duration-150 ease-in-out
-                  flex flex-col items-center text-center space-y-2  /* Centered layout */
+                  border rounded-lg p-tile transition-all duration-150 ease-in-out
+                  flex flex-col items-center text-center space-y-head /* Centered layout */
                   ${isSelected
                     ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-200' // Preferred selected style
                     : 'border-border-300'
@@ -93,7 +93,7 @@ export function PlanTypeSelector({
                 tabIndex={isCardDisabled ? -1 : 0} // Make focusable only if not disabled
                 onKeyDown={(e) => { if (!isCardDisabled && (e.key === 'Enter' || e.key === ' ')) onChange(planType); }} // Use isCardDisabled
               >
-                <IconComponent className={`h-8 w-8 mb-1 ${isSelected ? 'text-primary-600' : 'text-muted-foreground'}`} /> {/* Larger icon, dynamic color */}
+                <IconComponent className={`h-8 w-8 mb-fact ${isSelected ? 'text-primary-600' : 'text-muted-foreground'}`} /> {/* Larger icon, dynamic color */}
                 <span className={`font-medium ${isSelected ? 'text-primary-700' : 'text-[rgb(var(--color-text-800))]'}`}>
                   {planLabel}
                 </span>
@@ -113,8 +113,8 @@ export function PlanTypeSelector({
   // Otherwise, render the dropdown selector
   return (
     <div className={className}>
-      <label className="block mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
-        {t('typeSelector.label', { defaultValue: 'Contract Line Type' })}
+      <label className="block mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
+        {t('typeSelector.label', { defaultValue: 'Contract line type' })}
       </label>
       <CustomSelect
         id="plan-type-selector"
@@ -131,7 +131,7 @@ export function PlanTypeSelector({
         disabled={disabled}
       />
       {showDescriptions && value && (
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-muted-foreground mt-help">
           {getPlanTypeDescription(value)}
         </p>
       )}

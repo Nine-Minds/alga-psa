@@ -19,10 +19,7 @@ import {
 } from '@alga-psa/integrations/actions';
 import type { IService, ITaxRegion } from '@alga-psa/types';
 import { QBO_PSEUDO_TAX_CODE_NON_TAXABLE, QBO_PSEUDO_TAX_CODE_TAXABLE } from '../../lib/qbo/types';
-import {
-  AUTOMATIC_DISCOUNT_MAPPING_ID,
-  DISCOUNT_MAPPING_ENTITY_TYPE
-} from '@alga-psa/types';
+import { DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
 import type {
   AccountingMappingBulkCreateInput,
   AccountingMappingBulkCreateResult,
@@ -36,6 +33,15 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  deleteDiscountMappingMessage,
+  deleteMappingMessage,
+  deleteMappingPermanentlyMessage,
+  discountOptions,
+  serviceOptionName,
+  translate,
+  type ModuleTranslate
+} from '../accounting-mappings/moduleText';
 
 const ADAPTER_TYPE = 'quickbooks_online';
 
@@ -54,32 +60,10 @@ type DiscountOption = {
   name: string;
 };
 
-const DISCOUNT_OPTIONS: DiscountOption[] = [
-  { id: AUTOMATIC_DISCOUNT_MAPPING_ID, name: 'Automatic contract discounts' }
-];
-
-type TFn = (key: string, options?: Record<string, unknown>) => string;
-
 function throwIfActionError(value: unknown): void {
   if (isActionMessageError(value) || isActionPermissionError(value)) {
     throw new Error(getErrorMessage(value));
   }
-}
-
-/**
- * Resolves a key against the caller's translator, falling back to the English
- * default when this module is built without one (the Playwright and unit
- * harnesses construct modules directly).
- */
-function translate(t: TFn | undefined, key: string, defaultValue: string, vars?: Record<string, unknown>): string {
-  return t ? t(key, { defaultValue, ...vars }) : interpolate(defaultValue, vars);
-}
-
-function interpolate(template: string, vars?: Record<string, unknown>): string {
-  if (!vars) return template;
-  return template.replace(/\{\{(\w+)\}\}/g, (match, name) =>
-    name in vars ? String(vars[name]) : match
-  );
 }
 
 /**
@@ -88,7 +72,7 @@ function interpolate(template: string, vars?: Record<string, unknown>): string {
  * Intuit ships exactly these two on every US company file and no others can be
  * created, so the ids are literals rather than anything catalog-derived.
  */
-export function getQboAstPseudoTaxCodes(t?: TFn): Array<{ id: string; name: string }> {
+export function getQboAstPseudoTaxCodes(t?: ModuleTranslate): Array<{ id: string; name: string }> {
   return [
     {
       id: QBO_PSEUDO_TAX_CODE_TAXABLE,
@@ -120,7 +104,7 @@ function formatRatePercent(ratePercent: number): string {
  */
 export function formatQboTaxCodeOptions(
   taxCodes: QboTaxCode[],
-  t?: TFn
+  t?: ModuleTranslate
 ): Array<{ id: string; name: string }> {
   const labels = taxCodes.map((taxCode) => formatQboTaxCodeLabel(taxCode, t));
 
@@ -149,7 +133,7 @@ export function formatQboTaxCodeOptions(
  * rate when known, else its description when that adds information. AST company
  * files carry auto-generated codes whose bare names are opaque without this.
  */
-export function formatQboTaxCodeLabel(taxCode: QboTaxCode, t?: TFn): string {
+export function formatQboTaxCodeLabel(taxCode: QboTaxCode, t?: ModuleTranslate): string {
   const name = taxCode.name || taxCode.id;
   if (taxCode.ratePercent !== null && taxCode.ratePercent !== undefined) {
     return translate(t, 'integrations.qbo.taxCodes.labelWithRate', '{{name}} ({{rate}})', {
@@ -166,18 +150,18 @@ export function formatQboTaxCodeLabel(taxCode: QboTaxCode, t?: TFn): string {
   return name;
 }
 
-export function createQboLiveMappingModules(t?: TFn): AccountingMappingModule[] {
+export function createQboLiveMappingModules(t?: ModuleTranslate): AccountingMappingModule[] {
   const tab = (key: string, fallback: string) =>
     t ? t(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) : fallback;
   return [
-    createServiceModule(tab('itemsServices', 'Items / Services')),
-    createTaxCodeModule(tab('taxCodes', 'Tax Codes'), t),
-    createPaymentTermModule(tab('paymentTerms', 'Payment Terms')),
-    createDiscountModule(tab('discounts', 'Discounts'))
+    createServiceModule(tab('itemsServices', 'Items / services'), t),
+    createTaxCodeModule(tab('taxCodes', 'Tax codes'), t),
+    createPaymentTermModule(tab('paymentTerms', 'Payment terms'), t),
+    createDiscountModule(tab('discounts', 'Discounts'), t)
   ];
 }
 
-function createServiceModule(tabLabel: string): AccountingMappingModule {
+function createServiceModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbo-live-service-mappings',
     adapterType: ADAPTER_TYPE,
@@ -185,26 +169,28 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'Item',
     labels: {
       tab: tabLabel,
-      description:
-        'Map Alga services to QuickBooks items. Items are loaded live from the connected QuickBooks company.',
-      addButton: 'Add Item Mapping',
-      algaColumn: 'Alga Service',
-      externalColumn: 'QuickBooks Item',
+      description: translate(
+        t,
+        'integrations.accounting.modules.qbo.itemsServices.description',
+        'Map Alga services to QuickBooks items. Items are loaded live from the connected QuickBooks company.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.qbo.itemsServices.addButton', 'Add item mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.service', 'Alga service'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qbo.itemsServices.externalColumn', 'QuickBooks item'),
       dialog: {
-        addTitle: 'Add Live QuickBooks Item Mapping',
-        editTitle: 'Edit Live QuickBooks Item Mapping',
-        algaField: 'Alga Service',
-        externalField: 'QuickBooks Item',
-        helpText: 'Choose the QuickBooks item that should be used when exporting this service.'
+        addTitle: translate(t, 'integrations.accounting.modules.qbo.itemsServices.addTitle', 'Add live QuickBooks item mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qbo.itemsServices.editTitle', 'Edit live QuickBooks item mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.service', 'Alga service'),
+        externalField: translate(t, 'integrations.accounting.modules.qbo.itemsServices.externalColumn', 'QuickBooks item'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.qbo.itemsServices.helpText',
+          'Choose the QuickBooks item that should be used when exporting this service.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Item Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }? This action cannot be undone.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qbo.itemsServices.deleteTitle', 'Delete item mapping'),
+        message: (names) => deleteMappingPermanentlyMessage(t, names)
       }
     },
     metadata: {
@@ -245,9 +231,7 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
         },
         mapAlga: (service) => ({
           id: service.service_id,
-          name:
-            `${service.item_kind === 'product' ? '[Product] ' : ''}${service.service_name}` +
-            (service.sku ? ` (${service.sku})` : ''),
+          name: serviceOptionName(t, service),
           code: service.sku ?? undefined,
           baseName: service.service_name
         })
@@ -267,12 +251,12 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
       throwIfActionError(await deleteExternalEntityMapping(mappingId));
     },
     createMany(context, inputs) {
-      return createManyMappings({ context, inputs, algaEntityType: 'service' });
+      return createManyMappings({ context, inputs, algaEntityType: 'service', t });
     }
   };
 }
 
-function createTaxCodeModule(tabLabel: string, t?: TFn): AccountingMappingModule {
+function createTaxCodeModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbo-live-tax-code-mappings',
     adapterType: ADAPTER_TYPE,
@@ -280,26 +264,28 @@ function createTaxCodeModule(tabLabel: string, t?: TFn): AccountingMappingModule
     externalEntityType: 'TaxCode',
     labels: {
       tab: tabLabel,
-      description:
-        'Map Alga tax regions to QuickBooks tax codes from the connected QuickBooks company.',
-      addButton: 'Add Tax Code Mapping',
-      algaColumn: 'Alga Tax Region',
-      externalColumn: 'QuickBooks Tax Code',
+      description: translate(
+        t,
+        'integrations.accounting.modules.qbo.taxCodes.description',
+        'Map Alga tax regions to QuickBooks tax codes from the connected QuickBooks company.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.qbo.taxCodes.addButton', 'Add tax code mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.taxRegion', 'Alga tax region'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qbo.taxCodes.externalColumn', 'QuickBooks tax code'),
       dialog: {
-        addTitle: 'Add Live QuickBooks Tax Mapping',
-        editTitle: 'Edit Live QuickBooks Tax Mapping',
-        algaField: 'Alga Tax Region',
-        externalField: 'QuickBooks Tax Code',
-        helpText: 'Select the QuickBooks tax code that should be exported for this Alga tax region.'
+        addTitle: translate(t, 'integrations.accounting.modules.qbo.taxCodes.addTitle', 'Add live QuickBooks tax mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qbo.taxCodes.editTitle', 'Edit live QuickBooks tax mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.taxRegion', 'Alga tax region'),
+        externalField: translate(t, 'integrations.accounting.modules.qbo.taxCodes.externalColumn', 'QuickBooks tax code'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.qbo.taxCodes.helpText',
+          'Select the QuickBooks tax code that should be exported for this Alga tax region.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Tax Code Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }?`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qbo.taxCodes.deleteTitle', 'Delete tax code mapping'),
+        message: (names) => deleteMappingMessage(t, names)
       }
     },
     metadata: {
@@ -373,12 +359,12 @@ function createTaxCodeModule(tabLabel: string, t?: TFn): AccountingMappingModule
       throwIfActionError(await deleteExternalEntityMapping(mappingId));
     },
     createMany(context, inputs) {
-      return createManyMappings({ context, inputs, algaEntityType: 'tax_code' });
+      return createManyMappings({ context, inputs, algaEntityType: 'tax_code', t });
     }
   };
 }
 
-function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
+function createPaymentTermModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbo-live-payment-term-mappings',
     adapterType: ADAPTER_TYPE,
@@ -386,26 +372,28 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'Term',
     labels: {
       tab: tabLabel,
-      description:
-        'Map Alga payment terms to QuickBooks terms from the connected QuickBooks company.',
-      addButton: 'Add Payment Term Mapping',
-      algaColumn: 'Alga Payment Term',
-      externalColumn: 'QuickBooks Term',
+      description: translate(
+        t,
+        'integrations.accounting.modules.qbo.paymentTerms.description',
+        'Map Alga payment terms to QuickBooks terms from the connected QuickBooks company.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.qbo.paymentTerms.addButton', 'Add payment term mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.paymentTerm', 'Alga payment term'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qbo.paymentTerms.externalColumn', 'QuickBooks term'),
       dialog: {
-        addTitle: 'Add Live QuickBooks Term Mapping',
-        editTitle: 'Edit Live QuickBooks Term Mapping',
-        algaField: 'Alga Payment Term',
-        externalField: 'QuickBooks Term',
-        helpText: 'Select the QuickBooks term that matches this Alga payment term.'
+        addTitle: translate(t, 'integrations.accounting.modules.qbo.paymentTerms.addTitle', 'Add live QuickBooks term mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qbo.paymentTerms.editTitle', 'Edit live QuickBooks term mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.paymentTerm', 'Alga payment term'),
+        externalField: translate(t, 'integrations.accounting.modules.qbo.paymentTerms.externalColumn', 'QuickBooks term'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.qbo.paymentTerms.helpText',
+          'Select the QuickBooks term that matches this Alga payment term.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Payment Term Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }?`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qbo.paymentTerms.deleteTitle', 'Delete payment term mapping'),
+        message: (names) => deleteMappingMessage(t, names)
       }
     },
     elements: {
@@ -443,12 +431,12 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
       throwIfActionError(await deleteExternalEntityMapping(mappingId));
     },
     createMany(context, inputs) {
-      return createManyMappings({ context, inputs, algaEntityType: 'payment_term' });
+      return createManyMappings({ context, inputs, algaEntityType: 'payment_term', t });
     }
   };
 }
 
-function createDiscountModule(tabLabel: string): AccountingMappingModule {
+function createDiscountModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'qbo-live-discount-mappings',
     adapterType: ADAPTER_TYPE,
@@ -456,24 +444,28 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'Item',
     labels: {
       tab: tabLabel,
-      description:
-        'Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.',
-      addButton: 'Add Discount Mapping',
-      algaColumn: 'Alga Discount',
-      externalColumn: 'QuickBooks Item',
+      description: translate(
+        t,
+        'integrations.accounting.modules.qbo.discounts.description',
+        'Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.qbo.discounts.addButton', 'Add discount mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.discount', 'Alga discount'),
+      externalColumn: translate(t, 'integrations.accounting.modules.qbo.discounts.externalColumn', 'QuickBooks item'),
       dialog: {
-        addTitle: 'Add Live QuickBooks Discount Mapping',
-        editTitle: 'Edit Live QuickBooks Discount Mapping',
-        algaField: 'Alga Discount',
-        externalField: 'QuickBooks Item',
-        helpText: 'Select the QuickBooks item that discount lines should be exported as.'
+        addTitle: translate(t, 'integrations.accounting.modules.qbo.discounts.addTitle', 'Add live QuickBooks discount mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.qbo.discounts.editTitle', 'Edit live QuickBooks discount mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.discount', 'Alga discount'),
+        externalField: translate(t, 'integrations.accounting.modules.qbo.discounts.externalColumn', 'QuickBooks item'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.qbo.discounts.helpText',
+          'Select the QuickBooks item that discount lines should be exported as.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Discount Mapping',
-        message: ({ externalName }) =>
-          `Delete the discount mapping${externalName ? ` ↔ ${externalName}` : ''}? Invoices with automatic discounts will not export until a new one is added.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.qbo.discounts.deleteTitle', 'Delete discount mapping'),
+        message: (names) => deleteDiscountMappingMessage(t, names)
       }
     },
     elements: {
@@ -488,7 +480,7 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<DiscountOption>({
         context,
         algaEntityType: DISCOUNT_MAPPING_ENTITY_TYPE,
-        loadAlgaEntities: async () => DISCOUNT_OPTIONS,
+        loadAlgaEntities: async () => discountOptions(t),
         loadExternalEntities: async (currentContext) => {
           const itemsResult = await getQboItems({ realmId: currentContext.realmId ?? null });
           throwIfActionError(itemsResult);
@@ -574,11 +566,13 @@ function createMapping({
 async function createManyMappings({
   context,
   inputs,
-  algaEntityType
+  algaEntityType,
+  t
 }: {
   context: AccountingMappingContext;
   inputs: AccountingMappingBulkCreateInput[];
   algaEntityType: string;
+  t?: ModuleTranslate;
 }): Promise<AccountingMappingBulkCreateResult[]> {
   if (inputs.length === 0) return [];
   const payloads: CreateMappingData[] = inputs.map((input) => ({
@@ -603,7 +597,7 @@ async function createManyMappings({
     const row = byEntity.get(input.algaEntityId);
     return row
       ? { algaEntityId: input.algaEntityId, ok: row.ok, mapping: row.mapping, error: row.error }
-      : { algaEntityId: input.algaEntityId, ok: false, error: 'No result was returned for this row.' };
+      : { algaEntityId: input.algaEntityId, ok: false, error: translate(t, 'integrations.accounting.bulk.status.noResult', 'No result was returned for this row.') };
   });
 }
 

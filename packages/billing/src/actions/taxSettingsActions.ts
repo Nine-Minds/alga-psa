@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { IClientTaxSettings, ITaxRate, ITaxComponent, ITaxRateThreshold, ITaxHoliday } from '@alga-psa/types';
 import { v4 as uuid4 } from 'uuid';
 import { TaxService } from '../services/taxService';
+import { deleteUnmappedTaxComponents, TaxComponentInUseError } from '../lib/taxComponentDeletion';
 import { ITaxRegion } from '@alga-psa/types';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -28,6 +29,9 @@ type TaxSettingsActionError = ActionMessageError | ActionPermissionError;
 type TaxRegionActionError = TaxSettingsActionError;
 
 function taxSettingsActionErrorFrom(error: unknown): TaxSettingsActionError | null {
+  if (error instanceof TaxComponentInUseError) {
+    return actionError(error.message, 'msp/billing-settings:errors.tax.componentInUse');
+  }
   if (error instanceof InvalidDefaultTaxRateError || error instanceof InvalidTaxRateSelectionError) {
     return actionError(error.message);
   }
@@ -109,7 +113,7 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
 export const getClientTaxSettings = withAuth(async (user, { tenant }, clientId: string): Promise<IClientTaxSettings | null | TaxSettingsActionError> => {
   try {
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const taxSettings = await tenantScopedTable<IClientTaxSettings>(trx, tenant, 'client_tax_settings')
         .where({ client_id: clientId })
         .first();
@@ -317,7 +321,7 @@ export const updateTaxRegion = withAuth(async (
     // concurrent default save (which locks the rate and then this region) blocks
     // until this mutation commits, then re-validates the region as inactive and
     // refuses to save an invalid default.
-    return withTransaction(knex, async (trx) => {
+    return await withTransaction(knex, async (trx) => {
       const regionLocked = await lockTaxRegionRow(trx, tenant, region_code);
       if (!regionLocked) {
         return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
@@ -460,9 +464,10 @@ export const updateTaxComponent = withAuth(async (
       throw new Error('Permission denied: billing update required');
     }
     const { knex } = await createTenantKnex();
+    const { tenant: _tenant, tax_component_id: _id, ...changes } = component;
     const [updatedComponent] = await tenantScopedTable<ITaxComponent>(knex, tenant, 'tax_components')
       .where({ tax_component_id: componentId })
-      .update(component)
+      .update(changes)
       .returning('*');
 
     if (!updatedComponent) throw new Error('Tax component not found');
@@ -477,9 +482,8 @@ export const deleteTaxComponent = withAuth(async (user, { tenant }, componentId:
       throw new Error('Permission denied: billing delete required');
     }
     const { knex } = await createTenantKnex();
-    const deleted = await tenantScopedTable(knex, tenant, 'tax_components')
-      .where({ tax_component_id: componentId })
-      .del();
+    const deleted = await withTransaction(knex, trx =>
+      deleteUnmappedTaxComponents(trx, tenant, { tax_component_id: componentId }));
     if (deleted === 0) throw new Error('Tax component not found');
   });
 });
@@ -503,6 +507,15 @@ export const createTaxRateThreshold = withAuth(async (
   });
 });
 
+// Citus cannot read distributed tax_rates in a statement that modifies the
+// reference table. Resolve ownership first and bind both IDs on the write.
+async function ownedThresholdKey(knex: Knex, tenant: string, thresholdId: string) {
+  const row = await tenantDb(knex, tenant).parentScopedTable<ITaxRateThreshold>('tax_rate_thresholds')
+    .where({ tax_rate_threshold_id: thresholdId }).first('tax_rate_id');
+  if (!row) throw new Error('Tax threshold not found');
+  return { tax_rate_threshold_id: thresholdId, tax_rate_id: row.tax_rate_id };
+}
+
 export const updateTaxRateThreshold = withAuth(async (
   user,
   { tenant },
@@ -516,8 +529,10 @@ export const updateTaxRateThreshold = withAuth(async (
     const { knex } = await createTenantKnex();
     const thresholdPatch = { ...threshold };
     delete thresholdPatch.tax_rate_id;
-    const [updatedThreshold] = await tenantDb(knex, tenant).parentScopedTable<ITaxRateThreshold>('tax_rate_thresholds')
-      .where({ tax_rate_threshold_id: thresholdId })
+    const key = await ownedThresholdKey(knex, tenant, thresholdId);
+    const [updatedThreshold] = await tenantDb(knex, tenant)
+      .unscoped<ITaxRateThreshold>('tax_rate_thresholds', 'Both IDs scoped by ownedThresholdKey')
+      .where(key)
       .update(thresholdPatch)
       .returning('*');
 
@@ -533,8 +548,10 @@ export const deleteTaxRateThreshold = withAuth(async (user, { tenant }, threshol
       throw new Error('Permission denied: billing delete required');
     }
     const { knex } = await createTenantKnex();
-    const deleted = await tenantDb(knex, tenant).parentScopedTable('tax_rate_thresholds')
-      .where({ tax_rate_threshold_id: thresholdId })
+    const key = await ownedThresholdKey(knex, tenant, thresholdId);
+    const deleted = await tenantDb(knex, tenant)
+      .unscoped('tax_rate_thresholds', 'Both IDs scoped by ownedThresholdKey')
+      .where(key)
       .del();
     if (deleted === 0) throw new Error('Tax threshold not found');
   });

@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "Mijn aanvragen",
     "browseServices": "Services doorbladeren",
-    "empty": "U heeft nog geen serviceaanvragen ingediend.",
+    "empty": "Geen serviceaanvragen om weer te geven.",
+    "unnamedRequest": "Naamloze aanvraag",
     "columns": {
       "request": "Aanvraag",
       "submitted": "Ingediend",
       "status": "Status",
       "details": "Details",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Laatst bijgewerkt"
     },
     "view": "Bekijken",
     "unknownDate": "Onbekend",
@@ -56,12 +58,14 @@
       "pending": "In behandeling",
       "succeeded": "Geslaagd",
       "failed": "Mislukt",
-      "cancelled": "Geannuleerd"
+      "cancelled": "Geannuleerd",
+      "awaiting_payment": "Wacht op betaling",
+      "unpaid": "Niet betaald"
     },
-    "noTicket": "Geen ticket"
+    "noTicket": "Geen ticket",
+    "unknownTicketStatus": "Status niet beschikbaar"
   },
   "submissionDetail": {
-    "backToMyRequests": "Terug naar Mijn aanvragen",
     "statusSection": "Status",
     "submittedAt": "Ingediend: {{date}}",
     "submittedAnswersTitle": "Ingediende antwoorden",
@@ -76,10 +80,21 @@
       "service_request_submission_created": "Verzoek ingediend",
       "service_request_submission_execution_succeeded": "Verwerking voltooid",
       "service_request_submission_execution_failed": "Verwerking mislukt",
-      "service_request_submission_cancelled": "Verzoek geannuleerd"
+      "service_request_submission_cancelled": "Verzoek geannuleerd",
+      "service_request_submission_awaiting_payment": "Wacht op betaling",
+      "service_request_submission_payment_not_completed": "Betaling is niet voltooid"
     },
     "unnamedAttachment": "Bijlage",
-    "lookupUnavailable": "(niet meer beschikbaar)"
+    "lookupUnavailable": "(niet meer beschikbaar)",
+    "requester": "Aangevraagd door {{name}}",
+    "lastUpdated": "Laatst bijgewerkt op {{date}}",
+    "conversationTitle": "Gesprek",
+    "conversationEmpty": "Nog geen updates.",
+    "conversationUnavailable": "Het gesprek bij deze aanvraag is niet beschikbaar.",
+    "replyEmpty": "Voer een reactie in.",
+    "replyFailed": "Uw reactie kon niet worden geplaatst.",
+    "refreshFailed": "Het gesprek kon niet worden vernieuwd.",
+    "conversationAttachments": "Bijlagen bij het gesprek"
   },
   "recent": {
     "title": "Uw recente verzoeken",
@@ -92,7 +107,17 @@
     "title": "Uw verzoeken"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, ingediend op {{date}}"
+    "summary": "{{requestName}}, ingediend op {{date}}",
+    "failedTitle": "Aanvraag ontvangen, maar niet verwerkt",
+    "failedBody": "Uw aanvraag is ontvangen en opgeslagen, maar kon niet automatisch worden verwerkt. Dien deze niet opnieuw in. Neem contact op met uw serviceprovider.",
+    "pendingTitle": "Aanvraag ontvangen",
+    "pendingBody": "Uw aanvraag is ontvangen en wordt nog verwerkt.",
+    "cancelledTitle": "Aanvraag geannuleerd",
+    "cancelledBody": "Deze aanvraag is geannuleerd en wordt niet verwerkt. Neem contact op met uw serviceprovider als u vragen hebt.",
+    "awaitingPaymentTitle": "Wacht op betaling",
+    "awaitingPaymentBody": "Uw bestelling is ontvangen. Deze is pas voltooid als uw betaling is bevestigd en uw licentie is uitgegeven.",
+    "unpaidTitle": "Niet betaald",
+    "unpaidBody": "Het afrekenen van deze bestelling is zonder betaling beëindigd. U kunt de bestelling opnieuw plaatsen."
   },
   "ticketReference": {
     "label": "Ticket",

@@ -7,8 +7,6 @@
         "description": "Koppel u persoonlike Google- of Microsoft-kalender om u toegewysde skedule-inskrywings te sinchroniseer. Wanneer u ’n gebeurtenis in Alga skep, verskyn dit op u eksterne kalender as dit aan u toegewys is."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Outlook Calendar",
         "addGoogleCalendar": "Voeg Google Calendar by",
         "addOutlookCalendar": "Voeg Outlook Calendar by"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "OAuth-magtiging vir hierdie kalenderverskaffer is nog nie voltooi nie. Maak die verskaffer se instellings oop, klik op “Koppel” en sinchroniseer dan weer."
+      },
+      "connection": {
+        "description": "Hoe hierdie kalender gekoppel is, in watter rigting dit sinchroniseer en wanneer dit laas gesinchroniseer het."
       }
     },
     "sync": {
@@ -160,7 +161,6 @@
         },
         "actions": {
           "cancel": "Kanselleer",
-          "saving": "Stoor tans...",
           "updateProvider": "Werk verskaffer by",
           "createProvider": "Skep verskaffer"
         },
@@ -232,12 +232,14 @@
         "configAlert": {
           "title": "Microsoft is nog nie as verskaffer opgestel nie.",
           "body": "Stel eers die verskaffers onder Instellings → Integrasies → Verskaffers op. Keer dan hierheen terug om Outlook Calendar te koppel.",
-          "openSettings": "Maak verskafferinstellings oop"
+          "openSettings": "Maak verskafferinstellings oop",
+          "suppliedApp": "Onder verskaffers kan u Microsoft opstel met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie."
         },
         "setupReason": {
           "unsupported_consumer": "Kalender ondersteun nie hierdie tipe Microsoft-integrasie nie.",
           "binding_not_configured": "Kalender is nog nie aan ’n Microsoft-profiel gekoppel nie. Stel eers die verskaffers op en keer dan hierheen terug om Outlook Calendar te koppel.",
           "profile_missing": "Die Microsoft-profiel wat aan Kalender gekoppel is, ontbreek of is geargiveer. Kies ’n aktiewe profiel onder “Verskaffers” en keer dan hierheen terug.",
+          "profile_capability_missing": "Die Microsoft-profiel wat aan Kalender gekoppel is, is nie vir Kalender geaktiveer nie. Werk die profiel onder “Verskaffers” by en keer dan hierheen terug.",
           "profile_credentials_missing": "Die vereiste aanmeldbesonderhede ontbreek in die Microsoft-profiel wat aan Kalender gekoppel is. Werk die profiel onder “Verskaffers” by en keer dan hierheen terug."
         },
         "defaults": {
@@ -253,12 +255,16 @@
           "copyFailed": "Kon nie kopieer nie",
           "unavailable": "Nie beskikbaar nie",
           "permissions": "Gedelegeerde toegangsregte (Microsoft Graph)",
+          "suppliedIntro": "Outlook Calendar koppel met die Microsoft-toepassing wat AlgaPSA verskaf. U sal gevra word om met u Microsoft-rekening aan te meld.",
           "tenancy": "Die program kan vir een of meer huurders opgestel word. By aanmelding gebruik Alga die gids-ID (huurder-ID) van die Microsoft-profiel wat aan Kalender gekoppel is.",
           "openProviders": "Maak Microsoft-verskafferinstellings oop"
         },
         "adminConsentPending": {
           "title": "Goedkeuring deur ’n administrateur is hangende.",
           "body": "Die programregistrasie wat aan Kalender gekoppel is, moet nog goedgekeur word. Vra ’n Microsoft 365-administrateur om toestemming vir die toegangsregte hieronder te verleen. Keer dan hierheen terug om Outlook Calendar te koppel.",
+          "bodySupplied": "’n Microsoft-administrateur van u organisasie moet kalendertoegang goedkeur vir die Microsoft-toepassing wat AlgaPSA verskaf. Sodra dit goedgekeur is, keer hierheen terug om Outlook Calendar te koppel.",
+          "approve": "Keur kalendertoegang goed",
+          "linkFailed": "Kon nie die Microsoft-goedkeuringskakel skep nie.",
           "openSettings": "Maak Microsoft-verskafferinstellings oop"
         }
       }

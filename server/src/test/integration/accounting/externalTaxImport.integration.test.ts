@@ -843,14 +843,16 @@ describe('External Tax Import', () => {
       expect(Number(invoiceAfterBlock.total_amount)).toBe(15000);
 
       const chargesAfterBlock = await ctx.db('invoice_charges')
-        .where({ tenant: ctx.tenantId, invoice_id: invoiceId })
-        .orderBy('created_at');
-      expect(Number(chargesAfterBlock[0].tax_amount)).toBe(0);
-      expect(chargesAfterBlock[0].external_tax_amount).toBeNull();
-      expect(Number(chargesAfterBlock[0].total_price)).toBe(10000);
-      expect(Number(chargesAfterBlock[1].tax_amount)).toBe(0);
-      expect(chargesAfterBlock[1].external_tax_amount).toBeNull();
-      expect(Number(chargesAfterBlock[1].total_price)).toBe(5000);
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId });
+      expect(chargesAfterBlock).toHaveLength(2);
+      const blockedById = new Map(chargesAfterBlock.map(charge => [charge.item_id, charge]));
+      expect(chargeIds.map(id => {
+        const charge = blockedById.get(id);
+        return [Number(charge.tax_amount), charge.external_tax_amount, Number(charge.total_price)];
+      })).toEqual([
+        [0, null, 10000],
+        [0, null, 5000],
+      ]);
 
       const importsAfterBlock = await ctx.db('external_tax_imports')
         .where({ tenant: ctx.tenantId, invoice_id: invoiceId });
@@ -875,6 +877,18 @@ describe('External Tax Import', () => {
       expect(invoiceAfterRetry.tax_source).toBe('external');
       expect(Number(invoiceAfterRetry.tax)).toBe(1500);
       expect(Number(invoiceAfterRetry.total_amount)).toBe(16500);
+
+      const chargesAfterRetry = await ctx.db('invoice_charges')
+        .where({ tenant: ctx.tenantId, invoice_id: invoiceId });
+      expect(chargesAfterRetry).toHaveLength(2);
+      const retriedById = new Map(chargesAfterRetry.map(charge => [charge.item_id, charge]));
+      expect(chargeIds.map(id => {
+        const charge = retriedById.get(id);
+        return [Number(charge.tax_amount), Number(charge.external_tax_amount), Number(charge.total_price)];
+      })).toEqual([
+        [1000, 1000, 11000],
+        [500, 500, 5500],
+      ]);
 
       const importsAfterRetry = await ctx.db('external_tax_imports')
         .where({ tenant: ctx.tenantId, invoice_id: invoiceId });

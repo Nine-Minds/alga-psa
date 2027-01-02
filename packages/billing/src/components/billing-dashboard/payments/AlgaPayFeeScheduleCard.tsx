@@ -38,15 +38,15 @@ export function AlgaPayFeeScheduleCard({
 
   return (
     <Card id="algapay-fee-schedule-card">
-      <CardHeader className="p-4 pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-toolbar">
+          <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
             <Receipt className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
             <span className="truncate">
               {t('payments.fees.title', { defaultValue: 'Fee schedule' })}
             </span>
           </CardTitle>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-toolbar flex-shrink-0">
             {isStale && (
               <Badge id="algapay-fees-stale-badge" variant="warning" size="sm">
                 {t('payments.badges.stale', { defaultValue: 'Stale' })}
@@ -61,7 +61,7 @@ export function AlgaPayFeeScheduleCard({
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 pt-1">
+      <CardContent>
         {feeSchedule === null ? (
           <p
             id="algapay-fees-unavailable"
@@ -72,7 +72,7 @@ export function AlgaPayFeeScheduleCard({
             })}
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-block">
             {isStale && (
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('payments.fees.staleNotice', {
@@ -81,8 +81,8 @@ export function AlgaPayFeeScheduleCard({
               </p>
             )}
 
-            <div className="space-y-1.5 text-sm">
-              <div className="flex items-center justify-between gap-2">
+            <div className="space-y-fact text-sm">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('payments.fees.cardLabel', { defaultValue: 'Card processing' })}
                 </span>
@@ -98,7 +98,7 @@ export function AlgaPayFeeScheduleCard({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('payments.fees.achDebitLabel', { defaultValue: 'ACH debit' })}
                 </span>
@@ -110,7 +110,7 @@ export function AlgaPayFeeScheduleCard({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('payments.fees.returnFeeLabel', { defaultValue: 'Return fee' })}
                 </span>
@@ -122,7 +122,7 @@ export function AlgaPayFeeScheduleCard({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('payments.fees.disputeFeeLabel', { defaultValue: 'Dispute fee' })}
                 </span>
@@ -135,7 +135,7 @@ export function AlgaPayFeeScheduleCard({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[rgb(var(--color-border-100))] pt-2 text-xs text-[rgb(var(--color-text-400))]">
+            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-fact border-t border-[rgb(var(--color-border-100))] pt-line text-xs text-[rgb(var(--color-text-400))]">
               <span id="algapay-fee-schedule-version">
                 {t('payments.fees.version', {
                   version: feeSchedule.version,

@@ -2,11 +2,9 @@
 
 import { rmmMappingErrorMessage } from '@alga-psa/integrations/components/settings/integrations/rmmMappingErrors';
 import React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { buildRmmPeopleModeOptions, RmmUserContactMappingPanel } from '@alga-psa/integrations/components/settings/integrations/RmmUserContactMappingPanel';
@@ -47,6 +45,16 @@ import { getAllContacts } from '@alga-psa/clients/actions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type PlatformChoice = DattoRmmPlatform | 'custom';
@@ -60,7 +68,7 @@ function getActionFailureMessage(result: { error?: string } | null | undefined, 
   return result?.error || fallback;
 }
 
-export function DattoRmmIntegrationSettings() {
+export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnectionChange?: () => void }) {
   const { t } = useTranslation('msp/integrations');
   const { toast } = useToast();
 
@@ -150,8 +158,9 @@ export function DattoRmmIntegrationSettings() {
       if (idRes.success && idRes.data?.integrationId) setIntegrationId(idRes.data.integrationId);
     } finally {
       setLoading(false);
+      onConnectionChange?.();
     }
-  }, [t]);
+  }, [t, onConnectionChange]);
 
   const loadSiteMappings = React.useCallback(async () => {
     const res = await listDattoRmmSiteMappings();
@@ -240,11 +249,9 @@ export function DattoRmmIntegrationSettings() {
     (hostChanged ? enteredBothCredentials : hasStoredCredentials || enteredBothCredentials);
   // Option toggles save against stored credentials, which Disconnect removes.
   const optionsLocked = !saved || !hasStoredCredentials;
-  const optionsLockedHint = !loading && saved && !hasStoredCredentials ? (
-    <div className="text-xs text-muted-foreground">
-      {t('integrations.rmm.datto.fields.optionsNeedCredentials', { defaultValue: 'Save the API key and secret first. These options are locked while no credentials are stored.' })}
-    </div>
-  ) : null;
+  const optionsLockedHint = !loading && saved && !hasStoredCredentials
+    ? t('integrations.rmm.datto.fields.optionsNeedCredentials', { defaultValue: 'Save the API key and secret first. These options are locked while no credentials are stored.' })
+    : null;
 
   const handleSave = async () => {
     setSaving(true);
@@ -264,7 +271,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
 
-      setSuccess(t('integrations.rmm.datto.success.saved', { defaultValue: 'Datto RMM configuration saved. Run Test Connection to activate it.' }));
+      setSuccess(t('integrations.rmm.datto.success.saved', { defaultValue: 'Datto RMM configuration saved. Run Test connection to activate it.' }));
       toast({ title: t('integrations.rmm.datto.toasts.savedTitle', { defaultValue: 'Saved' }), description: t('integrations.rmm.datto.toasts.savedDescription', { defaultValue: 'Datto RMM configuration updated.' }) });
 
       // Clear sensitive fields after save; status will reflect what is stored.
@@ -292,7 +299,7 @@ export function DattoRmmIntegrationSettings() {
       const account = res.accountName || t('integrations.rmm.datto.success.unnamedAccount', { defaultValue: 'your account' });
       setSuccess(
         t('integrations.rmm.datto.success.connection', {
-          defaultValue: 'Connection successful. Account: {{account}}. Sites: {{sites}}, Devices: {{devices}}.',
+          defaultValue: 'Connection successful. Account: {{account}}. Sites: {{sites}}, devices: {{devices}}.',
           account,
           sites: res.siteCount ?? '-',
           devices: res.deviceCount ?? '-',
@@ -367,7 +374,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.siteSyncCompleted', { defaultValue: 'Site sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.siteSyncCompleted', { defaultValue: 'Site sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someSitesFailed', { defaultValue: 'Some sites failed to sync: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -402,7 +409,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.deviceSyncCompleted', { defaultValue: 'Device sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.deviceSyncCompleted', { defaultValue: 'Device sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someDevicesFailed', { defaultValue: 'Some devices failed to sync: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -467,7 +474,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(t('integrations.rmm.datto.success.clientsCreated', {
-        defaultValue: 'Created {{created}} clients and linked {{linked}} existing clients. Skipped: {{skipped}}, Failed: {{failed}}',
+        defaultValue: 'Created {{created}} clients and linked {{linked}} existing clients. Skipped: {{skipped}}, failed: {{failed}}',
         created: res.created,
         linked: res.linked,
         skipped: res.skipped,
@@ -519,7 +526,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.alertBackfillCompleted', { defaultValue: 'Alert backfill completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.alertBackfillCompleted', { defaultValue: 'Alert backfill completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someAlertsFailed', { defaultValue: 'Some alerts failed to upsert: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -544,7 +551,7 @@ export function DattoRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.datto.success.softwareIngestionCompleted', { defaultValue: 'Software ingestion completed. Processed: {{processed}}, Installed/Updated: {{created}}, Assets Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.datto.success.softwareIngestionCompleted', { defaultValue: 'Software ingestion completed. Processed: {{processed}}, installed/updated: {{created}}, assets updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.datto.errors.someSoftwareFailed', { defaultValue: 'Some devices failed to ingest software: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -587,8 +594,9 @@ export function DattoRmmIntegrationSettings() {
 
   const siteMappingColumns: ColumnDefinition<(typeof siteMappings)[number]>[] = [
     {
-      title: t('integrations.rmm.datto.mappings.site', { defaultValue: 'Datto Site' }),
+      title: t('integrations.rmm.datto.mappings.site', { defaultValue: 'Datto site' }),
       dataIndex: 'external_organization_name',
+      kind: 'name',
       render: (_v, m) => (
         <div className="min-w-0">
           <div className="text-sm font-medium truncate">
@@ -599,7 +607,7 @@ export function DattoRmmIntegrationSettings() {
           </div>
           {/* Device sync skips both; say so instead of letting the row look normal. */}
           {(siteFlags(m).missing || siteFlags(m).onDemand) && (
-            <div className="mt-1 flex flex-wrap gap-1">
+            <div className="mt-fact flex flex-wrap gap-toolbar">
               {siteFlags(m).missing && (
                 <Badge variant="warning" size="sm">
                   {t('integrations.rmm.datto.mappings.missingBadge', { defaultValue: 'Not in Datto' })}
@@ -616,11 +624,13 @@ export function DattoRmmIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.datto.mappings.client', { defaultValue: 'Alga Client' }),
+      title: t('integrations.rmm.datto.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, m) => (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <ClientPicker
             id={`datto-rmm-site-client-picker-${m.mapping_id}`}
             searchClients={searchClientsForPicker}
@@ -635,49 +645,53 @@ export function DattoRmmIntegrationSettings() {
             fitContent
             triggerVariant="outline"
             triggerSize="sm"
-            className="min-w-[220px]"
+            className="w-full"
           />
           {/* A suggestion is never applied on its own; the admin confirms it. */}
-          {!m.client_id && m.suggested_client_id && (
-            <Button
-              id={`datto-rmm-site-suggestion-${m.mapping_id}`}
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
-            >
-              <Lightbulb className="h-3 w-3 mr-1" />
-              {t('integrations.rmm.datto.client.suggested', {
-                defaultValue: 'Suggested: {{client}}',
-                client: m.suggested_client_name || m.suggested_client_id,
-              })}
-            </Button>
-          )}
-          {/* Or make one named after the site (links instead if that name exists). */}
-          {!m.client_id && (
-            <Button
-              id={`datto-rmm-site-create-client-${m.mapping_id}`}
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={creatingClientsFor !== null || busy}
-              onClick={() => void handleCreateClients([m.mapping_id])}
-            >
-              <Plus className="h-3 w-3 mr-1" />
-              {creatingClientsFor === m.mapping_id
-                ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
-                : t('integrations.rmm.datto.client.create', {
-                    defaultValue: 'Create client "{{name}}"',
-                    name: m.external_organization_name || m.external_organization_id,
-                  })}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-toolbar">
+            {!m.client_id && m.suggested_client_id && (
+              <Button
+                id={`datto-rmm-site-suggestion-${m.mapping_id}`}
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
+              >
+                <Lightbulb className="h-3 w-3" />
+                {t('integrations.rmm.datto.client.suggested', {
+                  defaultValue: 'Suggested: {{client}}',
+                  client: m.suggested_client_name || m.suggested_client_id,
+                })}
+              </Button>
+            )}
+            {/* Or make one named after the site (links instead if that name exists). */}
+            {!m.client_id && (
+              <Button
+                id={`datto-rmm-site-create-client-${m.mapping_id}`}
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={creatingClientsFor !== null || busy}
+                onClick={() => void handleCreateClients([m.mapping_id])}
+              >
+                <Plus className="h-3 w-3" />
+                {creatingClientsFor === m.mapping_id
+                  ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
+                  : t('integrations.rmm.datto.client.create', {
+                      defaultValue: 'Create client "{{name}}"',
+                      name: m.external_organization_name || m.external_organization_id,
+                    })}
+              </Button>
+            )}
+          </div>
         </div>
       ),
     },
     {
-      title: t('integrations.rmm.datto.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.datto.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, m) => (
         <ContactPicker
@@ -689,7 +703,7 @@ export function DattoRmmIntegrationSettings() {
           disabled={!m.client_id}
           buttonWidth="fit"
           placeholder={t('integrations.rmm.datto.contact.select', { defaultValue: 'Select contact' })}
-          className="min-w-[220px]"
+          className="w-full"
           onAddNew={m.client_id ? () => setQuickAddContactFor({ mappingId: m.mapping_id, clientId: m.client_id! }) : undefined}
         />
       ),
@@ -698,6 +712,8 @@ export function DattoRmmIntegrationSettings() {
       // What sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
+      keep: 3,
       sortable: false,
       render: (_v, m) => (
         <CustomSelect
@@ -705,7 +721,6 @@ export function DattoRmmIntegrationSettings() {
           value={m.contact_assignment_mode ?? 'suggest'}
           onValueChange={(mode) => handleUpdateMapping(m.mapping_id, { contactAssignmentMode: mode })}
           options={peopleModeOptions}
-          className="min-w-[160px]"
         />
       ),
     },
@@ -713,6 +728,8 @@ export function DattoRmmIntegrationSettings() {
       // Which profile this site's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, m) => (
         <RmmOrganizationBillingProfileSelect
@@ -726,6 +743,8 @@ export function DattoRmmIntegrationSettings() {
     {
       title: t('integrations.rmm.datto.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'selection',
+      keep: 2,
       sortable: false,
       render: (_v, m) => (
         <Switch
@@ -806,673 +825,619 @@ export function DattoRmmIntegrationSettings() {
       confirmLabel={t('integrations.rmm.datto.actions.disconnect', { defaultValue: 'Disconnect' })}
       cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
     />
-    <Card id="datto-rmm-integration-settings-card">
-      <CardHeader>
-        <CardTitle>{t('integrations.rmm.datto.title', { defaultValue: 'Datto RMM' })}</CardTitle>
-        <CardDescription>
-          {t('integrations.rmm.datto.description', { defaultValue: 'Connect Datto RMM to sync sites and devices, ingest alerts, and open Web Remote from assets.' })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+    <SettingsSections>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {success && (
+        <Alert>
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
+      )}
+
+      <SettingsSection
+        id="datto-rmm-integration-settings-card"
+        title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
+        description={t('integrations.rmm.datto.description', { defaultValue: 'Connect Datto RMM to sync sites and devices, ingest alerts, and open Web Remote from assets.' })}
+        actions={(
+          <Button
+            id="datto-rmm-refresh-status"
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setError(null);
+              setSuccess(null);
+              void load();
+            }}
+            disabled={busy}
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
+          </Button>
         )}
-        {success && (
-          <Alert className="mb-4">
-            <AlertDescription>{success}</AlertDescription>
-          </Alert>
+      >
+        {connectionSummary && (
+          <SettingsFacts>
+            <SettingsFact label={t('integrations.rmm.datto.fields.instanceUrl', { defaultValue: 'API URL' })}>
+              {connectionSummary.instanceUrl || t('integrations.rmm.datto.status.instanceUrlNotSet', { defaultValue: 'API URL not set' })}
+            </SettingsFact>
+            <SettingsFact label={t('integrations.rmm.datto.counts.mappedSites', { defaultValue: 'Mapped sites' })}>{connectionSummary.counts.mappedSites}</SettingsFact>
+            <SettingsFact label={t('integrations.rmm.datto.counts.syncedDevices', { defaultValue: 'Synced devices' })}>{connectionSummary.counts.syncedDevices}</SettingsFact>
+            <SettingsFact label={t('integrations.rmm.datto.counts.activeAlerts', { defaultValue: 'Active alerts' })}>{connectionSummary.counts.activeAlerts}</SettingsFact>
+            <SettingsFact label={t('integrations.rmm.datto.counts.lastSync', { defaultValue: 'Last sync' })}>
+              {connectionSummary.lastSyncAt ? new Date(connectionSummary.lastSyncAt).toLocaleString() : t('integrations.rmm.datto.counts.never', { defaultValue: 'Never' })}
+            </SettingsFact>
+          </SettingsFacts>
         )}
 
-        <div className="space-y-6">
-          <div className="rounded-md border bg-muted/30 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-sm font-medium">
-                  {connectionSummary?.isActive
-                    ? t('integrations.rmm.datto.status.connected', { defaultValue: 'Connected' })
-                    : t('integrations.rmm.datto.status.disconnected', { defaultValue: 'Disconnected' })}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {connectionSummary?.instanceUrl ? connectionSummary.instanceUrl : t('integrations.rmm.datto.status.instanceUrlNotSet', { defaultValue: 'API URL not set' })}
-                </div>
-              </div>
-              <Button
-                id="datto-rmm-refresh-status"
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setError(null);
-                  setSuccess(null);
-                  void load();
-                }}
-                disabled={busy}
-              >
-                <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
-              </Button>
-            </div>
-
-            {connectionSummary && (
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-                <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.mappedSites', { defaultValue: 'Mapped Sites' })}</div>
-                  <div className="text-sm font-semibold">{connectionSummary.counts.mappedSites}</div>
-                </div>
-                <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.syncedDevices', { defaultValue: 'Synced Devices' })}</div>
-                  <div className="text-sm font-semibold">{connectionSummary.counts.syncedDevices}</div>
-                </div>
-                <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.activeAlerts', { defaultValue: 'Active Alerts' })}</div>
-                  <div className="text-sm font-semibold">{connectionSummary.counts.activeAlerts}</div>
-                </div>
-                <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.datto.counts.lastSync', { defaultValue: 'Last Sync' })}</div>
-                  <div className="text-sm font-semibold">
-                    {connectionSummary.lastSyncAt ? new Date(connectionSummary.lastSyncAt).toLocaleString() : t('integrations.rmm.datto.counts.never', { defaultValue: 'Never' })}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {connectionSummary?.syncError && (
-              <div className="mt-3 text-xs text-destructive">
-                {t('integrations.rmm.datto.lastError', { defaultValue: 'Last error: {{error}}', error: connectionSummary.syncError })}
-              </div>
-            )}
+        {connectionSummary?.syncError && (
+          <div className="text-sm text-destructive">
+            {t('integrations.rmm.datto.lastError', { defaultValue: 'Last error: {{error}}', error: connectionSummary.syncError })}
           </div>
+        )}
 
-          <div className="space-y-2">
-            <Label htmlFor="datto-rmm-platform">{t('integrations.rmm.datto.fields.platform', { defaultValue: 'Platform' })}</Label>
-            <CustomSelect
-              id="datto-rmm-platform"
-              className="!w-auto"
-              value={platform}
-              onValueChange={(v) => {
-                setPlatform(v as PlatformChoice);
-                setError(null);
-                setSuccess(null);
-              }}
-              options={platformOptions}
+        <SettingsField
+          label={t('integrations.rmm.datto.fields.platform', { defaultValue: 'Platform' })}
+          htmlFor="datto-rmm-platform"
+          help={t('integrations.rmm.datto.fields.platformHelp', { defaultValue: 'Pick the region in the address you use to sign in to Datto RMM (for example https://merlot.rmm.datto.com is Merlot).' })}
+        >
+          <CustomSelect
+            id="datto-rmm-platform"
+            value={platform}
+            onValueChange={(v) => {
+              setPlatform(v as PlatformChoice);
+              setError(null);
+              setSuccess(null);
+            }}
+            options={platformOptions}
+            disabled={busy}
+          />
+        </SettingsField>
+
+        {platform === 'custom' && (
+          <SettingsField
+            label={t('integrations.rmm.datto.fields.instanceUrl', { defaultValue: 'API URL' })}
+            htmlFor="datto-rmm-instance-url"
+            help={t('integrations.rmm.datto.fields.instanceUrlHelp', { defaultValue: 'The Datto API host, e.g. https://merlot-api.centrastage.net. A trailing /api is added automatically.' })}
+          >
+            <Input
+              id="datto-rmm-instance-url"
+              placeholder="https://merlot-api.centrastage.net"
+              value={customUrl}
+              onChange={(e) => setCustomUrl(e.target.value)}
               disabled={busy}
             />
-            <div className="text-xs text-muted-foreground">
-              {t('integrations.rmm.datto.fields.platformHelp', { defaultValue: 'Pick the region in the address you use to sign in to Datto RMM (for example https://merlot.rmm.datto.com is Merlot).' })}
-            </div>
-          </div>
+          </SettingsField>
+        )}
 
-          {platform === 'custom' && (
-            <div className="space-y-2">
-              <Label htmlFor="datto-rmm-instance-url">{t('integrations.rmm.datto.fields.instanceUrl', { defaultValue: 'API URL' })}</Label>
-              <Input
-                id="datto-rmm-instance-url"
-                placeholder="https://merlot-api.centrastage.net"
-                value={customUrl}
-                onChange={(e) => setCustomUrl(e.target.value)}
-                disabled={busy}
-              />
-              <div className="text-xs text-muted-foreground">
-                {t('integrations.rmm.datto.fields.instanceUrlHelp', { defaultValue: 'The Datto API host, e.g. https://merlot-api.centrastage.net. A trailing /api is added automatically.' })}
-              </div>
+        <Alert variant="info">
+          <AlertDescription>
+            {t('integrations.rmm.datto.fields.apiUserNote', { defaultValue: 'Create a dedicated Datto API user for Alga. Open that user in Datto RMM to generate its API key and secret, and give its security level read access to the account, sites, devices, alerts, and audit data.' })}
+          </AlertDescription>
+        </Alert>
+
+        <SettingsField
+          label={t('integrations.rmm.datto.auth.apiKey', { defaultValue: 'API key' })}
+          htmlFor="datto-rmm-api-key"
+        >
+          <div className="flex items-center gap-toolbar">
+            <Input
+              id="datto-rmm-api-key"
+              type={showApiKey ? 'text' : 'password'}
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder={credentialsStatus?.apiKeyMasked ? credentialsStatus.apiKeyMasked : t('integrations.rmm.datto.auth.enterApiKey', { defaultValue: 'Enter API key' })}
+              autoComplete="off"
+              disabled={busy}
+            />
+            <Button
+              id="datto-rmm-toggle-api-key-visibility"
+              type="button"
+              variant="outline" size="icon"
+              onClick={() => setShowApiKey((s) => !s)}
+              disabled={busy}
+            >
+              {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </div>
+          {credentialsStatus?.hasApiKey && (
+            <div className="text-sm text-muted-foreground">
+              {t('integrations.rmm.datto.auth.saved', { defaultValue: 'Saved: {{value}}', value: credentialsStatus.apiKeyMasked })}
             </div>
           )}
+        </SettingsField>
 
-          <Alert variant="info">
-            <AlertDescription className="text-xs">
-              {t('integrations.rmm.datto.fields.apiUserNote', { defaultValue: 'Create a dedicated Datto API user for Alga. Open that user in Datto RMM to generate its API key and secret, and give its security level read access to the account, sites, devices, alerts, and audit data.' })}
-            </AlertDescription>
-          </Alert>
-
-          <div className="space-y-2">
-            <Label htmlFor="datto-rmm-api-key">{t('integrations.rmm.datto.auth.apiKey', { defaultValue: 'API key' })}</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="datto-rmm-api-key"
-                type={showApiKey ? 'text' : 'password'}
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder={credentialsStatus?.apiKeyMasked ? credentialsStatus.apiKeyMasked : t('integrations.rmm.datto.auth.enterApiKey', { defaultValue: 'Enter API key' })}
-                autoComplete="off"
-                disabled={busy}
-              />
-              <Button
-                id="datto-rmm-toggle-api-key-visibility"
-                type="button"
-                variant="outline"
-                onClick={() => setShowApiKey((s) => !s)}
-                disabled={busy}
-              >
-                {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-            </div>
-            {credentialsStatus?.hasApiKey && (
-              <div className="text-xs text-muted-foreground">
-                {t('integrations.rmm.datto.auth.saved', { defaultValue: 'Saved: {{value}}', value: credentialsStatus.apiKeyMasked })}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="datto-rmm-api-secret">{t('integrations.rmm.datto.auth.apiSecret', { defaultValue: 'API secret' })}</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="datto-rmm-api-secret"
-                type={showApiSecret ? 'text' : 'password'}
-                value={apiSecret}
-                onChange={(e) => setApiSecret(e.target.value)}
-                placeholder={credentialsStatus?.hasApiSecret
-                  ? t('integrations.rmm.datto.auth.savedEnterToUpdate', { defaultValue: 'Saved (enter to update)' })
-                  : t('integrations.rmm.datto.auth.enterApiSecret', { defaultValue: 'Enter API secret' })}
-                autoComplete="off"
-                disabled={busy}
-              />
-              <Button
-                id="datto-rmm-toggle-api-secret-visibility"
-                type="button"
-                variant="outline"
-                onClick={() => setShowApiSecret((s) => !s)}
-                disabled={busy}
-              >
-                {showApiSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-            </div>
-            {hostChanged && !enteredBothCredentials && (
-              <div id="datto-rmm-host-changed-hint" className="text-xs text-muted-foreground">
-                {t('integrations.rmm.datto.fields.hostChangedHint', { defaultValue: 'The platform or API URL changed. Enter the API key and API secret again to save.' })}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
+        <SettingsField
+          label={t('integrations.rmm.datto.auth.apiSecret', { defaultValue: 'API secret' })}
+          htmlFor="datto-rmm-api-secret"
+        >
+          <div className="flex items-center gap-toolbar">
+            <Input
+              id="datto-rmm-api-secret"
+              type={showApiSecret ? 'text' : 'password'}
+              value={apiSecret}
+              onChange={(e) => setApiSecret(e.target.value)}
+              placeholder={credentialsStatus?.hasApiSecret
+                ? t('integrations.rmm.datto.auth.savedEnterToUpdate', { defaultValue: 'Saved (enter to update)' })
+                : t('integrations.rmm.datto.auth.enterApiSecret', { defaultValue: 'Enter API secret' })}
+              autoComplete="off"
+              disabled={busy}
+            />
             <Button
-              id="datto-rmm-save-config"
+              id="datto-rmm-toggle-api-secret-visibility"
               type="button"
-              onClick={handleSave}
-              disabled={!canSave || busy}
+              variant="outline" size="icon"
+              onClick={() => setShowApiSecret((s) => !s)}
+              disabled={busy}
             >
-              <Save className="h-4 w-4 mr-2" />
-              {saving
-                ? t('integrations.rmm.datto.actions.saving', { defaultValue: 'Saving...' })
-                : t('integrations.rmm.datto.actions.save', { defaultValue: 'Save' })}
+              {showApiSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </Button>
+          </div>
+          {hostChanged && !enteredBothCredentials && (
+            <div id="datto-rmm-host-changed-hint" className="text-sm text-muted-foreground">
+              {t('integrations.rmm.datto.fields.hostChangedHint', { defaultValue: 'The platform or API URL changed. Enter the API key and API secret again to save.' })}
+            </div>
+          )}
+        </SettingsField>
 
+        <SettingsRow>
+          <Button
+            id="datto-rmm-save-config"
+            type="button"
+            onClick={handleSave}
+            disabled={!canSave || busy}
+          >
+            <Save className="h-4 w-4" />
+            {saving
+              ? t('common:actions.saving')
+              : t('common:actions.saveChanges')}
+          </Button>
+
+          <Button
+            id="datto-rmm-test-connection"
+            type="button"
+            variant="secondary"
+            onClick={handleTestConnection}
+            disabled={busy || !hasStoredCredentials}
+          >
+            <RefreshCw className={`h-4 w-4 ${testing ? 'animate-spin' : ''}`} />
+            {testing
+              ? t('integrations.rmm.datto.actions.testing', { defaultValue: 'Testing...' })
+              : t('integrations.rmm.datto.actions.testConnection', { defaultValue: 'Test connection' })}
+          </Button>
+
+          <Button
+            id="datto-rmm-disconnect"
+            type="button"
+            variant="destructive"
+            onClick={() => setConfirmDisconnectOpen(true)}
+            disabled={disconnecting || loading}
+          >
+            <Unlink className="h-4 w-4" />
+            {disconnecting
+              ? t('integrations.rmm.datto.actions.disconnecting', { defaultValue: 'Disconnecting...' })
+              : t('integrations.rmm.datto.actions.disconnect', { defaultValue: 'Disconnect' })}
+          </Button>
+        </SettingsRow>
+
+        {loading && (
+          <div className="text-sm text-muted-foreground flex items-center gap-toolbar">
+            <RefreshCw className="h-4 w-4 animate-spin" />
+            {t('integrations.rmm.datto.loadingSettings', { defaultValue: 'Loading Datto RMM settings...' })}
+          </div>
+        )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('integrations.rmm.datto.sections.sites', { defaultValue: 'Sites' })}
+        description={t('integrations.rmm.datto.sections.sitesDescription', { defaultValue: 'Sync Datto sites into Alga site mappings, then map them to Alga clients.' })}
+      >
+        <SettingsRow>
+          <Button
+            id="datto-rmm-sync-sites"
+            type="button"
+            onClick={handleSyncSites}
+            disabled={syncingSites || busy || syncingDevices}
+          >
+            <RefreshCw className={`h-4 w-4 ${syncingSites ? 'animate-spin' : ''}`} />
+            {syncingSites
+              ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
+              : t('integrations.rmm.datto.actions.syncSites', { defaultValue: 'Sync sites' })}
+          </Button>
+        </SettingsRow>
+
+        <SettingsSwitchField
+          id="datto-rmm-auto-create-clients"
+          checked={autoCreateClients}
+          disabled={optionsLocked || savingOptions || busy}
+          onCheckedChange={(checked) => {
+            setAutoCreateClients(checked);
+            void handleSaveOptions({ autoCreateClientsForNewSites: checked }, () => setAutoCreateClients(!checked));
+          }}
+          label={t('integrations.rmm.datto.fields.autoCreateClients', { defaultValue: 'Create clients for new sites automatically' })}
+          help={(
+            <>
+              {t('integrations.rmm.datto.fields.autoCreateClientsHelp', { defaultValue: 'Sites are refreshed before every scheduled device sync. When this is on, a site seen for the first time gets an Alga client named after it, or is linked to the client that already has that name. Existing unmapped sites and on-demand sites are left alone.' })}
+              {optionsLockedHint && <> {optionsLockedHint}</>}
+            </>
+          )}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        wide
+        title={t('integrations.rmm.datto.sections.siteMapping', { defaultValue: 'Site mapping' })}
+        description={t('integrations.rmm.datto.sections.siteMappingDescription', { defaultValue: 'Assign each Datto site to an Alga client and control auto-sync per site. Suggestions come from the site name or its Autotask company name and are never applied automatically.' })}
+        actions={(
+          <>
             <Button
-              id="datto-rmm-test-connection"
+              id="datto-rmm-create-clients-for-unmapped"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmCreateAllOpen(true)}
+              disabled={!provisionableSites.length || creatingClientsFor !== null || busy || syncingSites || syncingDevices}
+            >
+              <Plus className="h-4 w-4" />
+              {t('integrations.rmm.datto.actions.createClientsForUnmapped', {
+                defaultValue: 'Create clients for unmapped ({{count}})',
+                count: provisionableSites.length,
+              })}
+            </Button>
+            <Button
+              id="datto-rmm-refresh-mappings"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadSiteMappings}
+              disabled={busy || syncingSites || syncingDevices}
+            >
+              <RefreshCw className="h-4 w-4" />
+              {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+          </>
+        )}
+      >
+        {siteMappings.length === 0 ? (
+          <div className="text-sm text-muted-foreground">
+            {t('integrations.rmm.datto.sections.siteMappingEmpty', { defaultValue: 'No sites found. Run "Sync sites" first.' })}
+          </div>
+        ) : (
+          <DataTable
+            id="datto-rmm-site-mappings"
+            data={siteMappings}
+            columns={siteMappingColumns}
+            pagination
+          />
+        )}
+
+        {mappedSites.length > 0 && (
+          <>
+            <SettingsField
+              label={t('integrations.rmm.datto.mappings.signedInUsersSite', { defaultValue: 'Signed-in users for site' })}
+              htmlFor="datto-rmm-signed-in-site"
+            >
+              <CustomSelect
+                id="datto-rmm-signed-in-site"
+                value={signedInSiteId}
+                onValueChange={(id) => setSignedInSiteId(id)}
+                options={mappedSites.map((m) => ({
+                  value: m.mapping_id,
+                  label: m.external_organization_name || m.external_organization_id,
+                }))}
+                placeholder={t('integrations.rmm.datto.mappings.signedInUsersSelect', { defaultValue: 'Choose a mapped site' })}
+                allowClear
+              />
+            </SettingsField>
+            {signedInSite && (
+              <RmmUserContactMappingPanel
+                key={signedInSite.mapping_id}
+                mappingId={signedInSite.mapping_id}
+                clientId={signedInSite.client_id}
+                contacts={contacts}
+                idPrefix={`datto-rmm-signed-in-${signedInSite.mapping_id}`}
+              />
+            )}
+          </>
+        )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('integrations.rmm.datto.sections.devices', { defaultValue: 'Devices' })}
+        description={t('integrations.rmm.datto.sections.devicesDescription', { defaultValue: 'Sync Datto devices into Alga assets for sites with auto-sync turned on.' })}
+      >
+        <SettingsRow>
+          <Button
+            id="datto-rmm-sync-devices"
+            type="button"
+            onClick={handleSyncDevices}
+            disabled={syncingDevices || busy || backfillingAlerts || ingestingSoftware}
+          >
+            <RefreshCw className={`h-4 w-4 ${syncingDevices ? 'animate-spin' : ''}`} />
+            {syncingDevices
+              ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
+              : t('integrations.rmm.datto.actions.syncDevices', { defaultValue: 'Sync devices' })}
+          </Button>
+          <Button
+            id="datto-rmm-ingest-software"
+            type="button"
+            variant="secondary"
+            onClick={handleIngestSoftware}
+            disabled={ingestingSoftware || busy || syncingSites || syncingDevices || backfillingAlerts}
+          >
+            <RefreshCw className={`h-4 w-4 ${ingestingSoftware ? 'animate-spin' : ''}`} />
+            {ingestingSoftware
+              ? t('integrations.rmm.datto.actions.ingesting', { defaultValue: 'Ingesting...' })
+              : t('integrations.rmm.datto.actions.ingestSoftware', { defaultValue: 'Ingest software' })}
+          </Button>
+        </SettingsRow>
+
+        <SettingsSwitchField
+          id="datto-rmm-software-on-sync"
+          checked={softwareOnSync}
+          disabled={optionsLocked || savingOptions || busy}
+          onCheckedChange={(checked) => {
+            setSoftwareOnSync(checked);
+            void handleSaveOptions({ softwareIngestOnSync: checked }, () => setSoftwareOnSync(!checked));
+          }}
+          label={t('integrations.rmm.datto.fields.softwareOnSync', { defaultValue: 'Ingest software during device sync' })}
+          help={(
+            <>
+              {t('integrations.rmm.datto.fields.softwareOnSyncHelp', { defaultValue: 'Reads each changed device’s software audit as part of the sync. This makes one extra API call per changed device, which can be slow on large accounts.' })}
+              {optionsLockedHint && <> {optionsLockedHint}</>}
+            </>
+          )}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('integrations.rmm.datto.sections.alerts', { defaultValue: 'Alerts' })}
+        description={t('integrations.rmm.datto.sections.alertsDescription', { defaultValue: 'Alerts are polled on the schedule configured under Alert polling below. Use Sync alerts to pull open alerts now.' })}
+      >
+        <SettingsRow>
+          <Button
+            id="datto-rmm-backfill-alerts"
+            type="button"
+            variant="secondary"
+            onClick={handleBackfillAlerts}
+            disabled={backfillingAlerts || busy || syncingSites || syncingDevices || ingestingSoftware}
+          >
+            <RefreshCw className={`h-4 w-4 ${backfillingAlerts ? 'animate-spin' : ''}`} />
+            {backfillingAlerts
+              ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
+              : t('integrations.rmm.datto.actions.syncAlerts', { defaultValue: 'Sync alerts' })}
+          </Button>
+        </SettingsRow>
+
+        <SettingsSwitchField
+          id="datto-rmm-resolve-on-close"
+          checked={resolveOnClose}
+          disabled={optionsLocked || savingOptions || busy}
+          onCheckedChange={(checked) => {
+            setResolveOnClose(checked);
+            void handleSaveOptions({ resolveAlertsOnTicketClose: checked }, () => setResolveOnClose(!checked));
+          }}
+          label={t('integrations.rmm.datto.fields.resolveOnClose', { defaultValue: 'Resolve the Datto alert when its ticket closes' })}
+          help={(
+            <>
+              {t('integrations.rmm.datto.fields.resolveOnCloseHelp', { defaultValue: 'Requires a Datto API user with write access to alerts. Leave off for a read-only API user.' })}
+              {optionsLockedHint && <> {optionsLockedHint}</>}
+            </>
+          )}
+        />
+
+        <SettingsPart
+          title={t('integrations.rmm.datto.sections.webhooks', { defaultValue: 'Webhook (optional fast path)' })}
+          help={t('integrations.rmm.datto.sections.webhooksDescription', { defaultValue: 'Polling is the guaranteed path. To get alerts in seconds, add a webhook response action to your Datto monitor policies using the URL, custom header, and body template below.' })}
+        >
+          <SettingsRow>
+            <Button
+              id="datto-rmm-regenerate-webhook-secret"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmRegenerateSecretOpen(true)}
+              disabled={busy || regeneratingSecret || !webhookInfo}
+            >
+              <KeyRound className="h-4 w-4" />
+              {t('integrations.rmm.datto.actions.regenerateSecret', { defaultValue: 'Regenerate secret' })}
+            </Button>
+            <Button
+              id="datto-rmm-refresh-webhook-info"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadWebhookInfo}
+              disabled={busy}
+            >
+              <RefreshCw className="h-4 w-4" />
+              {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+          </SettingsRow>
+
+          {webhookInfo ? (
+            <>
+              <SettingsField
+                label={t('integrations.rmm.datto.webhook.url', { defaultValue: 'Webhook URL' })}
+                htmlFor="datto-rmm-webhook-url"
+              >
+                <div className="flex items-center gap-toolbar">
+                  <Input id="datto-rmm-webhook-url" value={webhookInfo.url} readOnly />
+                  <Button
+                    id="datto-rmm-copy-webhook-url"
+                    type="button"
+                    variant="outline"
+                    onClick={() => copyToClipboard(webhookInfo.url, t('integrations.rmm.datto.webhook.urlCopied', { defaultValue: 'Webhook URL copied to clipboard.' }))}
+                  >
+                    {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
+                  </Button>
+                </div>
+              </SettingsField>
+
+              <SettingsField
+                label={t('integrations.rmm.datto.webhook.headerName', { defaultValue: 'Custom header name' })}
+                htmlFor="datto-rmm-webhook-header-name"
+              >
+                <div className="flex items-center gap-toolbar">
+                  <Input id="datto-rmm-webhook-header-name" value={webhookInfo.headerName} readOnly />
+                  <Button
+                    id="datto-rmm-copy-webhook-header-name"
+                    type="button"
+                    variant="outline"
+                    onClick={() => copyToClipboard(webhookInfo.headerName, t('integrations.rmm.datto.webhook.headerNameCopied', { defaultValue: 'Webhook header name copied to clipboard.' }))}
+                  >
+                    {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
+                  </Button>
+                </div>
+              </SettingsField>
+
+              <SettingsField
+                label={t('integrations.rmm.datto.webhook.secret', { defaultValue: 'Header secret' })}
+                htmlFor="datto-rmm-webhook-secret"
+              >
+                <div className="flex items-center gap-toolbar">
+                  <Input
+                    id="datto-rmm-webhook-secret"
+                    type={showWebhookSecret ? 'text' : 'password'}
+                    value={webhookInfo.secret}
+                    readOnly
+                  />
+                  <Button
+                    id="datto-rmm-toggle-webhook-secret"
+                    type="button"
+                    variant="outline" size="icon"
+                    onClick={() => setShowWebhookSecret((s) => !s)}
+                  >
+                    {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                  <Button
+                    id="datto-rmm-copy-webhook-secret"
+                    type="button"
+                    variant="outline"
+                    onClick={() => copyToClipboard(webhookInfo.secret, t('integrations.rmm.datto.webhook.secretCopied', { defaultValue: 'Webhook secret copied to clipboard.' }))}
+                  >
+                    {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
+                  </Button>
+                </div>
+              </SettingsField>
+
+              <SettingsField
+                label={t('integrations.rmm.datto.webhook.bodyTemplate', { defaultValue: 'Body template (alert triggered)' })}
+                htmlFor="datto-rmm-webhook-body-template"
+              >
+                <div className="flex items-start gap-toolbar">
+                  <TextArea id="datto-rmm-webhook-body-template" value={webhookInfo.bodyTemplate} readOnly rows={10} />
+                  <Button
+                    id="datto-rmm-copy-webhook-body-template"
+                    type="button"
+                    variant="outline"
+                    onClick={() => copyToClipboard(webhookInfo.bodyTemplate, t('integrations.rmm.datto.webhook.bodyTemplateCopied', { defaultValue: 'Body template copied to clipboard.' }))}
+                  >
+                    {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
+                  </Button>
+                </div>
+              </SettingsField>
+
+              <SettingsField
+                label={t('integrations.rmm.datto.webhook.resolveBodyTemplate', { defaultValue: 'Body template (alert resolved)' })}
+                htmlFor="datto-rmm-webhook-resolve-body-template"
+              >
+                <div className="flex items-start gap-toolbar">
+                  <TextArea id="datto-rmm-webhook-resolve-body-template" value={webhookInfo.resolveBodyTemplate} readOnly rows={10} />
+                  <Button
+                    id="datto-rmm-copy-webhook-resolve-body-template"
+                    type="button"
+                    variant="outline"
+                    onClick={() => copyToClipboard(webhookInfo.resolveBodyTemplate, t('integrations.rmm.datto.webhook.resolveBodyTemplateCopied', { defaultValue: 'Resolved body template copied to clipboard.' }))}
+                  >
+                    {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
+                  </Button>
+                </div>
+              </SettingsField>
+            </>
+          ) : (
+            <div className="text-sm text-muted-foreground">
+              {t('integrations.rmm.datto.webhook.unavailable', { defaultValue: 'Webhook information unavailable. (Requires settings update permission.)' })}
+            </div>
+          )}
+        </SettingsPart>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('integrations.rmm.datto.sections.assetActions', { defaultValue: 'Asset actions' })}
+        description={t('integrations.rmm.datto.sections.assetActionsDescription', { defaultValue: 'Choose the Datto component that reboots a device when a technician clicks Reboot on an asset. It runs as a quick job and needs an API user with write access.' })}
+      >
+        <SettingsField
+          label={t('integrations.rmm.datto.fields.rebootComponent', { defaultValue: 'Reboot component' })}
+          htmlFor="datto-rmm-reboot-component"
+          help={(
+            <>
+              {t('integrations.rmm.datto.fields.rebootComponentHelp', { defaultValue: 'Leave empty to disable the Reboot action. Only components already in your Datto account can run.' })}
+              {optionsLockedHint && <> {optionsLockedHint}</>}
+            </>
+          )}
+        >
+          <SettingsRow>
+            {components ? (
+              <CustomSelect
+                id="datto-rmm-reboot-component"
+                value={rebootComponentUid}
+                onValueChange={(uid) => setRebootComponentUid(uid)}
+                options={components.map((c) => ({
+                  value: c.uid,
+                  label: c.name,
+                  textValue: c.name,
+                }))}
+                placeholder={t('integrations.rmm.datto.fields.rebootComponentSelect', { defaultValue: 'Select a component' })}
+                allowClear
+                disabled={optionsLocked || busy}
+              />
+            ) : (
+              <Input
+                id="datto-rmm-reboot-component"
+                containerClassName="min-w-0 flex-[1_1_12rem]"
+                value={rebootComponentUid}
+                onChange={(e) => setRebootComponentUid(e.target.value)}
+                placeholder={t('integrations.rmm.datto.fields.rebootComponentUid', { defaultValue: 'Component UID' })}
+                disabled={optionsLocked || busy}
+              />
+            )}
+            <Button
+              id="datto-rmm-save-reboot-component"
               type="button"
               variant="secondary"
-              onClick={handleTestConnection}
-              disabled={busy || !hasStoredCredentials}
+              onClick={() => void handleSaveOptions(
+                { rebootComponentUid: rebootComponentUid.trim() || null },
+                () => setRebootComponentUid(savedRebootComponentUid)
+              )}
+              disabled={optionsLocked || savingOptions || busy || rebootComponentUid.trim() === savedRebootComponentUid}
             >
-              <RefreshCw className={`h-4 w-4 mr-2 ${testing ? 'animate-spin' : ''}`} />
-              {testing
-                ? t('integrations.rmm.datto.actions.testing', { defaultValue: 'Testing...' })
-                : t('integrations.rmm.datto.actions.testConnection', { defaultValue: 'Test Connection' })}
+              <Save className="h-4 w-4" />
+              {t('common:actions.save')}
             </Button>
-
-            <Button
-              id="datto-rmm-disconnect"
-              type="button"
-              variant="destructive"
-              onClick={() => setConfirmDisconnectOpen(true)}
-              disabled={disconnecting || loading}
-            >
-              <Unlink className="h-4 w-4 mr-2" />
-              {disconnecting
-                ? t('integrations.rmm.datto.actions.disconnecting', { defaultValue: 'Disconnecting...' })
-                : t('integrations.rmm.datto.actions.disconnect', { defaultValue: 'Disconnect' })}
-            </Button>
-          </div>
-
-          {!loading && credentialsStatus && (
-            <div className="text-xs text-muted-foreground">
-              {hasStoredCredentials
-                ? t('integrations.rmm.datto.statusLine.configured', { defaultValue: 'Status: Configured' })
-                : t('integrations.rmm.datto.statusLine.notConfigured', { defaultValue: 'Status: Not configured' })}
+          </SettingsRow>
+          {!components && isConnected && (
+            <div className="text-sm text-muted-foreground">
+              {t('integrations.rmm.datto.fields.rebootComponentFallback', {
+                defaultValue: 'The component list is unavailable ({{reason}}). Paste the component UID instead.',
+                reason: componentsError || t('integrations.rmm.datto.fields.rebootComponentUnknownReason', { defaultValue: 'unknown error' }),
+              })}
             </div>
           )}
+        </SettingsField>
+      </SettingsSection>
 
-          {loading && (
-            <div className="text-sm text-muted-foreground flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 animate-spin" />
-              {t('integrations.rmm.datto.loadingSettings', { defaultValue: 'Loading Datto RMM settings...' })}
-            </div>
-          )}
+      {connectionSummary?.isActive && integrationId && (
+        <RmmAlertAutomationSettings integrationId={integrationId} provider="datto" />
+      )}
 
-          <div className="rounded-md border bg-background p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.sites', { defaultValue: 'Sites' })}</div>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.sitesDescription', { defaultValue: 'Sync Datto sites into Alga site mappings, then map them to Alga Clients.' })}
-                </div>
-              </div>
-              <Button
-                id="datto-rmm-sync-sites"
-                type="button"
-                onClick={handleSyncSites}
-                disabled={syncingSites || busy || syncingDevices}
-              >
-                <RefreshCw className={`h-4 w-4 mr-2 ${syncingSites ? 'animate-spin' : ''}`} />
-                {syncingSites
-                  ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.datto.actions.syncSites', { defaultValue: 'Sync Sites' })}
-              </Button>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-3 rounded border p-3">
-              <div className="space-y-1">
-                <Label htmlFor="datto-rmm-auto-create-clients">
-                  {t('integrations.rmm.datto.fields.autoCreateClients', { defaultValue: 'Create clients for new sites automatically' })}
-                </Label>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.fields.autoCreateClientsHelp', { defaultValue: 'Sites are refreshed before every scheduled device sync. When this is on, a site seen for the first time gets an Alga client named after it, or is linked to the client that already has that name. Existing unmapped sites and on-demand sites are left alone.' })}
-                </div>
-                {optionsLockedHint}
-              </div>
-              <Switch
-                id="datto-rmm-auto-create-clients"
-                checked={autoCreateClients}
-                disabled={optionsLocked || savingOptions || busy}
-                onCheckedChange={(checked) => {
-                  setAutoCreateClients(checked);
-                  void handleSaveOptions({ autoCreateClientsForNewSites: checked }, () => setAutoCreateClients(!checked));
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-md border bg-background p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.siteMapping', { defaultValue: 'Site Mapping' })}</div>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.siteMappingDescription', { defaultValue: 'Assign each Datto site to an Alga Client and control auto-sync per site. Suggestions come from the site name or its Autotask company name and are never applied automatically.' })}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  id="datto-rmm-create-clients-for-unmapped"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setConfirmCreateAllOpen(true)}
-                  disabled={!provisionableSites.length || creatingClientsFor !== null || busy || syncingSites || syncingDevices}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('integrations.rmm.datto.actions.createClientsForUnmapped', {
-                    defaultValue: 'Create clients for unmapped ({{count}})',
-                    count: provisionableSites.length,
-                  })}
-                </Button>
-                <Button
-                  id="datto-rmm-refresh-mappings"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={loadSiteMappings}
-                  disabled={busy || syncingSites || syncingDevices}
-                >
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
-                </Button>
-              </div>
-            </div>
-
-            {siteMappings.length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                {t('integrations.rmm.datto.sections.siteMappingEmpty', { defaultValue: 'No sites found. Run "Sync Sites" first.' })}
-              </div>
-            ) : (
-              <DataTable
-                id="datto-rmm-site-mappings"
-                data={siteMappings}
-                columns={siteMappingColumns}
-                pagination
-              />
-            )}
-
-            {mappedSites.length > 0 && (
-              <div className="mt-4 border-t pt-4 space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="datto-rmm-signed-in-site">
-                    {t('integrations.rmm.datto.mappings.signedInUsersSite', { defaultValue: 'Signed-in users for site' })}
-                  </Label>
-                  <CustomSelect
-                    id="datto-rmm-signed-in-site"
-                    className="min-w-[280px] max-w-md"
-                    value={signedInSiteId}
-                    onValueChange={(id) => setSignedInSiteId(id)}
-                    options={mappedSites.map((m) => ({
-                      value: m.mapping_id,
-                      label: m.external_organization_name || m.external_organization_id,
-                    }))}
-                    placeholder={t('integrations.rmm.datto.mappings.signedInUsersSelect', { defaultValue: 'Choose a mapped site' })}
-                    allowClear
-                  />
-                </div>
-                {signedInSite && (
-                  <RmmUserContactMappingPanel
-                    key={signedInSite.mapping_id}
-                    mappingId={signedInSite.mapping_id}
-                    clientId={signedInSite.client_id}
-                    contacts={contacts}
-                    idPrefix={`datto-rmm-signed-in-${signedInSite.mapping_id}`}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-md border bg-background p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.devices', { defaultValue: 'Devices' })}</div>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.devicesDescription', { defaultValue: 'Sync Datto devices into Alga Assets for sites with auto-sync turned on.' })}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  id="datto-rmm-sync-devices"
-                  type="button"
-                  onClick={handleSyncDevices}
-                  disabled={syncingDevices || busy || backfillingAlerts || ingestingSoftware}
-                >
-                  <RefreshCw className={`h-4 w-4 mr-2 ${syncingDevices ? 'animate-spin' : ''}`} />
-                  {syncingDevices
-                    ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
-                    : t('integrations.rmm.datto.actions.syncDevices', { defaultValue: 'Sync Devices' })}
-                </Button>
-                <Button
-                  id="datto-rmm-ingest-software"
-                  type="button"
-                  variant="secondary"
-                  onClick={handleIngestSoftware}
-                  disabled={ingestingSoftware || busy || syncingSites || syncingDevices || backfillingAlerts}
-                >
-                  <RefreshCw className={`h-4 w-4 mr-2 ${ingestingSoftware ? 'animate-spin' : ''}`} />
-                  {ingestingSoftware
-                    ? t('integrations.rmm.datto.actions.ingesting', { defaultValue: 'Ingesting...' })
-                    : t('integrations.rmm.datto.actions.ingestSoftware', { defaultValue: 'Ingest Software' })}
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded border p-3">
-              <div className="space-y-1">
-                <Label htmlFor="datto-rmm-software-on-sync">
-                  {t('integrations.rmm.datto.fields.softwareOnSync', { defaultValue: 'Ingest software during device sync' })}
-                </Label>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.fields.softwareOnSyncHelp', { defaultValue: 'Reads each changed device’s software audit as part of the sync. This makes one extra API call per changed device, which can be slow on large accounts.' })}
-                </div>
-                {optionsLockedHint}
-              </div>
-              <Switch
-                id="datto-rmm-software-on-sync"
-                checked={softwareOnSync}
-                disabled={optionsLocked || savingOptions || busy}
-                onCheckedChange={(checked) => {
-                  setSoftwareOnSync(checked);
-                  void handleSaveOptions({ softwareIngestOnSync: checked }, () => setSoftwareOnSync(!checked));
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-md border bg-background p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.alerts', { defaultValue: 'Alerts' })}</div>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.sections.alertsDescription', { defaultValue: 'Alerts are polled on the schedule configured under Alert automation below. Use Sync Alerts to pull open alerts now.' })}
-                </div>
-              </div>
-              <Button
-                id="datto-rmm-backfill-alerts"
-                type="button"
-                variant="secondary"
-                onClick={handleBackfillAlerts}
-                disabled={backfillingAlerts || busy || syncingSites || syncingDevices || ingestingSoftware}
-              >
-                <RefreshCw className={`h-4 w-4 mr-2 ${backfillingAlerts ? 'animate-spin' : ''}`} />
-                {backfillingAlerts
-                  ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.datto.actions.syncAlerts', { defaultValue: 'Sync Alerts' })}
-              </Button>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded border p-3">
-              <div className="space-y-1">
-                <Label htmlFor="datto-rmm-resolve-on-close">
-                  {t('integrations.rmm.datto.fields.resolveOnClose', { defaultValue: 'Resolve the Datto alert when its ticket closes' })}
-                </Label>
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.fields.resolveOnCloseHelp', { defaultValue: 'Requires a Datto API user with write access to alerts. Leave off for a read-only API user.' })}
-                </div>
-                {optionsLockedHint}
-              </div>
-              <Switch
-                id="datto-rmm-resolve-on-close"
-                checked={resolveOnClose}
-                disabled={optionsLocked || savingOptions || busy}
-                onCheckedChange={(checked) => {
-                  setResolveOnClose(checked);
-                  void handleSaveOptions({ resolveAlertsOnTicketClose: checked }, () => setResolveOnClose(!checked));
-                }}
-              />
-            </div>
-
-            <div className="border-t pt-3 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.webhooks', { defaultValue: 'Webhook (optional fast path)' })}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {t('integrations.rmm.datto.sections.webhooksDescription', { defaultValue: 'Polling is the guaranteed path. To get alerts in seconds, add a webhook response action to your Datto monitor policies using the URL, custom header, and body template below.' })}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    id="datto-rmm-regenerate-webhook-secret"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setConfirmRegenerateSecretOpen(true)}
-                    disabled={busy || regeneratingSecret || !webhookInfo}
-                  >
-                    <KeyRound className="h-4 w-4 mr-2" />
-                    {t('integrations.rmm.datto.actions.regenerateSecret', { defaultValue: 'Regenerate secret' })}
-                  </Button>
-                  <Button
-                    id="datto-rmm-refresh-webhook-info"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={loadWebhookInfo}
-                    disabled={busy}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
-                  </Button>
-                </div>
-              </div>
-
-              {webhookInfo ? (
-                <div className="space-y-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-url">{t('integrations.rmm.datto.webhook.url', { defaultValue: 'Webhook URL' })}</Label>
-                    <div className="flex items-center gap-2">
-                      <Input id="datto-rmm-webhook-url" value={webhookInfo.url} readOnly />
-                      <Button
-                        id="datto-rmm-copy-webhook-url"
-                        type="button"
-                        variant="outline"
-                        onClick={() => copyToClipboard(webhookInfo.url, t('integrations.rmm.datto.webhook.urlCopied', { defaultValue: 'Webhook URL copied to clipboard.' }))}
-                      >
-                        {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-header-name">{t('integrations.rmm.datto.webhook.headerName', { defaultValue: 'Custom Header Name' })}</Label>
-                    <div className="flex items-center gap-2">
-                      <Input id="datto-rmm-webhook-header-name" value={webhookInfo.headerName} readOnly />
-                      <Button
-                        id="datto-rmm-copy-webhook-header-name"
-                        type="button"
-                        variant="outline"
-                        onClick={() => copyToClipboard(webhookInfo.headerName, t('integrations.rmm.datto.webhook.headerNameCopied', { defaultValue: 'Webhook header name copied to clipboard.' }))}
-                      >
-                        {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-secret">{t('integrations.rmm.datto.webhook.secret', { defaultValue: 'Header Secret' })}</Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="datto-rmm-webhook-secret"
-                        type={showWebhookSecret ? 'text' : 'password'}
-                        value={webhookInfo.secret}
-                        readOnly
-                      />
-                      <Button
-                        id="datto-rmm-toggle-webhook-secret"
-                        type="button"
-                        variant="outline"
-                        onClick={() => setShowWebhookSecret((s) => !s)}
-                      >
-                        {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                      <Button
-                        id="datto-rmm-copy-webhook-secret"
-                        type="button"
-                        variant="outline"
-                        onClick={() => copyToClipboard(webhookInfo.secret, t('integrations.rmm.datto.webhook.secretCopied', { defaultValue: 'Webhook secret copied to clipboard.' }))}
-                      >
-                        {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-body-template">{t('integrations.rmm.datto.webhook.bodyTemplate', { defaultValue: 'Body Template (alert triggered)' })}</Label>
-                    <div className="flex items-start gap-2">
-                      <TextArea id="datto-rmm-webhook-body-template" value={webhookInfo.bodyTemplate} readOnly rows={10} />
-                      <Button
-                        id="datto-rmm-copy-webhook-body-template"
-                        type="button"
-                        variant="outline"
-                        onClick={() => copyToClipboard(webhookInfo.bodyTemplate, t('integrations.rmm.datto.webhook.bodyTemplateCopied', { defaultValue: 'Body template copied to clipboard.' }))}
-                      >
-                        {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="datto-rmm-webhook-resolve-body-template">{t('integrations.rmm.datto.webhook.resolveBodyTemplate', { defaultValue: 'Body Template (alert resolved)' })}</Label>
-                    <div className="flex items-start gap-2">
-                      <TextArea id="datto-rmm-webhook-resolve-body-template" value={webhookInfo.resolveBodyTemplate} readOnly rows={10} />
-                      <Button
-                        id="datto-rmm-copy-webhook-resolve-body-template"
-                        type="button"
-                        variant="outline"
-                        onClick={() => copyToClipboard(webhookInfo.resolveBodyTemplate, t('integrations.rmm.datto.webhook.resolveBodyTemplateCopied', { defaultValue: 'Resolved body template copied to clipboard.' }))}
-                      >
-                        {t('integrations.rmm.datto.webhook.copy', { defaultValue: 'Copy' })}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-sm text-muted-foreground">
-                  {t('integrations.rmm.datto.webhook.unavailable', { defaultValue: 'Webhook information unavailable. (Requires settings update permission.)' })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-md border bg-background p-4 space-y-3">
-            <div className="space-y-1">
-              <div className="text-sm font-medium">{t('integrations.rmm.datto.sections.assetActions', { defaultValue: 'Asset actions' })}</div>
-              <div className="text-xs text-muted-foreground">
-                {t('integrations.rmm.datto.sections.assetActionsDescription', { defaultValue: 'Choose the Datto component that reboots a device when a technician clicks Reboot on an asset. It runs as a quick job and needs an API user with write access.' })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="datto-rmm-reboot-component">{t('integrations.rmm.datto.fields.rebootComponent', { defaultValue: 'Reboot component' })}</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                {components ? (
-                  <CustomSelect
-                    id="datto-rmm-reboot-component"
-                    className="min-w-[320px]"
-                    value={rebootComponentUid}
-                    onValueChange={(uid) => setRebootComponentUid(uid)}
-                    options={components.map((c) => ({
-                      value: c.uid,
-                      label: c.name,
-                      textValue: c.name,
-                    }))}
-                    placeholder={t('integrations.rmm.datto.fields.rebootComponentSelect', { defaultValue: 'Select a component' })}
-                    allowClear
-                    disabled={optionsLocked || busy}
-                  />
-                ) : (
-                  <Input
-                    id="datto-rmm-reboot-component"
-                    className="min-w-[320px] max-w-md"
-                    value={rebootComponentUid}
-                    onChange={(e) => setRebootComponentUid(e.target.value)}
-                    placeholder={t('integrations.rmm.datto.fields.rebootComponentUid', { defaultValue: 'Component UID' })}
-                    disabled={optionsLocked || busy}
-                  />
-                )}
-                <Button
-                  id="datto-rmm-save-reboot-component"
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void handleSaveOptions(
-                    { rebootComponentUid: rebootComponentUid.trim() || null },
-                    () => setRebootComponentUid(savedRebootComponentUid)
-                  )}
-                  disabled={optionsLocked || savingOptions || busy || rebootComponentUid.trim() === savedRebootComponentUid}
-                >
-                  <Save className="h-4 w-4 mr-2" />
-                  {t('integrations.rmm.datto.actions.save', { defaultValue: 'Save' })}
-                </Button>
-              </div>
-              {!components && isConnected && (
-                <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.datto.fields.rebootComponentFallback', {
-                    defaultValue: 'The component list is unavailable ({{reason}}). Paste the component UID instead.',
-                    reason: componentsError || t('integrations.rmm.datto.fields.rebootComponentUnknownReason', { defaultValue: 'unknown error' }),
-                  })}
-                </div>
-              )}
-              <div className="text-xs text-muted-foreground">
-                {t('integrations.rmm.datto.fields.rebootComponentHelp', { defaultValue: 'Leave empty to disable the Reboot action. Only components already in your Datto account can run.' })}
-              </div>
-              {optionsLockedHint}
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-
-    {connectionSummary?.isActive && integrationId && (
-      <RmmAlertAutomationSettings integrationId={integrationId} provider="datto" />
-    )}
-
-    {connectionSummary?.isActive && (
-      <RmmDeviceSyncSettings provider="datto" onSaved={() => void load()} />
-    )}
+      {connectionSummary?.isActive && (
+        <RmmDeviceSyncSettings provider="datto" onSaved={() => void load()} />
+      )}
+    </SettingsSections>
 
     {renderQuickAddContact({
       isOpen: !!quickAddContactFor,

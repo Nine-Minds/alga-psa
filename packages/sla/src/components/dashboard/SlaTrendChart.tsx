@@ -19,6 +19,7 @@ import {
   Legend
 } from 'recharts';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { SlaReportTicketLink } from '../SlaReportTicketLink';
 import { ISlaTrendDataPoint } from '../../types';
 
 interface SlaTrendChartProps {
@@ -28,13 +29,13 @@ interface SlaTrendChartProps {
 
 export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) => {
   const { t } = useTranslation('msp/settings');
-  const { formatDate } = useFormatters();
+  const { formatCalendarDate } = useFormatters();
 
   if (loading) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance Trend' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance trend' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="animate-pulse h-64 skeleton-fill rounded"></div>
@@ -47,7 +48,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance Trend' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance trend' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-64 flex items-center justify-center text-gray-500">
@@ -60,7 +61,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
 
   // Format data for chart; formatDate follows the app locale, 'en-US' did not
   const chartData = data.map(point => ({
-    date: formatDate(new Date(point.date), { month: 'short', day: 'numeric' }),
+    date: formatCalendarDate(point.date, { month: 'short', day: 'numeric' }),
     compliance: point.complianceRate,
     tickets: point.ticketCount,
     breaches: point.breachCount
@@ -69,7 +70,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance Trend' })}</CardTitle>
+        <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance trend' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-64">
@@ -125,6 +126,30 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
             </LineChart>
           </ResponsiveContainer>
         </div>
+        {data.some(point => point.ticketsHref || point.breachesHref) && (
+          <details className="mt-head text-sm">
+            <summary id="sla-trend-ticket-days" className="cursor-pointer font-medium">
+              {t('sla.dashboard.trendChart.ticketsByDay', { defaultValue: 'Tickets by day' })}
+            </summary>
+            <ul className="mt-head grid gap-toolbar sm:grid-cols-2">
+              {data.map((point, i) => (
+                <li key={point.date} className="flex flex-wrap items-center gap-toolbar">
+                  <span>{chartData[i].date}</span>
+                  <SlaReportTicketLink href={point.ticketsHref}>
+                    <span className="sr-only">{chartData[i].date} {t('sla.dashboard.trendChart.compliance', { defaultValue: 'Compliance' })} </span>
+                    {`${point.complianceRate}%`}
+                  </SlaReportTicketLink>
+                  <SlaReportTicketLink href={point.ticketsHref}>
+                    {t('sla.dashboard.trendChart.ticketCount', { defaultValue: '{{count}} tickets', count: point.ticketCount })}
+                  </SlaReportTicketLink>
+                  <SlaReportTicketLink href={point.breachesHref}>
+                    {t('sla.dashboard.metrics.responseBreached', { defaultValue: '{{count}} breached', count: point.breachCount })}
+                  </SlaReportTicketLink>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </CardContent>
     </Card>
   );

@@ -25,11 +25,13 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Separator } from '@alga-psa/ui/components/Separator';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Card } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import EntityImageUpload from '@alga-psa/ui/components/EntityImageUpload';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -290,7 +292,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('teams.details.loading')}
@@ -338,10 +340,11 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.member'),
       dataIndex: 'user_id',
+      kind: 'name',
       render: (_value: unknown, member: ITeamMember) => {
         const isPending = pendingAdditions.includes(member.user_id);
         return (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-toolbar">
             <UserAvatar
               userId={member.user_id}
               userName={`${member.first_name || ''} ${member.last_name || ''}`}
@@ -361,14 +364,14 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.role'),
       dataIndex: 'role',
-      width: '120px',
+      kind: 'status',
       render: (_value: unknown, member: ITeamMember) => {
         // Show Lead badge based on pending manager selection, not just server data
         const isLead = selectedManagerId
           ? member.user_id === selectedManagerId
           : member.role === 'lead';
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {isLead && (
               <Badge variant="primary" size="sm">{t('teams.details.badge.lead')}</Badge>
             )}
@@ -383,7 +386,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       title: '',
       id: 'actions',
       dataIndex: 'user_id',
-      width: '80px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, member: ITeamMember) => (
         <Button
@@ -400,11 +403,11 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
   ];
 
   return (
-    <Card className="space-y-4 p-4">
+    <Card className="space-y-field p-card">
       {error && <p className="text-accent-500">{error}</p>}
 
       {/* Header: Avatar + Name + Metadata */}
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-block">
         <EntityImageUpload
           entityType="team"
           entityId={team.team_id}
@@ -417,8 +420,8 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
           }}
           size="lg"
         />
-        <div className="flex-1 min-w-0 pt-1">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex-1 min-w-0 pt-fact">
+          <div className="flex items-center gap-toolbar min-w-0">
             {isEditingName ? (
               <>
                 <Input
@@ -435,7 +438,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="save-team-name-btn"
                   variant="default"
-                  size="sm"
+                  size="icon"
                   onClick={() => void handleNameSubmit()}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.saveName')}
@@ -445,7 +448,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="cancel-team-name-btn"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   onClick={handleNameCancel}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.cancel')}
@@ -458,21 +461,23 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <h2 className="text-xl font-bold text-text-800 truncate flex-1">
                   {team.team_name}
                 </h2>
-                <button
+                <Button
+                  id="team-edit-name"
                   onClick={() => setIsEditingName(true)}
-                  className="p-1 hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('teams.details.actions.editName')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
-                </button>
+                </Button>
               </>
             )}
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-fact">
             {t('teams.details.memberCount', { count: displayMembers.length })}
             {managerName && <> &middot; {t('teams.details.leadName', { name: managerName })}</>}
           </p>
-          <div className="flex items-start gap-2 mt-1 min-w-0">
+          <div className="flex items-start gap-toolbar mt-fact min-w-0">
             {isEditingDescription ? (
               <>
                 <TextArea
@@ -486,12 +491,12 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                   maxLength={1000}
                   size="sm"
                   placeholder={t('teams.details.placeholders.description')}
-                  wrapperClassName="mb-0 px-0 flex-1 min-w-0"
+                  wrapperClassName="mb-0 flex-1 min-w-0"
                 />
                 <Button
                   id="save-team-description-btn"
                   variant="default"
-                  size="sm"
+                  size="icon"
                   onClick={() => void handleDescriptionSubmit()}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.saveDescription')}
@@ -501,7 +506,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="cancel-team-description-btn"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   onClick={handleDescriptionCancel}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.cancel')}
@@ -518,13 +523,15 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 >
                   {team.description || t('teams.details.noDescription')}
                 </p>
-                <button
+                <Button
+                  id="team-edit-description"
                   onClick={() => setIsEditingDescription(true)}
-                  className="p-1 hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('teams.details.actions.editDescription')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -534,9 +541,8 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       <Separator />
 
       {/* Team Lead + Add Member on one row */}
-      <div className="flex gap-4">
-        <div>
-          <Label className="mb-2 block">{t('teams.details.fields.teamLead')}</Label>
+      <SettingsRow>
+        <SettingsField label={t('teams.details.fields.teamLead')}>
           <UserPicker
             id="team-lead-picker"
             value={selectedManagerId || ''}
@@ -544,14 +550,13 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={activeUsers}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectTeamLead')}
             unassignedLabel={t('teams.details.placeholders.noTeamLead')}
           />
-        </div>
-        <div>
-          <Label className="mb-2 block">{t('teams.details.fields.addMember')}</Label>
+        </SettingsField>
+        <SettingsField label={t('teams.details.fields.addMember')}>
           <UserPicker
             id="add-member-picker"
             value=""
@@ -559,19 +564,26 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={availableUsersForAdd}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectUserToAdd')}
           />
-        </div>
-      </div>
+        </SettingsField>
+      </SettingsRow>
 
       {/* Unsaved changes alert */}
       {hasUnsavedChanges && (
         <Alert variant="info" id="unsaved-changes-alert">
-          <AlertDescription className="flex items-center justify-between">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
             <span>{t('teams.details.alert.unsavedChanges')}</span>
-            <div className="flex gap-2">
+            <FormActions
+              id="team-changes"
+              saveId="save-team-changes-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={() => void handleSaveAll()}
+              size="sm"
+            >
               <Button
                 id="discard-changes-btn"
                 variant="outline"
@@ -581,15 +593,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
               >
                 {t('teams.details.actions.discard')}
               </Button>
-              <Button
-                id="save-team-changes-btn"
-                size="sm"
-                onClick={() => void handleSaveAll()}
-                disabled={isSaving}
-              >
-                {isSaving ? t('experimentalFeatures.actions.saving') : t('teams.details.actions.saveChanges')}
-              </Button>
-            </div>
+            </FormActions>
           </AlertDescription>
         </Alert>
       )}
@@ -598,7 +602,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
 
       {/* Team Members */}
       <div>
-        <Label className="mb-2">{t('teams.details.table.teamMembers')}</Label>
+        <Label className="mb-label block">{t('teams.details.table.teamMembers')}</Label>
         <DataTable id="team-members-table"
           columns={memberColumns}
           data={displayMembers}

@@ -20,7 +20,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'sent',
         label: t('dashboard.responseMetrics.cards.sent', {
-          defaultValue: 'Invitations Sent',
+          defaultValue: 'Invitations sent',
         }),
         value: formatNumber(metrics.totalInvitations, { maximumFractionDigits: 0 }),
         icon: Send,
@@ -30,7 +30,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'responses',
         label: t('dashboard.responseMetrics.cards.responses', {
-          defaultValue: 'Responses Received',
+          defaultValue: 'Responses received',
         }),
         value: formatNumber(metrics.totalResponses, { maximumFractionDigits: 0 }),
         icon: CheckCircle2,
@@ -40,7 +40,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'responseRate',
         label: t('dashboard.responseMetrics.cards.responseRate', {
-          defaultValue: 'Response Rate',
+          defaultValue: 'Response rate',
         }),
         value: formatNumber(metrics.responseRate / 100, {
           style: 'percent',
@@ -53,7 +53,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
       {
         key: 'averageRating',
         label: t('dashboard.responseMetrics.cards.averageRating', {
-          defaultValue: 'Average Rating',
+          defaultValue: 'Average rating',
         }),
         value:
           metrics.averageRating !== null
@@ -71,12 +71,12 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
   );
 
   return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 2xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-block sm:grid-cols-2 2xl:grid-cols-4">
       {cards.map(({ key, label, value, icon: Icon, tone, background }) => (
-        <Card key={key} className="h-full border-border-200 transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+        <Card key={key} className="border-border-200 transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium text-text-600">{label}</CardTitle>
-            <span className={`rounded-lg p-2.5 ${background} shadow-sm`}>
+            <span className={`rounded-lg p-toolbar ${background} shadow-sm`}>
               <Icon className={`h-5 w-5 ${tone}`} />
             </span>
           </CardHeader>
@@ -86,10 +86,10 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
         </Card>
       ))}
       <Card className="sm:col-span-2 2xl:col-span-1 border-border-200 bg-gradient-to-br from-warning/5 to-transparent transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
-        <CardHeader className="space-y-1 pb-3">
+        <CardHeader className="space-y-fact">
           <CardTitle className="text-sm font-medium text-text-600">
             {t('dashboard.responseMetrics.cards.outstanding', {
-              defaultValue: 'Outstanding Invitations',
+              defaultValue: 'Outstanding invitations',
             })}
           </CardTitle>
         </CardHeader>
@@ -97,7 +97,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
           <div className="text-3xl font-bold tracking-tight text-text-900">
             {formatNumber(metrics.outstandingInvitations, { maximumFractionDigits: 0 })}
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-warning/15 px-3 py-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
+          <div className="flex items-center gap-toolbar rounded-full bg-warning/15 p-inset text-sm font-medium text-amber-700 dark:text-amber-300">
             <Clock3 className="h-4 w-4" />
             {t('dashboard.responseMetrics.badges.awaitingResponses', {
               defaultValue: 'Awaiting responses',
@@ -106,10 +106,10 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
         </CardContent>
       </Card>
       <Card className="sm:col-span-2 2xl:col-span-1 border-border-200 bg-gradient-to-br from-destructive/5 to-transparent transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
-        <CardHeader className="space-y-1 pb-3">
+        <CardHeader className="space-y-fact">
           <CardTitle className="text-sm font-medium text-text-600">
             {t('dashboard.responseMetrics.cards.negative', {
-              defaultValue: 'Negative Responses (bottom 40% of scale)',
+              defaultValue: 'Negative responses (bottom 40% of scale)',
             })}
           </CardTitle>
         </CardHeader>
@@ -117,7 +117,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
           <div className="text-3xl font-bold tracking-tight text-text-900">
             {formatNumber(metrics.recentNegativeResponses, { maximumFractionDigits: 0 })}
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-destructive/15 px-3 py-1.5 text-sm font-medium text-rose-700 dark:text-rose-300">
+          <div className="flex items-center gap-toolbar rounded-full bg-destructive/15 p-inset text-sm font-medium text-rose-700 dark:text-rose-300">
             <TrendingDown className="h-4 w-4" />
             {t('dashboard.responseMetrics.badges.needsReview', {
               defaultValue: 'Needs review',

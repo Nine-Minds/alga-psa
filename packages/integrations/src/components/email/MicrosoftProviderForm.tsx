@@ -5,19 +5,19 @@
 
 'use client';
 
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import React, { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CheckCircle } from 'lucide-react';
 import type { PublicEmailProvider } from './types';
@@ -34,6 +34,7 @@ import {
   getErrorMessage,
   isActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
 import type {
   MicrosoftEmailIssuerChoice,
@@ -167,13 +168,16 @@ export function MicrosoftProviderForm({
   );
 
   // Load the eligible Microsoft applications once and default the selection.
+  // `t` is read through a ref: a language switch must not reload and reset the choice.
+  const tRef = useRef(t);
+  tRef.current = t;
   const loadIssuerOptions = React.useCallback(async () => {
     setIssuerOptionsLoading(true);
     setIssuerOptionsError(null);
     try {
       const result = await getMicrosoftEmailIssuerOptions();
       if (!result.success || !result.issuers) {
-        setIssuerOptionsError(result.error || 'Failed to load Microsoft app options');
+        setIssuerOptionsError(result.error || tRef.current('forms.microsoft.issuer.loadFailed', { defaultValue: 'Failed to load Microsoft app options' }));
         return;
       }
       const options = result.issuers;
@@ -206,7 +210,7 @@ export function MicrosoftProviderForm({
       }
       setSelectedIssuer(defaultChoice);
     } catch (e) {
-      setIssuerOptionsError('Failed to load Microsoft app options');
+      setIssuerOptionsError(tRef.current('forms.microsoft.issuer.loadFailed', { defaultValue: 'Failed to load Microsoft app options' }));
     } finally {
       setIssuerOptionsLoading(false);
     }
@@ -450,9 +454,11 @@ export function MicrosoftProviderForm({
       const messageHandler = (event: MessageEvent) => {
         // Validate message is from our callback
         if (
-          event.origin === window.location.origin &&
-          event.data.type === 'oauth-callback' &&
-          event.data.provider === 'microsoft'
+          isTrustedOpenerMessage(event, {
+            origin: window.location.origin,
+            popup,
+            provider: 'microsoft',
+          })
         ) {
           oauthCompletedRef.current = true;
           oauthCleanupRef.current?.();
@@ -484,15 +490,15 @@ export function MicrosoftProviderForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-block">
       {/* Error Display (moved to top for visibility) */}
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
-              {form.formState.errors.providerName && <li>{t('forms.microsoft.requiredFields.providerName', { defaultValue: 'Configuration Name' })}</li>}
-              {form.formState.errors.mailbox && <li>{t('forms.microsoft.requiredFields.emailAddress', { defaultValue: 'Email Address' })}</li>}
+            <p className="font-medium mb-head">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
+              {form.formState.errors.providerName && <li>{t('forms.microsoft.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
+              {form.formState.errors.mailbox && <li>{t('forms.microsoft.requiredFields.emailAddress', { defaultValue: 'Email address' })}</li>}
             </ul>
           </AlertDescription>
         </Alert>
@@ -504,34 +510,30 @@ export function MicrosoftProviderForm({
         </Alert>
       )}
 
-      {/* Basic Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.microsoft.basic.title', { defaultValue: 'Basic Configuration' })}</CardTitle>
-          <CardDescription>
-            {t('forms.microsoft.basic.description', { defaultValue: 'Connect a Microsoft 365 mailbox for inbound tickets and optional outbound sending' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="providerName">{t('forms.microsoft.basic.providerNameLabel', { defaultValue: 'Configuration Name *' })}</Label>
+      <SettingsSections>
+        {/* Basic Configuration */}
+        <SettingsSection
+          title={t('forms.microsoft.basic.title', { defaultValue: 'Basic configuration' })}
+          description={t('forms.microsoft.basic.description', { defaultValue: 'Basic settings for your Microsoft 365 email provider' })}
+        >
+          <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+            <SettingsField
+              label={t('forms.microsoft.basic.providerNameLabel', { defaultValue: 'Configuration name *' })}
+              htmlFor="providerName"
+              help={t('forms.microsoft.basic.providerNameHelp', { defaultValue: 'Internal name used to identify this configuration. Not shown in outbound emails.' })}
+            >
               <Input
                 id="providerName"
                 {...form.register('providerName')}
-                placeholder={t('forms.microsoft.basic.providerNamePlaceholder', { defaultValue: 'e.g., Support Mailbox (internal)' })}
+                placeholder={t('forms.microsoft.basic.providerNamePlaceholder', { defaultValue: 'e.g., Support mailbox (internal)' })}
                 className={hasAttemptedSubmit && form.formState.errors.providerName ? 'border-destructive' : ''}
               />
-              <p className="text-xs text-muted-foreground">
-                {t('forms.microsoft.basic.providerNameHelp', { defaultValue: 'Internal name used to identify this configuration. Not shown in outbound emails.' })}
-              </p>
               {form.formState.errors.providerName && (
-                <p className="text-sm text-destructive">{form.formState.errors.providerName.message}</p>
+                <p className="mt-help text-sm text-destructive">{form.formState.errors.providerName.message}</p>
               )}
-            </div>
+            </SettingsField>
 
-            <div className="space-y-2">
-              <Label htmlFor="mailbox">{t('forms.microsoft.basic.emailLabel', { defaultValue: 'Email Address *' })}</Label>
+            <SettingsField label={t('forms.microsoft.basic.emailLabel', { defaultValue: 'Email address *' })} htmlFor="mailbox">
               <Input
                 id="mailbox"
                 type="email"
@@ -540,104 +542,81 @@ export function MicrosoftProviderForm({
                 className={hasAttemptedSubmit && form.formState.errors.mailbox ? 'border-destructive' : ''}
               />
               {form.formState.errors.mailbox && (
-                <p className="text-sm text-destructive">{form.formState.errors.mailbox.message}</p>
+                <p className="mt-help text-sm text-destructive">{form.formState.errors.mailbox.message}</p>
               )}
-            </div>
+            </SettingsField>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="senderDisplayName">{t('forms.microsoft.basic.senderDisplayNameLabel', { defaultValue: 'Sender Display Name' })}</Label>
+          <SettingsField
+            label={t('forms.microsoft.basic.senderDisplayNameLabel', { defaultValue: 'Sender display name' })}
+            htmlFor="senderDisplayName"
+            help={t('forms.microsoft.basic.senderDisplayNameHelp', { defaultValue: 'Display name shown in the From header on outbound ticket emails. It applies when this mailbox matches the configured outbound ticketing address. Leave blank to use the ticket board name.' })}
+          >
             <Input
               id="senderDisplayName"
               {...form.register('senderDisplayName')}
               placeholder={t('forms.microsoft.basic.senderDisplayNamePlaceholder', { defaultValue: 'e.g., Acme Support' })}
             />
-            <p className="text-xs text-muted-foreground">
-              {t('forms.microsoft.basic.senderDisplayNameHelp', { defaultValue: 'Display name shown in the From header on outbound ticket emails. It applies when this mailbox matches the configured outbound ticketing address. Leave blank to use the ticket board name.' })}
-            </p>
-          </div>
+          </SettingsField>
 
-          <div className="flex items-center space-x-2">
-            <Switch
-              id="isActive"
-              checked={form.watch('isActive')}
-              onCheckedChange={(checked: boolean) => form.setValue('isActive', checked)}
+          <SettingsSwitchField
+            id="isActive"
+            checked={form.watch('isActive')}
+            onCheckedChange={(checked) => form.setValue('isActive', checked)}
+            label={t('forms.microsoft.basic.enableProvider', { defaultValue: 'Enable this provider' })}
+          />
+        </SettingsSection>
+
+        {/* Ticket Defaults selection */}
+        <SettingsSection
+          title={t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket defaults' })}
+          description={t('forms.common.ticketDefaults.description', { defaultValue: 'Select defaults to apply to email-created tickets' })}
+        >
+          <SettingsRow>
+            <CustomSelect
+              id="microsoft-inbound-defaults-select"
+              label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound ticket defaults' })}
+              value={form.watch('inboundTicketDefaultsId') || ''}
+              onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
+              options={defaultsOptions}
+              placeholder={t('forms.common.ticketDefaults.placeholder', { defaultValue: 'Select defaults (optional)' })}
+              allowClear
             />
-            <Label htmlFor="isActive">{t('forms.microsoft.basic.enableProvider', { defaultValue: 'Enable this provider' })}</Label>
-          </div>
-      </CardContent>
-    </Card>
+            <Button id="refresh-defaults-list" type="button" variant="outline" onClick={() => window.dispatchEvent(new CustomEvent('inbound-defaults-updated'))}>
+              {t('forms.common.actions.refreshList', { defaultValue: 'Refresh list' })}
+            </Button>
+            <Button id="manage-defaults-link" type="button" variant="link" onClick={() => window.dispatchEvent(new CustomEvent('open-defaults-tab'))}>
+              {t('forms.common.actions.manageDefaults', { defaultValue: 'Manage defaults' })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
 
-    {/* Ticket Defaults selection */}
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket Defaults' })}</CardTitle>
-        <CardDescription>
-          {t('forms.common.ticketDefaults.description', { defaultValue: 'Select defaults to apply to email-created tickets' })}
-          <Button
-            id="manage-defaults-link"
-            type="button"
-            variant="link"
-            className="ml-2 p-0 h-auto"
-            onClick={() => window.dispatchEvent(new CustomEvent('open-defaults-tab'))}
-          >
-            {t('forms.common.actions.manageDefaults', { defaultValue: 'Manage defaults' })}
-          </Button>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <CustomSelect
-          id="microsoft-inbound-defaults-select"
-          label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound Ticket Defaults' })}
-          value={form.watch('inboundTicketDefaultsId') || ''}
-          onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
-          options={defaultsOptions}
-          placeholder={t('forms.common.ticketDefaults.placeholder', { defaultValue: 'Select defaults (optional)' })}
-          allowClear
-        />
-        <div className="text-right">
-          <Button id="refresh-defaults-list" type="button" variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('inbound-defaults-updated'))}>
-            {t('forms.common.actions.refreshList', { defaultValue: 'Refresh list' })}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-
-      {/* Microsoft OAuth Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.microsoft.hostedOauth.sectionTitle', { defaultValue: 'Connect Microsoft 365' })}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        {/* Microsoft OAuth Configuration */}
+        <SettingsSection
+          title={t('forms.microsoft.hostedOauth.sectionTitle', { defaultValue: 'Connect Microsoft 365' })}
+          description={t('forms.microsoft.hostedOauth.sectionDescription', { defaultValue: 'Sign in with Microsoft to give AlgaPSA access to this mailbox.' })}
+        >
           {/* Explicit issuer choice: which Microsoft app authorizes this mailbox.
               The picker is the single readiness surface — every option it lists
               is fully authorized to sign in, so no separate setup banner. */}
-          <div className="space-y-3">
-            <div>
-              <div className="text-sm font-medium">
-                {t('forms.microsoft.issuer.title', { defaultValue: 'Microsoft app that authorizes this mailbox' })}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('forms.microsoft.issuer.description', {
-                  defaultValue: 'Choose which application signs in as this mailbox. This choice is stored with the mailbox and does not affect other services.',
-                })}
-              </p>
-            </div>
-
+          <SettingsField
+            label={t('forms.microsoft.issuer.title', { defaultValue: 'Microsoft app that authorizes this mailbox' })}
+            help={t('forms.microsoft.issuer.description', {
+              defaultValue: 'Choose which application signs in as this mailbox. This choice is stored with the mailbox and does not affect other services.',
+            })}
+          >
             {issuerOptionsLoading ? (
-              <div className="space-y-2">
-                <div className="h-16 w-full animate-pulse rounded-lg border" />
-              </div>
+              <div className="h-16 w-full animate-pulse rounded-lg border" />
             ) : issuerOptionsError ? (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div>{issuerOptionsError}</div>
                     <Button
                       id="retry-microsoft-issuer-options-button"
                       type="button"
                       variant="link"
-                      className="h-auto p-0"
+                      size="inline"
                       onClick={() => void loadIssuerOptions()}
                     >
                       {t('forms.microsoft.issuer.retry', { defaultValue: 'Try again' })}
@@ -646,28 +625,26 @@ export function MicrosoftProviderForm({
                 </AlertDescription>
               </Alert>
             ) : issuerOptions && (issuerOptions.managed || issuerOptions.profiles.length > 0) ? (
-              <div className="space-y-2">
+              <div className="flex flex-col gap-toolbar">
                 {issuerOptions.managed && (
                   <button
                     id="microsoft-issuer-option-managed"
                     type="button"
                     onClick={() => setSelectedIssuer({ kind: 'managed', clientId: issuerOptions.managed!.clientId })}
-                    className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
+                    className={`flex w-full items-baseline gap-toolbar rounded-lg border p-tile text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
                       selectedIssuer?.kind === 'managed'
                         ? 'border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-500/20'
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted/30'
                     }`}
                   >
-                    <input
+                    <Radio
                       id="microsoft-issuer-managed-radio"
-                      type="radio"
                       name="microsoft-issuer"
-                      className="mt-1"
                       checked={selectedIssuer?.kind === 'managed'}
                       onChange={() => setSelectedIssuer({ kind: 'managed', clientId: issuerOptions.managed!.clientId })}
                     />
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <div className="min-w-0 space-y-title">
+                      <div className="flex flex-wrap items-center gap-toolbar text-sm font-medium">
                         {t('forms.microsoft.issuer.managedLabel', { defaultValue: 'AlgaPSA app (managed by Nine Minds)' })}
                         <Badge variant="success">{t('forms.microsoft.issuer.recommended', { defaultValue: 'Recommended' })}</Badge>
                       </div>
@@ -687,26 +664,24 @@ export function MicrosoftProviderForm({
                       option.profileId &&
                       setSelectedIssuer({ kind: 'profile', profileId: option.profileId, clientId: option.clientId })
                     }
-                    className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
+                    className={`flex w-full items-baseline gap-toolbar rounded-lg border p-tile text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
                       selectedIssuer?.kind === 'profile' && selectedIssuer.profileId === option.profileId
                         ? 'border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-500/20'
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted/30'
                     }`}
                   >
-                    <input
+                    <Radio
                       id={`microsoft-issuer-profile-radio-${option.profileId}`}
-                      type="radio"
                       name="microsoft-issuer"
-                      className="mt-1"
                       checked={selectedIssuer?.kind === 'profile' && selectedIssuer.profileId === option.profileId}
                       onChange={() =>
                         option.profileId &&
                         setSelectedIssuer({ kind: 'profile', profileId: option.profileId, clientId: option.clientId })
                       }
                     />
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-title">
                       <div className="text-sm font-medium">{option.label}</div>
-                      <p className="break-all font-mono text-xs text-muted-foreground">{option.clientId}</p>
+                      <p className="break-all font-identifier text-xs text-muted-foreground">{option.clientId}</p>
                     </div>
                   </button>
                 ))}
@@ -714,7 +689,7 @@ export function MicrosoftProviderForm({
             ) : (
               <Alert variant="warning">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div>
                       {ownAppPendingConsent
                         ? t('forms.microsoft.issuer.pendingConsentEmpty', { defaultValue: 'Your Microsoft app is waiting for Microsoft 365 administrator approval. Once it is approved in Providers, come back to sign in.' })
@@ -724,7 +699,7 @@ export function MicrosoftProviderForm({
                       id="microsoft-issuer-none-open-providers-button"
                       type="button"
                       variant="link"
-                      className="h-auto p-0"
+                      size="inline"
                       onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
                     >
                       {t('forms.microsoft.readiness.openProviders', { defaultValue: 'Open Providers' })}
@@ -733,68 +708,68 @@ export function MicrosoftProviderForm({
                 </AlertDescription>
               </Alert>
             )}
+          </SettingsField>
 
-            {/* Progressive disclosure: bringing your own Microsoft app is an
-                optional path, so it is a quiet prompt — not a warning — and only
-                appears while no tenant app is usable yet. */}
-            {!issuerOptionsLoading && !issuerOptionsError && issuerOptions?.managed && issuerOptions.profiles.length === 0 && (
-              <p className="text-xs text-muted-foreground">
+          {/* Progressive disclosure: bringing your own Microsoft app is an
+              optional path, so it is a quiet prompt — not a warning — and only
+              appears while no tenant app is usable yet. */}
+          {!issuerOptionsLoading && !issuerOptionsError && issuerOptions?.managed && issuerOptions.profiles.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              {ownAppPendingConsent
+                ? t('forms.microsoft.issuer.pendingConsentHint', { defaultValue: 'Your own Microsoft app is still waiting for Microsoft 365 administrator approval.' })
+                : t('forms.microsoft.issuer.ownAppPrompt', { defaultValue: 'Prefer to sign in with your own Microsoft app?' })}{' '}
+              <Button
+                id="microsoft-issuer-own-app-providers-link"
+                type="button"
+                variant="link"
+                size="inline" className="text-xs"
+                onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
+              >
                 {ownAppPendingConsent
-                  ? t('forms.microsoft.issuer.pendingConsentHint', { defaultValue: 'Your own Microsoft app is still waiting for Microsoft 365 administrator approval.' })
-                  : t('forms.microsoft.issuer.ownAppPrompt', { defaultValue: 'Prefer to sign in with your own Microsoft app?' })}{' '}
-                <Button
-                  id="microsoft-issuer-own-app-providers-link"
-                  type="button"
-                  variant="link"
-                  className="h-auto p-0 text-xs"
-                  onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
-                >
-                  {ownAppPendingConsent
-                    ? t('forms.microsoft.readiness.openProviders', { defaultValue: 'Open Providers' })
-                    : t('forms.microsoft.issuer.ownAppSetupLink', { defaultValue: 'Set it up in Providers' })}
-                </Button>
-              </p>
-            )}
+                  ? t('forms.microsoft.readiness.openProviders', { defaultValue: 'Open Providers' })
+                  : t('forms.microsoft.issuer.ownAppSetupLink', { defaultValue: 'Set it up in Providers' })}
+              </Button>
+            </p>
+          )}
 
-            {isEditing && currentIssuer && (
-              <div className="space-y-2">
-                <div className="text-xs text-muted-foreground">
-                  {t('forms.microsoft.issuer.currentApp', {
-                    defaultValue: 'Current app: {{app}}',
-                    app: currentIssuerLabel || currentIssuer.clientId,
-                  })}
-                </div>
-
-                {isSwitchingIssuer && selectedIssuer && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2">
-                    <span className="text-xs font-medium">
-                      {t('forms.microsoft.issuer.selectedApp', {
-                        defaultValue: 'Selected app: {{app}}',
-                        app: selectedIssuerLabel || selectedIssuer.clientId,
-                      })}
-                    </span>
-                    <Badge variant="warning">
-                      {t('forms.microsoft.issuer.pendingReauth', {
-                        defaultValue: 'Pending reauthorization',
-                      })}
-                    </Badge>
-                  </div>
-                )}
+          {isEditing && currentIssuer && (
+            <div className="space-y-fact">
+              <div className="text-xs text-muted-foreground">
+                {t('forms.microsoft.issuer.currentApp', {
+                  defaultValue: 'Current app: {{app}}',
+                  app: currentIssuerLabel || currentIssuer.clientId,
+                })}
               </div>
-            )}
 
-            {isSwitchingIssuer && (
-              <Alert variant="warning">
-                <AlertDescription>
-                  {t('forms.microsoft.issuer.switchWarning', {
-                    defaultValue: 'Changing the Microsoft app requires reconnecting this mailbox. Sign in with Microsoft again to finish the switch.',
-                  })}
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
+              {isSwitchingIssuer && selectedIssuer && (
+                <div className="flex flex-wrap items-center gap-toolbar rounded-md border border-warning/30 bg-warning/10 p-tile">
+                  <span className="text-xs font-medium">
+                    {t('forms.microsoft.issuer.selectedApp', {
+                      defaultValue: 'Selected app: {{app}}',
+                      app: selectedIssuerLabel || selectedIssuer.clientId,
+                    })}
+                  </span>
+                  <Badge variant="warning">
+                    {t('forms.microsoft.issuer.pendingReauth', {
+                      defaultValue: 'Pending reauthorization',
+                    })}
+                  </Badge>
+                </div>
+              )}
+            </div>
+          )}
 
-          <div className="flex justify-end">
+          {isSwitchingIssuer && (
+            <Alert variant="warning">
+              <AlertDescription>
+                {t('forms.microsoft.issuer.switchWarning', {
+                  defaultValue: 'Changing the Microsoft app requires reconnecting this mailbox. Sign in with Microsoft again to finish the switch.',
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <SettingsRow>
             <Button
               id="oauth-authorize-btn"
               type="button"
@@ -802,49 +777,48 @@ export function MicrosoftProviderForm({
               disabled={issuerOptionsLoading || !selectedIssuer || oauthStatus === 'authorizing'}
             >
               {oauthStatus === 'authorizing' && t('forms.microsoft.oauth.signingIn', { defaultValue: 'Signing in…' })}
-              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Connected' })}</>}
+              {oauthStatus === 'success' && <><CheckCircle className="h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
               {(oauthStatus === 'idle' || oauthStatus === 'error') && t('forms.microsoft.oauth.signIn', { defaultValue: 'Sign in with Microsoft' })}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </SettingsRow>
+        </SettingsSection>
 
-      {/* Advanced Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.microsoft.advanced.title', { defaultValue: 'Advanced Settings' })}</CardTitle>
-          <CardDescription>
-            {t('forms.microsoft.advanced.description', { defaultValue: 'Configure advanced email processing options' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="folderFilters">{t('forms.microsoft.advanced.folderFiltersLabel', { defaultValue: 'Folder Filters' })}</Label>
-              <Input
-                id="folderFilters"
-                {...form.register('folderFilters')}
-                placeholder={t('forms.microsoft.advanced.folderFiltersPlaceholder', { defaultValue: 'Inbox, Support, Custom Folder' })}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('forms.microsoft.advanced.folderFiltersHelp', { defaultValue: 'Comma-separated list of folders to monitor (default: Inbox). Use the exact folder name as it appears in Outlook, and write nested folders as Inbox/Subfolder.' })}
-              </p>
-            </div>
+        {/* Advanced Settings */}
+        <SettingsSection
+          title={t('forms.microsoft.advanced.title', { defaultValue: 'Advanced settings' })}
+          description={t('forms.microsoft.advanced.description', { defaultValue: 'Configure advanced email processing options' })}
+        >
+          <SettingsField
+            label={t('forms.microsoft.advanced.folderFiltersLabel', { defaultValue: 'Folder filters' })}
+            htmlFor="folderFilters"
+            help={t('forms.microsoft.advanced.folderFiltersHelp', { defaultValue: 'Comma-separated list of folders to monitor (default: Inbox). Use the exact folder name as it appears in Outlook, and write nested folders as Inbox/Subfolder.' })}
+          >
+            <Input
+              id="folderFilters"
+              {...form.register('folderFilters')}
+              placeholder={t('forms.microsoft.advanced.folderFiltersPlaceholder', { defaultValue: 'Inbox, Support, Custom Folder' })}
+            />
+          </SettingsField>
 
-            <div className="space-y-2">
-              <Label htmlFor="maxEmailsPerSync">{t('forms.microsoft.advanced.maxEmailsPerSync', { defaultValue: 'Max Emails Per Sync' })}</Label>
-              <Input
-                id="maxEmailsPerSync"
-                type="number"
-                {...form.register('maxEmailsPerSync', { valueAsNumber: true })}
-                min="1"
-                max="1000"
-              />
-            </div>
-          </div>
-
-        </CardContent>
-      </Card>
+          <SettingsField label={t('forms.microsoft.advanced.maxEmailsPerSync', { defaultValue: 'Max emails per sync' })} htmlFor="maxEmailsPerSync">
+            <Controller
+              control={form.control}
+              name="maxEmailsPerSync"
+              render={({ field }) => (
+                <NumericInput
+                  id="maxEmailsPerSync"
+                  maxDecimals={0}
+                  min={1}
+                  max={1000}
+                  {...field}
+                  // Not undefined: the form library reads that as "back to the default".
+                  onChange={(value) => field.onChange(value ?? null)}
+                />
+              )}
+            />
+          </SettingsField>
+        </SettingsSection>
+      </SettingsSections>
 
       {/* Form Actions */}
       <DrawerFooter className="items-center">
@@ -858,10 +832,10 @@ export function MicrosoftProviderForm({
           className={Object.keys(form.formState.errors).length > 0 && !loading ? 'opacity-50' : ''}
         >
           {loading
-            ? t('forms.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
-            ? t('forms.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-            : t('forms.common.actions.addProvider', { defaultValue: 'Add Provider' })}
+            ? t('forms.common.actions.updateProvider', { defaultValue: 'Update provider' })
+            : t('forms.common.actions.addProvider', { defaultValue: 'Add provider' })}
         </Button>
       </DrawerFooter>
     </form>

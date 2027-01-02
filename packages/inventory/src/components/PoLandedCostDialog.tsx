@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -214,33 +214,33 @@ export function PoLandedCostDialog({
       id="po-landed-cost-dialog"
       className="max-w-3xl"
     >
-      <div className="space-y-4 p-1">
+      <div className="space-y-field">
         {entries.length > 0 && (
           <table className="w-full text-sm" id="po-landed-cost-entries">
             <thead>
               <tr className="text-left text-gray-500 border-b">
-                <th className="py-2 pr-2 font-medium">{t('poLandedCost.columns.type', 'Type')}</th>
-                <th className="py-2 px-2 font-medium text-right">{t('poLandedCost.columns.amount', 'Amount')}</th>
-                <th className="py-2 px-2 font-medium">{t('poLandedCost.columns.allocateBy', 'Allocate by')}</th>
-                <th className="py-2 px-2 font-medium">{t('common.status', 'Status')}</th>
-                <th className="py-2 pl-2" />
+                <th className="py-list-row pr-cell-x font-medium">{t('poLandedCost.columns.type', 'Type')}</th>
+                <th className="py-list-row px-cell-x font-medium text-right">{t('poLandedCost.columns.amount', 'Amount')}</th>
+                <th className="py-list-row px-cell-x font-medium">{t('poLandedCost.columns.allocateBy', 'Allocate by')}</th>
+                <th className="py-list-row px-cell-x font-medium">{t('common.status', 'Status')}</th>
+                <th className="py-list-row pl-cell-x" />
               </tr>
             </thead>
             <tbody>
               {entries.map((e) => (
                 <tr key={e.landed_cost_id} className="border-b last:border-0">
-                  <td className="py-2 pr-2 capitalize">
+                  <td className="py-list-row pr-cell-x capitalize">
                     {costTypeLabel(e.cost_type)}
-                    {e.description && <span className="ml-2 text-xs text-gray-500">{e.description}</span>}
+                    {e.description && <span className="ml-toolbar text-xs text-gray-500">{e.description}</span>}
                   </td>
-                  <td className="py-2 px-2 text-right tabular-nums">{money(Number(e.amount), currency)}</td>
-                  <td className="py-2 px-2 capitalize">{allocationMethodLabel(e.allocation_method)}</td>
-                  <td className="py-2 px-2">
+                  <td className="py-list-row px-cell-x text-right tabular-nums">{money(Number(e.amount), currency)}</td>
+                  <td className="py-list-row px-cell-x capitalize">{allocationMethodLabel(e.allocation_method)}</td>
+                  <td className="py-list-row px-cell-x">
                     <Badge variant={e.applied ? 'success' : 'secondary'} size="sm">
                       {e.applied ? t('poLandedCost.status.applied', 'Applied') : t('poLandedCost.status.pending', 'Pending')}
                     </Badge>
                   </td>
-                  <td className="py-2 pl-2 text-right">
+                  <td className="py-list-row pl-cell-x text-right">
                     {!e.applied && (
                       <Button
                         id={`landed-cost-remove-${e.landed_cost_id}`}
@@ -268,8 +268,8 @@ export function PoLandedCostDialog({
           )}
         </p>
 
-        <div className="border rounded p-3 space-y-3">
-          <div className="grid grid-cols-4 gap-2">
+        <div className="border rounded p-tile space-y-field">
+          <div className="grid grid-cols-4 gap-field">
             <CustomSelect
               id="landed-cost-type"
               label={t('poLandedCost.columns.type', 'Type')}
@@ -314,23 +314,23 @@ export function PoLandedCostDialog({
 
         {preview.length > 0 && (
           <div>
-            <p className="text-sm font-medium mb-1">{t('poLandedCost.previewTitle', 'Allocation preview (pending entries)')}</p>
+            <p className="text-sm font-medium mb-label">{t('poLandedCost.previewTitle', 'Allocation preview (pending entries)')}</p>
             <table className="w-full text-sm" id="po-landed-cost-preview">
               <thead>
                 <tr className="text-left text-gray-500 border-b">
-                  <th className="py-1 pr-2 font-medium">{t('poLandedCost.columns.product', 'Product')}</th>
-                  <th className="py-1 px-2 font-medium text-right">{t('poLandedCost.columns.received', 'Received')}</th>
-                  <th className="py-1 px-2 font-medium text-right">{t('poLandedCost.columns.allocated', 'Allocated')}</th>
-                  <th className="py-1 px-2 font-medium text-right">{t('poLandedCost.columns.effectiveUnitCost', 'Effective unit cost')}</th>
+                  <th className="py-list-row pr-cell-x font-medium">{t('poLandedCost.columns.product', 'Product')}</th>
+                  <th className="py-list-row px-cell-x font-medium text-right">{t('poLandedCost.columns.received', 'Received')}</th>
+                  <th className="py-list-row px-cell-x font-medium text-right">{t('poLandedCost.columns.allocated', 'Allocated')}</th>
+                  <th className="py-list-row px-cell-x font-medium text-right">{t('poLandedCost.columns.effectiveUnitCost', 'Effective unit cost')}</th>
                 </tr>
               </thead>
               <tbody>
                 {preview.map((p) => (
                   <tr key={p.line.po_line_id} className="border-b last:border-0">
-                    <td className="py-1 pr-2">{productName(p.line.service_id)}</td>
-                    <td className="py-1 px-2 text-right tabular-nums">{Number(p.line.quantity_received)}</td>
-                    <td className="py-1 px-2 text-right tabular-nums">{money(p.allocated, currency)}</td>
-                    <td className="py-1 px-2 text-right tabular-nums">{money(p.effective, currency)}</td>
+                    <td className="py-list-row pr-cell-x">{productName(p.line.service_id)}</td>
+                    <td className="py-list-row px-cell-x text-right tabular-nums">{Number(p.line.quantity_received)}</td>
+                    <td className="py-list-row px-cell-x text-right tabular-nums">{money(p.allocated, currency)}</td>
+                    <td className="py-list-row px-cell-x text-right tabular-nums">{money(p.effective, currency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -341,7 +341,7 @@ export function PoLandedCostDialog({
           <p className="text-sm text-amber-700">{t('poLandedCost.nothingReceived', 'Nothing received yet — receive the PO first, then apply.')}</p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button id="po-landed-cost-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
@@ -352,7 +352,7 @@ export function PoLandedCostDialog({
           >
             {busy === 'apply' ? t('poLandedCost.actions.applying', 'Applying…') : t('poLandedCost.actions.applyPending', 'Apply pending entries')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

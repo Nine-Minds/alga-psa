@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ActivityFilters, NotificationActivity } from "@alga-psa/types";
+import { ActivityFilters, ActivityPriority, ISO8601String, NotificationActivity } from "@alga-psa/types";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Card } from "@alga-psa/ui/components/Card";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
+import { SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { fetchNotificationActivities } from "@alga-psa/client-portal/actions";
-import { Filter, XCircle } from 'lucide-react';
 import { getUnreadCountAction } from "@alga-psa/notifications/actions";
 import { NotificationDetailView } from "@alga-psa/notifications/components";
 import { getCurrentUser } from "@alga-psa/user-composition/actions";
@@ -15,10 +15,27 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useDrawer } from '@alga-psa/ui';
 import { ClientNotificationCard } from './ClientNotificationCard';
-import { ClientNotificationFiltersDialog } from './ClientNotificationFiltersDialog';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateRangeFilter, selectFilter, type ListDateRange } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const NOTIFICATION_TAB_IDS = ['unread', 'all', 'read'] as const;
 const DEFAULT_NOTIFICATION_TAB = 'unread';
+
+const PRIORITIES = {
+  high: ActivityPriority.HIGH,
+  normal: ActivityPriority.MEDIUM,
+  low: ActivityPriority.LOW,
+};
+
+/** Whole days in UTC. A period without a first day is its last day alone. */
+function periodFilters({ from, to }: ListDateRange): Partial<ActivityFilters> {
+  const start = from || to;
+  return {
+    ...(start ? { dateRangeStart: `${start}T00:00:00.000Z` as ISO8601String } : {}),
+    ...(to ? { dateRangeEnd: `${to}T23:59:59.000Z` as ISO8601String } : {}),
+  };
+}
 
 export function ClientNotificationsList() {
   const { t: tProfile } = useTranslation('client-portal');
@@ -44,44 +61,58 @@ export function ClientNotificationsList() {
   const [loading, setLoading] = useState(true);
   const { openDrawer, closeDrawer } = useDrawer();
   const [error, setError] = useState<string | null>(null);
-  const [isFilterDialogOpen, setIsFilterDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const [notificationFilters, setNotificationFilters] = useState<Partial<ActivityFilters>>(() => {
-    // Set initial filters based on URL tab parameter
-    const requestedTab = tabParam?.toLowerCase();
-    if (requestedTab === 'read') {
-        return { isClosed: true };
-    }
-    if (requestedTab === 'all') {
-        return {};
-    }
-    return { isClosed: false }; // Default: show unread only
+
+  const list = useListController({
+    id: 'client-notifications',
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: tProfile('notifications.filters.categoryLabel', { defaultValue: 'Category' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: tProfile('notifications.filters.allCategories', { defaultValue: 'All categories' }) },
+          { value: 'tickets', label: tProfile('notifications.categories.tickets', { defaultValue: 'Tickets' }) },
+          { value: 'projects', label: tProfile('notifications.categories.projects', { defaultValue: 'Projects' }) },
+          { value: 'invoices', label: tProfile('notifications.categories.invoices', { defaultValue: 'Invoices' }) },
+          { value: 'system', label: tProfile('notifications.categories.system', { defaultValue: 'System' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'priority',
+        name: tProfile('notifications.filters.priorityLabel', { defaultValue: 'Priority' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: tProfile('notifications.filters.allPriorities', { defaultValue: 'All priorities' }) },
+          { value: 'high', label: tProfile('notifications.preferences.priority.high', { defaultValue: 'High' }) },
+          { value: 'normal', label: tProfile('notifications.preferences.priority.normal', { defaultValue: 'Normal' }) },
+          { value: 'low', label: tProfile('notifications.preferences.priority.low', { defaultValue: 'Low' }) },
+        ],
+      }),
+      dateRangeFilter({ key: 'period', name: tProfile('notifications.filters.dateRangeLabel', { defaultValue: 'Date range' }) }),
+    ],
+    address: { prefix: 'notifications.' },
   });
+  const { values } = list.query;
+  // The tabs say read or unread, the filter row narrows each of them.
+  const notificationFilters = useMemo<Partial<ActivityFilters>>(() => ({
+    ...(activeTab === 'all' ? {} : { isClosed: activeTab === 'read' }),
+    ...(values.category === 'all' ? {} : { search: values.category }),
+    ...(values.priority === 'all' ? {} : { priority: [PRIORITIES[values.priority]] }),
+    ...periodFilters(values.period),
+  }), [activeTab, values]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   // Follow the URL when it changes (back/forward, deep links). A click sets the
   // tab first and the router reports the new URL later, so this must not run on
-  // tab changes: it would put the old tab back and reset its filters.
+  // tab changes: it would put the old tab back.
   useEffect(() => {
     const requestedTab = tabParam?.toLowerCase();
     const targetTab = requestedTab && NOTIFICATION_TAB_IDS.includes(requestedTab as typeof NOTIFICATION_TAB_IDS[number])
       ? requestedTab
       : DEFAULT_NOTIFICATION_TAB;
 
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-      if (targetTab === 'read') {
-        setNotificationFilters(prev => ({ ...prev, isClosed: true }));
-      } else if (targetTab === 'all') {
-        setNotificationFilters(prev => {
-          const { isClosed, ...rest } = prev;
-          return rest;
-        });
-      } else {
-        setNotificationFilters(prev => ({ ...prev, isClosed: false }));
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on URL changes only; see above
+    setActiveTab(targetTab);
   }, [tabParam]);
 
   // Fetch initial activities
@@ -101,7 +132,7 @@ export function ClientNotificationsList() {
       setActivities(sortedActivities);
     } catch (err) {
       console.error('Error loading notification activities:', err);
-      setError(tProfile('notifications.preferences.loadError', 'Failed to load notifications'));
+      setError(tProfile('notifications.preferences.loadError', 'Failed to load preferences'));
     } finally {
       setLoading(false);
     }
@@ -141,50 +172,9 @@ export function ClientNotificationsList() {
     );
   }, [closeDrawer, openDrawer]);
 
-  const handleApplyFilters = (newFilters: Partial<ActivityFilters>) => {
-    setNotificationFilters(prevFilters => ({
-      ...prevFilters,
-      ...newFilters,
-    }));
-  };
-
-  // Function to check if filters are active (beyond the default)
-  const isFiltersActive = useCallback(() => {
-    const defaultFilters: Partial<ActivityFilters> = { isClosed: false };
-    // Check if any filter key exists beyond the default 'isClosed'
-    const hasExtraKeys = Object.keys(notificationFilters).some(key => !(key in defaultFilters));
-    // Check if 'isClosed' is different from the default
-    const isClosedChanged = notificationFilters.isClosed !== defaultFilters.isClosed;
-    // Check if any filter value is actually set
-    const hasSetValues = Object.entries(notificationFilters).some(([key, value]) => {
-      if (key === 'isClosed') return value !== false;
-      if (Array.isArray(value)) return value.length > 0;
-      return value !== undefined && value !== null && value !== '';
-    });
-
-    return hasExtraKeys || isClosedChanged || hasSetValues;
-  }, [notificationFilters]);
-
-  const handleResetFilters = () => {
-    setNotificationFilters({ isClosed: false }); // Reset to default filters
-  };
-
-  // Handle tab change to update filters and URL
+  // Handle tab change to update the list and URL
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
-
-    // Update filters based on tab
-    if (tabId === 'unread') {
-      // Show unread notifications
-      setNotificationFilters(prev => ({ ...prev, isClosed: false }));
-    } else if (tabId === 'read') {
-      // Show read notifications
-      setNotificationFilters(prev => ({ ...prev, isClosed: true }));
-    } else if (tabId === 'all') {
-      // Show all notifications
-      const { isClosed, ...rest } = notificationFilters;
-      setNotificationFilters(rest);
-    }
 
     // Update URL with the new tab
     if (typeof window !== 'undefined') {
@@ -209,30 +199,26 @@ export function ClientNotificationsList() {
   const renderNotifications = () => {
     if (loading) {
       return (
-        <div className="flex justify-center items-center h-40">
-          <p className="text-gray-500">{tCommon('common.loading')}</p>
-        </div>
+        <p className="text-sm text-muted-foreground">{tCommon('common.loading')}</p>
       );
     }
 
     if (error) {
       return (
-        <div className="flex justify-center items-center h-40">
-          <p className="text-red-500">{error}</p>
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       );
     }
 
     if (activities.length === 0) {
       return (
-        <div className="flex justify-center items-center h-40">
-          <p className="text-gray-500">{tProfile('notifications.noNotifications')}</p>
-        </div>
+        <p className="text-sm text-muted-foreground">{tProfile('notifications.noNotifications')}</p>
       );
     }
 
     return (
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-field">
         {activities.map(activity => (
           <ClientNotificationCard
             key={activity.id}
@@ -269,73 +255,39 @@ export function ClientNotificationsList() {
   };
 
   return (
-    <Card className="bg-white">
-      <div className="p-6 space-y-4">
-        {/* Header with filters */}
-        <div className="flex flex-row items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold">{tProfile('notifications.title')}</h3>
-            {unreadCount > 0 && (
-              <Badge variant="default" className="bg-blue-500">
-                {unreadCount}
-              </Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              id="refresh-notifications-button"
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={loading}
-              aria-label={tCommon('common.refresh', 'Refresh')}
-            >
-              {tCommon('common.refresh', 'Refresh')}
-            </Button>
-            {isFiltersActive() ? (
-              <Button
-                id="reset-notification-filters-button"
-                variant="outline"
-                size="sm"
-                onClick={handleResetFilters}
-                disabled={loading}
-                className="gap-1"
-              >
-                <XCircle className="h-4 w-4" />
-                {tCommon('common.resetFilters', 'Reset')}
-              </Button>
-            ) : (
-              <Button
-                id="filter-notifications-button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsFilterDialogOpen(true)}
-                disabled={loading}
-                aria-label={tCommon('common.filter', 'Filter')}
-              >
-                <Filter size={16} className="mr-1" /> {tCommon('common.filter', 'Filter')}
-              </Button>
-            )}
-          </div>
-        </div>
+    <SettingsSection
+      title={(
+        <span className="flex items-center gap-toolbar">
+          {tProfile('notifications.title')}
+          {unreadCount > 0 && (
+            <Badge variant="default" className="bg-blue-500">
+              {unreadCount}
+            </Badge>
+          )}
+        </span>
+      )}
+      description={tProfile('notifications.description')}
+      actions={(
+        <Button
+          id="refresh-notifications-button"
+          variant="outline"
+          onClick={handleRefresh}
+          disabled={loading}
+          aria-label={tCommon('common.refresh', 'Refresh')}
+        >
+          {tCommon('common.refresh', 'Refresh')}
+        </Button>
+      )}
+    >
+      <ListFilterToolbar controller={list} />
 
-        {/* Tabs for filtering notifications */}
-        <CustomTabs
-          tabs={tabContent}
-          defaultTab={activeTab}
-          onTabChange={handleTabChange}
-          tabStyles={tabStyles}
-        />
-
-        {isFilterDialogOpen && (
-          <ClientNotificationFiltersDialog
-            isOpen={isFilterDialogOpen}
-            onOpenChange={setIsFilterDialogOpen}
-            initialFilters={notificationFilters}
-            onApplyFilters={handleApplyFilters}
-          />
-        )}
-      </div>
-    </Card>
+      {/* Tabs for filtering notifications */}
+      <CustomTabs
+        tabs={tabContent}
+        defaultTab={activeTab}
+        onTabChange={handleTabChange}
+        tabStyles={tabStyles}
+      />
+    </SettingsSection>
   );
 }

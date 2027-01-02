@@ -29,6 +29,9 @@ builds on the same transport:
   registry (`docker buildx imagetools inspect --raw`) under this repository's
   candidate namespace and must match the record's digest and image config;
   the candidate's record then points at that same manifest and no bytes move.
+  The source-tree tag the server images carry for the Argo build
+  (`tree-<git tree hash>`) is applied from the record's digest, so a reused
+  manifest is tagged with the current commit's tree exactly as a fresh push is.
   The daily candidate-image cleanup bounds how far back a match can reach.
 - **artifact**: the earlier run's archive artifact is downloaded and verified
   against its record before it stands in for a build.

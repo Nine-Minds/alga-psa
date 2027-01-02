@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -13,6 +13,7 @@ import {
   PrintHeader,
   PrintReportRoot,
   PrintSummary,
+  ReportNoAccess,
 } from '../reportPrimitives';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import {
@@ -27,15 +28,17 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
   const formatDay = useFormatDay();
   const [report, setReport] = useState<TicketAgingReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setReport(null);
     setError(null);
+    setNoAccess(null);
     getTicketAgingReport(range)
       .then((data) => {
         if (isReportActionError(data)) {
-          if (!cancelled) setError(getErrorMessage(data));
+          if (!cancelled) (isActionPermissionError(data) ? setNoAccess : setError)(getErrorMessage(data));
           return;
         }
         if (cancelled) return;
@@ -54,11 +57,12 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
   // Export exactly the payload on screen, for the window the server echoed back.
   useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
+  if (noAccess) return <ReportNoAccess id="ticket-aging-no-access" message={noAccess} />;
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
-  const printTitle = t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket Aging' });
+  const printTitle = t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket aging' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type OldestTicket = (typeof report.oldestOpenTickets)[number];
@@ -87,13 +91,13 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
 
   return (
     <>
-      <div className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-5">
-          <MetricCard label={t('reportsPage.metrics.openNow', { defaultValue: 'Open now' })} value={report.summary.open} />
-          <MetricCard label={t('reportsPage.metrics.under2Days', { defaultValue: 'Under 2 days' })} value={report.summary.under2Days} />
-          <MetricCard label={t('reportsPage.metrics.days2To7', { defaultValue: '2 to 7 days' })} value={report.summary.days2To7} />
-          <MetricCard label={t('reportsPage.metrics.days8To30', { defaultValue: '8 to 30 days' })} value={report.summary.days8To30} />
-          <MetricCard label={t('reportsPage.metrics.over30Days', { defaultValue: 'Over 30 days' })} value={report.summary.over30Days} />
+      <div className="space-y-block">
+        <div className="grid gap-block md:grid-cols-5">
+          <MetricCard label={t('reportsPage.metrics.openNow', { defaultValue: 'Open now' })} value={report.summary.open} href={report.summaryLinks?.open} />
+          <MetricCard label={t('reportsPage.metrics.under2Days', { defaultValue: 'Under 2 days' })} value={report.summary.under2Days} href={report.summaryLinks?.under2Days} />
+          <MetricCard label={t('reportsPage.metrics.days2To7', { defaultValue: '2 to 7 days' })} value={report.summary.days2To7} href={report.summaryLinks?.days2To7} />
+          <MetricCard label={t('reportsPage.metrics.days8To30', { defaultValue: '8 to 30 days' })} value={report.summary.days8To30} href={report.summaryLinks?.days8To30} />
+          <MetricCard label={t('reportsPage.metrics.over30Days', { defaultValue: 'Over 30 days' })} value={report.summary.over30Days} href={report.summaryLinks?.over30Days} />
         </div>
         {/* The counts and buckets are a snapshot of what is open now; only the
             oldest-tickets list below is narrowed by the date range. */}
@@ -102,29 +106,29 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
             defaultValue: 'Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.',
           })}
         </p>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-block lg:grid-cols-2">
           <BucketList title={t('reportsPage.sections.ageDistribution', { defaultValue: 'Age distribution' })} buckets={report.byAge} emptyText={emptyText} />
           <BucketList title={t('reportsPage.sections.responseOwnership', { defaultValue: 'Response ownership' })} buckets={report.byResponseState} emptyText={emptyText} />
         </div>
         <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-          <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+          <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('reportsPage.sections.oldestOpenTickets', { defaultValue: 'Oldest open tickets' })}
             </h3>
           </div>
           <div className="divide-y divide-[rgb(var(--color-border-200))]">
             {report.oldestOpenTickets.length === 0 ? (
-              <p className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+              <p className="p-card text-sm text-[rgb(var(--color-text-500))]">
                 {t('reportsPage.empty.noOpenTicketsInRange', { defaultValue: 'No open tickets in this range.' })}
               </p>
             ) : (
               report.oldestOpenTickets.map((ticket) => (
-                <div key={ticket.ticketId} className="grid gap-2 p-4 text-sm md:grid-cols-[1fr_160px_90px]">
+                <div key={ticket.ticketId} className="grid gap-toolbar p-card text-sm md:grid-cols-[1fr_160px_90px]">
                   <div>
                     <Link className="font-medium text-[rgb(var(--color-primary-600))] hover:underline" href={`/msp/tickets/${ticket.ticketId}`}>
                       {ticket.ticketNumber}: {ticket.title}
                     </Link>
-                    <p className="mt-1 text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
+                    <p className="mt-fact text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
                   </div>
                   <span className="text-[rgb(var(--color-text-600))]">
                     {ticket.enteredAt ? new Date(ticket.enteredAt).toLocaleDateString() : t('reportsPage.empty.noDate', { defaultValue: 'No date' })}
@@ -169,7 +173,7 @@ export function buildCsv(report: TicketAgingReport, t: TranslateFn): CsvDocument
     filename: csvFilename(['ticket-aging', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket Aging' }),
+        title: t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket aging' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.openNow', { defaultValue: 'Open now' }), report.summary.open],

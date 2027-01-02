@@ -3,6 +3,7 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EntraSection } from './EntraSection';
 import { MarkList, type MarkListItem } from './MarkList';
@@ -68,22 +69,22 @@ export function PreConsentDisclosure(): React.JSX.Element {
       title={t('integrations.entra.setup.disclosure.title')}
       description={t('integrations.entra.setup.disclosure.description')}
     >
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-sm font-medium">
             {t('integrations.entra.setup.disclosure.capabilitiesTitle')}
           </p>
           <MarkList
             id="entra-disclosure-capabilities"
-            className="mt-2"
+            className="mt-head"
             items={toItems(ENTRA_CAPABILITY_STATEMENTS)}
           />
-          <p className="mt-3 text-xs text-muted-foreground" id="entra-disclosure-scopes">
+          <p className="mt-block text-xs text-muted-foreground" id="entra-disclosure-scopes">
             {t('integrations.entra.setup.disclosure.scopesTitle')}{': '}
             {ENTRA_SCOPE_DISCLOSURES.map((entry, index) => (
               <React.Fragment key={entry.scope}>
                 {index > 0 ? ', ' : ''}
-                <span className="font-mono" title={t(entry.glossKey)}>
+                <span className="font-identifier" title={t(entry.glossKey)}>
                   {entry.scope}
                 </span>
               </React.Fragment>
@@ -94,21 +95,21 @@ export function PreConsentDisclosure(): React.JSX.Element {
         </div>
 
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-sm font-medium">
             {t('integrations.entra.setup.disclosure.contactsTitle')}
           </p>
           <MarkList
             id="entra-disclosure-contact-effects"
-            className="mt-2"
+            className="mt-head"
             items={toItems(ENTRA_CONTACT_EFFECT_STATEMENTS)}
           />
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-block text-xs text-muted-foreground">
             {t('integrations.entra.setup.disclosure.inactiveNote')}
           </p>
         </div>
       </div>
 
-      <div className="mt-4 border-t border-border/60 pt-3">
+      <SettingsRow>
         <Button
           id="entra-disclosure-copy"
           type="button"
@@ -120,7 +121,7 @@ export function PreConsentDisclosure(): React.JSX.Element {
             ? t('integrations.entra.setup.disclosure.copied')
             : t('integrations.entra.setup.disclosure.copy')}
         </Button>
-      </div>
+      </SettingsRow>
     </EntraSection>
   );
 }

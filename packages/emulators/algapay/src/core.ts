@@ -1,3 +1,4 @@
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
 import {
   ALGAPAY_DEFAULT_ACCESS_TOKEN_TTL_MS,
@@ -79,6 +80,22 @@ export const ALGAPAY_API_PREFIX = '/v1';
 export const ALGAPAY_DEFAULT_PORT = 4130;
 
 export const ALL_ALGAPAY_GRANTS: AlgaPayGrant[] = [...AlgaPayGrantSchema.options];
+
+const HOSTED_ONBOARDING_GRANTS: AlgaPayGrant[] = [
+  // Manage the connection.
+  'connections:read',
+  'connections:write',
+  // Send invoice summaries and manage payment requests.
+  'customers:write',
+  'payment_requests:read',
+  'payment_requests:write',
+  // Read delivery and financial activity, including refund information in v1 events and snapshots.
+  'deliveries:read',
+  'events:read',
+  'snapshot:read',
+  'payments:read',
+  'payouts:read',
+];
 
 export const DEFAULT_CAPABILITIES: EnabledCapabilities = {
   ach_debit: true,
@@ -184,6 +201,32 @@ export class AlgaPayWireError extends Error {
   }
 }
 
+export const HOSTED_TERMS = { terms_id: 'terms_algapay_v1', version: '2026-12-01' };
+export type HostedVerification = 'required' | 'review' | 'restricted' | 'ready';
+
+export interface HostedOnboarding {
+  browser: string | null;
+  identity: 'new' | 'existing' | null;
+  identityVerified: boolean;
+  merchant: MerchantSummary | null;
+  draftMerchant?: MerchantSummary;
+  reviewId?: string;
+  sharePdfIntent?: boolean;
+  consent: ConnectionCurrent['active_terms_reference'] | null;
+  verification: HostedVerification;
+  connectionId: string | null;
+  consoleKey: string;
+  recoveryId?: string;
+  providerSession?: { id: string; owner: string; expiresAt: number };
+}
+
+const hostedVerification = {
+  required: ['pending_verification', 'unverified', ['Complete provider verification']],
+  review: ['pending_verification', 'pending', []],
+  restricted: ['restricted', 'restricted', ['Resolve provider restriction']],
+  ready: ['active', 'verified', []],
+} as const;
+
 export interface OnboardingRecord {
   onboarding_id: string;
   poll_handle: string;
@@ -195,6 +238,10 @@ export interface OnboardingRecord {
   expires_at: string;
   created_at: string;
   reauthorizing_connection_id: string | null;
+  exchange_challenge?: string;
+  exchange_receipt?: { connectionId: string; refreshHash: string };
+  recovery?: { sourceId: string; writerGeneration: number; browser?: string };
+  hosted?: HostedOnboarding;
   approved_merchant: MerchantSummary | null;
   approved_grants: AlgaPayGrant[] | null;
   approved_capabilities: EnabledCapabilities | null;
@@ -390,6 +437,7 @@ export interface AlgaPayEmulatorSnapshot {
 export class AlgaPayEmulatorCore implements EmulatorCore {
   private readonly env: HostEnv;
   environment: AlgaPayEnvironment = 'sandbox';
+  hostedApprovalOrigin: string | null = null;
   private idCounter = 0;
 
   readonly onboardings = new Map<string, OnboardingRecord>();
@@ -735,17 +783,20 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       throw this.validationError(parsed.error.issues);
     }
     const input: CreateConnectionRequest = parsed.data;
-    return this.startOnboarding(input.installation_reference, input.tenant_reference, null);
+    return this.startOnboarding(input.installation_reference, input.tenant_reference, null, undefined, input.exchange_challenge);
   }
 
   private startOnboarding(
     installationReference: string,
     tenantReference: string,
     reauthorizingConnectionId: string | null,
+    recovery?: OnboardingRecord['recovery'],
+    exchangeChallenge?: string,
   ): CreateConnectionResponse {
     const onboardingId = this.nextId('onb');
     const pollHandle = this.nextId('poll');
-    const approvalToken = this.nextId('onb_tok');
+    const hosted = this.environment === 'sandbox' && (!reauthorizingConnectionId || recovery) && this.hostedApprovalOrigin;
+    const approvalToken = hosted ? randomUUID() : this.nextId('onb_tok');
     const nowIso = this.nowIso();
     const expiresAt = new Date(this.now().getTime() + ALGAPAY_DEFAULT_ONBOARDING_TTL_MS).toISOString();
     const hostPrefix = this.environment === 'live' ? 'console.algapay.com' : 'sandbox.console.algapay.com';
@@ -753,7 +804,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const record: OnboardingRecord = {
       onboarding_id: onboardingId,
       poll_handle: pollHandle,
-      approval_url: `https://${hostPrefix}/approve/${approvalToken}`,
+      approval_url: `${hosted || `https://${hostPrefix}`}/approve/${approvalToken}`,
       installation_reference: installationReference,
       tenant_reference: tenantReference,
       environment: this.environment,
@@ -761,6 +812,12 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       expires_at: expiresAt,
       created_at: nowIso,
       reauthorizing_connection_id: reauthorizingConnectionId,
+      ...(recovery ? { recovery } : {}),
+      ...(exchangeChallenge ? { exchange_challenge: exchangeChallenge } : {}),
+      ...(hosted && !recovery ? { hosted: {
+        browser: null, identity: null, identityVerified: false, merchant: null, consent: null,
+        verification: 'required' as const, connectionId: null, consoleKey: randomUUID(),
+      } } : {}),
       approved_merchant: null,
       approved_grants: null,
       approved_capabilities: null,
@@ -779,6 +836,93 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     };
   }
 
+  selectHostedMerchant(record: OnboardingRecord, name: string): void {
+    const hosted = record.hosted!;
+    if (hosted.identity === 'existing') {
+      hosted.merchant = { ...DEFAULT_MERCHANT };
+      return;
+    }
+    hosted.draftMerchant ??= { ...DEFAULT_MERCHANT, merchant_id: this.nextId('merch') };
+    hosted.draftMerchant.display_name = name;
+    hosted.merchant = hosted.draftMerchant;
+  }
+
+  approveHostedOnboarding(record: OnboardingRecord, sharePdf: boolean): void {
+    const hosted = record.hosted!;
+    if (hosted.consent) return;
+    this.approveOnboarding({
+      onboardingId: record.onboarding_id,
+      merchant: hosted.merchant!,
+      grants: HOSTED_ONBOARDING_GRANTS,
+      enabledCapabilities: { pdf_transfer: sharePdf },
+    });
+    hosted.consent = { ...HOSTED_TERMS, accepted_at: this.nowIso() };
+  }
+
+  private hostedConnectionSource(connectionId: string): OnboardingRecord | undefined {
+    return [...this.onboardings.values()].find(record => record.hosted?.connectionId === connectionId);
+  }
+
+  hostedRecoverySource(record: OnboardingRecord): OnboardingRecord | undefined {
+    if (!record.recovery || record.status === 'abandoned' || this.now().getTime() >= Date.parse(record.expires_at)) {
+      return undefined;
+    }
+    const source = this.onboardings.get(record.recovery.sourceId);
+    const scope = record.reauthorizing_connection_id ? this.scopes.get(record.reauthorizing_connection_id) : undefined;
+    const connection = scope?.connection;
+    if (!connection || connection.status === 'revoked' || !connection.grants.includes('connections:write') ||
+      !connection.grants.includes('connections:read') || connection.installation_reference !== record.installation_reference ||
+      connection.tenant_reference !== record.tenant_reference ||
+      connection.writer_generation !== record.recovery.writerGeneration ||
+      source?.hosted?.connectionId !== connection.connection_id ||
+      source.hosted.merchant?.merchant_id !== connection.merchant.merchant_id ||
+      source.hosted.recoveryId !== record.onboarding_id) return undefined;
+    return source;
+  }
+
+  startHostedProvider(record: OnboardingRecord, owner: string): void {
+    const hosted = record.hosted!;
+    if (hosted.verification !== 'required' && hosted.verification !== 'restricted') return;
+    hosted.providerSession = { id: randomUUID(), owner, expiresAt: this.now().getTime() + 10 * 60_000 };
+  }
+
+  submitHostedProvider(record: OnboardingRecord, owner: string, sessionId: unknown, result: HostedVerification): boolean {
+    const hosted = record.hosted!;
+    const session = hosted.providerSession;
+    if (!session || session.owner !== owner || session.id !== sessionId || session.expiresAt <= this.now().getTime()) return false;
+    delete hosted.providerSession;
+    this.setHostedVerification(record, result);
+    return true;
+  }
+
+  setHostedVerification(record: OnboardingRecord, verification: HostedVerification): void {
+    const hosted = record.hosted;
+    if (!hosted?.consent) {
+      throw new AlgaPayWireError({ status: 409, code: 'conflict', message: 'Approve the sandbox connection first.' });
+    }
+    if (hosted.verification === verification) return;
+    const scope = hosted.connectionId ? this.getScope(hosted.connectionId) : undefined;
+    if (scope?.connection.status === 'revoked') return;
+    delete hosted.providerSession;
+    hosted.verification = verification;
+    if (scope) {
+      this.applyHostedVerification(scope.connection, verification);
+      scope.connection.updated_at = this.nowIso();
+      this.emitConnectionUpdated(scope);
+    }
+  }
+
+  private applyHostedVerification(connection: ConnectionCurrent, verification: HostedVerification): void {
+    const [status, state, requirements] = hostedVerification[verification];
+    connection.status = status;
+    connection.verification_state = state;
+    connection.pending_requirements = [...requirements];
+    const methodsEnabled = state === 'verified';
+    connection.enabled_capabilities.card = methodsEnabled;
+    connection.enabled_capabilities.ach_debit = methodsEnabled;
+    connection.enabled_capabilities.autopay = methodsEnabled;
+  }
+
   approveOnboarding(params: {
     onboardingId?: string;
     pollHandle?: string;
@@ -787,7 +931,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     enabledCapabilities?: Partial<EnabledCapabilities>;
   }): OnboardingRecord {
     const record = this.resolveOnboarding(params.onboardingId, params.pollHandle);
-    if (this.now().getTime() > Date.parse(record.expires_at)) {
+    if (this.now().getTime() >= Date.parse(record.expires_at)) {
       throw new AlgaPayWireError({
         status: 410,
         code: 'onboarding_expired',
@@ -803,6 +947,9 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       });
     }
 
+    if (record.recovery) {
+      throw new AlgaPayWireError({ status: 409, code: 'conflict', message: 'Open hosted recovery to resume verification.' });
+    }
     record.status = 'approved';
     record.approved_merchant = {
       ...DEFAULT_MERCHANT,
@@ -855,11 +1002,39 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     }
     const record = this.resolveOnboarding(undefined, parsed.data.poll_handle);
 
+    const verifier = parsed.data.exchange_verifier;
+    const challenge = record.exchange_challenge;
+    if (challenge && (!verifier || !timingSafeEqual(
+      Buffer.from(challenge, 'hex'), createHash('sha256').update(verifier).digest(),
+    ))) {
+      throw new AlgaPayWireError({ status: 404, code: 'not_found', message: 'Approval unavailable.' });
+    }
+
     if (record.status === 'exchanged') {
+      const receipt = record.exchange_receipt;
+      if (challenge && receipt && this.now().getTime() < Date.parse(record.expires_at)) {
+        const connection = this.getScope(receipt.connectionId).connection;
+        const token = [...this.tokensByRefresh.values()].find(candidate =>
+          candidate.connection_id === receipt.connectionId &&
+          candidate.writer_generation === connection.writer_generation &&
+          !candidate.revoked &&
+          createHash('sha256').update(candidate.refresh_token).digest('hex') === receipt.refreshHash,
+        );
+        if (token && connection.status !== 'revoked') {
+          return {
+            status: 'approved',
+            connection: structuredClone(connection),
+            credentials: {
+              access_token: token.access_token, refresh_token: token.refresh_token, token_type: 'Bearer',
+              expires_at: new Date(token.expires_at_ms).toISOString(),
+            },
+          };
+        }
+      }
       throw new AlgaPayWireError({
         status: 409,
         code: 'approval_already_exchanged',
-        message: `Poll handle ${record.poll_handle} has already been exchanged.`,
+        message: 'Approval has already been exchanged.',
         currentState: { onboarding_id: record.onboarding_id, status: record.status },
       });
     }
@@ -871,12 +1046,16 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         currentState: { onboarding_id: record.onboarding_id, status: record.status },
       });
     }
-    if (this.now().getTime() > Date.parse(record.expires_at)) {
+    if (this.now().getTime() >= Date.parse(record.expires_at)) {
       throw new AlgaPayWireError({
         status: 410,
         code: 'onboarding_expired',
         message: `Onboarding ${record.onboarding_id} expired at ${record.expires_at}; restart onboarding.`,
       });
+    }
+
+    if (record.recovery && !this.hostedRecoverySource(record)) {
+      throw new AlgaPayWireError({ status: 409, code: 'onboarding_abandoned', message: 'Recovery is no longer available.' });
     }
 
     if (record.status === 'pending_approval') {
@@ -894,6 +1073,13 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
 
     if (record.reauthorizing_connection_id) {
       const scope = this.getScope(record.reauthorizing_connection_id);
+      if (record.recovery) {
+        return {
+          status: 'approved',
+          connection: this.currentSnapshot(scope.connection),
+          credentials: this.issueTokenPair(scope.connection.connection_id, scope.connection.writer_generation),
+        };
+      }
       const prevGen = scope.connection.writer_generation;
       const nextGen = prevGen + 1;
       scope.connection.writer_generation = nextGen;
@@ -905,6 +1091,11 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       if (record.approved_grants) scope.connection.grants = [...record.approved_grants];
       if (record.approved_capabilities) {
         scope.connection.enabled_capabilities = { ...record.approved_capabilities };
+      }
+      const hosted = this.hostedConnectionSource(scope.connection.connection_id)?.hosted;
+      if (hosted) {
+        delete hosted.providerSession;
+        this.applyHostedVerification(scope.connection, hosted.verification);
       }
 
       this.emitEvent(scope, {
@@ -942,11 +1133,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       pending_requirements: [],
       grants: record.approved_grants ?? [...ALL_ALGAPAY_GRANTS],
       enabled_capabilities: record.approved_capabilities ?? { ...DEFAULT_CAPABILITIES },
-      active_terms_reference: {
-        terms_id: 'terms_algapay_v1',
-        version: '2026-12-01',
-        accepted_at: nowIso,
-      },
+      active_terms_reference: record.hosted?.consent ?? { ...HOSTED_TERMS, accepted_at: nowIso },
       health: {
         status: 'healthy',
         last_sync_at: nowIso,
@@ -960,28 +1147,43 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       fee_schedule: this.defaultFeeSchedule(connectionId, merchant.supported_currencies[0] ?? 'USD', nowIso),
     };
 
+    if (record.hosted?.consent) {
+      record.hosted.connectionId = connectionId;
+      connection.console_url = `${new URL(record.approval_url).origin}/sandbox/merchant/${record.hosted.consoleKey}`;
+      this.applyHostedVerification(connection, record.hosted.verification);
+    }
     const scope = this.createEmptyScope(connection);
     this.scopes.set(connectionId, scope);
+    this.emitConnectionUpdated(scope);
+
+    const credentials = this.issueTokenPair(connectionId, connection.writer_generation);
+    if (challenge) {
+      record.exchange_receipt = {
+        connectionId, refreshHash: createHash('sha256').update(credentials.refresh_token).digest('hex'),
+      };
+    }
+    return {
+      status: 'approved',
+      connection: structuredClone(connection),
+      credentials,
+    };
+  }
+
+  private emitConnectionUpdated(scope: ConnectionScopeData): void {
+    const { connection } = scope;
     this.emitEvent(scope, {
       type: 'connection.updated',
       external_reference: null,
       request_id: null,
       revision: null,
       payload: {
-        connection_id: connectionId,
+        connection_id: connection.connection_id,
         status: connection.status,
         verification_state: connection.verification_state,
         pending_requirements: connection.pending_requirements,
         writer_generation: connection.writer_generation,
       },
     });
-
-    const credentials = this.issueTokenPair(connectionId, connection.writer_generation);
-    return {
-      status: 'approved',
-      connection: structuredClone(connection),
-      credentials,
-    };
   }
 
   refreshCredentials(rawInput: unknown): ConnectionCredentials {
@@ -1014,7 +1216,11 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     if (scope.connection.status !== 'revoked') {
       this.assertGrant(scope, 'connections:read');
     }
-    const current = structuredClone(scope.connection);
+    return this.currentSnapshot(scope.connection);
+  }
+
+  private currentSnapshot(connection: ConnectionCurrent): ConnectionCurrent {
+    const current = structuredClone(connection);
     // The schedule is advertised only once verification has completed (absent before approval).
     if (current.verification_state === 'unverified' || current.verification_state === 'pending') {
       current.fee_schedule = null;
@@ -1172,6 +1378,33 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const input: ReauthorizeConnectionRequest = parsed.data;
     const scope = this.getScope(auth.connectionId);
     const operation = 'POST /connections/current/reauthorize';
+
+    const connection = scope.connection;
+    if (input.reason === 'recovery' && this.environment === 'sandbox' && this.hostedApprovalOrigin) {
+      const source = this.hostedConnectionSource(connection.connection_id);
+      if (source?.hosted) {
+        this.assertConnectionActive(scope);
+        this.assertGrant(scope, 'connections:write');
+        this.assertGrant(scope, 'connections:read');
+        this.assertWriterGeneration(scope, { ...auth, writerGenerationHeader: null });
+        this.assertWriterGeneration(scope, auth);
+        if (input.installation_reference !== connection.installation_reference ||
+          source.tenant_reference !== connection.tenant_reference ||
+          source.hosted.merchant?.merchant_id !== connection.merchant.merchant_id) {
+          throw new AlgaPayWireError({ status: 403, code: 'validation_error', message: 'Recovery does not match this connection.' });
+        }
+        return this.withIdempotency(scope, operation, idempotencyKey, input, 201, () => {
+          if (!['unverified', 'restricted'].includes(connection.verification_state)) {
+            throw new AlgaPayWireError({ status: 409, code: 'conflict', message: 'No provider action is required.' });
+          }
+          const result = this.startOnboarding(connection.installation_reference, connection.tenant_reference,
+            connection.connection_id, { sourceId: source.onboarding_id, writerGeneration: connection.writer_generation });
+          source.hosted!.recoveryId = result.onboarding_id;
+          delete source.hosted!.providerSession;
+          return result;
+        });
+      }
+    }
 
     const existingIdem = idempotencyKey ? scope.idempotency[`${operation}::${idempotencyKey.trim()}`] : undefined;
     if (!existingIdem) {

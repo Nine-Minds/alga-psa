@@ -46,6 +46,26 @@ describe('inbound webhook schemas', () => {
     );
   });
 
+  it('lets an existing webhook keep a slug that was reserved after it was created', () => {
+    const result = inboundWebhookUpsertInputSchema.safeParse(
+      validInboundWebhookInput({
+        inbound_webhook_id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        slug: 'salesbuildr',
+      }),
+    );
+
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a new webhook with the salesbuildr slug', () => {
+    const result = inboundWebhookUpsertInputSchema.safeParse(validInboundWebhookInput({ slug: 'salesbuildr' }));
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ['slug'], message: 'Slug is reserved for a bundled integration' })]),
+    );
+  });
+
   it('T010: rejects upsert input with a bogus auth_type', () => {
     const result = inboundWebhookUpsertInputSchema.safeParse(
       validInboundWebhookInput({

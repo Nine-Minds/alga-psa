@@ -111,13 +111,13 @@ describe('AssetNotesPanel', () => {
 
     expect(screen.getAllByRole('heading', { name: 'Notes' })).toHaveLength(1);
     const shell = container.querySelector('section#asset-bento-notes');
-    expect(shell).toHaveClass('p-4');
+    expect(shell).toHaveClass('p-tile');
     expect(screen.getByTestId('text-editor')).toHaveClass('min-h-[100px]', 'p-4');
     expect(screen.getByTestId('text-editor').parentElement).toHaveClass(
       '[&_.editor-paper]:p-0',
       '[&_.bn-editor]:!px-0'
     );
-    expect(screen.getByTestId('text-editor').parentElement).not.toHaveClass('min-h-[200px]');
+    expect(screen.getByTestId('text-editor').parentElement).not.toHaveClass('min-h-48');
     expect(container.querySelector('.bg-white')).toBeNull();
     expect(screen.getByText(/Last updated:/)).toBeInTheDocument();
   });
@@ -128,8 +128,8 @@ describe('AssetNotesPanel', () => {
     const { container } = renderBentoPanel();
 
     expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
-    expect(container.querySelector('section#asset-bento-notes .animate-pulse')).toHaveClass('min-h-[100px]');
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(container.querySelector('section#asset-bento-notes .animate-pulse')).toHaveClass('min-h-24');
+    expect(screen.queryByRole('button', { name: 'common:actions.save' })).toBeNull();
   });
 
   it('shows the error, disables saving, and retries loading', () => {
@@ -142,7 +142,7 @@ describe('AssetNotesPanel', () => {
     renderBentoPanel();
 
     expect(screen.getByText('Notes failed to load')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'common:actions.save' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -157,7 +157,7 @@ describe('AssetNotesPanel', () => {
       | { onContentChange?: (content: unknown) => void }
       | undefined;
     act(() => editorProps?.onContentChange?.(editedBlocks));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     expect(saveNote).toHaveBeenCalledWith(editedBlocks);
   });
@@ -170,11 +170,11 @@ describe('AssetNotesPanel', () => {
     expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
     expect(container.querySelector('.bg-white')).toBeInTheDocument();
     expect(container.querySelector('#asset-bento-notes')).toBeNull();
-    expect(screen.getByTestId('text-editor').parentElement).toHaveClass('min-h-[200px]');
+    expect(screen.getByTestId('text-editor').parentElement).toHaveClass('min-h-48');
     expect(screen.getByTestId('text-editor').parentElement).not.toHaveClass(
       '[&_.editor-paper]:p-0',
       '[&_.bn-editor]:!px-0'
     );
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'common:actions.save' })).toBeEnabled();
   });
 });

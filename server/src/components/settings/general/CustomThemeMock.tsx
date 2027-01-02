@@ -43,61 +43,61 @@ export function CustomThemeMock({ tokens, highlight, onHighlight }: CustomThemeM
       data-automation-id="custom-theme-mock"
     >
       <div
-        className="flex w-40 shrink-0 flex-col gap-1 p-2"
+        className="flex w-40 shrink-0 flex-col gap-fact p-inset"
         {...paint('sidebarBg', { backgroundColor: tokens.sidebarBg })}
       >
-        <div className="px-2 py-1 text-xs font-semibold" {...paint('sidebarText', { color: tokens.sidebarText })}>
+        <div className="px-inset-x py-fact text-xs font-semibold" {...paint('sidebarText', { color: tokens.sidebarText })}>
           {t('appearance.custom.mock.nav', { defaultValue: 'Home' })}
         </div>
         <div
-          className="rounded px-2 py-1 text-xs"
+          className="rounded px-inset-x py-fact text-xs"
           {...paint('sidebarHover', { backgroundColor: tokens.sidebarHover, color: tokens.sidebarText })}
         >
           {t('appearance.custom.mock.navActive', { defaultValue: 'Tickets' })}
         </div>
-        <div className="px-2 py-1 text-xs opacity-70" style={{ color: tokens.sidebarText }}>
+        <div className="px-inset-x py-fact text-xs opacity-70" style={{ color: tokens.sidebarText }}>
           {t('appearance.custom.mock.navMuted', { defaultValue: 'Reports' })}
         </div>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div
-          className="border-b px-3 py-2 text-xs font-medium"
+          className="border-b px-inset-x py-list-row text-xs font-medium"
           {...paint('headerBg', { backgroundColor: tokens.headerBg, borderColor: tokens.border, color: tokens.textPrimary })}
         >
           {t('appearance.custom.mock.headerTitle', { defaultValue: 'Tickets' })}
         </div>
 
-        <div className="flex-1 space-y-2 p-3" {...paint('background', { backgroundColor: tokens.background })}>
+        <div className="flex-1 space-y-head p-inset" {...paint('background', { backgroundColor: tokens.background })}>
           <div
-            className="rounded-md border p-3"
+            className="rounded-md border p-inset"
             {...paint('card', { backgroundColor: tokens.card, borderColor: tokens.border })}
           >
             <div className="text-sm font-semibold" {...paint('textPrimary', { color: tokens.textPrimary })}>
               {t('appearance.custom.mock.cardTitle', { defaultValue: 'Printer offline at the front desk' })}
             </div>
-            <div className="mt-0.5 text-xs" {...paint('textSecondary', { color: tokens.textSecondary })}>
+            <div className="mt-title text-xs" {...paint('textSecondary', { color: tokens.textSecondary })}>
               {t('appearance.custom.mock.cardBody', { defaultValue: 'Assigned to Dana Reyes' })}
             </div>
-            <div className="mt-0.5 text-xs" {...paint('textMuted', { color: tokens.textMuted })}>
+            <div className="mt-title text-xs" {...paint('textMuted', { color: tokens.textMuted })}>
               {t('appearance.custom.mock.cardMuted', { defaultValue: 'Updated 2 hours ago' })}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-block flex flex-wrap items-center gap-toolbar">
               <span
-                className="rounded px-2 py-1 text-xs font-medium text-white"
+                className="rounded px-inset-x py-fact text-xs font-medium text-white"
                 {...paint('primary', { backgroundColor: tokens.primary })}
               >
-                {t('appearance.custom.mock.primaryAction', { defaultValue: 'Save' })}
+                {t('common:actions.save')}
               </span>
               <span
-                className="rounded px-2 py-1 text-xs font-medium text-white"
+                className="rounded px-inset-x py-fact text-xs font-medium text-white"
                 {...paint('secondary', { backgroundColor: tokens.secondary })}
               >
                 {t('appearance.custom.mock.secondaryAction', { defaultValue: 'Assign' })}
               </span>
               <span
-                className="rounded border px-2 py-1 text-xs"
+                className="rounded border px-inset-x py-fact text-xs"
                 {...paint('borderStrong', { borderColor: tokens.borderStrong, color: tokens.textSecondary })}
               >
                 {t('appearance.custom.mock.ghostAction', { defaultValue: 'Cancel' })}
@@ -108,7 +108,7 @@ export function CustomThemeMock({ tokens, highlight, onHighlight }: CustomThemeM
           </div>
 
           <div
-            className="rounded-md px-3 py-2 text-xs"
+            className="rounded-md p-inset text-xs"
             {...paint('surface', { backgroundColor: tokens.surface, color: tokens.textSecondary })}
           >
             {t('appearance.custom.mock.surface', { defaultValue: 'Recent activity' })}

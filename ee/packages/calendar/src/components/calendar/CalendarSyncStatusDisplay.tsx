@@ -13,6 +13,7 @@ import { getScheduleEntrySyncStatus } from '../../actions';
 import { CalendarSyncStatus } from '@alga-psa/types';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 interface CalendarSyncStatusDisplayProps {
   entryId: string;
@@ -52,7 +53,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
 
   if (loading) {
     return compact ? (
-      <Badge variant="secondary" className="flex items-center gap-1">
+      <Badge variant="secondary" className="flex items-center">
         <Clock className="h-3 w-3 animate-pulse" />
         {t('calendar.sync.compact.syncing', { defaultValue: 'Syncing...' })}
       </Badge>
@@ -114,12 +115,12 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
   if (compact) {
     // Show compact badges for each provider
     return (
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-toolbar flex-wrap">
         {syncStatuses.map((status, index) => (
           <Tooltip
             key={status.providerId}
             content={
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <p className="font-semibold">{status.providerName}</p>
                 <p>{t('calendar.sync.tooltip.status', { defaultValue: 'Status: {{status}}', status: getStatusLabel(status) })}</p>
                 {status.lastSyncAt && (
@@ -134,7 +135,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
             <Badge
               id={`${componentId}-compact-provider-${index}-badge`}
               variant={getStatusVariant(status)}
-              className="flex items-center gap-1 cursor-help"
+              className="flex items-center cursor-help"
             >
               {getStatusIcon(status)}
               <span className="text-xs">
@@ -151,13 +152,13 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
 
   // Full display with details
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-medium">{t('calendar.sync.header.title', { defaultValue: 'Calendar Sync Status' })}</h4>
+        <h4 className="text-sm font-medium">{t('calendar.sync.header.title', { defaultValue: 'Calendar sync status' })}</h4>
         <button
           id={`${componentId}-refresh-button`}
           onClick={loadSyncStatus}
-          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-toolbar"
         >
           <RefreshCw className="h-3 w-3" />
           {t('calendar.sync.header.refresh', { defaultValue: 'Refresh' })}
@@ -167,14 +168,14 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
       {syncStatuses.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('calendar.sync.empty', { defaultValue: 'No calendar integrations configured' })}</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {syncStatuses.map((status, index) => (
             <div
               key={status.providerId}
-              className="p-3 border rounded-lg space-y-1"
+              className="p-tile border rounded-lg space-y-fact"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {getStatusIcon(status)}
                   <span className="text-sm font-medium">{status.providerName}</span>
                   <Badge
@@ -196,24 +197,24 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 )}
               </div>
               
-              <div className="text-xs space-y-1 mt-2">
+              <div className="text-xs space-y-fact mt-head">
                 <p className="text-[rgb(var(--color-text-600))]">
-                  <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.syncDirection', { defaultValue: 'Sync Direction:' })}</span> {status.syncDirection}
+                  <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.syncDirection', { defaultValue: 'Sync direction:' })}</span> {status.syncDirection}
                 </p>
                 {status.lastSyncAt && (
                   <p className="text-[rgb(var(--color-text-600))]">
-                    <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.lastSync', { defaultValue: 'Last Sync:' })}</span> {new Date(status.lastSyncAt).toLocaleString()}
+                    <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.lastSync', { defaultValue: 'Last sync:' })}</span> {new Date(status.lastSyncAt).toLocaleString()}
                   </p>
                 )}
                 {status.entrySyncStatus?.externalEventId && (
-                  <div className="flex items-center gap-1 text-[rgb(var(--color-text-600))]">
+                  <div className="flex items-center gap-toolbar text-[rgb(var(--color-text-600))]">
                     <span className="font-medium text-[rgb(var(--color-text-900))] flex-shrink-0">{t('calendar.sync.fields.externalId', { defaultValue: 'External ID:' })}</span>
-                    <code 
-                      className="bg-[rgb(var(--color-secondary-50))] text-[rgb(var(--color-secondary-900))] px-1.5 py-0.5 rounded text-[10px] font-mono truncate max-w-[180px] inline-block align-middle border border-[rgb(var(--color-secondary-200))]" 
+                    <Code boxed
+                      className="bg-[rgb(var(--color-secondary-50))] text-[rgb(var(--color-secondary-900))] text-[10px] truncate max-w-[180px] inline-block align-middle border border-[rgb(var(--color-secondary-200))]"
                       title={status.entrySyncStatus.externalEventId}
                     >
                       {status.entrySyncStatus.externalEventId}
-                    </code>
+                    </Code>
                   </div>
                 )}
               </div>
@@ -222,7 +223,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 <Alert
                   id={`${componentId}-detail-provider-${index}-error-alert`}
                   variant="destructive"
-                  className="mt-2"
+                  className="mt-head"
                 >
                   <AlertDescription className="text-xs">{status.errorMessage}</AlertDescription>
                 </Alert>
@@ -232,10 +233,10 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 <Alert
                   id={`${componentId}-detail-provider-${index}-conflict-alert`}
                   variant="info"
-                  className="mt-2 border-orange-500/30 bg-orange-500/10"
+                  className="mt-head border-orange-500/30 bg-orange-500/10"
                 >
                   <AlertDescription className="text-xs">
-                    {t('calendar.sync.conflictAlert', { defaultValue: 'Conflict detected: Both calendars have been modified. Please resolve in Calendar Settings.' })}
+                    {t('calendar.sync.conflictAlert', { defaultValue: 'Conflict detected: Both calendars have been modified. Please resolve in Calendar settings.' })}
                   </AlertDescription>
                 </Alert>
               )}

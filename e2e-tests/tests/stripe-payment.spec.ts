@@ -1,6 +1,7 @@
 import { test as providerTest, expect } from '../fixtures/emulators';
-import { signInPortal } from '../fixtures/auth';
+import { signIn, signInPortal } from '../fixtures/auth';
 import { createPaymentFixture } from '../fixtures/payment';
+import { buildTenantPortalSlug } from '../../shared/utils/tenantSlug';
 
 type PaymentFixture = Awaited<ReturnType<typeof createPaymentFixture>>;
 type Session = { id: string; amount_total: number; payment_status: string; status: string; payment_intent: string | null; metadata: { invoice_id: string; tenant_id: string } };
@@ -8,16 +9,39 @@ type Delivery = { eventId: string; eventType: string; status: number; attempt: n
 type Event = { id: string; type: string; data: { object: Session } };
 
 const test = providerTest.extend<{ payment: PaymentFixture }>({
-  payment: async ({ database, credentials, emulators }, use, testInfo) => {
+  payment: async ({ database, credentials, emulators, page }, providePayment, testInfo) => {
     const publicURL = process.env.ALGASIM_PUBLIC_STRIPE_URL;
     const callbackBase = process.env.ALGASIM_CALLBACK_BASE_URL;
     if (!publicURL || !callbackBase) throw new Error('Set the public Stripe URL and container-reachable Alga callback base');
-    await emulators.seed('stripe', 'config', { hostedBaseUrl: publicURL,
-      webhookTarget: `${callbackBase}/api/webhooks/stripe/payments`, webhookSecret: 'whsec_algasim',
-    });
+    await emulators.seed('stripe', 'config', { hostedBaseUrl: publicURL, webhookSecret: 'whsec_algasim' });
     const fixture = await createPaymentFixture(database, credentials.email);
+    // Configure this disposable tenant through the shipped connection action.
+    // A publishable-only DB row used to make the UI look connected while the
+    // payment operation silently depended on an application-wide secret.
+    await signIn(page, { email: fixture.tenant.admin.email, password: credentials.password });
+    await page.goto('/msp/settings/billing?section=payments');
+    await page.getByRole('link', { name: 'Connect Stripe' }).click();
+    await page.locator('#connect-stripe-button').click();
+    await page.locator('#secretKey').fill('sk_test_algasim');
+    await page.locator('#publishableKey').fill('pk_test_algasim');
+    await page.locator('#connect-stripe-submit').click();
+    await expect(page.locator('#disconnect-stripe')).toBeVisible();
+    await expect.poll(async () => {
+      const savedConfig = await database('payment_provider_configs')
+        .where({ tenant: fixture.tenant.tenantId, provider_type: 'stripe' }).first();
+      return savedConfig?.configuration?.stripe_account_id;
+    }, { timeout: 15_000 }).toBe('acct_platform_algasim');
+    const endpoints = await emulators.state<Array<{ url: string }>>('stripe', 'webhook-endpoints');
+    expect(endpoints.map((endpoint) => endpoint.url)).toEqual([
+      `${callbackBase}/api/webhooks/stripe/payments/${fixture.tenant.tenantId}`,
+    ]);
+    // Portal tests reuse this page, so leave the admin session through the
+    // supported portal-switch flow before yielding it to them.
+    await page.goto(`/auth/client-portal/signin?tenant=${buildTenantPortalSlug(fixture.tenant.tenantId)}`);
+    await page.getByRole('button', { name: 'Sign Out and Switch to Client Portal' }).click();
+    await expect(page.locator('[data-automation-id="client-email-field"]')).toBeVisible();
     await testInfo.attach('payment-identities', { body: JSON.stringify(fixture), contentType: 'application/json' });
-    await use(fixture);
+    await providePayment(fixture);
   },
 });
 test.use({ emulatorProviders: ['stripe'] });
@@ -46,10 +70,10 @@ if (process.env.E2E_EDITION !== 'enterprise') {
       metadata: { tenant_id: tenant.tenantId, invoice_id: invoice.id } });
     await page.getByRole('button', { name: 'Pay', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/invoices/${invoice.id}/payment-success\\?`));
-    await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment successful!' })).toBeVisible();
     await expect(page.getByText(invoice.number, { exact: false })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment successful!' })).toBeVisible();
 
     await expect.poll(async () => (await database('invoices').where(where).first())?.status).toBe('paid');
     const payments = await database('invoice_payments').where(where);
@@ -113,7 +137,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await emulators.arm('stripe', 'operation-fault', { operation: 'checkout.sessions.create', status: 500, remaining: 100 });
     await signInPortal(page, { email: tenant.portal.email, password: credentials.password }, tenant.tenantId);
     await page.goto(`/client-portal/billing/invoices/${invoice.id}/pay`);
-    await expect(page.getByRole('heading', { name: 'Payment Unavailable' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment unavailable' })).toBeVisible();
     expect(await emulators.state('stripe', 'checkout-sessions')).toEqual([]);
     expect((await database('invoices').where({ tenant: tenant.tenantId, invoice_id: invoice.id }).first()).status).toBe('sent');
     expect((await emulators.requests('stripe')).requests).toEqual(expect.arrayContaining([

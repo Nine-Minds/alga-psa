@@ -8,6 +8,7 @@ import {
   getAssetInventoryProvenance,
   type AssetInventoryProvenance,
 } from '../actions/assetInventoryActions';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface AssetInventoryProvenanceSectionProps {
   assetId: string;
@@ -16,7 +17,7 @@ interface AssetInventoryProvenanceSectionProps {
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div>
     <div className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">{label}</div>
-    <div className="mt-1 text-sm text-[rgb(var(--color-text-900))]">{children}</div>
+    <div className="mt-label text-sm text-[rgb(var(--color-text-900))]">{children}</div>
   </div>
 );
 
@@ -53,17 +54,17 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
   return (
     <div
       id="asset-inventory-provenance"
-      className="mt-6 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-6"
+      className="mt-block rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile"
     >
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-head flex items-center gap-toolbar">
         <Package className="h-5 w-5 text-[rgb(var(--color-primary-600))]" />
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{t('inventoryProvenance.title')}</h3>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-field md:grid-cols-3">
         <Field label={t('inventoryProvenance.fields.product.label')}>
           {data.service_name || t('inventoryProvenance.emptyValue')}
-          {data.sku ? <span className="ml-2 font-mono text-xs text-[rgb(var(--color-text-500))]">{data.sku}</span> : null}
+          {data.sku ? <span className="ml-toolbar font-identifier text-xs text-[rgb(var(--color-text-500))]">{data.sku}</span> : null}
         </Field>
         <Field label={t('inventoryProvenance.fields.serial.label')}>{data.serial_number || t('inventoryProvenance.emptyValue')}</Field>
         <Field label={t('inventoryProvenance.fields.mac.label')}>{data.mac_address || t('inventoryProvenance.emptyValue')}</Field>
@@ -80,17 +81,17 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
       </div>
 
       {data.rma_history.length > 0 && (
-        <div className="mt-5">
+        <div className="mt-block">
           <div className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
             {t('inventoryProvenance.rmaHistory.title')}
           </div>
-          <ul className="mt-2 space-y-1" id="asset-provenance-rma-history">
+          <ul className="mt-head space-y-fact" id="asset-provenance-rma-history">
             {data.rma_history.map((rma) => (
-              <li key={rma.rma_id} className="flex items-center gap-3 text-sm text-[rgb(var(--color-text-700))]">
+              <li key={rma.rma_id} className="flex items-center gap-block text-sm text-[rgb(var(--color-text-700))]">
                 <span className="font-medium">{rma.rma_number || t('inventoryProvenance.rmaLabel')}</span>
-                <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                <Badge variant="default-muted">
                   {t(`enums.rmaStatus.${rma.status}`, { defaultValue: String(rma.status).replace(/_/g, ' ') })}
-                </span>
+                </Badge>
                 <span className="text-xs text-[rgb(var(--color-text-500))]">{shortDate(rma.created_at)}</span>
               </li>
             ))}

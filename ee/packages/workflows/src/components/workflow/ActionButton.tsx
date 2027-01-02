@@ -84,7 +84,7 @@ export function ActionButton({
         onClick={handleClick}
         className={className}
       >
-        {action.icon && <span className={`mr-2 ${action.icon}`}></span>}
+        {action.icon && <span className={action.icon}></span>}
         {buttonText}
       </Button>
       
@@ -94,10 +94,10 @@ export function ActionButton({
           isOpen={isConfirmationOpen}
           onClose={handleDialogClose}
           id={`confirm-${action.id}`}
-          title={t('actionButton.confirmTitle', { defaultValue: 'Confirm Action' })}
+          title={t('actionButton.confirmTitle', { defaultValue: 'Confirm action' })}
         >
           <DialogContent>
-            <div className="py-4">
+            <div>
               {action.confirmationMessage}
             </div>
             <DialogFooter>

@@ -1,11 +1,13 @@
 'use client';
 
 import React from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import type { IDocument } from '@alga-psa/types';
 import { formatBytes, formatDate } from '@alga-psa/core/formatters';
 import { FileIcon, Download, Trash2, Share2, Link2 } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import VisibilityToggle from './VisibilityToggle';
@@ -54,7 +56,8 @@ export default function DocumentListView({
   }
 
   return (
-    <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
+    // Contained, so that a long file name makes the table scroll here and not the page wider.
+    <div className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg overflow-x-auto [contain:inline-size]">
       <Table>
         <TableHeader>
           <TableRow>
@@ -110,12 +113,12 @@ export default function DocumentListView({
                 />
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {doc.thumbnail_file_id ? (
                     <img
                       src={`/api/documents/${doc.document_id}/thumbnail`}
                       alt={doc.document_name}
-                      className="w-8 h-8 object-cover rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))]"
+                      className="w-control h-control object-cover rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))]"
                       onError={(e) => {
                         // Fallback to icon if thumbnail fails to load
                         e.currentTarget.style.display = 'none';
@@ -143,9 +146,9 @@ export default function DocumentListView({
               </TableCell>
               {showVisibilityControls && (
                 <TableCell onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                  <div className="flex items-center gap-toolbar">
+                    <Badge
+                      className={`border-transparent ${
                         doc.is_client_visible && doc.comment_attachment_is_public !== false
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
                           : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]'
@@ -154,7 +157,7 @@ export default function DocumentListView({
                       {doc.is_client_visible && doc.comment_attachment_is_public !== false
                         ? t('documents.visibility.clientVisible', 'Client visible')
                         : t('documents.visibility.internalOnly', 'Internal')}
-                    </span>
+                    </Badge>
                     {onToggleVisibility && (
                       <VisibilityToggle
                         id={`document-visibility-${doc.document_id}`}
@@ -169,33 +172,36 @@ export default function DocumentListView({
                 </TableCell>
               )}
               <TableCell onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-1">
-                  <button
+                <div className="flex items-center gap-toolbar">
+                  <Button
                     id={`document-download-${doc.document_id}`}
-                    className="p-1 hover:bg-gray-100 rounded transition-colors"
+                    variant="ghost"
+                    size="icon-xs"
                     title={t('documents.download', 'Download')}
                   >
                     <Download className="w-4 h-4 text-gray-500" />
-                  </button>
+                  </Button>
                   {showShareControls && onShare && (
-                    <button
+                    <Button
                       id={`document-share-${doc.document_id}`}
-                      className="p-1 hover:bg-blue-100 rounded transition-colors"
+                      variant="ghost"
+                      size="icon-xs"
                       onClick={() => onShare(doc)}
                       title={t('documents.share', 'Share')}
                     >
                       <Share2 className="w-4 h-4 text-blue-500" />
-                    </button>
+                    </Button>
                   )}
                   {onDelete && (
-                    <button
+                    <Button
                       id={`document-delete-${doc.document_id}`}
-                      className="p-1 hover:bg-red-100 rounded transition-colors"
+                      variant="ghost"
+                      size="icon-xs"
                       onClick={() => onDelete(doc)}
                       title={t('documents.delete', 'Delete')}
                     >
                       <Trash2 className="w-4 h-4 text-red-600" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               </TableCell>

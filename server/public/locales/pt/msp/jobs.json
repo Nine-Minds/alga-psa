@@ -90,12 +90,13 @@
     "title": "Detalhes do trabalho",
     "jobId": "ID: {{id}}",
     "sections": {
-      "progress": "Progresso do Trabalho",
-      "metrics": "Métricas de Trabalho",
+      "progress": "Progresso do trabalho",
+      "metrics": "Métricas de trabalho",
       "history": "Histórico de trabalho"
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "O e-mail não foi enviado porque há um pagamento bancário pendente.",
     "title": "Etapas do trabalho",
     "labels": {
       "processed": "Processado:",
@@ -138,7 +139,7 @@
     }
   },
   "page": {
-    "heading": "Monitoramento de Trabalho",
+    "heading": "Monitoramento de trabalho",
     "recentJobs": "Empregos recentes"
   },
   "errors": {

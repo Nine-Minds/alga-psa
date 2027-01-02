@@ -193,9 +193,10 @@ async function readArchivedEmailSource(
   const file = await tenantDb(lookup.db, lookup.tenantId)
     .table('external_files')
     .where({ file_id: fileId, is_deleted: false })
-    .first('storage_path', 'file_size');
+    .first('storage_path', 'file_size', 'metadata');
 
-  if (!file?.storage_path) {
+  const { isProductArtifact } = await import('@alga-psa/storage/productArtifacts');
+  if (!file?.storage_path || isProductArtifact(file)) {
     return null;
   }
   if (Number(file.file_size ?? 0) > MAX_RENDERABLE_EMAIL_SOURCE_BYTES) {

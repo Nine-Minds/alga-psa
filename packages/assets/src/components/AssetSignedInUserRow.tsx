@@ -110,7 +110,7 @@ export function AssetSignedInUserRow({
 
   if (!signedInUser) {
     return (
-      <div className="flex justify-between gap-3 min-w-0">
+      <div className="flex justify-between gap-block min-w-0">
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.signedIn', { defaultValue: 'Signed in' })}
         </span>
@@ -123,11 +123,11 @@ export function AssetSignedInUserRow({
 
   return (
     <>
-      <div id="asset-signed-in-row" className="flex justify-between gap-3 min-w-0">
+      <div id="asset-signed-in-row" className="flex justify-between gap-toolbar min-w-0">
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.signedIn', { defaultValue: 'Signed in' })}
         </span>
-        <span className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
+        <span className="flex flex-wrap items-center justify-end gap-toolbar min-w-0">
           <span className="font-medium text-[rgb(var(--color-text-800))] truncate">{signedInUser}</span>
           {showSuggestion && suggestion?.contactId ? (
             <>
@@ -140,8 +140,7 @@ export function AssetSignedInUserRow({
               <Button
                 id="asset-rmm-user-assign"
                 variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
+                size="xs"
                 disabled={saving}
                 onClick={() => void acceptSuggestion()}
               >
@@ -152,8 +151,7 @@ export function AssetSignedInUserRow({
             <Button
               id="asset-rmm-user-map"
               variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-xs"
+              size="xs"
               disabled={saving}
               onClick={() => void openPicker()}
             >
@@ -171,7 +169,7 @@ export function AssetSignedInUserRow({
         className="max-w-md"
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('assetBento.rmmUser.mapDialogDescription', {
                 defaultValue: '“{{user}}” will be remembered for this RMM organization.',

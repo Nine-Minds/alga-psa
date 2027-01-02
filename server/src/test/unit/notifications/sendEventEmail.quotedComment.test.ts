@@ -136,6 +136,10 @@ const baseParams = {
 
 const lastSend = () => sendEmail.mock.calls.at(-1)![0];
 
+/** The quoted paragraph as it is sent: inside the email-safe wrapper, with inline wrapping styles. */
+const quotedBody = (slot: string, text: string) =>
+  new RegExp(`${slot}\\[<div data-alga-email-safe="1"[^>]*><p[^>]*>${text}</p></div>\\]`);
+
 describe('sendEventEmail quotedComment', () => {
   beforeEach(() => {
     sendEmail.mockReset();
@@ -162,7 +166,7 @@ describe('sendEventEmail quotedComment', () => {
     await sendEventEmail(baseParams);
 
     const sent = lastSend();
-    expect(sent.templateProcessor.html).toContain('RESOLUTION[<p>Prepared resolution body</p>]');
+    expect(sent.templateProcessor.html).toMatch(quotedBody('RESOLUTION', 'Prepared resolution body'));
     expect(sent.attachments).toEqual(state.prepared.attachments);
     // The close email must never claim the resolution comment's delivery row: an already-sent row
     // (the resolution was emailed first, or the ticket was closed twice) would drop the close mail.
@@ -180,7 +184,7 @@ describe('sendEventEmail quotedComment', () => {
     });
 
     const sent = lastSend();
-    expect(sent.templateProcessor.html).toContain('COMMENT[<p>Prepared resolution body</p>]');
+    expect(sent.templateProcessor.html).toMatch(quotedBody('COMMENT', 'Prepared resolution body'));
     expect(sent.attachments).toEqual(state.prepared.attachments);
     expect(state.claims).toEqual([]);
   });
@@ -247,7 +251,7 @@ describe('sendEventEmail quotedComment', () => {
     await sendEventEmail({ ...baseParams, attachments: [{ filename: 'inline.png', content: Buffer.from('PNG') }] });
 
     const sent = lastSend();
-    expect(sent.templateProcessor.html).toContain('RESOLUTION[<p>Original resolution</p>]');
+    expect(sent.templateProcessor.html).toMatch(quotedBody('RESOLUTION', 'Original resolution'));
     expect(sent.attachments.map((attachment: { filename: string }) => attachment.filename)).toEqual(['inline.png']);
   });
 

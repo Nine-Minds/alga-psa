@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { acceptCustomerCoManagedRelationship, declineCustomerCoManagedRelationship,
   getCustomerCoManagedAcceptance } from '@/lib/actions/coManagedAcceptanceActions';
@@ -46,9 +47,9 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
   };
 
   if (state?.state === 'active' || state?.state === 'terminated') return <>{children}</>;
-  return <div className="mx-auto max-w-3xl p-6">
+  return <PublicPage width="document">
     <Card><CardHeader><CardTitle>{t('coManaged.acceptance.title')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {error && <p role="alert" className="text-destructive">{t('coManaged.acceptance.error')}</p>}
         {!state && !error && <p role="status">{t('coManaged.loading')}</p>}
         {state?.state === 'unavailable' && <p>{t('coManaged.acceptance.preparing')}</p>}
@@ -58,14 +59,14 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
           <p>{t('coManaged.acceptance.description', { sponsor: state.scope.sponsorName })}</p>
           <p>{t(state.scope.visibilityMode === 'board_scope'
             ? 'coManaged.acceptance.boardScope' : 'coManaged.acceptance.escalationOnly')}</p>
-          {state.scope.boards.length > 0 && <ul className="list-disc space-y-1 pl-6">
+          {state.scope.boards.length > 0 && <ul className="list-disc space-y-fact pl-indent">
             {state.scope.boards.map(board => <li key={board.id}>{board.name} — {t(board.canCollaborate
               ? 'coManaged.acceptance.collaborate' : 'coManaged.acceptance.readOnly')}</li>)}
           </ul>}
           <p>{t('coManaged.acceptance.destination', { board: state.scope.escalationBoard.name })}</p>
           <p>{t('coManaged.acceptance.initialLimits')}</p>
           <p>{t('coManaged.acceptance.control')}</p>
-          {state.canAccept ? <div className="flex flex-wrap gap-2">
+          {state.canAccept ? <div className="flex flex-wrap gap-toolbar">
             <Button id="co-managed-accept-relationship" onClick={() => void answer(acceptCustomerCoManagedRelationship, true)} disabled={busy || error}>
               {t('coManaged.acceptance.accept')}
             </Button>
@@ -74,26 +75,28 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
             </Button>
           </div> : <p>{t('coManaged.acceptance.administratorRequired')}</p>}
         </>}
-        {(error || state?.state === 'unavailable' || state?.state === 'destination_unavailable' || (state?.state === 'pending_acceptance' && !state.canAccept)) && <Button id="co-managed-refresh-acceptance" variant="outline"
-          onClick={() => void reload()} disabled={busy}>{t('coManaged.acceptance.refresh')}</Button>}
-        {/* This screen replaces the whole MSP shell, header and user menu included. */}
-        <Button id="co-managed-acceptance-sign-out" variant="ghost" disabled={busy}
-          onClick={() => void signOut({ callbackUrl: '/auth/msp/signin', redirect: true })}>{t('coManaged.acceptance.signOut')}</Button>
+        <div className="flex flex-wrap items-center gap-toolbar">
+          {(error || state?.state === 'unavailable' || state?.state === 'destination_unavailable' || (state?.state === 'pending_acceptance' && !state.canAccept)) && <Button id="co-managed-refresh-acceptance" variant="outline"
+            onClick={() => void reload()} disabled={busy}>{t('coManaged.acceptance.refresh')}</Button>}
+          {/* This screen replaces the whole MSP shell, header and user menu included. */}
+          <Button id="co-managed-acceptance-sign-out" variant="ghost" disabled={busy}
+            onClick={() => void signOut({ callbackUrl: '/auth/msp/signin', redirect: true })}>{t('coManaged.acceptance.signOut')}</Button>
+        </div>
       </CardContent>
     </Card>
     <Dialog id="co-managed-decline-confirm" isOpen={confirmingDecline} onClose={() => { if (!busy) setConfirmingDecline(false); }}
       title={t('coManaged.acceptance.declineTitle')}>
-      <div className="space-y-4">
+      <div className="space-y-block">
         <p>{t('coManaged.acceptance.declineDescription')}</p>
-        <div className="flex gap-2">
-          <Button id="co-managed-decline-confirm-button" disabled={busy} onClick={() => void answer(declineCustomerCoManagedRelationship)}>
-            {t('coManaged.acceptance.confirmDecline')}
-          </Button>
+        <DialogFooter>
           <Button id="co-managed-decline-keep" variant="outline" disabled={busy} onClick={() => setConfirmingDecline(false)}>
             {t('coManaged.acceptance.keepReviewing')}
           </Button>
-        </div>
+          <Button id="co-managed-decline-confirm-button" disabled={busy} onClick={() => void answer(declineCustomerCoManagedRelationship)}>
+            {t('coManaged.acceptance.confirmDecline')}
+          </Button>
+        </DialogFooter>
       </div>
     </Dialog>
-  </div>;
+  </PublicPage>;
 }

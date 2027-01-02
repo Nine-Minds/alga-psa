@@ -3,9 +3,9 @@
 'use client';
 
 import * as React from 'react'
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client'
 import * as LabelPrimitive from '@radix-ui/react-label'
 import { AutomationProps } from '../ui-reflection/types'
+import { RequiredMark } from './FieldParts'
 
 export type LabelSize = 'sm' | 'md' | 'lg';
 
@@ -27,16 +27,14 @@ function Label({
   size?: LabelSize;
   required?: boolean;
 }) {
-  const { t } = useTranslation('common');
-
   return (
     <LabelPrimitive.Root
       ref={ref}
-      className={`${labelSizeClasses[size]} font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${className ?? ''}`}
+      className={`${labelSizeClasses[size]} font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${className ?? ''}`}
       {...props}
     >
+      {required && <RequiredMark />}
       {children}
-      {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true" title={t('label.required')}>*</span>}
     </LabelPrimitive.Root>
   )
 }

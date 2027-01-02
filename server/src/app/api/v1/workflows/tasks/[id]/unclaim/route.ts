@@ -12,24 +12,24 @@ import {
   unclaimWorkflowTaskForApi,
   workflowTasksFeatureEnabled,
 } from '@alga-psa/user-activities/server/workflow-task-actions';
-import { runWithTenant } from '@/lib/db';
 import {
   createSuccessResponse,
   handleApiError,
   NotFoundError,
 } from '@/lib/api/middleware/apiMiddleware';
-import { resolveWorkflowTaskAuthContext, classifyWorkflowTaskError } from '../../utils';
+import { resolveWorkflowTaskAuthContext, runWithWorkflowTaskAuth, classifyWorkflowTaskError } from '../../utils';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { tenant, user } = await resolveWorkflowTaskAuthContext(req);
+    const auth = await resolveWorkflowTaskAuthContext(req);
+    const { tenant, user, viaPrincipalUserId } = auth;
 
     if (!workflowTasksFeatureEnabled) {
       throw new NotFoundError('Workflow tasks are not available');
     }
 
-    const result = await runWithTenant(tenant, () => unclaimWorkflowTaskForApi(user, tenant, id));
+    const result = await runWithWorkflowTaskAuth(auth, () => unclaimWorkflowTaskForApi(user, tenant, id, viaPrincipalUserId));
 
     return createSuccessResponse(result);
   } catch (error) {

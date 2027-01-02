@@ -58,16 +58,28 @@ describe('settings tabs on their own route keep the route path', () => {
     window.history.replaceState({}, '', '/msp/settings/projects');
     render(<ProjectSettings />);
 
-    clickTab('Task Statuses');
+    clickTab('Task statuses');
 
     expect(screen.getByTestId('content-task-statuses')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/msp/settings/projects');
     expect(window.location.search).toBe('?section=task-statuses');
 
-    clickTab('Project Numbering');
+    clickTab('Project numbering');
 
     expect(window.location.pathname).toBe('/msp/settings/projects');
     expect(window.location.search).toBe('');
+  });
+
+  it('project settings: shows the list of external systems its host brings, and no tab without it', () => {
+    window.history.replaceState({}, '', '/msp/settings/projects');
+    const { rerender } = render(<ProjectSettings />);
+    expect(screen.queryByRole('tab', { name: 'External systems' })).not.toBeInTheDocument();
+
+    rerender(<ProjectSettings externalSystemsTab={<div data-testid="content-external-systems" />} />);
+    clickTab('External systems');
+
+    expect(screen.getByTestId('content-external-systems')).toBeInTheDocument();
+    expect(window.location.search).toBe('?section=external-systems');
   });
 
   it('interaction settings: a section click keeps /msp/settings/interactions', () => {

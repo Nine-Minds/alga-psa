@@ -1,7 +1,21 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} cartella",
-    "folderCount_other": "{{count}} cartelle"
+    "folderCount_other": "{{count}} cartelle",
+    "help": {
+      "visibleFolders": "Le cartelle contrassegnate con {{icon}} sono visibili nel portale clienti.",
+      "title": "Come funzionano le cartelle predefinite",
+      "description": "Queste cartelle vengono create automaticamente al primo accesso ai documenti di un'entità (ad esempio, all'apertura dei documenti di un cliente). Ogni cliente, ticket o altra entità riceve la propria copia di queste cartelle: i documenti sono sempre separati per entità. Non serve creare cartelle come \"Cliente A / Fatture\" o \"Cliente B / Fatture\": definisci \"/Fatture\" una sola volta e ogni cliente avrà la propria."
+    },
+    "empty": "Nessuna cartella predefinita ancora configurata",
+    "loadSuggested": "Carica i valori predefiniti suggeriti",
+    "addEntityType": "Aggiungi tipo di entità",
+    "noFolders": "Ancora nessuna cartella",
+    "visibleInPortal": "Visibile nel portale clienti",
+    "hiddenFromPortal": "Nascosta dal portale clienti",
+    "folderPathPlaceholder": "{{folder}} o {{nested}}",
+    "unsaved": "non salvato",
+    "addFolder": "Aggiungi cartella"
   },
   "title": "Documenti",
   "noDocuments": "Nessun documento allegato",
@@ -15,7 +29,7 @@
   "downloadToPlay": "Scarica per riprodurre",
   "delete": "Elimina",
   "previewUnavailable": "Anteprima non disponibile",
-  "newDocument": "Nuovo documento",
+  "newDocument": "Aggiungi documento",
   "uploadFile": "Carica file",
   "deleteTitle": "Elimina documento",
   "deleteMessage": "Sei sicuro di voler eliminare \"{{name}}\"? Questa azione non può essere annullata.",
@@ -29,6 +43,7 @@
   "videoUnsupported": "Formato video ({{mimeType}}) non supportato per la riproduzione nel browser",
   "videoTagUnsupported": "Il tuo browser non supporta il tag video.",
   "unnamed": "Senza titolo",
+  "untitledDocument": "Documento senza titolo",
   "videoDownloadInfo": "Il video verrà scaricato e potrà essere riprodotto con il lettore predefinito del sistema.",
   "previewUnavailableNoId": "Anteprima non disponibile (nessun identificatore)",
   "previewLoadFailed": "Impossibile caricare l'anteprima",
@@ -47,6 +62,7 @@
     "moveDocumentFailed": "Impossibile spostare il documento",
     "createFailed": "Impossibile creare il documento",
     "saveFailed": "Impossibile salvare il documento",
+    "contentNotSyncedYet": "Le ultime modifiche non sono ancora state salvate. Riprova quando la connessione sarà ripristinata.",
     "loadContentFailed": "Impossibile caricare il contenuto del documento",
     "downloadFailed": "Impossibile scaricare il documento",
     "bulkDeleteFailed": "Impossibile eliminare alcuni documenti",
@@ -70,7 +86,9 @@
     "suggestedDefaultsLoadFailed": "Impossibile caricare i valori predefiniti suggeriti",
     "entityTypesAllConfigured": "Tutti i tipi di entità hanno già cartelle predefinite configurate",
     "defaultFoldersLoadFailed": "Impossibile caricare le cartelle predefinite",
-    "parseContentFailed": "Impossibile analizzare il contenuto del documento"
+    "parseContentFailed": "Impossibile analizzare il contenuto del documento",
+    "openFailed": "Impossibile aprire il documento",
+    "visibilityToggleFailed": "Impossibile aggiornare la visibilità"
   },
   "validation": {
     "nameRequired": "Il nome del documento è obbligatorio",
@@ -117,7 +135,10 @@
     "namePlaceholder": "Inserisci il nome della cartella",
     "loading": "Caricamento cartelle...",
     "rootOption": "Radice (nessuna cartella)",
-    "empty": "Nessuna cartella disponibile. I documenti saranno salvati nella radice."
+    "empty": "Nessuna cartella disponibile. I documenti saranno salvati nella radice.",
+    "createTitle": "Crea nuova cartella",
+    "showEntityFolders": "Mostra cartelle dell'entità",
+    "showAllFolders": "Mostra tutte le cartelle"
   },
   "filters": {
     "searchLabel": "Cerca documenti",
@@ -175,7 +196,6 @@
     "searchPlaceholder": "Cerca documenti...",
     "foldersLabel": "Cartelle",
     "folderHint": "nella cartella \"{{folder}}\"",
-    "saving": "Salvataggio...",
     "selectDocument": "Seleziona documento",
     "associateSelected": "Associa selezionati",
     "errors": {
@@ -243,14 +263,15 @@
     "loadError": "Caricamento degli articoli non riuscito. Riprova.",
     "noContent": "Nessun contenuto disponibile",
     "articleNotFound": "Articolo non trovato",
-    "backToArticles": "Torna agli articoli",
     "views": "visualizzazioni",
     "wasHelpful": "Questo articolo ti è stato utile?",
     "yes": "Sì",
     "no": "No",
     "feedbackThanks": "Grazie per il tuo feedback!",
     "feedbackError": "Invio del feedback non riuscito",
-    "filterByTags": "Filtra per tag..."
+    "showCategories": "Mostra categorie",
+    "collapseCategories": "Comprimi categorie",
+    "tags": "Tag"
   },
   "visibility": {
     "cascadeTitle": "Aggiorna visibilità documenti",
@@ -262,7 +283,8 @@
     "hiddenFromClients": "Nascosto ai clienti"
   },
   "empty": {
-    "default": "Nessun documento trovato"
+    "default": "Nessun documento trovato",
+    "folder": "Nessun documento trovato in questa cartella"
   },
   "shared": {
     "statusLabels": {
@@ -310,9 +332,8 @@
     "edit": "Modifica",
     "upload": "Carica",
     "closePreview": "Chiudi anteprima",
-    "save": "Salva",
-    "saving": "Salvataggio...",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "close": "Chiudi"
   },
   "card": {
     "noDate": "Nessuna data",
@@ -331,7 +352,9 @@
     "connection": {
       "connected": "Connesso",
       "connecting": "Connessione in corso",
-      "disconnected": "Disconnesso"
+      "reconnecting": "Riconnessione",
+      "disconnected": "Disconnesso",
+      "restoreFailed": "Impossibile ripristinare la modifica collaborativa. Controlla la connessione e l'accesso al documento, quindi ricarica l'editor."
     },
     "presence": {
       "unknownUser": "Utente"
@@ -358,6 +381,11 @@
       "notAnImage": "Nell'editor si possono inserire solo file immagine",
       "noSession": "Accedi di nuovo per caricare le immagini"
     }
+  },
+  "viewer": {
+    "empty": "Questo documento è vuoto.",
+    "degraded": "Alcune parti di questo documento non possono essere visualizzate. Viene mostrato il testo leggibile.",
+    "unreadable": "Questo documento non può essere visualizzato. Il testo leggibile è riportato di seguito."
   },
   "form": {
     "errorsHeading": "Correggi i seguenti errori:",
@@ -395,7 +423,32 @@
     "confirm": "Scarta modifiche",
     "cancel": "Continua a modificare"
   },
+  "shareLinks": {
+    "types": {
+      "public": "Pubblico",
+      "passwordProtected": "Protetto da password",
+      "portalUsers": "Utenti del portale",
+      "password": "Password",
+      "portal": "Portale"
+    },
+    "title": "Link di condivisione",
+    "description": "Crea e gestisci i link di condivisione per “{{name}}”",
+    "activeLinks": "Link attivi",
+    "downloads": "{{used}}/{{max}} download",
+    "created": "Creato il {{date}}",
+    "expires": "Scade il {{date}}",
+    "typeLabel": "Tipo di condivisione",
+    "typePlaceholder": "Seleziona il tipo di condivisione",
+    "passwordPlaceholder": "Inserisci una password",
+    "setExpiration": "Imposta data di scadenza",
+    "expirationPlaceholder": "Seleziona la data di scadenza",
+    "limitDownloads": "Limita i download",
+    "maxDownloadsPlaceholder": "Download massimi",
+    "create": "Crea link",
+    "createNew": "Aggiungi link di condivisione"
+  },
   "skeleton": {
     "cardLabel": "Scheda di caricamento del documento"
-  }
+  },
+  "offlineManualSave": "Offline — salvataggio manuale"
 }

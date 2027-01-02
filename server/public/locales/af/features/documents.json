@@ -1,7 +1,21 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} vouer",
-    "folderCount_other": "{{count}} vouers"
+    "folderCount_other": "{{count}} vouers",
+    "help": {
+      "visibleFolders": "Vouers wat met {{icon}} gemerk is, is in die kliënteportaal sigbaar.",
+      "title": "Hoe verstekvouers werk",
+      "description": "Hierdie vouers word outomaties geskep wanneer ’n entiteit se dokumente die eerste keer oopgemaak word (byvoorbeeld ’n kliënt se dokumente). Elke kliënt, ondersteuningskaartjie of ander entiteit kry sy eie kopie van hierdie vouers — dokumente word altyd per entiteit geskei. U hoef nie vouers soos “Kliënt A / Fakture” of “Kliënt B / Fakture” te skep nie — definieer “/Fakture” net een keer en elke kliënt kry sy eie."
+    },
+    "empty": "Nog geen verstekvouers opgestel nie",
+    "loadSuggested": "Laai voorgestelde verstekwaardes",
+    "addEntityType": "Voeg entiteitstipe by",
+    "noFolders": "Nog geen vouers nie",
+    "visibleInPortal": "Sigbaar in die kliënteportaal",
+    "hiddenFromPortal": "Versteek in die kliënteportaal",
+    "folderPathPlaceholder": "{{folder}} of {{nested}}",
+    "unsaved": "nie gestoor nie",
+    "addFolder": "Voeg vouer by"
   },
   "title": "Dokumente",
   "noDocuments": "Geen dokumente aangeheg nie",
@@ -29,6 +43,7 @@
   "videoUnsupported": "Die blaaier kan nie video’s in hierdie formaat ({{mimeType}}) afspeel nie.",
   "videoTagUnsupported": "U blaaier ondersteun nie die videomerker nie.",
   "unnamed": "Sonder titel",
+  "untitledDocument": "Dokument sonder titel",
   "videoDownloadInfo": "Nadat die video afgelaai is, kan u dit met u stelsel se verstekvideospeler afspeel.",
   "previewUnavailableNoId": "Voorskou nie beskikbaar nie (geen identifiseerder)",
   "previewLoadFailed": "Die voorskou kon nie gelaai word nie.",
@@ -47,6 +62,7 @@
     "moveDocumentFailed": "Die dokument kon nie geskuif word nie.",
     "createFailed": "Die dokument kon nie geskep word nie.",
     "saveFailed": "Die dokument kon nie gestoor word nie.",
+    "contentNotSyncedYet": "U jongste veranderings is nog nie gestoor nie. Probeer weer sodra die verbinding herstel is.",
     "loadContentFailed": "Die dokumentinhoud kon nie gelaai word nie.",
     "downloadFailed": "Die dokument kon nie afgelaai word nie.",
     "bulkDeleteFailed": "Sommige dokumente kon nie geskrap word nie.",
@@ -70,7 +86,9 @@
     "suggestedDefaultsLoadFailed": "Die voorgestelde verstekinstellings kon nie gelaai word nie.",
     "entityTypesAllConfigured": "Verstekvouers is reeds vir alle entiteitstipes opgestel.",
     "defaultFoldersLoadFailed": "Die verstekvouers kon nie gelaai word nie.",
-    "parseContentFailed": "Die dokumentinhoud kon nie ontleed word nie."
+    "parseContentFailed": "Die dokumentinhoud kon nie ontleed word nie.",
+    "openFailed": "Kon nie die dokument oopmaak nie.",
+    "visibilityToggleFailed": "Kon nie sigbaarheid bywerk nie"
   },
   "validation": {
     "nameRequired": "’n Dokumentnaam word vereis.",
@@ -117,7 +135,10 @@
     "namePlaceholder": "Voer vouernaam in",
     "loading": "Vouers word gelaai...",
     "rootOption": "Hoofvlak (geen vouer nie)",
-    "empty": "Geen vouers is beskikbaar nie. Dokumente sal op die hoofvlak gestoor word."
+    "empty": "Geen vouers is beskikbaar nie. Dokumente sal op die hoofvlak gestoor word.",
+    "createTitle": "Skep nuwe vouer",
+    "showEntityFolders": "Wys entiteitsvouers",
+    "showAllFolders": "Wys alle vouers"
   },
   "filters": {
     "searchLabel": "Soek dokumente",
@@ -175,7 +196,6 @@
     "searchPlaceholder": "Soek dokumente...",
     "foldersLabel": "Vouers",
     "folderHint": "in die vouer “{{folder}}”",
-    "saving": "Word gestoor...",
     "selectDocument": "Kies dokument",
     "associateSelected": "Koppel gekose dokumente",
     "errors": {
@@ -243,14 +263,15 @@
     "loadError": "Die artikels kon nie gelaai word nie. Probeer weer.",
     "noContent": "Geen inhoud beskikbaar nie",
     "articleNotFound": "Artikel nie gevind nie",
-    "backToArticles": "Terug na artikels",
     "views": "keer bekyk",
     "wasHelpful": "Was hierdie artikel nuttig?",
     "yes": "Ja",
     "no": "Nee",
     "feedbackThanks": "Dankie vir u terugvoer!",
     "feedbackError": "U terugvoer kon nie ingedien word nie.",
-    "filterByTags": "Filtreer volgens etikette..."
+    "showCategories": "Wys kategorieë",
+    "collapseCategories": "Vou kategorieë toe",
+    "tags": "Etikette"
   },
   "visibility": {
     "cascadeTitle": "Werk dokumentsigbaarheid by",
@@ -262,7 +283,8 @@
     "hiddenFromClients": "Vir kliënte versteek"
   },
   "empty": {
-    "default": "Geen dokumente gevind nie"
+    "default": "Geen dokumente gevind nie",
+    "folder": "Geen dokumente in hierdie vouer gevind nie"
   },
   "shared": {
     "statusLabels": {
@@ -305,14 +327,13 @@
   },
   "ticketDocuments": "Dokumente vir die ondersteuningskaartjie",
   "actions": {
-    "save": "Stoor",
-    "saving": "Word gestoor...",
     "cancel": "Kanselleer",
     "markdown": "Markdown",
     "print": "Druk",
     "edit": "Wysig",
     "upload": "Laai op",
-    "closePreview": "Sluit voorskou"
+    "closePreview": "Sluit voorskou",
+    "close": "Sluit"
   },
   "card": {
     "noDate": "Geen datum",
@@ -331,7 +352,9 @@
     "connection": {
       "connected": "Gekoppel",
       "connecting": "Besig om te koppel",
-      "disconnected": "Ontkoppel"
+      "reconnecting": "Herkonnekteer",
+      "disconnected": "Ontkoppel",
+      "restoreFailed": "Kon nie gesamentlike redigering herstel nie. Gaan u verbinding en dokumenttoegang na en herlaai dan die redigeerder."
     },
     "presence": {
       "unknownUser": "Gebruiker"
@@ -358,6 +381,11 @@
       "notAnImage": "Slegs prentlêers kan in die redigeerder ingevoeg word.",
       "noSession": "Meld weer aan om afbeeldings op te laai."
     }
+  },
+  "viewer": {
+    "empty": "Hierdie dokument is leeg.",
+    "degraded": "Sommige dele van hierdie dokument kan nie vertoon word nie. Die teks wat gelees kon word, word gewys.",
+    "unreadable": "Hierdie dokument kan nie vertoon word nie. Teks wat gelees kon word, word hieronder gewys."
   },
   "form": {
     "errorsHeading": "Stel die volgende foute reg:",
@@ -397,5 +425,30 @@
     "message": "Is u seker u wil kanselleer? Enige wysigings wat nog nie gestoor is nie, sal verlore gaan.",
     "confirm": "Verwerp wysigings",
     "cancel": "Gaan voort met redigering"
-  }
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Openbaar",
+      "passwordProtected": "Met wagwoord beskerm",
+      "portalUsers": "Portaalgebruikers",
+      "password": "Wagwoord",
+      "portal": "Portaal"
+    },
+    "title": "Deelskakel",
+    "description": "Skep en bestuur deelskakels vir “{{name}}”",
+    "activeLinks": "Aktiewe skakels",
+    "downloads": "{{used}}/{{max}} aflaaie",
+    "created": "Geskep op {{date}}",
+    "expires": "Verval op {{date}}",
+    "typeLabel": "Soort deelskakel",
+    "typePlaceholder": "Kies soort deelskakel",
+    "passwordPlaceholder": "Voer ’n wagwoord in",
+    "setExpiration": "Stel vervaldatum",
+    "expirationPlaceholder": "Kies vervaldatum",
+    "limitDownloads": "Beperk aflaaie",
+    "maxDownloadsPlaceholder": "Maks. aflaaie",
+    "create": "Skep skakel",
+    "createNew": "Voeg deelskakel by"
+  },
+  "offlineManualSave": "Vanlyn – stoor self"
 }

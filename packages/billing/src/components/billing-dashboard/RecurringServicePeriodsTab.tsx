@@ -1,6 +1,7 @@
 'use client';
 
 import React, { startTransition, useEffect, useMemo, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import {
   getRecurringServicePeriodManagementView,
@@ -14,6 +15,8 @@ import {
 } from '@alga-psa/billing/actions/recurringServicePeriodActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 type ManagementViewResult = RecurringServicePeriodManagementView | ActionPermissionErrorShape;
 type RegenerationPreviewResult =
@@ -318,24 +321,17 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
   };
 
   return (
-    <div className="space-y-6" data-testid="recurring-service-periods-tab">
-      <div className="space-y-2">
-        <h2 className="text-2xl font-semibold">
-          {t('recurringServicePeriods.title', {
-            defaultValue: 'Recurring Service Periods',
-          })}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t('recurringServicePeriods.description', {
-            defaultValue: 'Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.',
-          })}
-        </p>
-      </div>
+    <ListPage edge="shell" data-testid="recurring-service-periods-tab" className="space-y-block">
+      <p className="text-sm text-muted-foreground">
+        {t('recurringServicePeriods.description', {
+          defaultValue: 'Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.',
+        })}
+      </p>
 
-      <div className="rounded-lg border p-4 space-y-3">
+      <div className="rounded-lg border p-card space-y-head">
         <label className="block text-sm font-medium">
           {t('recurringServicePeriods.fields.scheduleSelect', {
-            defaultValue: 'Choose a Schedule',
+            defaultValue: 'Choose a schedule',
           })}
           <CustomSelect
             value={selectedScheduleKey}
@@ -355,16 +351,16 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 label: formatScheduleOptionLabel(option),
               })),
             ]}
-            className="mt-1"
+            className="mt-label"
           />
         </label>
-        <div className="flex flex-col gap-2 md:flex-row md:items-end">
+        <div className="flex flex-col gap-toolbar md:flex-row md:items-end">
           <label className="flex-1 text-sm font-medium">
             {t('recurringServicePeriods.fields.scheduleKey', {
-              defaultValue: 'Schedule Key',
+              defaultValue: 'Schedule key',
             })}
             <input
-              className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+              className="mt-label w-full rounded-md border px-control-x h-control text-sm"
               value={scheduleKeyInput}
               onChange={(event) => setScheduleKeyInput(event.target.value)}
               placeholder={t('recurringServicePeriods.fields.scheduleKeyPlaceholder', {
@@ -372,9 +368,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               })}
             />
           </label>
-          <button
-            type="button"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          <Button
+            id="recurring-periods-load"
             onClick={() => {
               startTransition(() => {
                 void loadView(scheduleKeyInput);
@@ -387,12 +382,12 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 defaultValue: 'Loading…',
               })
               : t('recurringServicePeriods.actions.openSchedule', {
-                defaultValue: 'Open Schedule',
+                defaultValue: 'Open schedule',
               })}
-          </button>
+          </Button>
         </div>
         {error ? (
-          <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <div className="rounded-md border border-destructive/30 bg-destructive/5 p-tile text-sm text-destructive">
             {error}
           </div>
         ) : null}
@@ -400,14 +395,14 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
 
       {view ? (
         <>
-          <div className="rounded-lg border p-4 space-y-2">
+          <div className="rounded-lg border p-card space-y-label">
             <div className="text-sm text-muted-foreground">
               {t('recurringServicePeriods.labels.recurringObligation', {
-                defaultValue: 'Recurring Obligation',
+                defaultValue: 'Recurring obligation',
               })}
             </div>
             <div className="text-lg font-semibold">{contextLabel}</div>
-            <div className="grid gap-2 text-sm md:grid-cols-3">
+            <div className="grid gap-toolbar text-sm md:grid-cols-3">
               <div>
                 <span className="font-medium">
                   {t('recurringServicePeriods.fields.client', { defaultValue: 'Client' })}:
@@ -457,7 +452,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
 
           {repairResult ? (
             <div
-              className="rounded-lg border border-success/30 bg-success/5 p-4 space-y-2"
+              className="rounded-lg border border-success/30 bg-success/5 p-card space-y-label"
               data-testid="repair-result"
             >
               <div className="text-sm font-medium">
@@ -479,7 +474,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
 
           {view.status === 'repair_required' ? (
             <div
-              className="rounded-lg border border-warning/30 bg-warning/5 p-4 space-y-3"
+              className="rounded-lg border border-warning/30 bg-warning/5 p-card space-y-head"
               data-testid="recurring-service-period-repair-state"
             >
               <div>
@@ -494,9 +489,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   })}
                 </p>
               </div>
-              <button
-                type="button"
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+              <Button
+                id="recurring-periods-repair-missing"
                 onClick={() => {
                   startTransition(() => {
                     void handleRepairMissingRows();
@@ -509,14 +503,14 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     defaultValue: 'Repairing…',
                   })
                   : t('recurringServicePeriods.actions.repairMissing', {
-                    defaultValue: 'Repair Missing Service Periods',
+                    defaultValue: 'Repair missing service periods',
                   })}
-              </button>
+              </Button>
             </div>
           ) : (
             <>
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="rounded-lg border p-4">
+              <div className="grid gap-block md:grid-cols-4">
+                <div className="rounded-lg border p-card">
                   <div className="text-sm text-muted-foreground">
                     {t('recurringServicePeriods.labels.generated', {
                       defaultValue: 'Generated',
@@ -524,7 +518,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   </div>
                   <div className="text-2xl font-semibold">{view.summary.generatedRows}</div>
                 </div>
-                <div className="rounded-lg border p-4">
+                <div className="rounded-lg border p-card">
                   <div className="text-sm text-muted-foreground">
                     {t('recurringServicePeriods.labels.edited', {
                       defaultValue: 'Edited',
@@ -532,7 +526,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   </div>
                   <div className="text-2xl font-semibold">{view.summary.editedRows}</div>
                 </div>
-                <div className="rounded-lg border p-4">
+                <div className="rounded-lg border p-card">
                   <div className="text-sm text-muted-foreground">
                     {t('recurringServicePeriods.labels.billed', {
                       defaultValue: 'Billed',
@@ -540,7 +534,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   </div>
                   <div className="text-2xl font-semibold">{view.summary.billedRows}</div>
                 </div>
-                <div className="rounded-lg border p-4">
+                <div className="rounded-lg border p-card">
                   <div className="text-sm text-muted-foreground">
                     {t('recurringServicePeriods.labels.exceptions', {
                       defaultValue: 'Exceptions',
@@ -554,34 +548,34 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 <table className="w-full text-sm" data-testid="recurring-service-periods-table">
                   <thead className="bg-muted/40 text-left">
                     <tr>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-block py-head font-medium">
                         {t('recurringServicePeriods.table.columns.state', {
                           defaultValue: 'State',
                         })}
                       </th>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-block py-head font-medium">
                         {t('recurringServicePeriods.table.columns.servicePeriod', {
-                          defaultValue: 'Service Period',
+                          defaultValue: 'Service period',
                         })}
                       </th>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-block py-head font-medium">
                         {t('recurringServicePeriods.table.columns.invoiceWindow', {
-                          defaultValue: 'Invoice Window',
+                          defaultValue: 'Invoice window',
                         })}
                       </th>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-block py-head font-medium">
                         {t('recurringServicePeriods.table.columns.revision', {
                           defaultValue: 'Revision',
                         })}
                       </th>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-block py-head font-medium">
                         {t('recurringServicePeriods.table.columns.reason', {
                           defaultValue: 'Reason',
                         })}
                       </th>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-block py-head font-medium">
                         {t('recurringServicePeriods.table.columns.allowedActions', {
-                          defaultValue: 'Allowed Actions',
+                          defaultValue: 'Allowed actions',
                         })}
                       </th>
                     </tr>
@@ -589,35 +583,34 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   <tbody>
                     {view.rows.map((row) => (
                       <tr key={row.record.recordId} className="border-t align-top">
-                        <td className="px-4 py-3">
+                        <td className="px-block py-head">
                           <div className="font-medium">{translateDisplayStateLabel(row, t)}</div>
                           <div className="text-xs text-muted-foreground">
                             {translateDisplayStateDetail(row, t)}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-block py-head">
                           {formatRange(row.record.servicePeriod.start, row.record.servicePeriod.end, t)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-block py-head">
                           {formatRange(row.record.invoiceWindow.start, row.record.invoiceWindow.end, t)}
                         </td>
-                        <td className="px-4 py-3">r{row.record.revision}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-block py-head">r{row.record.revision}</td>
+                        <td className="px-block py-head">
                           {translateReasonCode(
                             row.record.provenance.reasonCode,
                             row.displayState.reasonLabel,
                             t,
                           )}
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap gap-1">
+                        <td className="px-block py-head">
+                          <div className="flex flex-wrap gap-label">
                             {allowedGovernanceActions(row).map((action) => (
-                              <span
+                              <Badge
                                 key={`${row.record.recordId}:${action}`}
-                                className="rounded-full border px-2 py-0.5 text-xs"
                               >
                                 {translateGovernanceAction(action, t)}
-                              </span>
+                              </Badge>
                             ))}
                           </div>
                         </td>
@@ -627,11 +620,11 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 </table>
               </div>
 
-              <div className="rounded-lg border p-4 space-y-3">
+              <div className="rounded-lg border p-card space-y-head">
                 <div>
                   <h3 className="text-lg font-semibold">
                     {t('recurringServicePeriods.regenerationPreview.title', {
-                      defaultValue: 'Regeneration Preview',
+                      defaultValue: 'Regeneration preview',
                     })}
                   </h3>
                   <p className="text-sm text-muted-foreground">
@@ -642,17 +635,17 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 </div>
                 <label className="block text-sm font-medium">
                   {t('recurringServicePeriods.labels.candidateRecordsJson', {
-                    defaultValue: 'Candidate Records JSON',
+                    defaultValue: 'Candidate records JSON',
                   })}
                   <textarea
-                    className="mt-1 min-h-40 w-full rounded-md border px-3 py-2 font-mono text-xs"
+                    className="mt-label min-h-40 w-full rounded-md border px-control-x py-fact font-code text-xs"
                     value={candidateRecordsJson}
                     onChange={(event) => setCandidateRecordsJson(event.target.value)}
                   />
                 </label>
-                <button
-                  type="button"
-                  className="rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
+                <Button
+                  id="recurring-periods-preview-regeneration"
+                  variant="outline"
                   onClick={() => {
                     startTransition(() => {
                       void handlePreviewRegeneration();
@@ -665,12 +658,12 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                       defaultValue: 'Previewing…',
                     })
                     : t('recurringServicePeriods.actions.previewRegeneration', {
-                      defaultValue: 'Preview Regeneration',
+                      defaultValue: 'Preview regeneration',
                     })}
-                </button>
+                </Button>
 
                 {regenerationPreview && !isPermissionError(regenerationPreview) ? (
-                  <div className="space-y-2" data-testid="regeneration-preview">
+                  <div className="space-y-label" data-testid="regeneration-preview">
                     <div className="text-sm">
                       {t('recurringServicePeriods.labels.conflicts', {
                         defaultValue: 'Conflicts',
@@ -678,11 +671,11 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                       : <span className="font-semibold">{regenerationPreview.conflicts.length}</span>
                     </div>
                     {regenerationPreview.conflicts.length > 0 ? (
-                      <ul className="space-y-2 text-sm">
+                      <ul className="space-y-label text-sm">
                         {regenerationPreview.conflicts.map((conflict) => (
                           <li
                             key={`${conflict.recordId}:${conflict.kind}`}
-                            className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2"
+                            className="rounded-md border border-warning/30 bg-warning/5 px-inset-x py-list-row"
                           >
                             <div className="font-medium">
                               {translateConflictKind(conflict.kind, t)}: {conflict.recordId}
@@ -694,7 +687,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                         ))}
                       </ul>
                     ) : (
-                      <div className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm">
+                      <div className="rounded-md border border-success/30 bg-success/5 p-inset text-sm">
                         {t('recurringServicePeriods.values.noConflicts', {
                           defaultValue: 'No regeneration conflicts were detected for the supplied candidates.',
                         })}
@@ -707,7 +700,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
           )}
         </>
       ) : null}
-    </div>
+    </ListPage>
   );
 };
 

@@ -149,33 +149,33 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
   ) ?? [];
 
   return (
-    <Card id="available-credit-card" className="p-6">
+    <Card id="available-credit-card" className="p-card">
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-gray-500">
-            {t('credits.availableCredit', 'Available Credit')}
+            {t('credits.availableCredit', 'Available credit')}
           </p>
           {loading ? (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           ) : (
             <>
-              <p className="mt-2 text-3xl font-semibold">
+              <p className="mt-head text-3xl font-semibold">
                 {formatCurrency(summary?.available_credit ?? 0, activeCredits[0]?.currency_code ?? undefined)}
               </p>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('credits.appliedAutomatically', 'Applied automatically to your next invoice.')}
               </p>
               {activeCredits.length > 0 && (
-                <ul className="mt-3 space-y-1">
+                <ul className="mt-block space-y-fact">
                   {activeCredits.slice(0, 3).map((credit) => (
-                    <li key={credit.credit_id} className="flex items-center justify-between gap-2 text-sm text-gray-500">
+                    <li key={credit.credit_id} className="flex items-center justify-between gap-toolbar text-sm text-gray-500">
                       <span className="truncate">
                         {credit.description || t('credits.credit', 'Credit')}
                       </span>
-                      <span className="shrink-0 inline-flex items-center gap-2">
+                      <span className="shrink-0 inline-flex items-center gap-toolbar">
                         {formatCurrency(credit.remaining_amount, credit.currency_code ?? undefined)}
                         {credit.expiration_date && (
                           <Badge variant="secondary">
@@ -189,11 +189,11 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
               )}
               <Button
                 id="credits-view-history-button"
-                className="mt-3 w-full"
+                className="mt-block w-full"
                 variant="outline"
                 onClick={() => setIsHistoryOpen(true)}
               >
-                <History className="mr-2 h-4 w-4" />
+                <History className="h-4 w-4" />
                 {t('credits.history.viewHistory', 'View history')}
               </Button>
             </>
@@ -205,21 +205,21 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
       <Dialog
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        title={t('credits.history.title', 'Credit History')}
+        title={t('credits.history.title', 'Credit history')}
         id="credit-history-dialog"
         data-automation-id="credit-history-dialog"
       >
         <DialogContent>
-          <div className="space-y-1" data-automation-id="credit-history-content">
+          <div className="space-y-fact" data-automation-id="credit-history-content">
             {isHistoryLoading ? (
-              <div className="space-y-4">
+              <div className="space-y-block">
                 {[...Array(4)].map((_, i) => (
-                  <div key={i} className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
+                  <div key={i} className="flex items-start justify-between gap-block">
+                    <div className="space-y-fact">
                       <Skeleton className="h-4 w-40" />
                       <Skeleton className="h-3 w-24" />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-fact">
                       <Skeleton className="h-4 w-20" />
                       <Skeleton className="h-3 w-16" />
                     </div>
@@ -227,21 +227,21 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
                 ))}
               </div>
             ) : !history || history.length === 0 ? (
-              <div className="py-8 text-center">
+              <div className="py-empty text-center">
                 <History className="mx-auto h-8 w-8 text-gray-400" />
-                <p className="mt-2 text-sm text-gray-500">
+                <p className="mt-head text-sm text-gray-500">
                   {t('credits.history.empty', 'No credit activity yet')}
                 </p>
               </div>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {history.map((entry) => (
-                  <li key={entry.transaction_id} className="flex items-start justify-between gap-4 py-3">
+                  <li key={entry.transaction_id} className="flex items-start justify-between gap-block py-list-row">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-900">
                         {getCreditHistoryLabel(t, entry)}
                       </p>
-                      <p className="mt-0.5 text-xs text-gray-500">
+                      <p className="mt-title text-xs text-gray-500">
                         {formatDate(entry.created_at)}
                       </p>
                     </div>
@@ -251,7 +251,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
                         {formatCurrency(Math.abs(entry.amount), entry.currency_code ?? undefined)}
                       </p>
                       {entry.balance_after != null && (
-                        <p className="mt-0.5 text-xs text-gray-500">
+                        <p className="mt-title text-xs text-gray-500">
                           {t('credits.history.balance', {
                             amount: formatCurrency(entry.balance_after, entry.currency_code ?? undefined),
                             defaultValue: 'balance {{amount}}',

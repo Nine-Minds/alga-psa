@@ -81,7 +81,7 @@ const CalendarShareListEditor: React.FC<CalendarShareListEditorProps> = ({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <UserAndTeamPicker
         id={`${id}-add-recipient`}
         value={pickerValue}
@@ -107,7 +107,7 @@ const CalendarShareListEditor: React.FC<CalendarShareListEditorProps> = ({
           {shares.map((share) => {
             const key = `${share.grantee_type}:${share.grantee_id}`;
             return (
-              <li key={key} className="flex items-center gap-2 px-3 py-2">
+              <li key={key} className="flex items-center gap-toolbar px-tile-x py-list-row">
                 {share.grantee_type === 'team'
                   ? <Users className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden />
                   : <User className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden />}
@@ -134,7 +134,7 @@ const CalendarShareListEditor: React.FC<CalendarShareListEditorProps> = ({
                 <Button
                   id={`${id}-remove-${share.grantee_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onChange(shares.filter((s) => `${s.grantee_type}:${s.grantee_id}` !== key))}
                   disabled={disabled}
                   aria-label={t('sharing.removeRecipient', {

@@ -75,45 +75,43 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
   }, [invoiceId, t]);
 
   return (
-    <div className="max-w-lg mx-auto py-12 px-4">
-      <Card>
-        <CardContent className="pt-8 pb-6 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
-              <XCircle className="h-8 w-8 text-destructive" />
-            </div>
+    <div className="max-w-lg mx-auto">
+      <Card className="p-empty text-center">
+        <div className="flex justify-center mb-head">
+          <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
+            <XCircle className="h-8 w-8 text-destructive" />
           </div>
-          <h1 className="text-2xl font-semibold text-gray-900 mb-2">
-            {t('paymentUnavailable.title', { defaultValue: 'Payment Unavailable' })}
-          </h1>
-          <p className="text-gray-600 mb-6">
-            {t(reasonKey(code), {
-              defaultValue:
-                code === 'algapay_provisioning_pending'
-                  ? 'Your payment link is still being prepared. Please try again in a moment.'
-                  : 'Online payment could not be started.',
-            })}
-          </p>
-          {retryMessage ? <p className="text-sm text-gray-500 mb-6">{retryMessage}</p> : null}
+        </div>
+        <h1 className="text-2xl font-semibold text-gray-900 mb-title">
+          {t('paymentUnavailable.title', { defaultValue: 'Payment unavailable' })}
+        </h1>
+        <p className="text-gray-600 mb-block">
+          {t(reasonKey(code), {
+            defaultValue:
+              code === 'algapay_provisioning_pending'
+                ? 'Your payment link is still being prepared. Please try again in a moment.'
+                : 'Online payment could not be started.',
+          })}
+        </p>
+        {retryMessage ? <p className="text-sm text-gray-500 mb-block">{retryMessage}</p> : null}
 
-          <div className="mt-8 flex flex-col gap-3">
-            {retryable && (
-              <Button id="try-again-button" variant="default" onClick={handleTryAgain} disabled={retrying}>
-                <RefreshCw className="h-4 w-4 mr-2" />
-                {t('paymentUnavailable.tryAgain', { defaultValue: 'Try again' })}
-              </Button>
-            )}
-            <Button id="back-to-billing-button" variant="soft" asChild>
-              <Link href={billingBackUrl(invoiceId)} id="back-to-billing-link">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                {t('paymentUnavailable.backToBilling', { defaultValue: 'Back to billing' })}
-              </Link>
+        <div className="mt-block flex flex-col gap-toolbar">
+          {retryable && (
+            <Button id="try-again-button" variant="default" onClick={handleTryAgain} disabled={retrying}>
+              <RefreshCw className="h-4 w-4" />
+              {t('paymentUnavailable.tryAgain', { defaultValue: 'Try again' })}
             </Button>
-          </div>
-        </CardContent>
+          )}
+          <Button id="back-to-billing-button" variant="soft" asChild>
+            <Link href={billingBackUrl(invoiceId)} id="back-to-billing-link">
+              <ArrowLeft className="h-4 w-4" />
+              {t('paymentUnavailable.backToBilling', { defaultValue: 'Back to billing' })}
+            </Link>
+          </Button>
+        </div>
       </Card>
       {retrying ? (
-        <div className="flex items-center justify-center mt-6">
+        <div className="flex items-center justify-center mt-block">
           <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
         </div>
       ) : null}

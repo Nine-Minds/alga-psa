@@ -30,7 +30,7 @@ export function OnboardingChecklist({ steps, summary, isLoading, onStepCta }: On
 
   const content = useMemo(() => (
     <Card className="shadow-md">
-      <CardHeader className="space-y-1">
+      <CardHeader className="space-y-fact">
         <CardTitle className="text-lg font-semibold">
           {t('onboarding.checklist.title', { defaultValue: 'Onboarding checklist' })}
         </CardTitle>
@@ -43,7 +43,7 @@ export function OnboardingChecklist({ steps, summary, isLoading, onStepCta }: On
         </p>
         <Progress value={(summary.completed / Math.max(summary.total, 1)) * 100} className="h-2" />
         {summary.allComplete && (
-          <div className="mt-4 rounded-md bg-primary-500/10 p-3 text-sm text-[rgb(var(--color-text-800))] flex items-start gap-2">
+          <div className="mt-block rounded-md bg-primary-500/10 p-tile text-sm text-[rgb(var(--color-text-800))] flex items-start gap-toolbar">
             <Sparkles className="h-5 w-5" />
             <div>
               <p className="font-medium">
@@ -54,7 +54,7 @@ export function OnboardingChecklist({ steps, summary, isLoading, onStepCta }: On
                   defaultValue: 'Invite clients to experience your branded portal.',
                 })}
               </p>
-              <Button id="invite-clients-onboarding-button" asChild size="sm" className="mt-3">
+              <Button id="invite-clients-onboarding-button" asChild size="sm" className="mt-block">
                 <Link href="/msp/clients?create=true">
                   {t('onboarding.checklist.inviteCta', { defaultValue: 'Invite clients' })}
                 </Link>
@@ -63,7 +63,7 @@ export function OnboardingChecklist({ steps, summary, isLoading, onStepCta }: On
           </div>
         )}
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {isLoading && steps.length === 0 ? (
           <ChecklistSkeleton />
         ) : (
@@ -77,7 +77,7 @@ export function OnboardingChecklist({ steps, summary, isLoading, onStepCta }: On
 
   return (
     <div>
-      <div className="mb-4 lg:hidden">
+      <div className="mb-block lg:hidden">
         <Button id="open-onboarding-checklist-drawer" variant="outline" className="w-full" onClick={() => setIsDrawerOpen(true)}>
           {t('onboarding.checklist.viewButton', { defaultValue: 'View onboarding checklist' })}
         </Button>
@@ -103,8 +103,8 @@ interface StepItemProps {
 
 const statusConfig: Record<OnboardingStep['status'], { label: string; badgeVariant: BadgeVariant }> = {
   complete: { label: 'Complete', badgeVariant: 'success' },
-  in_progress: { label: 'In Progress', badgeVariant: 'primary' },
-  not_started: { label: 'Not Started', badgeVariant: 'secondary' },
+  in_progress: { label: 'In progress', badgeVariant: 'primary' },
+  not_started: { label: 'Not started', badgeVariant: 'secondary' },
   blocked: { label: 'Blocked', badgeVariant: 'error' },
 };
 
@@ -137,18 +137,18 @@ function StepItem({ step, onCtaClick }: StepItemProps) {
   };
 
   return (
-    <div className="rounded-lg border border-border bg-[rgb(var(--color-card))] p-4 card-elevated">
-      <div className="flex items-start gap-3">
-        <div className="rounded-full bg-primary-50 p-2">
+    <div className="rounded-lg border border-border bg-[rgb(var(--color-card))] p-card card-elevated">
+      <div className="flex items-start gap-block">
+        <div className="rounded-full bg-primary-50 p-toolbar">
           <Icon className="h-5 w-5 text-primary-700" />
         </div>
-        <div className="flex-1 space-y-2">
-          <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 space-y-head">
+          <div className="flex items-start justify-between gap-toolbar">
             <div>
               <p className="text-sm font-semibold text-foreground">{step.title}</p>
               <p className="text-xs text-muted-foreground">{step.description}</p>
               {isImportStep ? (
-                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <p className="mt-fact text-[11px] font-medium uppercase tracking-wide text-slate-500">
                   {t('onboarding.substeps.createContacts', {
                     defaultValue: 'Create your first 5 contacts',
                   })}
@@ -198,7 +198,7 @@ function SubstepList({
   parentStatus: OnboardingStep['status'];
 }) {
   return (
-    <ul className="space-y-1.5 pt-1">
+    <ul className="space-y-fact pt-fact">
       {substeps.map((substep) => {
         const showOnlyCompletion = parentStatus === 'in_progress' || parentStatus === 'not_started';
         const isComplete = substep.status === 'complete';
@@ -213,7 +213,7 @@ function SubstepList({
               : 'text-slate-400';
 
         return (
-          <li key={substep.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+          <li key={substep.id} className="flex items-center gap-toolbar text-xs text-muted-foreground">
             <Icon className={`h-4 w-4 ${color}`} />
             <span className={substep.status === 'complete' ? 'text-slate-700' : undefined}>{substep.title}</span>
           </li>
@@ -225,12 +225,12 @@ function SubstepList({
 
 function ChecklistSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {[1, 2, 3].map((key) => (
-        <div key={`checklist-skeleton-${key}`} className="rounded-lg border p-4 space-y-3">
+        <div key={`checklist-skeleton-${key}`} className="rounded-lg border p-tile space-y-block">
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-3 w-2/3" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-control w-full" />
         </div>
       ))}
     </div>

@@ -86,6 +86,11 @@ export interface ContactPhoneNumberInput {
   display_order?: number;
 }
 
+/** Contact fields returned by the Quick View default-contact roster. */
+export type ClientQuickViewContactOption = Pick<IContact, 'contact_name_id' | 'full_name' | 'email'> & {
+  isDefault?: true;
+};
+
 export interface IContact extends TenantEntity, ITaggable {
   /** Chip tags for the viewer (display rules); set by picker/list loaders, not stored. */
   displayTags?: IDisplayTag[];
@@ -112,7 +117,6 @@ export interface IContact extends TenantEntity, ITaggable {
   /** Logo of the contact's client; attached per page by list actions (getAllContacts / getContactsByClient). */
   client_logo_url?: string | null;
   is_client_admin?: boolean;
-  portal_visibility_group_id?: string | null;
   /** Reports-to: the contact whose staff this contact is (same client, acyclic). */
   manager_contact_id?: string | null;
   work_arrangement?: ContactWorkArrangement | null;
@@ -154,13 +158,6 @@ export interface ICSVImportOptions {
   updateExisting: boolean;
   skipInvalid: boolean;
   dryRun: boolean;
-}
-
-export interface ImportContactResult {
-  success: boolean;
-  message: string;
-  contact?: IContact;
-  originalData: Record<string, any>;
 }
 
 export type MappableField =

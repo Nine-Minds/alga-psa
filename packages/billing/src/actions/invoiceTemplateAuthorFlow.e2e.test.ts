@@ -127,6 +127,8 @@ const workspace: DesignerWorkspaceSnapshot = {
   transforms: createEmptyDesignerTransformWorkspace(),
 };
 
+const actor = { id: 'test-user', user_id: 'test-user', user_type: 'internal', tenant: 'test-tenant' };
+
 const invoiceData = {
   invoiceNumber: 'INV-E2E-001',
   issueDate: '2026-02-01',
@@ -146,7 +148,7 @@ describe('invoice template AST author flow e2e', () => {
     storedTemplates.length = 0;
 
     const previewResult = await (runAuthoritativeInvoiceTemplatePreview as any)(
-      { id: 'test-user', tenant: 'test-tenant' },
+      actor,
       { tenant: 'test-tenant' },
       {
         workspace,
@@ -161,7 +163,7 @@ describe('invoice template AST author flow e2e', () => {
     const templateId = 'tpl-e2e-flow';
 
     const saveResult = await (saveInvoiceTemplate as any)(
-      { id: 'test-user', tenant: 'test-tenant' },
+      actor,
       { tenant: 'test-tenant' },
       {
         template_id: templateId,
@@ -175,7 +177,7 @@ describe('invoice template AST author flow e2e', () => {
     expect(saveResult.success).toBe(true);
 
     const rendered = await (renderTemplateOnServer as any)(
-      { id: 'test-user', tenant: 'test-tenant' },
+      actor,
       { tenant: 'test-tenant' },
       templateId,
       invoiceData

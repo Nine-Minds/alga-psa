@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { CheckCircle, Clock } from 'lucide-react';
 
 export type OAuthStatus = 'idle' | 'authorizing' | 'success' | 'error';
@@ -33,42 +34,34 @@ export function OAuthSection({
   labels,
 }: Props) {
   return (
-    <div className="space-y-4">
-      <div className={`p-4 rounded-lg transition-colors ${
-        oauthStatus === 'success' ? 'bg-success/10 border-2 border-success/30' : 'bg-muted/50'
-      }`}>
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="font-medium">{labels.title}</h4>
-            <p className="text-sm text-muted-foreground">
-              {oauthStatus === 'success' ? labels.descriptionSuccess : labels.descriptionIdle}
-            </p>
-          </div>
-          <Button
-            id={authorizeButtonId}
-            type="button"
-            variant="outline"
-            onClick={onAuthorize}
-            disabled={buttonDisabled || oauthStatus === 'authorizing'}
-          >
-            {oauthStatus === 'authorizing' && (
-              <>
-                <Clock className="h-4 w-4 mr-2 animate-spin" />
-                {labels.buttonAuthorizingText}
-              </>
-            )}
-            {oauthStatus === 'success' && (
-              <>
-                <CheckCircle className="h-4 w-4 mr-2" />
-                {labels.buttonSuccessText}
-              </>
-            )}
-            {(oauthStatus === 'idle' || oauthStatus === 'error') && labels.buttonIdleText}
-          </Button>
-        </div>
-      </div>
-
-      {/* Success state is conveyed in the header above; no countdown or extra steps. */}
-    </div>
+    <SettingsPart
+      title={labels.title}
+      help={oauthStatus === 'success' ? labels.descriptionSuccess : labels.descriptionIdle}
+    >
+      {/* Success state is conveyed in the help above; no countdown or extra steps. */}
+      <SettingsRow>
+        <Button
+          id={authorizeButtonId}
+          type="button"
+          variant="outline"
+          onClick={onAuthorize}
+          disabled={buttonDisabled || oauthStatus === 'authorizing'}
+        >
+          {oauthStatus === 'authorizing' && (
+            <>
+              <Clock className="h-4 w-4 animate-spin" />
+              {labels.buttonAuthorizingText}
+            </>
+          )}
+          {oauthStatus === 'success' && (
+            <>
+              <CheckCircle className="h-4 w-4" />
+              {labels.buttonSuccessText}
+            </>
+          )}
+          {(oauthStatus === 'idle' || oauthStatus === 'error') && labels.buttonIdleText}
+        </Button>
+      </SettingsRow>
+    </SettingsPart>
   );
 }

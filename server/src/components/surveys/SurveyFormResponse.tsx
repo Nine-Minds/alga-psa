@@ -200,7 +200,7 @@ export function SurveyFormResponse({
   if (status === 'success') {
     const thankYou = schema.settings?.successMessage?.trim();
     return (
-      <div id="survey-response-success" className="mx-auto w-full max-w-2xl space-y-3">
+      <div id="survey-response-success" className="mx-auto w-full max-w-2xl space-y-head">
         <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
           {t('response.submittedTitle', { defaultValue: 'Thank you for your response!' })}
         </h1>
@@ -222,7 +222,7 @@ export function SurveyFormResponse({
     const mark = getRatingMark(prefilledRating, ratingConfig.type ?? 'emojis', ratingScale);
     const label = ratingConfig.labels?.[String(prefilledRating)] ?? String(prefilledRating);
     return (
-      <div className="space-y-2">
+      <div className="space-y-head">
         <div ref={ratingNoticeRef}>
           <Alert id="survey-response-prefill-notice" variant="info">
             <AlertDescription>
@@ -258,10 +258,9 @@ export function SurveyFormResponse({
         renderElement={renderElement}
         labels={{
           selectPlaceholder: t('response.selectPlaceholder', { defaultValue: 'Select an option' }),
-          datePlaceholder: t('response.datePlaceholder', { defaultValue: 'Pick a date' }),
         }}
       >
-        <div className="space-y-3">
+        <div className="space-y-block">
           {status === 'submitting' ? (
             <LoadingIndicator
               layout="inline"

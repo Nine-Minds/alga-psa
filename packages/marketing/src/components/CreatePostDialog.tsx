@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -78,7 +78,7 @@ export function CreatePostDialog({
       onClose={onClose}
       title={t('marketing.posts.createDialog.title', 'New post')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <CustomSelect
           id="marketing-create-post-content"
           label={t('marketing.posts.createDialog.content', 'Content')}
@@ -89,7 +89,7 @@ export function CreatePostDialog({
           required
         />
         <div>
-          <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
+          <div className="mb-fact text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('marketing.posts.createDialog.channels', 'Channels')}
           </div>
           {channels.length === 0 ? (
@@ -97,7 +97,7 @@ export function CreatePostDialog({
               {t('marketing.posts.createDialog.noChannels', 'No active channels — add one on the Channels page first.')}
             </p>
           ) : (
-            <div className="space-y-1.5 rounded-md border border-[rgb(var(--color-border-200))] p-2">
+            <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-inset">
               {channels.map((channel) => (
                 <Checkbox
                   key={channel.channel_id}
@@ -128,7 +128,7 @@ export function CreatePostDialog({
           onChange={(date: Date | undefined) => setScheduledAt(date)}
           clearable
         />
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button
             id="marketing-create-post-cancel"
             type="button"
@@ -148,7 +148,7 @@ export function CreatePostDialog({
           >
             {t('marketing.posts.createDialog.submit', 'Create post')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

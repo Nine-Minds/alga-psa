@@ -25,7 +25,7 @@ const {
   createOrUpdateAvailabilitySetting,
   deleteAvailabilitySetting,
   getAvailabilityExceptions,
-  addAvailabilityException,
+  addAvailabilityExceptionRange,
   deleteAvailabilityException,
   getServices,
   getAllUsersBasic,
@@ -36,7 +36,7 @@ const {
   createOrUpdateAvailabilitySetting: vi.fn(),
   deleteAvailabilitySetting: vi.fn(),
   getAvailabilityExceptions: vi.fn(),
-  addAvailabilityException: vi.fn(),
+  addAvailabilityExceptionRange: vi.fn(),
   deleteAvailabilityException: vi.fn(),
   getServices: vi.fn(),
   getAllUsersBasic: vi.fn(),
@@ -49,7 +49,7 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
   createOrUpdateAvailabilitySetting,
   deleteAvailabilitySetting,
   getAvailabilityExceptions,
-  addAvailabilityException,
+  addAvailabilityExceptionRange,
   deleteAvailabilityException,
   getServices,
 }));
@@ -155,8 +155,8 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
   TimePicker: (props: any) => <input type="time" {...props} />,
 }));
 
-vi.mock('@alga-psa/ui/components/Calendar', () => ({
-  Calendar: () => <div>Calendar</div>,
+vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
+  DateRangePicker: () => null,
 }));
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
@@ -190,7 +190,7 @@ describe('AvailabilitySettings Teams meetings relocation', () => {
     getAvailabilityExceptions.mockResolvedValue({ success: true, data: [] });
     createOrUpdateAvailabilitySetting.mockResolvedValue({ success: true });
     deleteAvailabilitySetting.mockResolvedValue({ success: true });
-    addAvailabilityException.mockResolvedValue({ success: true });
+    addAvailabilityExceptionRange.mockResolvedValue({ success: true });
     deleteAvailabilityException.mockResolvedValue({ success: true });
   });
 
@@ -203,9 +203,9 @@ describe('AvailabilitySettings Teams meetings relocation', () => {
     render(<AvailabilitySettings isOpen={true} onClose={vi.fn()} />);
 
     // Wait for the component to finish its initial async loads.
-    await screen.findByText('Existing Exceptions');
+    await screen.findByText('Existing exceptions');
 
-    expect(screen.queryByText('Teams Meetings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Teams meetings')).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText('Default meeting organizer (UPN or Microsoft user ID)')
     ).not.toBeInTheDocument();

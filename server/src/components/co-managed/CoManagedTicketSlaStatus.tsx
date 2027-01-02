@@ -49,7 +49,7 @@ export default function CoManagedTicketSlaStatus({ resource }: { resource: CoMan
   const when = (iso: string) => formatDate(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 
   const target = (id: string, kind: 'response' | 'resolution', value: CoManagedSlaTargetDisplay | undefined) => value && (
-    <li key={kind} id={`${id}-${kind}`} className="flex items-center justify-between gap-3 text-sm">
+    <li key={kind} id={`${id}-${kind}`} className="flex items-center justify-between gap-block text-sm">
       <span>{t(`sharedSla.target.${kind}`, kind === 'response' ? 'First response' : 'Resolution')}</span>
       <span className="text-[rgb(var(--color-text-600))]">
         {value.status === 'completed' && value.completedAt ? t('sharedSla.completedAt', { defaultValue: 'Met {{date}}', date: when(value.completedAt) })
@@ -64,8 +64,8 @@ export default function CoManagedTicketSlaStatus({ resource }: { resource: CoMan
   const block = (id: string, title: string, value: CoManagedSlaDisplay | undefined) => {
     if (!value) return null;
     return (
-      <section id={id} aria-label={title} className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
+      <section id={id} aria-label={title} className="space-y-head">
+        <div className="flex items-center justify-between gap-toolbar">
           <h3 className="text-sm font-semibold">{title}</h3>
           {value.state === 'tracking' && <Badge id={`${id}-state`} variant={variants[overall(value)]}>{t(`sharedSla.state.${overall(value)}`, overall(value))}</Badge>}
         </div>
@@ -74,7 +74,7 @@ export default function CoManagedTicketSlaStatus({ resource }: { resource: CoMan
             {value.elapsedMinutes !== undefined && (
               <p id={`${id}-elapsed`} className="text-sm text-[rgb(var(--color-text-600))]">{t('sharedSla.elapsed', { defaultValue: 'Elapsed {{time}}', time: duration(value.elapsedMinutes) })}</p>
             )}
-            <ul className="space-y-1">{target(id, 'response', value.response)}{target(id, 'resolution', value.resolution)}</ul>
+            <ul className="space-y-fact">{target(id, 'response', value.response)}{target(id, 'resolution', value.resolution)}</ul>
           </>
         ) : (
           <p id={`${id}-note`} className="text-sm text-[rgb(var(--color-text-600))]">
@@ -90,9 +90,9 @@ export default function CoManagedTicketSlaStatus({ resource }: { resource: CoMan
   // Nothing started on either side: one empty state instead of two empty cards.
   const empty = (!display.msp || display.msp.state === 'not_started' || display.msp.state === 'not_configured') && (!display.customer || display.customer.state === 'not_configured');
   return (
-    <Card id="co-managed-ticket-sla" className="m-4">
+    <Card id="co-managed-ticket-sla" className="m-card-x">
       <CardHeader><CardTitle>{t('sharedSla.title', 'Service level')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {empty
           ? <p id="co-managed-ticket-sla-empty" className="text-sm text-[rgb(var(--color-text-600))]">{t('sharedSla.empty', 'No service level is being tracked for this ticket yet.')}</p>
           : <>

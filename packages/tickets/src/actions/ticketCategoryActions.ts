@@ -221,7 +221,7 @@ export const getTicketCategories = withAuth(async (user, { tenant }) => {
       const categories = await query;
 
       // Order them hierarchically
-      return orderCategoriesHierarchically(await attachRetainedCategoryFilterIds(trx, tenant, categories));
+      return await orderCategoriesHierarchically(await attachRetainedCategoryFilterIds(trx, tenant, categories));
     } catch (error) {
       const expected = categoryActionErrorFrom(error);
       if (expected) {
@@ -885,7 +885,7 @@ async function validateCategoryDeletionInternal(
       ? [
           {
             action: 'force_delete',
-            label: 'Delete Subcategories',
+            label: 'Delete subcategories',
             description: 'Deletes this category and all of its subcategories.',
             warning: 'This action cannot be undone.'
           }

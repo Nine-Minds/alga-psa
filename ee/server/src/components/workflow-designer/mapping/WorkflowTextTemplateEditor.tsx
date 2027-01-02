@@ -6,6 +6,7 @@ import { Maximize2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { MappingValue } from '@alga-psa/workflows/runtime';
 
@@ -20,7 +21,7 @@ import {
 } from './textTemplate';
 
 const TEXT_INPUT_CLASSES =
-  'w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60';
+  'w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x py-fact text-sm text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60';
 
 const OPEN_PLACEHOLDER_BEFORE_CARET = /\{\{\s*([A-Za-z_$][A-Za-z0-9_$.[\]-]*)?$/;
 
@@ -80,7 +81,7 @@ const TemplateTextArea: React.FC<{
   };
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-fact">
       <div className="flex justify-end">
         <div className="w-56">
           <WorkflowInsertFieldPicker
@@ -185,7 +186,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
   const loopNames = scope?.localNames?.length ? scope.localNames.slice(0, 2) : [];
 
   return (
-    <div className="space-y-2" id={`${idPrefix}-text-template`}>
+    <div className="space-y-head" id={`${idPrefix}-text-template`}>
       <TemplateTextArea
         id={`${idPrefix}-literal-str`}
         value={template}
@@ -200,23 +201,23 @@ export const WorkflowTextTemplateEditor: React.FC<{
       />
 
       {usedFields.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" id={`${idPrefix}-text-template-fields`}>
+        <div className="flex flex-wrap items-center gap-toolbar" id={`${idPrefix}-text-template-fields`}>
           <span className="text-[11px] text-[rgb(var(--color-text-500))]">
             {t('textTemplateEditor.fieldsUsed', { defaultValue: 'Fields:' })}
           </span>
           {usedFields.map((path) => (
-            <span
+            <Badge
               key={path}
               title={path}
-              className="inline-flex items-center rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-[11px] text-primary-700 dark:border-primary-500/40 dark:bg-primary-500/20 dark:text-primary-300"
+              className="border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-500/40 dark:bg-primary-500/20 dark:text-primary-300"
             >
               {labelByPath.get(path) ?? path}
-            </span>
+            </Badge>
           ))}
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-toolbar">
         <p className="text-[11px] text-[rgb(var(--color-text-500))]">
           {loopNames.length > 0
             ? t('textTemplateEditor.hintInLoop', {
@@ -240,12 +241,12 @@ export const WorkflowTextTemplateEditor: React.FC<{
           id={`${idPrefix}-text-template-expand`}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 shrink-0 px-2 text-xs"
+          size="xs"
+          className="shrink-0"
           onClick={() => setIsExpanded(true)}
           disabled={disabled}
         >
-          <Maximize2 className="mr-1 h-3.5 w-3.5" />
+          <Maximize2 className="h-3.5 w-3.5" />
           {t('textTemplateEditor.expand', { defaultValue: 'Expand' })}
         </Button>
       </div>
@@ -270,7 +271,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <TemplateTextArea
               id={`${idPrefix}-text-template-expanded`}
               value={template}

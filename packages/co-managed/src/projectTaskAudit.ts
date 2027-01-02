@@ -4,8 +4,8 @@ import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { recordCoManagedWorkAudit } from './sharedWorkAudit';
 import { CoManagedSharedWorkError, snapshotCoManagedSessionActor, isCoManagedUuid, type CoManagedSessionActor } from './sharedWorkIdentity';
-import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, projectCoManagedChanges } from './sharedWorkProjection';
+import { projectCoManagedActorAttribution, projectCoManagedChanges } from './sharedWorkProjection';
+import { canExposeCoManagedPhaseStatusMappings, coManagedProjectFamilyMask, coManagedTaskChangeAliases } from './projectFieldMask';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
 export const CO_MANAGED_TASK_AUDIT_OPERATIONS = ['co_managed_project_task_update', 'co_managed_project_task_assignment'] as const;
@@ -43,6 +43,38 @@ export interface CoManagedTaskHistoryEntry {
   auditId: string; at: string; operation: CoManagedTaskAuditOperation; authorName: string; organizationName: string; changes: Record<string, unknown>;
 }
 
+/** Historical mappings can differ from the current task status. Only disclose a transition
+ * when both ends are known to be project-wide if the reader cannot see phase associations. */
+async function projectHistoryChanges(context: CoManagedSharedWorkContext, rows: { changed_data: Record<string, unknown> | null }[]) {
+  const changes = rows.map(row => projectCoManagedChanges(context.redactedFields, row.changed_data, coManagedTaskChangeAliases));
+  if (canExposeCoManagedPhaseStatusMappings(context.redactedFields)) return changes;
+
+  const ids = new Set<string>();
+  for (const change of changes) {
+    const status = change.project_status_mapping_id;
+    if (!status || typeof status !== 'object') continue;
+    for (const value of Object.values(status)) if (isCoManagedUuid(value)) ids.add(value.toLowerCase());
+  }
+  const visible = new Set<string>();
+  if (ids.size) {
+    const owner = tenantDb(context.trx, context.resource.tenant);
+    const query = owner.table('project_tasks as task').where('task.task_id', context.resource.id);
+    owner.tenantJoin(query, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
+    owner.tenantJoin(query, 'project_status_mappings as psm', 'phase.project_id', 'psm.project_id');
+    const mappings = await query.whereNull('psm.phase_id').whereIn('psm.project_status_mapping_id', [...ids])
+      .select('psm.project_status_mapping_id');
+    for (const mapping of mappings) visible.add(mapping.project_status_mapping_id);
+  }
+  const allowed = (value: unknown) => value === null || (isCoManagedUuid(value) && visible.has(value.toLowerCase()));
+  for (const change of changes) {
+    const status = change.project_status_mapping_id;
+    if (!status || typeof status !== 'object' || !('from' in status) || !('to' in status) || !allowed(status.from) || !allowed(status.to)) {
+      delete change.project_status_mapping_id;
+    }
+  }
+  return changes;
+}
+
 /** Newest-first change history for one shared task: qualified (name + organisation) authors, redacted fields removed. */
 export async function listCoManagedProjectTaskHistory(db: Knex, inputActor: CoManagedSessionActor, inputResource: CoManagedSharedResource,
   options: { limit?: number } = {}): Promise<CoManagedTaskHistoryEntry[]> {
@@ -52,18 +84,19 @@ export async function listCoManagedProjectTaskHistory(db: Knex, inputActor: CoMa
   const limit = Number.isInteger(options.limit) && options.limit! > 0 ? Math.min(options.limit!, 100) : 50;
   await assertCoManagedProjectWorkServed(actor.tenant);
   return withCoManagedSharedWork(db, actor, resource, 'read', async context => {
-    if (isCoManagedTaskResourceHidden(context.redactedFields)) throw new CoManagedSharedWorkError();
+    if (coManagedProjectFamilyMask(context.redactedFields, 'project_task').dropRow) throw new CoManagedSharedWorkError();
     const rows = await tenantDb(context.trx, resource.tenant).table('audit_logs')
       .where({ table_name: 'project_tasks', record_id: resource.id }).whereIn('operation', [...CO_MANAGED_TASK_AUDIT_OPERATIONS])
       .whereRaw("details->>'relationship_id' = ?", [resource.relationshipId]).orderBy('timestamp', 'desc').orderBy('audit_id').limit(limit)
       .select('audit_id', 'timestamp', 'operation', 'changed_data', 'details');
-    return rows.map((row: any) => {
-      const changes = Object.fromEntries(Object.entries(projectCoManagedChanges(context.redactedFields, row.changed_data)).map(([field, change]) =>
+    const projected = await projectHistoryChanges(context, rows);
+    return rows.map((row: any, index: number) => {
+      const changes = Object.fromEntries(Object.entries(projected[index]).map(([field, change]) =>
         // The stored audit row keeps MSP user/team ids; the history shown to the customer carries display names only (after redaction).
         field === 'msp_assignee' && change && typeof change === 'object'
           ? [field, { kind: (change as any).kind, name: (change as any).name }] : [field, change]));
-      return { auditId: row.audit_id, at: new Date(row.timestamp).toISOString(), operation: row.operation, authorName: row.details?.actor_display_name ?? '',
-        organizationName: row.details?.actor_organization_name ?? '', changes };
+      const attribution = projectCoManagedActorAttribution(context.redactedFields, row.details);
+      return { auditId: row.audit_id, at: new Date(row.timestamp).toISOString(), operation: row.operation, ...attribution, changes };
     });
   });
 }

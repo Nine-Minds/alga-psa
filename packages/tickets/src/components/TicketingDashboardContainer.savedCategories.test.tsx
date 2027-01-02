@@ -37,7 +37,7 @@ vi.mock('@alga-psa/db', async original => ({
 }));
 vi.mock('@alga-psa/auth', async original => ({
   ...await original<any>(),
-  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'viewer', tenant: ref.tenant }, { tenant: ref.tenant }, ...args),
+  withAuth: (action: any) => (...args: any[]) => action({ user_id: 'viewer', user_type: 'internal', tenant: ref.tenant }, { tenant: ref.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', async original => ({ ...await original<any>(), hasPermission: async () => true }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', async original => ({
@@ -48,6 +48,11 @@ vi.mock('@alga-psa/user-composition/lib/seatPeople', async original => ({
 }));
 vi.mock('@alga-psa/authorization/ticketScopeAuthorization', async original => ({
   ...await original<any>(), createTicketReadScope: async () => ({ narrowed: false }),
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', async original => ({
+  ...await original<any>(), createClientScopeContext: async () => ({
+    narrowing: async () => ({ narrowed: false }),
+  }),
 }));
 // This viewer may read every board (as hasPermission above says), so the options are not narrowed:
 // null is "no board narrowing", which keeps the fixture to the category tables these cases are about.
@@ -158,7 +163,7 @@ async function showView(options: Awaited<ReturnType<typeof loadOptions>>, filter
     window.history.replaceState(null, '', `/msp/tickets?boardId=${second}`);
   }
   render(<TicketingDashboardContainer
-    currentUser={{ user_id: 'viewer', tenant } as any}
+    currentUser={{ user_id: 'viewer', user_type: 'internal', tenant } as any}
     consolidatedData={{ tickets: [], totalCount: 0, options }}
     displaySettings={kind === 'tenant' ? { list: { filters } } as any : undefined}
   />);

@@ -3,8 +3,10 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
 import { IBoard, ITeam, ITicketCategory, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -53,6 +55,7 @@ import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions/team-actions/avatarActions';
 import { isTeamActionError } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
 import { toast } from 'react-hot-toast';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 import {
   getErrorMessage,
   handleError,
@@ -63,16 +66,23 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import {
+  EmailConversationReopenSetting,
+  useEmailConversationReopenAvailability,
+} from '@enterprise/components/settings/boards/EmailConversationReopenSetting';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsList, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   DropdownMenu,
@@ -81,6 +91,8 @@ import {
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
 import {
@@ -263,7 +275,7 @@ function getManagedTicketStatusValidationError(
  * One line describing what a board's stored view actually does, e.g.
  * "Open only \u00b7 sorted by Due date \u00b7 6 columns \u00b7 density 40".
  *
- * The explicit "Inherits tenant defaults" for a NULL document matters: an empty
+ * The explicit "Default for everyone" for a NULL document matters: an empty
  * summary would read as "this board has no view", which is indistinguishable to
  * a reader from "this board's view is empty". Inheriting is a decision, and the
  * summary says so.
@@ -280,7 +292,7 @@ function describeBoardSavedView(
   tTickets: TranslateWithOptions
 ): string {
   const inherits = () =>
-    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Inherits tenant defaults' });
+    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Default for everyone' });
 
   if (!view) {
     return inherits();
@@ -298,7 +310,7 @@ function describeBoardSavedView(
     // the way the list header does, in the reader's language.
     const column = TICKET_COLUMNS.find((c) => c.dataIndex === filters.sortBy);
     const fieldLabel = column
-      ? tTickets(column.titleKey, { defaultValue: column.titleFallback })
+      ? tTickets(column.labelKey, { defaultValue: column.label })
       : (filters.sortBy as string);
     const direction = filters.sortDirection === 'asc' ? '\u2191' : '\u2193';
     parts.push(
@@ -307,7 +319,9 @@ function describeBoardSavedView(
   }
   if (view.columnVisibility) {
     const stored = view.columnVisibility as Partial<Record<TicketListColumnKey, boolean>>;
-    const visible = Object.values(resolveTicketColumnVisibility(stored)).filter(Boolean).length;
+    const visibility = resolveTicketColumnVisibility(stored);
+    // A folded column shows inside another cell, whatever an older view stored for it.
+    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.id]).length;
     parts.push(
       // `columns`, not `count`: `count` is reserved by i18next for plural
       // resolution, and we have declared no plural forms for this key.
@@ -351,23 +365,23 @@ const EditorAccordionSection: React.FC<EditorSectionProps> = ({
   id, title, description, icon, open, dirty, onToggle, onSave, saveLabel, unsavedLabel, saveDisabled, error, required, requiredLabel, children,
 }) => (
   <section className={`overflow-hidden rounded-lg border bg-white ${error ? 'border-red-300' : 'border-gray-200'}`}>
-    <div className={`flex items-center gap-3 px-5 py-4 ${open ? 'border-b border-gray-100' : ''}`}>
-      <button id={`board-editor-section-${id}`} type="button" onClick={onToggle} className="flex flex-1 items-center gap-3 text-left">
+    <div className={`flex items-center gap-toolbar p-tile ${open ? 'border-b border-gray-100' : ''}`}>
+      <button id={`board-editor-section-${id}`} type="button" onClick={onToggle} className="flex flex-1 items-center gap-toolbar text-left">
         <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${open ? '' : '-rotate-90'}`} />
         {icon && <span className="text-primary-500">{icon}</span>}
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <h4 className="text-sm font-semibold text-gray-900">
               {title}
-              {required && <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>}
+              {required && <span className="ml-toolbar text-red-500" aria-hidden="true">*</span>}
             </h4>
             {required && (
-              <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600">
+              <Badge className="border-red-200 bg-red-50 text-red-600">
                 {requiredLabel}
-              </span>
+              </Badge>
             )}
             {dirty && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+              <span className="inline-flex items-center gap-toolbar text-xs font-medium text-amber-600">
                 <AlertTriangle className="h-3 w-3" />{unsavedLabel}
               </span>
             )}
@@ -382,9 +396,9 @@ const EditorAccordionSection: React.FC<EditorSectionProps> = ({
       )}
     </div>
     {open && (
-      <div className="px-5 py-5">
+      <div className="p-tile">
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription data-testid={`board-editor-section-error-${id}`}>{error}</AlertDescription>
           </Alert>
         )}
@@ -404,17 +418,17 @@ const BOARD_PILL_TONES = {
   indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 } as const;
 const ListPill: React.FC<{ tone?: keyof typeof BOARD_PILL_TONES; children: React.ReactNode }> = ({ tone = 'gray', children }) => (
-  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${BOARD_PILL_TONES[tone]}`}>{children}</span>
+  <Badge className={BOARD_PILL_TONES[tone]}>{children}</Badge>
 );
 const BoardLoadBar: React.FC<{ open: number; total: number }> = ({ open, total }) => {
   const pct = total === 0 ? 0 : Math.round((open / total) * 100);
   return (
-    <div className="min-w-[110px]">
-      <div className="flex items-baseline gap-1.5">
+    <div className="min-w-[150px]">
+      <div className="flex items-baseline gap-toolbar">
         <span className="text-sm font-semibold text-gray-900">{open}</span>
         <span className="text-xs text-gray-400">/ {total}</span>
       </div>
-      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+      <div className="mt-fact h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
         <div className="h-full rounded-full bg-primary-500" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -429,9 +443,6 @@ const collapsedExceptFirstSection = (): Set<string> => new Set<string>(EDITOR_SE
 // required and otherwise hidden inside a collapsed section.
 const collapsedForCreate = (): Set<string> =>
   new Set<string>(EDITOR_SECTION_IDS.filter((id) => id !== 'general' && id !== 'statuses'));
-
-// Initial page size for the boards list.
-const BOARDS_PAGE_SIZE = 10;
 
 // Minimal SLA policy shape this component renders. Injected by the host so the
 // tickets package doesn't import the sla feature package directly
@@ -519,11 +530,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     manager_user_id: '',
     sla_policy_id: '',
     inbound_reply_reopen_enabled: false,
+    inbound_reply_reopen_email_conversations_enabled: false,
     inbound_reply_reopen_cutoff_hours: 168,
     inbound_reply_reopen_status_id: '',
     inbound_reply_ai_ack_suppression_enabled: false,
     enable_live_ticket_timer: DEFAULT_BOARD_STOPWATCH_ENABLED,
     client_portal_visible: true,
+    use_client_default_contact_group: true,
     is_pinned: true,
     status_seed_mode: 'copy_existing' as TicketStatusSeedMode,
     copy_ticket_statuses_from_board_id: '',
@@ -557,9 +570,21 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [slaPolicies, setSlaPolicies] = useState<BoardSlaPolicyOption[]>([]);
   const [boardStats, setBoardStats] = useState<Record<string, BoardListStats>>({});
-  const [listSearch, setListSearch] = useState('');
-  const [boardsPage, setBoardsPage] = useState(1);
-  const [boardsPageSize, setBoardsPageSize] = useState(BOARDS_PAGE_SIZE);
+  // The names and figures in the list load after the boards; the table takes its column widths when both are in.
+  const [boardStatsLoaded, setBoardStatsLoaded] = useState(false);
+  const [boardNamesLoaded, setBoardNamesLoaded] = useState(false);
+  // Held here because the table is unmounted while the board editor is open.
+  const list = useListController({
+    id: 'boards',
+    search: { placeholder: t('ticketing.boards.searchPlaceholder', 'Search boards…') },
+    filters: [],
+    address: { prefix: 'boards.' },
+    rows: boards,
+    match: (board, { search }) => {
+      const term = search.trim().toLowerCase();
+      return (board.board_name || '').toLowerCase().includes(term) || (board.description || '').toLowerCase().includes(term);
+    },
+  });
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   // Per-section validation errors shown inside the relevant accordion section,
@@ -638,6 +663,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   // State for Add/Edit Dialog
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
+  const emailConversationReopenAvailable = useEmailConversationReopenAvailability(showAddEditDialog);
   const [editingBoard, setEditingBoard] = useState<IBoard | null>(null);
   const [formData, setFormData] = useState(createEmptyFormData);
   const [ticketSenderOptions, setTicketSenderOptions] = useState<Array<{ value: string; label: string }>>([]);
@@ -688,7 +714,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       const defaultAddress = ticketDefault?.effectiveSenderAddress ?? fallbackSender?.email_address ?? '';
       const defaultName = ticketDefault?.effectiveSenderDisplayName ?? fallbackSender?.display_name ?? editingBoard.board_name;
       setTicketDefaultAddress(defaultName ? `${defaultAddress} · ${defaultName}` : defaultAddress);
-    }).catch((error) => toast.error(error instanceof Error ? error.message : 'Could not load ticket senders.'));
+    }).catch((error) => toast.error(error instanceof Error ? error.message : t('ticketing.boards.messages.error.loadSendersFailed')));
     return () => { active = false; };
   }, [editingBoard?.board_id, listEmailSenders, listSelectableSenders]);
 
@@ -703,13 +729,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         toast.error(result.error);
         return;
       }
-      toast.success(t('ticketing.boards.emailSender.saved', 'Ticket sender saved'));
+      toast.success(t('ticketing.boards.emailSender.saved', 'Sender saved'));
     } catch (error) {
       const code = (error as any)?.code ?? (error as any)?.cause?.code;
       const message = error instanceof Error ? error.message : String(error);
       toast.error(code === '23505' || /unique constraint|duplicate key|already exists/i.test(message)
         ? t('ticketing.boards.emailSender.duplicateRoute', 'That sender route already exists.')
-        : t('ticketing.boards.emailSender.saveFailed', 'Could not save ticket sender. Please try again.'));
+        : t('ticketing.boards.emailSender.saveFailed', 'Could not save sender routing. Please try again.'));
     } finally {
       setTicketSenderSaving(false);
     }
@@ -737,10 +763,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   useEffect(() => {
     fetchBoards();
-    fetchUsers();
     fetchPriorities();
-    fetchSlaPolicies();
-    fetchTeams();
+    void Promise.all([fetchUsers(), fetchSlaPolicies(), fetchTeams()]).then(() => setBoardNamesLoaded(true));
   }, []);
 
   // Resolve avatar URLs for the default agents/teams referenced by the boards
@@ -774,6 +798,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       setBoardStats(await getBoardListStats());
     } catch (statsError) {
       console.error('Error fetching board stats:', statsError);
+    } finally {
+      setBoardStatsLoaded(true);
     }
   };
 
@@ -840,6 +866,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       console.error('Error fetching boards:', error);
       setError(t('ticketing.boards.messages.error.fetchFailed'));
     }
+  };
+
+  // Board and ticket-status changes (statuses are board-scoped and saved with the board) also feed
+  // the shared reference-list cache behind the User Activities filters.
+  const refreshBoardsAfterChange = async () => {
+    invalidateReferenceList(['boards', 'ticketStatuses']);
+    await fetchBoards();
   };
 
   const fetchUsers = async () => {
@@ -1070,11 +1103,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       manager_user_id: board.manager_user_id || '',
       sla_policy_id: board.sla_policy_id || '',
       inbound_reply_reopen_enabled: board.inbound_reply_reopen_enabled ?? false,
+      inbound_reply_reopen_email_conversations_enabled: board.inbound_reply_reopen_email_conversations_enabled ?? false,
       inbound_reply_reopen_cutoff_hours: board.inbound_reply_reopen_cutoff_hours ?? 168,
       inbound_reply_reopen_status_id: board.inbound_reply_reopen_status_id || '',
       inbound_reply_ai_ack_suppression_enabled: board.inbound_reply_ai_ack_suppression_enabled ?? false,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(board.enable_live_ticket_timer),
       client_portal_visible: board.client_portal_visible ?? true,
+      use_client_default_contact_group: board.use_client_default_contact_group ?? true,
       is_pinned: board.is_pinned ?? false,
       ticket_statuses: [],
     });
@@ -1181,7 +1216,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         }
         toast.success(messages.join(' '));
         setDeleteDialog({ isOpen: false, boardId: '', boardName: '' });
-        await fetchBoards();
+        await refreshBoardsAfterChange();
         return;
       }
 
@@ -1222,7 +1257,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               code: result.code || 'UNKNOWN',
               message: BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code]
                 ? t(BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code])
-                : (result.message || 'Cannot delete board'),
+                : (result.message || t('ticketing.boards.messages.error.cannotDelete')),
               counts: result.counts,
               descriptions: result.descriptions
             }
@@ -1398,7 +1433,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             case 'notificationsDeliveryPathRequired':
               message = t(
                 'ticketing.boards.editor.sections.notificationsDeliveryPathRequired',
-                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-App & Mobile Push, or add a chat channel).'
+                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-app & mobile push, or add a chat channel).'
               );
               break;
           }
@@ -1446,11 +1481,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           manager_user_id: formData.manager_user_id || null,
           sla_policy_id: formData.sla_policy_id || null,
           inbound_reply_reopen_enabled: formData.inbound_reply_reopen_enabled,
+          ...(emailConversationReopenAvailable && {
+            inbound_reply_reopen_email_conversations_enabled: formData.inbound_reply_reopen_email_conversations_enabled,
+          }),
           inbound_reply_reopen_cutoff_hours: Math.max(1, Number(formData.inbound_reply_reopen_cutoff_hours) || 168),
           inbound_reply_reopen_status_id: formData.inbound_reply_reopen_status_id || null,
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
           enable_live_ticket_timer: formData.enable_live_ticket_timer,
           client_portal_visible: formData.client_portal_visible,
+          use_client_default_contact_group: formData.use_client_default_contact_group,
           is_pinned: formData.is_pinned,
           ticket_statuses: normalizedTicketStatuses,
         });
@@ -1514,7 +1553,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         // refresh the list/stats, then re-baseline the dirty state from what was
         // actually persisted so the unsaved indicators clear without navigating away.
         setEditingBoard((prev) => (prev ? { ...prev, board_name: formData.board_name, description: formData.description } : prev));
-        await fetchBoards();
+        await refreshBoardsAfterChange();
         setFormSnapshot(null);
         await reloadBoardEditorData(editingBoard);
         return;
@@ -1533,6 +1572,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           manager_user_id: formData.manager_user_id || null,
           sla_policy_id: formData.sla_policy_id || null,
           inbound_reply_reopen_enabled: formData.inbound_reply_reopen_enabled,
+          ...(emailConversationReopenAvailable && {
+            inbound_reply_reopen_email_conversations_enabled: formData.inbound_reply_reopen_email_conversations_enabled,
+          }),
           inbound_reply_reopen_cutoff_hours: Math.max(1, Number(formData.inbound_reply_reopen_cutoff_hours) || 168),
           // The copied/inline statuses are (re)created server-side with fresh ids, so any
           // status id chosen here would dangle to another board. Reopen falls back to the
@@ -1541,6 +1583,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
           enable_live_ticket_timer: formData.enable_live_ticket_timer,
           client_portal_visible: formData.client_portal_visible,
+          use_client_default_contact_group: formData.use_client_default_contact_group,
           // The pin toggle renders during creation too, so it has to be sent:
           // createBoard defaults is_pinned to true, which would silently ignore
           // an admin turning it off on the way in.
@@ -1568,7 +1611,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               copy_ticket_statuses_from_board_id: '',
             }));
             setFormSnapshot(null);
-            await fetchBoards();
+            await refreshBoardsAfterChange();
             await reloadBoardEditorData(createdBoard);
             failInSection('notifications', message);
           };
@@ -1622,7 +1665,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       setShowAddEditDialog(false);
       setEditingBoard(null);
       setFormData(createEmptyFormData());
-      await fetchBoards();
+      await refreshBoardsAfterChange();
     } catch (error) {
       console.error('Error saving board:', error);
       setDialogError(error instanceof Error ? error.message : t('ticketing.boards.messages.error.saveFailed'));
@@ -1716,7 +1759,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       setImportBoardItilSettings({});
       setImportConflicts([]);
       setConflictResolutions({});
-      await fetchBoards();
+      await refreshBoardsAfterChange();
     } catch (error) {
       handleError(error, t('ticketing.boards.messages.error.importFailed'));
     }
@@ -1805,6 +1848,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     automation: JSON.stringify({ rules: autoCloseRulesForm, removed: removedAutoCloseRuleIds }),
     inbound: JSON.stringify({
       enabled: formData.inbound_reply_reopen_enabled,
+      emailConversations: formData.inbound_reply_reopen_email_conversations_enabled,
       cutoff: formData.inbound_reply_reopen_cutoff_hours,
       status: formData.inbound_reply_reopen_status_id,
       suppress: formData.inbound_reply_ai_ack_suppression_enabled,
@@ -1812,6 +1856,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     display: JSON.stringify({
       enable_live_ticket_timer: formData.enable_live_ticket_timer,
       client_portal_visible: formData.client_portal_visible,
+      use_client_default_contact_group: formData.use_client_default_contact_group,
       is_itil_compliant: formData.is_itil_compliant,
     }),
     appearance: JSON.stringify({
@@ -1854,12 +1899,6 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       formData.status_seed_mode === 'copy_existing' &&
       !formData.copy_ticket_statuses_from_board_id);
 
-  const visibleBoards = boards.filter((b) => {
-    const q = listSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (b.board_name || '').toLowerCase().includes(q) || (b.description || '').toLowerCase().includes(q);
-  });
-
   // Columns for the boards DataTable. Derived per-board values (stats, assignee,
   // SLA) are resolved inside each render from the component-scope lookups. Only
   // the Name column is sortable; the composite/derived columns opt out so the
@@ -1869,22 +1908,23 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.name'),
       dataIndex: 'board_name',
+      kind: 'name',
       render: (_value: string, board: IBoard) => {
         const isItil = board.category_type === 'itil' && board.priority_type === 'itil';
         return (
-          <div id={`board-row-${board.board_id}`} className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-md bg-gray-100 text-gray-500">
+          <div id={`board-row-${board.board_id}`} className="flex items-start gap-toolbar">
+            <span className="mt-title flex h-control w-control items-center justify-center rounded-md bg-gray-100 text-gray-500">
               <Inbox className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-toolbar">
                 <span className="font-medium text-gray-900">{board.board_name}</span>
                 {board.is_default && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />}
                 {isItil && <ListPill tone="violet">ITIL</ListPill>}
                 {board.is_inactive && <ListPill tone="gray">{t('ticketing.boards.statusLabels.inactive')}</ListPill>}
                 {board.client_portal_visible === false && <ListPill tone="gray"><EyeOff className="h-3 w-3" />{t('ticketing.boards.statusLabels.hiddenFromPortal')}</ListPill>}
               </div>
-              {board.description && <p className="truncate text-xs text-gray-500 max-w-[260px]">{board.description}</p>}
+              {board.description && <p className="truncate text-xs text-gray-500">{board.description}</p>}
             </div>
           </div>
         );
@@ -1893,6 +1933,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.defaultAgent'),
       dataIndex: 'default_assigned_to',
+      kind: 'person',
+      keep: 1,
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const team = board.default_assigned_team_id ? teams.find((tm) => tm.team_id === board.default_assigned_team_id) : null;
@@ -1900,7 +1942,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         const assigneeName = team ? team.team_name : agent ? `${agent.first_name} ${agent.last_name}` : null;
         if (!assigneeName) return <span className="text-xs text-gray-400">—</span>;
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {team ? (
               <TeamAvatar
                 teamId={team.team_id}
@@ -1922,8 +1964,10 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       },
     },
     {
-      title: t('ticketing.boards.fields.slaPolicy.label', 'SLA'),
+      title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
+      kind: 'status',
+      keep: 3,
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const sla = board.sla_policy_id ? slaPolicies.find((s) => s.sla_policy_id === board.sla_policy_id) : null;
@@ -1933,11 +1977,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.statuses', 'Statuses'),
       dataIndex: ['board_id', 'statusCount'],
+      kind: 'number',
+      keep: 4,
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
         return (
-          <span className="inline-flex items-center gap-1 text-gray-700">
+          <span className="inline-flex items-center gap-toolbar text-gray-700">
             <ListChecks className="h-3.5 w-3.5 text-gray-400" />{stats?.statusCount ?? 0}
           </span>
         );
@@ -1946,6 +1992,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.ticketLoad', 'Ticket load'),
       dataIndex: ['board_id', 'ticketLoad'],
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1955,13 +2003,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.editor.sections.automation', 'Automation'),
       dataIndex: ['board_id', 'automation'],
+      kind: 'status',
+      keep: 5,
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
         const hasAutomation = stats?.closeRulesEnabled || (stats?.autoCloseRuleCount ?? 0) > 0 || board.inbound_reply_reopen_enabled;
         if (!hasAutomation) return <span className="text-xs text-gray-400">—</span>;
         return (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-toolbar">
             {stats?.closeRulesEnabled && <ListPill tone="blue"><ListChecks className="h-3 w-3" />{t('ticketing.boards.editor.sections.close', 'Close rules')}</ListPill>}
             {(stats?.autoCloseRuleCount ?? 0) > 0 && <ListPill tone="violet"><Zap className="h-3 w-3" />{stats?.autoCloseRuleCount}</ListPill>}
             {board.inbound_reply_reopen_enabled && <ListPill tone="amber"><Mail className="h-3 w-3" />{t('ticketing.boards.editor.reopenBadge', 'reopen')}</ListPill>}
@@ -1972,7 +2022,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: '',
       dataIndex: 'actions',
-      width: '5%',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const canDelete = boardPermissions.delete && !board.is_default;
@@ -1981,7 +2031,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         <div className="text-right">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`board-actions-menu-${board.board_id}`} variant="ghost" className="h-8 w-8 p-0">
+              <Button id={`board-actions-menu-${board.board_id}`} variant="ghost" size="icon-xs">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -2008,110 +2058,96 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
+    <>
       {!showAddEditDialog && (
-      <div>
-        {/* Header */}
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-800">{t('ticketing.boards.title')}</h3>
-            <p className="text-sm text-gray-500">{t('ticketing.boards.alert')}</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            {boardPermissions.create && (
-            <Button
-              id="add-board-button"
-              onClick={() => {
-                setEditingBoard(null);
-                setDialogError(null);
-                setFormData(() => {
-                  const nextFormData = createEmptyFormData();
-                  if (boards.length === 0) {
-                    return {
-                      ...nextFormData,
-                      status_seed_mode: 'create_inline' as TicketStatusSeedMode,
-                      ticket_statuses: [createManagedTicketStatus(0)],
-                    };
-                  }
-                  return nextFormData;
-                });
-                setCollapsedSections(collapsedForCreate());
-                setNotificationRules([]);
-                setInvalidNotificationEmails({});
-                setDefaultWatcherUserIds([]);
-                setBoardCategories([]);
-                setChatChannelProviders([]);
-                setShowAddEditDialog(true);
-                setIsLoadingBoardStatuses(false);
-                setIsLoadingCloseRules(false);
-                void loadChatChannelProviders();
-              }}
-            >
-              <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
-            </Button>
-            )}
-            {boardPermissions.create && (
-            <Button
-              id="import-boards-button"
-              variant="outline"
-              onClick={async () => {
-                try {
-                  const available = await getAvailableReferenceData('boards');
-                  setAvailableReferenceBoards(available || []);
-                  setSelectedImportBoards([]);
-                  setShowImportDialog(true);
-                } catch (importError) {
-                  handleError(importError, t('ticketing.boards.messages.error.fetchAvailableFailed'));
-                }
-              }}
-            >
-              {t('ticketing.boards.actions.importStandard')}
-            </Button>
-            )}
-          </div>
-        </div>
-
+      <SettingsSection
+        wide
+        title={t('ticketing.boards.title')}
+        description={t('ticketing.boards.alert')}
+      >
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        {/* Toolbar: search + active/inactive counts */}
-        <div className="mb-3 flex items-center gap-3">
-          <div className="relative max-w-sm flex-1">
-            <SearchInput
-              id="boards-search"
-              value={listSearch}
-              onChange={(e) => { setListSearch(e.target.value); setBoardsPage(1); }}
-              onClear={() => { setListSearch(''); setBoardsPage(1); }}
-              placeholder={t('ticketing.boards.searchPlaceholder', 'Search boards…')}
-              className="w-full h-9 text-sm"
-            />
-          </div>
-          <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
-          <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
-        </div>
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <>
+                <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
+                <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
+              </>
+            )}
+          />
 
-        {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
-        <DataTable
-          id="boards-settings-table"
-          data={visibleBoards}
-          columns={boardColumns}
-          pagination={true}
-          currentPage={boardsPage}
-          onPageChange={setBoardsPage}
-          pageSize={boardsPageSize}
-          onItemsPerPageChange={(size) => { setBoardsPageSize(size); setBoardsPage(1); }}
-          onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
-          rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
-        />
-        {visibleBoards.length === 0 && (
-          <p className="mt-3 text-center text-sm text-gray-400">
+          {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
+          <DataTable
+            id="boards-settings-table"
+            columns={boardColumns}
+            pagination={true}
+            {...list.table}
+            cellsLoading={!boardStatsLoaded || !boardNamesLoaded}
+            onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
+            rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
+          />
+        </SettingsList>
+        {list.rows.length === 0 && (
+          <p className="text-center text-sm text-gray-400">
             {t('ticketing.boards.empty', 'No boards found.')}
           </p>
         )}
-      </div>
+        {boardPermissions.create && (
+        <SettingsRow>
+          <CreateButton
+            id="add-board-button"
+            onClick={() => {
+              setEditingBoard(null);
+              setDialogError(null);
+              setFormData(() => {
+                const nextFormData = createEmptyFormData();
+                if (boards.length === 0) {
+                  return {
+                    ...nextFormData,
+                    status_seed_mode: 'create_inline' as TicketStatusSeedMode,
+                    ticket_statuses: [createManagedTicketStatus(0)],
+                  };
+                }
+                return nextFormData;
+              });
+              setCollapsedSections(collapsedForCreate());
+              setNotificationRules([]);
+              setInvalidNotificationEmails({});
+              setDefaultWatcherUserIds([]);
+              setBoardCategories([]);
+              setChatChannelProviders([]);
+              setShowAddEditDialog(true);
+              setIsLoadingBoardStatuses(false);
+              setIsLoadingCloseRules(false);
+              void loadChatChannelProviders();
+            }}
+            label={t('ticketing.boards.actions.addBoard')}
+          />
+          <Button
+            id="import-boards-button"
+            variant="outline"
+            onClick={async () => {
+              try {
+                const available = await getAvailableReferenceData('boards');
+                setAvailableReferenceBoards(available || []);
+                setSelectedImportBoards([]);
+                setShowImportDialog(true);
+              } catch (importError) {
+                handleError(importError, t('ticketing.boards.messages.error.fetchAvailableFailed'));
+              }
+            }}
+          >
+            {t('ticketing.boards.actions.importStandard')}
+          </Button>
+        </SettingsRow>
+        )}
+      </SettingsSection>
       )}
 
       <DeleteEntityDialog
@@ -2140,7 +2176,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               ? boardTypeSwitch.error
               : boardTypeSwitch?.summary
                 ? (
-                  <div className="space-y-2" id="board-change-type-summary">
+                  <div className="space-y-head" id="board-change-type-summary">
                     <p>
                       {t(
                         boardTypeSwitch.kind === 'itil'
@@ -2150,7 +2186,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                       )}
                     </p>
                     <p>{t('ticketing.boards.dialog.changeBoardTypeKeeps')}</p>
-                    <ul className="list-disc pl-5">
+                    <ul className="list-disc pl-indent">
                       <li>{t('ticketing.boards.dialog.changeBoardTypeTickets', { count: boardTypeSwitch.summary.openTickets })}</li>
                       <li>{t('ticketing.boards.dialog.changeBoardTypeInboundDefaults', { count: boardTypeSwitch.summary.inboundDefaults })}</li>
                       <li>{t('ticketing.boards.dialog.changeBoardTypeTemplates', { count: boardTypeSwitch.summary.templates })}</li>
@@ -2194,9 +2230,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             ? `${deleteDialog.message}\n\n${t('ticketing.boards.dialog.cleanupItilMessage')}`
             : deleteRemovalItems.length > 0
               ? (
-                <div className="space-y-2">
+                <div className="space-y-head">
                   <p>{t('ticketing.boards.dialog.removesIntro')}</p>
-                  <ul className="list-disc pl-5">
+                  <ul className="list-disc pl-indent">
                     {deleteRemovalItems.map((item) => (
                       <li key={item.key}>{item.text}</li>
                     ))}
@@ -2221,34 +2257,32 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       {/* Dedicated board editor (in-view; replaces the boards list while open) */}
       {showAddEditDialog && (
       <div>
-        <div className="mb-4 flex items-center gap-3">
-          <Button id="board-editor-back" variant="soft" size="sm" onClick={closeEditor}>
-            <ArrowLeft className="h-4 w-4 mr-2" />{t('ticketing.boards.actions.back', 'Back to Boards')}
-          </Button>
+        <div className="mb-page-head flex items-center gap-toolbar">
+          <BackNav id="board-editor-back" onBack={closeEditor} backTo="boards" />
           <h3 className="text-lg font-semibold text-gray-800">
             {editingBoard ? editingBoard.board_name : t('ticketing.boards.dialog.addBoard')}
           </h3>
           {dirtyCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+            <Badge className="border-amber-200 bg-amber-50 text-amber-700">
               {dirtyCount} {t('ticketing.boards.editor.unsaved', 'Unsaved')}
-            </span>
+            </Badge>
           )}
         </div>
 
         {dialogError && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{dialogError}</AlertDescription>
           </Alert>
         )}
         {anyDirty && (
-          <Alert variant="warning" className="mb-4">
+          <Alert variant="warning" className="mb-block">
             <AlertDescription>
-              {t('ticketing.boards.editor.unsavedBanner', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+              {t('ticketing.boards.editor.unsavedBanner', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
           </Alert>
         )}
 
-        <div className="space-y-3 pb-24">
+        <div className="space-y-block pb-empty">
           <EditorAccordionSection
             id="general"
             error={sectionErrors['general']}
@@ -2259,11 +2293,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('general')}
             onToggle={() => toggleSection('general')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="board_name" required>{t('ticketing.boards.fields.boardName.label')}</Label>
               <Input
@@ -2273,7 +2307,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 placeholder={t('ticketing.boards.fields.boardName.placeholder')}
               />
               {isDuplicateBoardName && (
-                <p className="text-sm text-red-600 mt-1" data-testid="board-name-duplicate-error">
+                <p className="text-sm text-red-600 mt-help" data-testid="board-name-duplicate-error">
                   {t('ticketing.boards.messages.error.nameAlreadyExists')}
                 </p>
               )}
@@ -2289,14 +2323,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             </div>
             <div>
               <Label htmlFor="display_order">{t('ticketing.boards.fields.displayOrder.label')}</Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('ticketing.boards.fields.displayOrder.placeholder')}
+                onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.boards.fields.displayOrder.help')}
               </p>
             </div>
@@ -2308,10 +2341,10 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 onCheckedChange={(checked) => setFormData({ ...formData, is_inactive: checked })}
               />
             </div>
-            <div className="flex items-center justify-between gap-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
+            <div className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset">
               <div>
                 <Label htmlFor="is_default">{t('ticketing.boards.fields.defaultBoard.label', 'Default board for client portal tickets')}</Label>
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t('ticketing.boards.fields.defaultBoard.help', 'New tickets submitted from the client portal land on this board. Only one board can be the default.')}
                 </p>
               </div>
@@ -2333,23 +2366,23 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             id="appearance"
             error={sectionErrors['appearance']}
             title={t('ticketing.boards.editor.sections.appearance', 'Appearance & defaults')}
-            description={t('ticketing.boards.editor.sections.appearanceHelp', 'Tab pinning and the board\u2019s default list view')}
+            description={t('ticketing.boards.editor.sections.appearanceHelp', 'Tab pinning and the board\'s default list view')}
             icon={<LayoutGrid className="h-4 w-4" />}
             open={!collapsedSections.has('appearance')}
             dirty={isSectionDirty('appearance')}
             onToggle={() => toggleSection('appearance')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
+          <div className="space-y-field">
+            <div className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset">
               <div>
                 <Label htmlFor="is_pinned">
                   {t('ticketing.boards.appearance.pinLabel', 'Pin to the tickets screen')}
                 </Label>
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t(
                     'ticketing.boards.appearance.pinHelp',
                     'Pinned boards get a permanent tab on the tickets screen. Unpinned boards stay reachable from All tickets and the board filter.'
@@ -2367,7 +2400,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <>
                 <div>
                   <Label>{t('ticketing.boards.appearance.preview', 'Preview')}</Label>
-                  <div className="mt-1 overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
+                  <div className="mt-fact overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
                     {/* Reuses BoardHeader at reduced scale rather than
                         re-implementing the layout, so the preview cannot drift
                         from the real header. The rows are placeholder bars, not
@@ -2391,9 +2424,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                       }}
                       t={tTickets as (key: string, fallback: string) => string}
                     />
-                    <div className="space-y-1.5 px-3 py-2">
+                    <div className="space-y-fact px-inset-x py-list-row">
                       {[0, 1, 2].map((row) => (
-                        <div key={row} className="flex items-center gap-2">
+                        <div key={row} className="flex items-center gap-toolbar">
                           <div className="h-2 flex-1 rounded bg-[rgb(var(--color-border-100))]" />
                           <div className="h-2 w-12 rounded bg-[rgb(var(--color-border-100))]" />
                           <div className="h-2 w-12 rounded bg-[rgb(var(--color-border-100))]" />
@@ -2403,22 +2436,22 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   </div>
                 </div>
 
-                <div className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
+                <div className="rounded-md border border-[rgb(var(--color-border-200))] p-inset">
                   <Label>{t('ticketing.boards.appearance.savedView', 'Saved view')}</Label>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-fact text-xs text-muted-foreground">
                     {describeBoardSavedView(
                       editingBoard.list_view_settings ?? null,
                       t as TranslateWithOptions,
                       tTickets as TranslateWithOptions
                     )}
                   </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-head text-xs text-muted-foreground">
                     {t(
                       'ticketing.boards.appearance.arrangeNote',
-                      "Arrange this board's view on the board itself, then save it from the View menu."
+                      "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\"."
                     )}
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-block flex flex-wrap gap-toolbar">
                     {/* A real link, not a router.push: this jumps to a different
                         area of the app, and a link is what lets it be opened in
                         a new tab, middle-clicked, or copied. */}
@@ -2442,7 +2475,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         await fetchBoards();
                       }}
                     >
-                      {t('ticketing.boards.appearance.resetToTenant', 'Reset to tenant default')}
+                      {t('ticketing.boards.appearance.resetToTenant', 'Reset this board to the default for everyone')}
                     </Button>
                   </div>
                 </div>
@@ -2461,11 +2494,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('assignment')}
             onToggle={() => toggleSection('assignment')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="default-assigned-agent-picker">{t('ticketing.boards.fields.defaultAssignedAgent.label')}</Label>
               <UserAndTeamPicker
@@ -2488,7 +2521,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 buttonWidth="full"
                 labelStyle="none"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.boards.fields.defaultAssignedAgent.help')}
               </p>
             </div>
@@ -2503,12 +2536,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     { value: '', label: t('ticketing.boards.fields.slaPolicy.none') },
                     ...slaPolicies.map((policy): SelectOption => ({
                       value: policy.sla_policy_id,
-                      label: policy.policy_name + (policy.is_default ? ' (Default)' : '')
+                      label: policy.is_default
+                        ? t('ticketing.boards.fields.slaPolicy.defaultOption', { name: policy.policy_name })
+                        : policy.policy_name
                     }))
                   ]}
                   placeholder={t('ticketing.boards.fields.slaPolicy.placeholder')}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('ticketing.boards.fields.slaPolicy.help')}
                 </p>
               </div>
@@ -2526,7 +2561,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 buttonWidth="full"
                 labelStyle="none"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.boards.fields.boardManager.help')}
               </p>
             </div>
@@ -2543,19 +2578,19 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('notifications')}
             onToggle={() => toggleSection('notifications')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <div>
                 <Label>{t('ticketing.boards.editor.sections.notificationsRulesLabel', 'Notification rules')}</Label>
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t('ticketing.boards.editor.sections.notificationsRulesHelp', 'Recipients get one notification per event. They are not added as watchers.')}
                 </p>
               </div>
-              <Button
+              <CreateButton
                 id="add-board-notification-rule-button"
                 type="button"
                 variant="outline"
@@ -2563,10 +2598,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 onClick={() =>
                   setNotificationRules((prev) => [...prev, createEmptyNotificationRule(prev.length)])
                 }
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                {t('ticketing.boards.editor.sections.notificationsAddRule', 'Add rule')}
-              </Button>
+                label={t('ticketing.boards.editor.sections.notificationsAddRule', 'Add rule')}
+              />
             </div>
 
             {notificationRules.map((rule, index) => {
@@ -2623,7 +2656,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                 placeholder={t('ticketing.boards.editor.sections.notificationsDefaultWatchersPlaceholder', 'Select users...')}
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.boards.editor.sections.notificationsDefaultWatchersHelp', 'Added to the watch list of every new ticket on this board, and notified of every later update.')}
               </p>
             </div>
@@ -2640,15 +2673,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('inbound')}
             onToggle={() => toggleSection('inbound')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="inbound_reply_reopen_enabled">{t('ticketing.boards.fields.inboundReplyReopen.enabledLabel')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-fact">
                     {t('ticketing.boards.fields.inboundReplyReopen.enabledHelp')}
                   </p>
                 </div>
@@ -2661,22 +2694,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 />
               </div>
 
+              {emailConversationReopenAvailable && (
+                <EmailConversationReopenSetting
+                  checked={formData.inbound_reply_reopen_email_conversations_enabled}
+                  disabled={!formData.inbound_reply_reopen_enabled}
+                  onCheckedChange={(checked) => setFormData((previous) => ({
+                    ...previous,
+                    inbound_reply_reopen_email_conversations_enabled: checked,
+                  }))}
+                />
+              )}
+
               <div>
                 <Label htmlFor="inbound_reply_reopen_cutoff_hours">{t('ticketing.boards.fields.inboundReplyReopen.cutoffHoursLabel')}</Label>
-                <Input
+                <NumericInput
                   id="inbound_reply_reopen_cutoff_hours"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   value={formData.inbound_reply_reopen_cutoff_hours}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      inbound_reply_reopen_cutoff_hours: Math.max(1, parseInt(e.target.value || '168', 10) || 168),
-                    })
-                  }
+                  onChange={(value) => setFormData({ ...formData, inbound_reply_reopen_cutoff_hours: value ?? 168 })}
                   disabled={!formData.inbound_reply_reopen_enabled}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('ticketing.boards.fields.inboundReplyReopen.cutoffHoursHelp')}
                 </p>
               </div>
@@ -2713,19 +2752,19 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               )}
 
               {editingBoard && listEmailSenders && setEmailSenderRoute && clearEmailSenderRoute && (
-                <div className="space-y-2 border-t border-border pt-4">
-                  <Label htmlFor="board-ticket-email-sender">{t('ticketing.boards.emailSender.label', 'Send ticket email from')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('ticketing.boards.emailSender.inboundWarning', 'Changing this From address does not change where inbound replies are received.')}</p>
+                <div className="space-y-head border-t border-border pt-block">
+                  <Label htmlFor="board-ticket-email-sender">{t('ticketing.boards.emailSender.label', 'Outbound sender')}</Label>
+                  <p className="text-xs text-muted-foreground">{t('ticketing.boards.emailSender.inboundWarning', 'This sender is used for outbound ticket email. Inbound mail settings are unchanged.')}</p>
                   <CustomSelect
                     id="board-ticket-email-sender"
                     value={ticketSenderId}
                     onValueChange={setTicketSenderId}
                     options={[{ value: '', label: t('ticketing.boards.emailSender.useDefault', 'Use ticket default') + (ticketDefaultAddress ? ` (${ticketDefaultAddress})` : '') }, ...ticketSenderOptions]}
                   />
-                  <Label htmlFor="board-ticket-email-sender-name">{t('ticketing.boards.emailSender.displayName', 'Display name override (optional)')}</Label>
+                  <Label htmlFor="board-ticket-email-sender-name">{t('ticketing.boards.emailSender.displayName', 'Display name')}</Label>
                   <Input id="board-ticket-email-sender-name" value={ticketSenderName} onChange={(event) => setTicketSenderName(event.target.value)} />
                   <Button id="board-ticket-email-sender-save" type="button" variant="outline" disabled={ticketSenderSaving} onClick={() => void saveTicketSenderRoute()}>
-                    {ticketSenderSaving ? t('common.saving', 'Saving...') : t('ticketing.boards.emailSender.save', 'Save sender')}
+                    {ticketSenderSaving ? t('common:actions.saving') : t('ticketing.boards.emailSender.save', 'Save sender')}
                   </Button>
                 </div>
               )}
@@ -2733,7 +2772,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="inbound_reply_ai_ack_suppression_enabled">{t('ticketing.boards.fields.inboundReplyReopen.suppressAiLabel')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-fact">
                     {t('ticketing.boards.fields.inboundReplyReopen.suppressAiHelp')}
                   </p>
                 </div>
@@ -2760,15 +2799,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 dirty={isSectionDirty('close')}
                 onToggle={() => toggleSection('close')}
                 onSave={handleSaveBoard}
-                saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+                saveLabel={t('common:actions.saveChanges')}
                 unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
                 saveDisabled={saveDisabled}
               >
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="close-rules-enabled">{t('ticketing.boards.closeRules.enabledLabel')}</Label>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-fact">
                       {t('ticketing.boards.closeRules.enabledHelp')}
                     </p>
                   </div>
@@ -2790,7 +2829,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   <div key={field} className="flex items-center justify-between">
                     <div>
                       <Label htmlFor={`close-rule-${field}`}>{t(`ticketing.boards.closeRules.${key}Label`)}</Label>
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="text-xs text-muted-foreground mt-fact">
                         {t(`ticketing.boards.closeRules.${key}Help`)}
                       </p>
                     </div>
@@ -2807,12 +2846,12 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
                 <div>
                   <Label>{t('ticketing.boards.closeRules.requiredFieldsLabel')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1 mb-2">
+                  <p className="text-xs text-muted-foreground mt-fact mb-head">
                     {t('ticketing.boards.closeRules.requiredFieldsHelp')}
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-field">
                     {CLOSE_RULE_REQUIRED_FIELDS.map((field) => (
-                      <div key={field} className="flex items-center gap-2">
+                      <div key={field} className="flex items-center gap-toolbar">
                         <Checkbox
                           id={`close-rule-required-${field}`}
                           checked={closeRulesForm.required_fields.includes(field)}
@@ -2849,19 +2888,19 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 dirty={isSectionDirty('automation')}
                 onToggle={() => toggleSection('automation')}
                 onSave={handleSaveBoard}
-                saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+                saveLabel={t('common:actions.saveChanges')}
                 unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
                 saveDisabled={saveDisabled}
               >
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label>{t('ticketing.boards.closeRules.autoCloseLabel')}</Label>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-fact">
                       {t('ticketing.boards.closeRules.autoCloseHelp')}
                     </p>
                   </div>
-                  <Button
+                  <CreateButton
                     id="add-auto-close-rule-button"
                     type="button"
                     variant="outline"
@@ -2869,10 +2908,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     onClick={() =>
                       setAutoCloseRulesForm((prev) => [...prev, createEmptyAutoCloseRule(prev.length)])
                     }
-                  >
-                    <Plus className="h-4 w-4 mr-1" />
-                    {t('ticketing.boards.closeRules.addAutoCloseRule')}
-                  </Button>
+                    label={t('ticketing.boards.closeRules.addAutoCloseRule')}
+                  />
                 </div>
 
                 {autoCloseRulesForm.map((rule, index) => {
@@ -2889,8 +2926,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     );
 
                   return (
-                    <div key={rule.temp_id} className="space-y-2 rounded-md border border-gray-100 bg-gray-50 p-2">
-                      <div className="grid grid-cols-2 gap-2">
+                    <div key={rule.temp_id} className="space-y-field rounded-md border border-gray-100 bg-gray-50 p-inset">
+                      <div className="grid grid-cols-2 gap-field">
                         <div>
                           <Label htmlFor={`auto-close-trigger-${index}`}>{t('ticketing.boards.closeRules.triggerStatusLabel')}</Label>
                           <CustomSelect
@@ -2913,35 +2950,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         </div>
                         <div>
                           <Label htmlFor={`auto-close-days-${index}`}>{t('ticketing.boards.closeRules.inactivityDaysLabel')}</Label>
-                          <Input
+                          <NumericInput
                             id={`auto-close-days-${index}`}
-                            type="number"
+                            maxDecimals={0}
                             min={1}
                             value={rule.inactivity_days}
-                            onChange={(e) =>
-                              updateRule({ inactivity_days: Math.max(1, parseInt(e.target.value || '1', 10) || 1) })
-                            }
+                            onChange={(value) => updateRule({ inactivity_days: value ?? 1 })}
                           />
                         </div>
                         <div>
                           <Label htmlFor={`auto-close-warning-${index}`}>{t('ticketing.boards.closeRules.warningDaysLabel')}</Label>
-                          <Input
+                          <NumericInput
                             id={`auto-close-warning-${index}`}
-                            type="number"
+                            maxDecimals={0}
                             min={1}
-                            value={rule.warning_days_before ?? ''}
+                            value={rule.warning_days_before}
                             placeholder={t('ticketing.boards.closeRules.warningDaysPlaceholder')}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              updateRule({
-                                warning_days_before: raw === '' ? null : Math.max(1, parseInt(raw, 10) || 1),
-                              });
-                            }}
+                            onChange={(value) => updateRule({ warning_days_before: value ?? null })}
                           />
                         </div>
                       </div>
-                      <div className="space-y-2 rounded-md border border-gray-200 bg-white p-2">
-                        <div className="flex items-start gap-2">
+                      <div className="space-y-field rounded-md border border-gray-200 bg-white p-inset">
+                        <div className="flex items-start gap-toolbar">
                           <Checkbox
                             id={`auto-close-suppress-contact-${index}`}
                             checked={rule.suppress_contact_notifications}
@@ -2962,7 +2992,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 pl-6">
+                        <div className="flex items-center gap-toolbar pl-indent">
                           <Checkbox
                             id={`auto-close-suppress-internal-${index}`}
                             checked={rule.suppress_internal_notifications}
@@ -2981,7 +3011,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         </div>
                       </div>
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <Switch
                             id={`auto-close-enabled-${index}`}
                             checked={rule.is_enabled}
@@ -3025,11 +3055,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('statuses')}
             onToggle={() => toggleSection('statuses')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="default-priority-select">{t('ticketing.boards.fields.defaultPriority.label')}</Label>
               <CustomSelect
@@ -3058,14 +3088,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 placeholder={t('ticketing.boards.fields.defaultPriority.placeholder')}
                 data-automation-id="board-default-priority-select"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.boards.fields.defaultPriority.help')}
               </p>
               {/* A board whose stored default is of the other family still saves every other edit
                   (R5/D3), so the admin is told why the picker looks empty and can choose one that
                   fits — the way a stored inbound default that no longer fits its board is badged. */}
               {storedDefaultPriorityMismatch && (
-                <p id="board-default-priority-mismatch-warning" className="text-xs text-warning mt-1">
+                <p id="board-default-priority-mismatch-warning" className="text-xs text-warning mt-fact">
                   {t('ticketing.boards.fields.defaultPriority.mismatch')}
                 </p>
               )}
@@ -3094,9 +3124,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     { value: 'create_inline', label: t('ticketing.boards.fields.ticketStatusSetup.createInline'), id: 'ticket-status-seed-mode-create-inline' },
                   ]}
                   aria-label={t('ticketing.boards.fields.ticketStatusSetup.label')}
-                  className="mt-2 w-fit"
+                  className="mt-head w-fit"
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-fact">
                   {t('ticketing.boards.fields.ticketStatusSetup.help')}
                 </p>
               </div>
@@ -3135,14 +3165,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   placeholder={t('ticketing.boards.fields.copyTicketStatuses.selectSource')}
                   disabled={boards.length === 0}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('ticketing.boards.fields.copyTicketStatuses.help')}
                 </p>
               </div>
             )}
 
             {shouldManageTicketStatuses && (
-              <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-4">
+              <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile">
                 <div>
                   <Label>
                     {editingBoard
@@ -3151,7 +3181,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         ? t('ticketing.boards.fields.ticketStatuses.labelCopied')
                         : t('ticketing.boards.fields.ticketStatuses.labelInline')}
                   </Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-fact">
                     {editingBoard
                       ? t('ticketing.boards.fields.ticketStatuses.helpEditing')
                       : formData.status_seed_mode === 'copy_existing'
@@ -3163,7 +3193,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 {isLoadingBoardStatuses ? (
                   <p className="text-sm text-muted-foreground">{t('ticketing.boards.fields.ticketStatuses.loading')}</p>
                 ) : formData.ticket_statuses.map((status, index) => (
-                  <div key={status.temp_id} className="flex flex-col gap-3 rounded-md border border-gray-200 p-3 md:flex-row md:flex-wrap md:items-center">
+                  <div key={status.temp_id} className="flex flex-col gap-field rounded-md border border-gray-200 p-inset md:flex-row md:flex-wrap md:items-center">
                     <div className="md:flex-1 md:min-w-[14rem]">
                       <Label htmlFor={`inline-ticket-status-name-${index}`}>{t('ticketing.boards.fields.ticketStatuses.statusName')}</Label>
                       <Input
@@ -3173,7 +3203,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         placeholder={t('ticketing.boards.fields.ticketStatuses.statusName')}
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Label htmlFor={`inline-ticket-status-closed-${index}`}>{t('ticketing.boards.fields.ticketStatuses.closed')}</Label>
                       <Switch
                         id={`inline-ticket-status-closed-${index}`}
@@ -3181,7 +3211,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         onCheckedChange={(checked) => updateManagedTicketStatus(status.temp_id, { is_closed: checked })}
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Label htmlFor={`inline-ticket-status-default-${index}`}>{t('ticketing.boards.fields.ticketStatuses.default')}</Label>
                       <Switch
                         id={`inline-ticket-status-default-${index}`}
@@ -3193,7 +3223,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         }}
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Label htmlFor={`inline-ticket-status-portal-selectable-${index}`}>{t('ticketing.boards.fields.ticketStatuses.portalSelectable')}</Label>
                       <Switch
                         id={`inline-ticket-status-portal-selectable-${index}`}
@@ -3201,7 +3231,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         onCheckedChange={(checked) => updateManagedTicketStatus(status.temp_id, { portal_selectable: checked })}
                       />
                     </div>
-                    <div className="flex gap-2 md:ml-auto">
+                    <div className="flex gap-toolbar md:ml-auto">
                       <Button
                         id={`move-inline-ticket-status-up-${index}`}
                         type="button"
@@ -3238,9 +3268,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
                 {!isLoadingBoardStatuses && (
                   <div className="flex justify-start">
-                    <Button id="add-inline-ticket-status-button" type="button" variant="outline" onClick={addManagedTicketStatus}>
-                      {t('ticketing.boards.actions.addStatus')}
-                    </Button>
+                    <CreateButton
+                      id="add-inline-ticket-status-button"
+                      type="button"
+                      variant="outline"
+                      onClick={addManagedTicketStatus}
+                      label={t('ticketing.boards.actions.addStatus')}
+                    />
                   </div>
                 )}
 
@@ -3264,16 +3298,16 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             dirty={isSectionDirty('display')}
             onToggle={() => toggleSection('display')}
             onSave={handleSaveBoard}
-            saveLabel={t('ticketing.boards.editor.saveChanges', 'Save Changes')}
+            saveLabel={t('common:actions.saveChanges')}
             unsavedLabel={t('ticketing.boards.editor.unsaved', 'Unsaved')}
             saveDisabled={saveDisabled}
           >
-            <div className="space-y-4">
+            <div className="space-y-field">
 
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="enable_live_ticket_timer">{t('ticketing.boards.fields.liveTimer.label')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-fact">
                     {t('ticketing.boards.fields.liveTimer.help')}
                   </p>
                 </div>
@@ -3287,7 +3321,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="client_portal_visible">{t('ticketing.boards.fields.clientPortalVisible.label')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-fact">
                     {t('ticketing.boards.fields.clientPortalVisible.help')}
                   </p>
                 </div>
@@ -3298,10 +3332,24 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 />
               </div>
 
+              <div className="flex items-center justify-between gap-block">
+                <div>
+                  <Label htmlFor="board-use-client-default-contact-group">{t('ticketing.boards.fields.clientDefaultContactGroup.label')}</Label>
+                  <p className="text-xs text-muted-foreground mt-fact">
+                    {t('ticketing.boards.fields.clientDefaultContactGroup.help')}
+                  </p>
+                </div>
+                <Switch
+                  id="board-use-client-default-contact-group"
+                  checked={formData.use_client_default_contact_group}
+                  onCheckedChange={(checked) => setFormData({ ...formData, use_client_default_contact_group: checked })}
+                />
+              </div>
+
               {/* ITIL Configuration - Only show for new boards */}
               {!editingBoard && (
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Label htmlFor="is_itil_compliant">{t('ticketing.boards.fields.itilCompliant')}</Label>
                     <button
                       type="button"
@@ -3324,9 +3372,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   field: the switch has consequences the admin is shown first (F119). A legacy
                   board whose two kinds differ shows both, read-only. */}
               {editingBoard && (
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-block">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Label>{t('ticketing.boards.fields.boardType.label')}</Label>
                       <button
                         id="board-type-help-button"
@@ -3338,7 +3386,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         <HelpCircle className="w-4 h-4" />
                       </button>
                     </div>
-                    <p id="board-type-current" className="text-xs text-muted-foreground mt-1">
+                    <p id="board-type-current" className="text-xs text-muted-foreground mt-fact">
                       {formData.category_type === formData.priority_type
                         ? t(
                             formData.priority_type === 'itil'
@@ -3374,16 +3422,16 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         </div>
 
         {/* Sticky whole-board save bar */}
-        <div className="sticky bottom-0 -mx-6 border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-6 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-xs text-gray-500">
+        <div className="sticky bottom-0 -mx-page-edge border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-page-edge py-tile-y">
+          <div className="flex items-center justify-between gap-toolbar">
+            <p className="flex items-center gap-toolbar text-xs text-gray-500">
               {anyDirty ? (
                 <><AlertTriangle className="h-3.5 w-3.5 text-amber-500" />{t('ticketing.boards.editor.unsavedShort', 'Unsaved changes')}</>
               ) : (
                 <><CheckCircle2 className="h-3.5 w-3.5 text-green-500" />{t('ticketing.boards.editor.allSaved', 'All changes saved')}</>
               )}
             </p>
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               <Button id="cancel-board-dialog" variant="outline" onClick={closeEditor}>
                 {t('ticketing.boards.actions.cancel')}
               </Button>
@@ -3391,8 +3439,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 <span className={anyDirty ? 'font-bold' : ''}>
                   {editingBoard
                     ? (anyDirty
-                        ? `${t('ticketing.boards.editor.saveChanges', 'Save Changes')} *`
-                        : t('ticketing.boards.editor.saveChanges', 'Save Changes'))
+                        ? `${t('common:actions.saveChanges')} *`
+                        : t('common:actions.saveChanges'))
                     : t('ticketing.boards.actions.create')}
                 </span>
               </Button>
@@ -3411,7 +3459,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         }}
         title={t('ticketing.boards.dialog.importTitle')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-dialog"
               variant="outline"
@@ -3434,7 +3482,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!availableReferenceBoards || availableReferenceBoards.length === 0 ? (
               <p className="text-muted-foreground">{t('ticketing.boards.dialog.importEmpty')}</p>
             ) : (
@@ -3443,7 +3491,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   {t('ticketing.boards.dialog.importDescription')}
                 </p>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-boards"
@@ -3462,7 +3510,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     <div className="w-20 text-center">{t('ticketing.boards.importTable.active')}</div>
                     <div className="w-20 text-center">{t('ticketing.boards.table.default')}</div>
                     <div className="w-24 text-center">
-                      <div className="flex items-center justify-center gap-1">
+                      <div className="flex items-center justify-center gap-toolbar">
                         ITIL
                         <button
                           type="button"
@@ -3480,7 +3528,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     {availableReferenceBoards.map((board) => (
                       <div 
                         key={board.id} 
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/30 border-b"
+                        className="flex items-center space-x-toolbar p-inset hover:bg-muted/30 border-b"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -3547,7 +3595,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         }}
         title={t('ticketing.boards.dialog.conflictsTitle')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-conflict-dialog"
               variant="outline"
@@ -3565,28 +3613,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('ticketing.boards.dialog.conflictsDescription')}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.id;
                 const resolution = conflictResolutions[itemId];
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div className="font-medium">{conflict.referenceItem.board_name}</div>
                     
                     {conflict.conflictType === 'name' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('ticketing.boards.dialog.nameConflict')}
                         </p>
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                        <div className="space-y-field">
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -3596,9 +3644,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                             />
                             <span>{t('ticketing.boards.dialog.skipItem')}</span>
                           </label>
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -3615,7 +3663,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                                 ...conflictResolutions,
                                 [itemId]: { ...resolution, newName: e.target.value }
                               })}
-                              className="ml-6"
+                              className="ml-indent"
                             />
                           )}
                         </div>
@@ -3623,13 +3671,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     )}
                     
                     {conflict.conflictType === 'order' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('ticketing.boards.dialog.orderConflict', { order: conflict.referenceItem.display_order })}
                         </p>
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({
@@ -3655,7 +3703,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         onClose={() => setShowItilInfoModal(false)}
         title={t('ticketing.boards.itilInfo.title')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="close-itil-info" onClick={() => setShowItilInfoModal(false)}>
               {t('ticketing.boards.actions.close')}
             </Button>
@@ -3663,77 +3711,77 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
       >
         <DialogContent className="max-w-4xl">
-          <div className="space-y-6">
+          <div className="space-y-block">
             {/* ITIL Categories Section */}
             <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">{t('ticketing.boards.itilInfo.categoriesTitle')}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.categoriesTitle')}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
 
                 {/* Hardware */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Hardware</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Server</li>
-                    <li>• Desktop/Laptop</li>
-                    <li>• Network Equipment</li>
-                    <li>• Printer</li>
-                    <li>• Storage</li>
-                    <li>• Mobile Device</li>
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.hardware')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.server')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.desktopLaptop')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.networkEquipment')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.printer')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.storage')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.mobileDevice')}</li>
                   </ul>
                 </div>
 
                 {/* Software */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Software</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Operating System</li>
-                    <li>• Business Application</li>
-                    <li>• Database</li>
-                    <li>• Email/Collaboration</li>
-                    <li>• Security Software</li>
-                    <li>• Custom Application</li>
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.software')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.operatingSystem')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.businessApplication')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.database')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.emailCollaboration')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.securitySoftware')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.customApplication')}</li>
                   </ul>
                 </div>
 
                 {/* Network */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Network</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Connectivity</li>
-                    <li>• VPN</li>
-                    <li>• Wi-Fi</li>
-                    <li>• Internet Access</li>
-                    <li>• LAN/WAN</li>
-                    <li>• Firewall</li>
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.network')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.connectivity')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.vpn')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.wiFi')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.internetAccess')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.lanWan')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.firewall')}</li>
                   </ul>
                 </div>
 
                 {/* Security */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Security</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Malware/Virus</li>
-                    <li>• Unauthorized Access</li>
-                    <li>• Data Breach</li>
-                    <li>• Phishing/Spam</li>
-                    <li>• Policy Violation</li>
-                    <li>• Account Lockout</li>
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.security')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.malwareVirus')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.unauthorizedAccess')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.dataBreach')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.phishingSpam')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.policyViolation')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.accountLockout')}</li>
                   </ul>
                 </div>
 
                 {/* Service Request */}
-                <div className="border rounded-lg p-4 md:col-span-2">
-                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <ul className="text-sm text-gray-600 space-y-1">
-                      <li>• Access Request</li>
-                      <li>• New User Setup</li>
-                      <li>• Software Installation</li>
+                <div className="border rounded-lg p-tile md:col-span-2">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
+                  <div className="grid grid-cols-2 gap-block">
+                    <ul className="text-sm text-gray-600 space-y-fact">
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.accessRequest')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.newUserSetup')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.softwareInstallation')}</li>
                     </ul>
-                    <ul className="text-sm text-gray-600 space-y-1">
-                      <li>• Equipment Request</li>
-                      <li>• Information Request</li>
-                      <li>• Change Request</li>
+                    <ul className="text-sm text-gray-600 space-y-fact">
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.equipmentRequest')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.informationRequest')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.changeRequest')}</li>
                     </ul>
                   </div>
                 </div>
@@ -3742,64 +3790,64 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
             {/* ITIL Priority Matrix Section */}
             <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">{t('ticketing.boards.itilInfo.priorityMatrixTitle')}</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.priorityMatrixTitle')}</h3>
               <div className="overflow-x-auto">
                 <table className="min-w-full text-xs border border-gray-500/30">
                   <thead>
                     <tr>
-                      <th className="px-3 py-2 text-left text-gray-600 border-b border-r bg-gray-500/10"></th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.high')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.high')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumHigh')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumHigh')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.medium')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.medium')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumLow')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumLow')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.low')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.low')}</th>
+                      <th className="px-cell-x py-list-row text-left text-gray-600 border-b border-r bg-gray-500/10"></th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.high')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.high')}</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumHigh')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumHigh')}</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.medium')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.medium')}</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumLow')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumLow')}</th>
+                      <th className="px-cell-x py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.low')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.low')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.high')}</td>
-                      <td className="px-3 py-2 text-center bg-red-500/15 text-red-600 font-semibold border border-red-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.critical')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.high')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-red-500/15 text-red-600 font-semibold border border-red-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.critical')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumHigh')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumHigh')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumLow')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumLow')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.low')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
-                      <td className="px-3 py-2 text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                      <td className="px-cell-x py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.low')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                      <td className="px-cell-x py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <div className="mt-4 text-sm text-gray-600 space-y-1">
+              <div className="mt-block text-sm text-gray-600 space-y-fact">
                 <p>{t('ticketing.boards.itilInfo.impactDescription')}</p>
                 <p>{t('ticketing.boards.itilInfo.urgencyDescription')}</p>
                 <p>{t('ticketing.boards.itilInfo.priorityDescription')}</p>
@@ -3808,7 +3856,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

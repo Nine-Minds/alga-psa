@@ -126,6 +126,12 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
             'msp/assets:errors.asset.assigneeInvalid',
           );
     }
+    if (assignment.code === 'TICKET_BUNDLE_ASSIGNMENT_LOCKED') {
+      return actionError(
+        'This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.',
+        'features/tickets:errors.action.bundledAssignmentLocked',
+      );
+    }
     if (assignment.name === 'TeamAssignmentError') {
       if (assignment.kind === 'team_lead_missing') {
         return actionError(
@@ -212,8 +218,12 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
     }
+    if (message === 'Project not found') return actionError(message);
     if (message === 'Ticket not found') {
       return actionError('Ticket not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.ticketNotFound');
+    }
+    if (message === "Asset does not belong to the ticket's client") {
+      return actionError("This asset belongs to a different client than the ticket.");
     }
     if (message === 'Asset is already linked to this ticket') {
       return actionError('This asset is already linked to the ticket.', 'msp/assets:errors.asset.alreadyLinkedToTicket');

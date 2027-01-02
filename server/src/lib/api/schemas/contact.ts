@@ -185,6 +185,12 @@ export const contactResponseSchema = z.object({
   work_arrangement: contactWorkArrangementSchema.nullable().optional(),
   /** The client locations this person works at, primary first. */
   locations: z.array(contactLocationResponseSchema).optional().default([]),
+  /** The contact groups of its client this person is in. */
+  contact_groups: z.array(z.object({
+    group_id: uuidSchema,
+    name: z.string(),
+    limits_portal_visibility: z.boolean(),
+  })).optional(),
   avatarUrl: z.string().nullable().optional(),
   tenant: uuidSchema,
   tags: z.array(z.string()).optional(),

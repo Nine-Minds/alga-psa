@@ -11,19 +11,24 @@ import type {
 } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
+  type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getHolderEquipment } from '../../actions/holderEquipmentActions';
+import { HolderEquipmentSheet } from './HolderEquipmentSheet';
 import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
 import { CheckoutHolderChip } from '../checkouts/CheckoutHolderChip';
 import { formatLicenseDate, licenseDetailHref } from '../licenses/licenseUiUtils';
@@ -38,6 +43,13 @@ export interface HolderEquipmentSectionProps {
   holderId: string;
   id?: string;
   title?: string;
+  /** Source-aware loader for a scoped location drawer. */
+  scopedSource?: {
+    key: string;
+    load: () => Promise<HolderEquipmentResult | ActionPermissionError>;
+  };
+  /** What the list shows, under the title; only the `card` variant has room for it. */
+  description?: string;
   /** Visual container variant matching the host surface. */
   variant?: 'tile' | 'card' | 'embedded';
   /** Show the link to the printable equipment-held sheet (default true). */
@@ -59,6 +71,8 @@ export function HolderEquipmentSection({
   holderId,
   id = `holder-equipment-${holderKind}`,
   title,
+  scopedSource,
+  description,
   variant = 'tile',
   showPrintAction = true,
   formatAssetStatus,
@@ -73,19 +87,24 @@ export function HolderEquipmentSection({
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
 
-  const { data: result, isLoading } = useSWR(
-    holderId ? ['holder-equipment', holderKind, holderId] : null,
-    async ([, kind, hid]) => getHolderEquipment(kind as EquipmentHolderKind, hid as string),
+  const [isScopedSheetOpen, setScopedSheetOpen] = React.useState(false);
+  const scopeInstance = React.useId();
+  const { data, error, isLoading, isValidating } = useSWR(
+    holderId ? ['holder-equipment', holderKind, holderId, scopedSource ? [scopedSource.key, scopeInstance] : null] : null,
+    () => scopedSource ? scopedSource.load() : getHolderEquipment(holderKind, holderId),
+    scopedSource ? { revalidateOnMount: true, dedupingInterval: 0 } : undefined,
   );
+  // Scoped panels must wait for the current authorization check, even when SWR has a cached result.
+  const result = error || (scopedSource && isValidating) ? undefined : data;
 
   const permissionDenied = result ? isActionPermissionError(result) : false;
-  const actionError = result && !permissionDenied && isActionMessageError(result)
-    ? getErrorMessage(result)
-    : null;
+  const actionError = error ? t('holderEquipment.errors.load', { defaultValue: 'Could not load equipment.' })
+    : result && !permissionDenied && isActionMessageError(result) ? getErrorMessage(result) : null;
   const equipment: HolderEquipmentResult | null =
     result && !permissionDenied && !actionError ? (result as HolderEquipmentResult) : null;
 
   const assets = equipment?.assets ?? [];
+  const typeLabel = useAssetTypeLabel(assets.map((row) => row.asset_type));
   const licenseSeats = equipment?.license_seats ?? [];
   const accessories = equipment?.accessories ?? [];
   const components = equipment?.components ?? [];
@@ -108,35 +127,53 @@ export function HolderEquipmentSection({
   const renderAssetStatus = (row: HolderHeldAsset): string =>
     formatAssetStatus ? formatAssetStatus(row) : assetStatusLabel(t, row.asset_status, assetStatuses);
 
+  const printLabel = t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' });
   const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
-    <Button
-      id={`${id}-print-sheet`}
-      variant="ghost"
-      size="sm"
-      asChild
-      className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
-    >
-      <Link href={sheetHref} id={`${id}-print-sheet-link`}>
-        <Printer className="h-3.5 w-3.5 mr-1.5" />
-        {t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' })}
-      </Link>
-    </Button>
+    scopedSource ? equipment && (
+      <Button
+        id={`${id}-print-sheet`}
+        variant={variant === 'card' ? 'outline' : 'ghost'}
+        size={variant === 'card' ? 'default' : 'xs'}
+        className={variant === 'card'
+          ? undefined
+          : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
+        onClick={() => setScopedSheetOpen(true)}
+      >
+        <Printer className="h-3.5 w-3.5" />
+        {printLabel}
+      </Button>
+    ) : (
+      <Button
+        id={`${id}-print-sheet`}
+        variant={variant === 'card' ? 'outline' : 'ghost'}
+        size={variant === 'card' ? 'default' : 'xs'}
+        asChild
+        className={variant === 'card'
+          ? undefined
+          : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
+      >
+        <Link href={sheetHref} id={`${id}-print-sheet-link`}>
+          <Printer className="h-3.5 w-3.5" />
+          {printLabel}
+        </Link>
+      </Button>
+    )
   ) : null;
 
   const content = (
     <>
-      {isLoading ? (
-        <p id={`${id}-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+      {isLoading || (scopedSource && isValidating) ? (
+        <p id={`${id}-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-fact">
           {t('holderEquipment.loading', { defaultValue: 'Loading equipment...' })}
         </p>
       ) : permissionDenied ? (
-        <p id={`${id}-permission-denied`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+        <p id={`${id}-permission-denied`} className="text-xs text-[rgb(var(--color-text-400))] py-fact">
           {t('holderEquipment.errors.permissionDenied', {
             defaultValue: 'You do not have permission to view held equipment.',
           })}
         </p>
       ) : actionError ? (
-        <p id={`${id}-error`} className="text-xs text-[rgb(var(--badge-error-text))] py-1">
+        <p id={`${id}-error`} className="text-xs text-[rgb(var(--badge-error-text))] py-fact">
           {actionError}
         </p>
       ) : !hasAnyEquipment ? (
@@ -149,15 +186,15 @@ export function HolderEquipmentSection({
             <BentoTileEmpty id={`${id}-empty`}>{emptyMessage}</BentoTileEmpty>
           )
         ) : (
-          <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))] py-1">
+          <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))] py-fact">
             {emptyMessage}
           </p>
         )
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-block">
           {hasAssets && (
             <div id={`${id}-assets-group`}>
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <HardDrive className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.assets', { defaultValue: 'Assets' })} ({assets.length})
@@ -166,7 +203,7 @@ export function HolderEquipmentSection({
               <div className="divide-y divide-[rgb(var(--color-border-100))]">
                 {assets.map((row) => {
                   const dueDate = formatExpectedCheckinDate(row.expected_checkin_at);
-                  const acceptanceVariant = acceptanceBadgeVariant(row.acceptance_state);
+                  const acceptanceVariant = row.acceptance_state && acceptanceBadgeVariant(row.acceptance_state);
                   const statusLabel = renderAssetStatus(row);
 
                   if (assetCheckoutFlag && row.holder_kind && row.holder_id) {
@@ -175,10 +212,10 @@ export function HolderEquipmentSection({
                       <div
                         key={row.checkout_id}
                         id={`${id}-asset-${row.asset_id}`}
-                        className="flex w-full items-start justify-between gap-3 py-2 text-sm"
+                        className="flex w-full items-start justify-between gap-toolbar py-list-row text-sm"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <button
                               id={`${id}-asset-${row.asset_id}-open`}
                               type="button"
@@ -192,13 +229,13 @@ export function HolderEquipmentSection({
                                 {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
                               </Badge>
                             )}
-                            {acceptanceVariant && (
+                            {acceptanceVariant && row.acceptance_state && (
                               <Badge variant={acceptanceVariant} size="sm">
                                 {acceptanceStateLabel(t, row.acceptance_state)}
                               </Badge>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+                          <div className="mt-title flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                             <span>{t('holderEquipment.heldBy', { defaultValue: 'Held by' })}</span>
                             <CheckoutHolderChip
                               id={`${id}-asset-${row.asset_id}-holder`}
@@ -215,7 +252,7 @@ export function HolderEquipmentSection({
                           </div>
                         </div>
                         <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-                          {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                          {[typeLabel(row.asset_type), row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
                         </span>
                       </div>
                     );
@@ -227,10 +264,10 @@ export function HolderEquipmentSection({
                       id={`${id}-asset-${row.asset_id}`}
                       type="button"
                       onClick={() => openAsset(row.asset_id)}
-                      className="flex w-full items-start justify-between gap-3 py-2 text-left text-sm hover:underline"
+                      className="flex w-full items-start justify-between gap-toolbar py-list-row text-left text-sm hover:underline"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                             {row.asset_name}
                           </span>
@@ -247,14 +284,14 @@ export function HolderEquipmentSection({
                               {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
                             </Badge>
                           )}
-                          {acceptanceVariant && (
+                          {acceptanceVariant && row.acceptance_state && (
                             <Badge variant={acceptanceVariant} size="sm">
                               {acceptanceStateLabel(t, row.acceptance_state)}
                             </Badge>
                           )}
                         </div>
                         {dueDate && (
-                          <div className="text-xs text-[rgb(var(--color-text-500))] mt-0.5">
+                          <div className="text-xs text-[rgb(var(--color-text-500))] mt-title">
                             {t('holderEquipment.dueDate', {
                               defaultValue: 'Due {{date}}',
                               date: dueDate,
@@ -263,7 +300,7 @@ export function HolderEquipmentSection({
                         )}
                       </div>
                       <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-                        {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                        {[typeLabel(row.asset_type), row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
                       </span>
                     </button>
                   );
@@ -275,9 +312,9 @@ export function HolderEquipmentSection({
           {hasLicenseSeats && (
             <div
               id={`${id}-licenses-group`}
-              className={hasAssets ? 'border-t border-[rgb(var(--color-border-100))] pt-3' : undefined}
+              className={hasAssets ? 'border-t border-[rgb(var(--color-border-100))] pt-block' : undefined}
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <KeyRound className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.licenseSeats', { defaultValue: 'License seats' })} ({licenseSeats.length})
@@ -290,10 +327,10 @@ export function HolderEquipmentSection({
                     <div
                       key={seat.checkout_id}
                       id={`${id}-license-${seat.checkout_id}`}
-                      className="flex items-start justify-between gap-3 py-2 text-sm"
+                      className="flex items-start justify-between gap-toolbar py-list-row text-sm"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <Link
                             id={`${id}-license-link-${seat.checkout_id}`}
                             href={licenseDetailHref(seat.license_id)}
@@ -332,9 +369,9 @@ export function HolderEquipmentSection({
           {hasAccessories && (
             <div
               id={`${id}-accessories-group`}
-              className={hasAssets || hasLicenseSeats ? 'border-t border-[rgb(var(--color-border-100))] pt-3' : undefined}
+              className={hasAssets || hasLicenseSeats ? 'border-t border-[rgb(var(--color-border-100))] pt-block' : undefined}
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <Package className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.accessories', { defaultValue: 'Accessories' })} ({accessories.length})
@@ -347,10 +384,10 @@ export function HolderEquipmentSection({
                     <div
                       key={item.checkout_id}
                       id={`${id}-accessory-${item.checkout_id}`}
-                      className="flex items-start justify-between gap-3 py-2 text-sm"
+                      className="flex items-start justify-between gap-toolbar py-list-row text-sm"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                             {item.product_name}
                           </span>
@@ -390,11 +427,11 @@ export function HolderEquipmentSection({
               id={`${id}-components-group`}
               className={
                 hasAssets || hasLicenseSeats || hasAccessories
-                  ? 'border-t border-[rgb(var(--color-border-100))] pt-3'
+                  ? 'border-t border-[rgb(var(--color-border-100))] pt-block'
                   : undefined
               }
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <Cpu className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.components', { defaultValue: 'Components' })} ({components.length})
@@ -405,10 +442,10 @@ export function HolderEquipmentSection({
                   <div
                     key={component.checkout_id}
                     id={`${id}-component-${component.checkout_id}`}
-                    className="flex items-start justify-between gap-3 py-2 text-sm"
+                    className="flex items-start justify-between gap-toolbar py-list-row text-sm"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                           {component.product_name}
                         </span>
@@ -436,24 +473,24 @@ export function HolderEquipmentSection({
 
       {extraFooter}
 
-      <AssetDetailDrawerClient {...drawerProps} />
+      {(!scopedSource || assets.some((row) => row.asset_id === drawerProps.selectedAssetId)) && (
+        <AssetDetailDrawerClient {...drawerProps} />
+      )}
+      {scopedSource && isScopedSheetOpen && equipment && (
+        <Dialog title={printLabel} isOpen onClose={() => setScopedSheetOpen(false)}>
+          <DialogContent>
+            <HolderEquipmentSheet equipment={equipment} />
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 
   if (variant === 'card') {
     return (
-      <Card id={`${id}-card`}>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <HardDrive className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
-              <span>{resolvedTitle}</span>
-            </CardTitle>
-            {printAction}
-          </div>
-        </CardHeader>
-        <CardContent>{content}</CardContent>
-      </Card>
+      <SettingsSection id={`${id}-card`} title={resolvedTitle} description={description} actions={printAction}>
+        {content}
+      </SettingsSection>
     );
   }
 
@@ -461,10 +498,10 @@ export function HolderEquipmentSection({
     return (
       <div
         id={`${id}-embedded`}
-        className="mt-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3"
+        className="mt-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
       >
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[rgb(var(--color-text-700))]">
+        <div className="flex items-center justify-between gap-toolbar mb-head">
+          <div className="flex items-center gap-toolbar text-xs font-semibold text-[rgb(var(--color-text-700))]">
             <HardDrive className="h-3.5 w-3.5 text-[rgb(var(--color-primary-500))]" />
             <span>{resolvedTitle}</span>
           </div>

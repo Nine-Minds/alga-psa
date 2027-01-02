@@ -6,20 +6,21 @@ import { extractTaskDescriptionText } from '../../lib/taskRichText';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
-  ArrowLeft,
   Clipboard,
   Trash,
   FileText,
   Rocket,
-  Plus,
   Pencil,
   GripVertical,
   Settings,
@@ -91,8 +92,8 @@ import {
 import TemplateTaskListView from './TemplateTaskListView';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import KanbanZoomControl, { calculateCardGap, calculateColumnWidth, calculateZoomScales } from '../KanbanZoomControl';
-import * as LucideIcons from 'lucide-react';
 import { LayoutGrid, List } from 'lucide-react';
+import { getProjectStatusIconComponent } from '../../lib/projectStatusIcons';
 import { useKanbanPan } from '../useKanbanPan';
 import styles from '../ProjectDetail.module.css';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -106,6 +107,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../../lib/useTaskTypeLabel';
@@ -144,7 +146,7 @@ const taskTypeIcons: Record<string, React.ComponentType<{ className?: string; st
 
 const getTemplateStatusIcon = (statusMapping: IProjectTemplateStatusMapping): React.ReactNode => {
   if (statusMapping.icon) {
-    const IconComponent = (LucideIcons as any)[statusMapping.icon];
+    const IconComponent = getProjectStatusIconComponent(statusMapping.icon);
     if (IconComponent) {
       return <IconComponent className="w-4 h-4" />;
     }
@@ -1141,7 +1143,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           isOpen={true}
           onClose={() => setShowDeleteTemplateConfirmation(false)}
           onConfirm={handleDeleteTemplate}
-          title={t('templates.editor.deleteTemplateTitle', 'Delete Template')}
+          title={t('templates.editor.deleteTemplateTitle', 'Delete template')}
           message={t('templates.list.deleteMessage', 'Are you sure you want to delete template "{{templateName}}"? This action cannot be undone.', {
             templateName: template.template_name,
           })}
@@ -1155,7 +1157,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           isOpen={true}
           onClose={() => setDeletePhaseConfirmation(null)}
           onConfirm={handleDeletePhase}
-          title={t('templates.editor.deletePhaseTitle', 'Delete Phase')}
+          title={t('templates.editor.deletePhaseTitle', 'Delete phase')}
           message={t('templates.editor.deletePhaseMessage', 'Are you sure you want to delete phase "{{phaseName}}"? This will also delete all tasks in this phase.', {
             phaseName: deletePhaseConfirmation.phaseName,
           })}
@@ -1169,7 +1171,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           isOpen={true}
           onClose={() => setTaskToDelete(null)}
           onConfirm={handleDeleteTask}
-          title={t('templates.editor.deleteTaskTitle', 'Delete Task')}
+          title={t('templates.editor.deleteTaskTitle', 'Delete task')}
           message={t('templates.editor.deleteTaskMessage', 'Are you sure you want to delete task "{{taskName}}"?', {
             taskName: taskToDelete.task_name,
           })}
@@ -1178,35 +1180,56 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
         />
       )}
 
-      <div className={styles.pageContainer}>
+      <RecordPage>
         {/* Template Header */}
-        <div className="border-b px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button
-                id="back-to-templates"
-                variant="soft"
-                onClick={() => router.push('/msp/projects/templates')}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                {t('common:actions.back', 'Back')}
-              </Button>
-              <div className="flex items-center gap-3">
-                <Badge variant="secondary" className="flex items-center gap-1">
-                  <FileText className="h-3 w-3" />
-                  {t('templates.editor.templateBadge', 'Template')}
-                </Badge>
-                <h1 className="text-2xl font-bold">{template.template_name}</h1>
-              </div>
-            </div>
-            <div className="flex gap-2 items-center">
+        <RecordHeading
+          back={<BackNav id="back-to-templates" href="/msp/projects/templates" backTo="projectTemplates" />}
+          title={template.template_name}
+          badges={
+            <Badge variant="secondary" className="flex items-center">
+              <FileText className="h-3 w-3" />
+              {t('templates.editor.templateBadge', 'Template')}
+            </Badge>
+          }
+          actions={
+            <>
               <ViewSwitcher
                 currentView={viewMode}
                 onChange={handleViewModeChange}
                 options={viewOptions}
               />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    id="template-actions-button"
+                    variant="outline"
+                    className="flex items-center"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                    {t('projectList.columns.actions', 'Actions')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setShowStatusManager(true)}>
+                    <Settings className="h-4 w-4 mr-toolbar" />
+                    {t('templates.editor.statusColumnsLabel', 'Status columns')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setShowClientPortalConfig(true)}>
+                    <Users className="h-4 w-4 mr-toolbar" />
+                    {t('templates.editor.clientPortalVisibility', 'Client portal visibility')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => setShowDeleteTemplateConfirmation(true)}
+                    disabled={isDeleting}
+                    className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                  >
+                    <Trash className="h-4 w-4 mr-toolbar" />
+                    {t('templates.editor.deleteTemplateTitle', 'Delete template')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {unresolvedStatusMappingCount > 0 ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm text-destructive font-medium">
                     {t('templates.statuses.unresolved_apply_guard', {
                       count: unresolvedStatusMappingCount,
@@ -1222,82 +1245,52 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 </div>
               ) : (
                 <Button id="use-template" onClick={() => setShowApplyDialog(true)}>
-                  <Rocket className="h-4 w-4 mr-2" />
-                  {t('templates.editor.useTemplate', 'Use Template')}
+                  <Rocket className="h-4 w-4" />
+                  {t('templates.editor.useTemplate', 'Use template')}
                 </Button>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    id="template-actions-button"
-                    variant="outline"
-                    className="flex items-center gap-2"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                    {t('projectList.columns.actions', 'Actions')}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setShowStatusManager(true)}>
-                    <Settings className="h-4 w-4 mr-2" />
-                    {t('templates.editor.statusColumnsLabel', 'Status Columns')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setShowClientPortalConfig(true)}>
-                    <Users className="h-4 w-4 mr-2" />
-                    {t('templates.editor.clientPortalVisibility', 'Client Portal Visibility')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => setShowDeleteTemplateConfirmation(true)}
-                    disabled={isDeleting}
-                    className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                  >
-                    <Trash className="h-4 w-4 mr-2" />
-                    {t('templates.editor.deleteTemplateTitle', 'Delete Template')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+            </>
+          }
+        />
 
-          {/* Template metadata */}
-          <div className="mt-2 flex items-center justify-between gap-4">
-            {template.description && (
-              <p className="text-sm text-gray-600 flex-1 min-w-0">
-                <span className="font-medium">{t('templates.detail.description', 'Description:')}</span> {template.description}
-              </p>
-            )}
-            <Badge variant="secondary" className="text-xs shrink-0">
-              {t('templates.detail.usedCount', 'Used: {{count}} times', { count: template.use_count })}
-            </Badge>
-          </div>
-
-          {/* Client Portal Visibility Dialog */}
-          <Dialog
-            isOpen={showClientPortalConfig}
-            onClose={() => setShowClientPortalConfig(false)}
-            title={t('templates.editor.clientPortalVisibility', 'Client Portal Visibility')}
-            id="template-client-portal-config-dialog"
-            className="max-w-lg"
-            footer={
-              <div className="flex justify-end">
-                <Button
-                  id="close-template-client-portal-config"
-                  type="button"
-                  onClick={() => setShowClientPortalConfig(false)}
-                >
-                  {t('templates.editor.done', 'Done')}
-                </Button>
-              </div>
-            }
-          >
-            <div className="p-4">
-              <ClientPortalConfigEditor
-                config={clientPortalConfig}
-                onChange={handleClientPortalConfigChange}
-              />
-            </div>
-          </Dialog>
+        {/* Template metadata */}
+        <div className="mb-block flex items-center justify-between gap-block">
+          {template.description && (
+            <p className="text-sm text-gray-600 flex-1 min-w-0">
+              <span className="font-medium">{t('templates.detail.description', 'Description:')}</span> {template.description}
+            </p>
+          )}
+          <Badge variant="secondary" className="text-xs shrink-0">
+            {t('templates.detail.usedCount', 'Used: {{count}} times', { count: template.use_count })}
+          </Badge>
         </div>
+
+        {/* Client Portal Visibility Dialog */}
+        <Dialog
+          isOpen={showClientPortalConfig}
+          onClose={() => setShowClientPortalConfig(false)}
+          title={t('templates.editor.clientPortalVisibility', 'Client portal visibility')}
+          id="template-client-portal-config-dialog"
+          className="max-w-lg"
+          footer={
+            <div className="flex justify-end">
+              <Button
+                id="close-template-client-portal-config"
+                type="button"
+                onClick={() => setShowClientPortalConfig(false)}
+              >
+                {t('templates.editor.done', 'Done')}
+              </Button>
+            </div>
+          }
+        >
+          <div>
+            <ClientPortalConfigEditor
+              config={clientPortalConfig}
+              onChange={handleClientPortalConfigChange}
+            />
+          </div>
+        </Dialog>
 
         <div
           className={styles.mainContent}
@@ -1305,7 +1298,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
         >
           {viewMode === 'list' ? (
             /* List View - Full Width */
-            <div className="p-4 h-full">
+            <div className="h-full">
               <TemplateTaskListView
                 phases={sortedPhases}
                 tasks={tasks}
@@ -1351,35 +1344,31 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 <div className={`${styles.phasesList} ${isPhasesPanelVisible ? styles.phasesListVisible : styles.phasesListHidden}`}>
                   <div className={styles.phasesPanel}>
                     <div className={styles.phasesPanelHeader}>
-                      <h2 className="text-xl font-bold mb-2">{t('templates.editor.projectPhases', 'Project Phases')}</h2>
-                      <div className="flex gap-2 flex-wrap">
-                        <Button
+                      <h2 className="text-xl font-bold mb-head">{t('templates.editor.projectPhases', 'Project phases')}</h2>
+                      <div className="flex gap-toolbar flex-wrap">
+                        <CreateButton
                           id="add-task-from-phases-panel"
                           onClick={() => handleAddTask()}
                           size="sm"
                           disabled={!selectedPhase}
-                        >
-                          + {t('projectPhases.addTask', 'Add Task')}
-                        </Button>
-                        <Button id="add-phase" variant="default" size="sm" onClick={handleAddPhase}>
-                          + {t('projectPhases.addPhase', 'Add Phase')}
-                        </Button>
+                          label={t('projectPhases.addTask', 'Add task')}
+                        />
+                        <CreateButton id="add-phase" size="sm" onClick={handleAddPhase} label={t('projectPhases.addPhase', 'Add phase')} />
                       </div>
                     </div>
                     <ul className={styles.phasesScrollArea}>
                     {sortedPhases.length === 0 ? (
-                      <div className="text-sm text-gray-500 text-center py-4">
+                      <div className="text-sm text-gray-500 text-center py-empty">
                         {t('templates.editor.noPhasesYet', 'No phases yet.')}
                         <br />
-                        <Button
+                        <CreateButton
                           id="add-first-phase"
                           variant="ghost"
                           size="sm"
-                          className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] mt-1"
+                          className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] mt-fact"
                           onClick={handleAddPhase}
-                        >
-                          {t('templates.editor.addFirstPhase', 'Add your first phase')}
-                        </Button>
+                          label={t('projectPhases.addPhase', 'Add phase')}
+                        />
                       </div>
                     ) : (
                       sortedPhases.map((phase) => {
@@ -1398,7 +1387,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           onDragLeave={handlePhaseDragLeave}
                           onDrop={(e) => handlePhaseDrop(e, phase)}
                           onDragEnd={handlePhaseDragEnd}
-                          className={`${styles.phaseItem} relative flex items-center justify-between px-3 py-2.5 rounded-md cursor-pointer group ${
+                          className={`${styles.phaseItem} relative flex items-center justify-between px-tile-x py-list-row rounded-md cursor-pointer group ${
                             selectedPhase?.template_phase_id === phase.template_phase_id
                               ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-500)/0.1)]'
                               : 'hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]'
@@ -1416,10 +1405,10 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           }}
                         >
                           {editingPhaseId === phase.template_phase_id ? (
-                            <div className="flex flex-col w-full gap-3" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex-1 min-w-0">
+                            <div className="flex flex-col w-full gap-field" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex-1 min-w-0 space-y-field">
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.phaseName', 'Phase Name')}</label>
+                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('templates.editor.phaseName', 'Phase name')}</label>
                                   <Input
                                     value={editingPhaseName}
                                     onChange={(e) => setEditingPhaseName(e.target.value)}
@@ -1428,7 +1417,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.phaseDescription', 'Phase Description')}</label>
+                                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('templates.editor.phaseDescription', 'Phase description')}</label>
                                   <TextArea
                                     value={editingPhaseDescription}
                                     onChange={(e) => setEditingPhaseDescription(e.target.value)}
@@ -1436,31 +1425,29 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                     rows={2}
                                   />
                                 </div>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-2 gap-field">
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.duration', 'Duration')}</label>
-                                    <Input
-                                      type="number"
-                                      value={editingPhaseDuration || ''}
-                                      onChange={(e) =>
-                                        setEditingPhaseDuration(e.target.value ? parseInt(e.target.value) : undefined)
-                                      }
-                                      placeholder={t('templates.editor.daysPlaceholder', 'Days')}
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('templates.editor.duration', 'Duration')}</label>
+                                    <NumericInput
+                                      maxDecimals={0}
+                                      min={0}
+                                      value={editingPhaseDuration}
+                                      onChange={setEditingPhaseDuration}
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.startOffset', 'Start offset')}</label>
-                                    <Input
-                                      type="number"
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('templates.editor.startOffset', 'Start offset')}</label>
+                                    <NumericInput
+                                      maxDecimals={0}
+                                      min={0}
                                       value={editingPhaseOffset}
-                                      onChange={(e) => setEditingPhaseOffset(parseInt(e.target.value) || 0)}
-                                      placeholder={t('templates.editor.daysPlaceholder', 'Days')}
+                                      onChange={(value) => setEditingPhaseOffset(value ?? 0)}
                                     />
                                   </div>
                                 </div>
                               </div>
                               {/* Status columns indicator */}
-                              <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                              <div className="flex items-center justify-between mt-head pt-line border-t border-gray-100 dark:border-gray-700">
                                 <Tooltip content={t('templates.editor.statusColumnsTooltip', 'Status columns: {{value}}', {
                                   value: hasTemplatePhaseStatusMappings(statusMappings, phase.template_phase_id)
                                     ? t('templates.editor.customStatusesCount', 'Custom ({{count}} statuses)', {
@@ -1468,7 +1455,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                       })
                                     : t('templates.editor.templateDefaults', 'Template defaults'),
                                 })}>
-                                  <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                                  <div className="flex items-center gap-toolbar text-xs text-gray-500 dark:text-gray-400">
                                     <Columns3 className="w-3.5 h-3.5 shrink-0" />
                                     <span>
                                       {hasTemplatePhaseStatusMappings(statusMappings, phase.template_phase_id)
@@ -1490,7 +1477,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                   {t('phases.configureStatuses', 'Configure')}
                                 </button>
                               </div>
-                              <div className="flex justify-end gap-2 mt-3">
+                              <div className="flex justify-end gap-toolbar mt-block">
                                 <Button
                                   id="cancel-edit-phase"
                                   variant="outline"
@@ -1506,24 +1493,24 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             </div>
                           ) : (
                             <>
-                              <div className="opacity-0 group-hover:opacity-100 transition-opacity cursor-grab pr-2">
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity cursor-grab pr-toolbar">
                                 <GripVertical className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                               </div>
                               <div className="flex flex-col flex-1 min-w-0">
-                                <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start justify-between gap-toolbar">
                                   <span className="text-lg font-bold text-gray-900 dark:text-gray-100">{phase.phase_name}</span>
                                   {phaseTaskCounts[phase.template_phase_id] !== undefined && (
-                                  <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium shrink-0">
-                                      {phaseTaskCounts[phase.template_phase_id]} {t(phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks.title', phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks')}
-                                    </span>
+                                  <Badge className="chip-primary shrink-0 border-transparent">
+                                      {phaseTaskCounts[phase.template_phase_id]} {t(phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks.title', phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'Tasks')}
+                                    </Badge>
                                   )}
                                 </div>
                                 {phase.description && (
-                                  <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                  <div className="text-sm text-gray-600 dark:text-gray-400 mt-fact">
                                     {phase.description}
                                   </div>
                                 )}
-                                <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 space-y-1">
+                                <div className="mt-fact text-xs text-gray-500 dark:text-gray-400 space-y-fact">
                                   <div>
                                     {t('templates.editor.durationSummary', 'Duration: {{value}}', {
                                       value: phase.duration_days !== undefined && phase.duration_days !== null
@@ -1540,12 +1527,11 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                   </div>
                                 </div>
                               </div>
-                              <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-toolbar shrink-0">
                                 <Button
                                   id={`edit-phase-${phase.template_phase_id}`}
                                   variant="ghost"
-                                  size="sm"
-                                  className="p-1 h-auto w-auto"
+                                  size="icon-xs"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleEditPhase(phase);
@@ -1556,8 +1542,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 <Button
                                   id={`delete-phase-${phase.template_phase_id}`}
                                   variant="ghost"
-                                  size="sm"
-                                  className="p-1 h-auto w-auto text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  size="icon-xs"
+                                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDeletePhaseClick(phase);
@@ -1585,13 +1571,13 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                   className={`${styles.kanbanHeader} ${isHeaderPinned ? styles.kanbanHeaderPinned : ''}`}
                 >
                   {selectedPhase && (
-                    <div className="flex items-center justify-between gap-4 pb-3">
+                    <div className="flex items-center justify-between gap-block pb-block">
                       <div className="min-w-0">
-                        <h2 className="text-xl font-bold mb-1">{t('templates.detail.phasePrefix', 'Phase:')} {selectedPhase.phase_name}</h2>
+                        <h2 className="text-xl font-bold mb-title">{t('templates.detail.phasePrefix', 'Phase:')} {selectedPhase.phase_name}</h2>
                         {selectedPhase.description && (
                           <p className="text-sm text-gray-600">{selectedPhase.description}</p>
                         )}
-                        <div className="text-sm text-gray-500 mt-1">
+                        <div className="text-sm text-gray-500 mt-fact">
                           {selectedPhase.duration_days && t('templates.editor.phaseDurationDays', 'Duration: {{days}} days', {
                             days: selectedPhase.duration_days,
                           })}
@@ -1601,26 +1587,25 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             })}`}
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 flex-shrink-0">
+                      <div className="flex items-center gap-toolbar flex-shrink-0">
                         {/* Search */}
                         {showSearchBar ? (
-                          <div className="flex items-center gap-1">
-                            <div className="relative">
-                              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                              <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={t('templates.editor.searchTasksPlaceholder', 'Search tasks...')}
-                                className="pl-7 pr-2 py-1 text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-48 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                                autoFocus
-                              />
-                            </div>
+                          <div className="flex items-center gap-toolbar">
+                            <Input
+                              id="template-task-search"
+                              type="text"
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              placeholder={t('templates.editor.searchTasksPlaceholder', 'Search tasks...')}
+                              containerClassName="w-48"
+                              leadingAdornment={<Search className="h-4 w-4" />}
+                              autoFocus
+                            />
                             <Button
                               id="close-search-bar"
                               variant="ghost"
-                              size="sm"
-                              className="p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
+                              size="icon-xs"
+                              className="text-gray-400 hover:text-gray-600"
                               onClick={() => { setShowSearchBar(false); setSearchQuery(''); }}
                             >
                               <X className="h-4 w-4" />
@@ -1631,8 +1616,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             <Button
                               id="open-search-bar"
                               variant="ghost"
-                              size="sm"
-                              className="p-1.5 h-auto w-auto text-gray-400 hover:text-gray-600"
+                              size="icon-xs"
+                              className="text-gray-400 hover:text-gray-600"
                               onClick={() => setShowSearchBar(true)}
                             >
                               <Search className="h-4 w-4" />
@@ -1651,8 +1636,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           <Button
                             id="sticky-status-names-toggle"
                             variant="ghost"
-                            size="sm"
-                            className={`p-1.5 h-auto w-auto transition-colors ${
+                            size="icon-xs"
+                            className={`transition-colors ${
                               showStickyStatusNames
                                 ? 'bg-primary-100 text-primary-600'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -1672,8 +1657,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           <Button
                             id="pin-header-toggle"
                             variant="ghost"
-                            size="sm"
-                            className={`p-1.5 h-auto w-auto transition-colors ${
+                            size="icon-xs"
+                            className={`transition-colors ${
                               isHeaderPinned
                                 ? 'bg-primary-100 text-primary-600'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -1721,18 +1706,14 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                               <span className={styles.kanbanStatusStripName}>
                                 {displayName}
                               </span>
-                              <Button
+                              <CreateButton
                                 id={`sticky-add-task-${statusMapping.template_status_mapping_id}`}
-                                variant="default"
-                                size="sm"
+                                collapse="always"
                                 onClick={() => handleAddTask(statusMapping.template_status_mapping_id)}
                                 disabled={!selectedPhase}
-                                tooltipText={t('projectPhases.addTask', 'Add Task')}
-                                tooltip={true}
-                                className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
-                              >
-                                <Plus className="w-3 h-3 text-white" />
-                              </Button>
+                                size="icon-xs" className="[&_svg]:h-3 [&_svg]:w-3"
+                                label={t('projectPhases.addTask', 'Add task')}
+                              />
                               <span className={styles.kanbanStatusStripCount} style={countStyle}>
                                 {statusTaskCounts[statusMapping.template_status_mapping_id] ?? 0}
                               </span>
@@ -1761,17 +1742,15 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                       </div>
                     </div>
                   ) : sortedStatusMappings.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500">
+                    <div className="text-center py-empty text-gray-500">
                       <p>{t('templates.editor.noStatusColumns', 'No status columns defined')}</p>
-                      <Button
+                      <CreateButton
                         id="add-status-columns-empty"
                         variant="outline"
-                        className="mt-4"
+                        className="mt-field"
                         onClick={() => setShowStatusManager(true)}
-                      >
-                        <Settings className="h-4 w-4 mr-2" />
-                        {t('templates.editor.addStatusColumns', 'Add Status Columns')}
-                      </Button>
+                        label={t('templates.editor.addStatusColumns', 'Add status columns')}
+                      />
                     </div>
                   ) : (
                     <div className={styles.kanbanWrapper} style={viewMode !== 'kanban' ? { height: 'auto', minHeight: 'auto' } : undefined}>
@@ -1835,7 +1814,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
             </div>
           )}
         </div>
-      </div>
+      </RecordPage>
     </>
   );
 }
@@ -1993,33 +1972,31 @@ function TemplateStatusColumn({
     >
       {/* Status Column Header */}
       {!hideHeader && (
-        <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-2' : 'text-sm p-3'} rounded-t-lg`}>
-          <div className="flex items-center justify-between gap-2">
+        <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-inset' : 'text-sm p-inset'} rounded-t-lg`}>
+          <div className="flex items-center justify-between gap-toolbar">
             <div
-              className={`${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-3 pe-4'} flex items-center min-w-0 flex-1 shadow-sm`}
+              className={`${zoomLevel <= 30 ? 'rounded-xl border p-inset' : 'rounded-2xl border-2 p-tile'} flex items-center min-w-0 flex-1 shadow-sm`}
               style={{
                 backgroundColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.70),
                 borderColor: isDark ? darkenColor(statusColor, 0.40) : lightenColor(statusColor, 0.40),
               }}
             >
               <span className="flex-shrink-0">{statusIcon}</span>
-              <span className={`${zoomLevel <= 30 ? 'ml-1.5 text-xs leading-tight' : 'ml-2'} truncate`}>
+              <span className={`${zoomLevel <= 30 ? 'ml-toolbar text-xs leading-tight' : 'ml-toolbar'} truncate`}>
                 {displayName}
               </span>
             </div>
             <div className={`${styles.statusHeader} flex-shrink-0 flex items-center`}>
-              <Button
+              <CreateButton
                 id={`add-task-${statusMapping.template_status_mapping_id}`}
-                variant="default"
-                size="sm"
+                collapse="always"
                 onClick={() => onAddTask(statusMapping.template_status_mapping_id)}
-                tooltipText={t('projectPhases.addTask', 'Add Task')}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
-              >
-                <Plus className={zoomLevel <= 30 ? 'w-3 h-3 text-white' : 'w-4 h-4 text-white'} />
-              </Button>
+                size="xs"
+                className={zoomLevel <= 30 ? '[&_svg]:h-3 [&_svg]:w-3' : undefined}
+                label={t('projectPhases.addTask', 'Add task')}
+              />
               <span
-                className={`${zoomLevel <= 30 ? 'text-[10px] px-1.5' : 'text-xs px-2'} font-medium py-0.5 rounded-full`}
+                className={`${zoomLevel <= 30 ? 'text-[10px] px-fact' : 'text-xs px-inset-x'} font-medium py-title rounded-full`}
                 style={{
                   backgroundColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.70),
                   color: isDark ? lightenColor(statusColor, 0.40) : statusColor
@@ -2188,32 +2165,31 @@ function TaskCard({
             <Button
               id={`task-actions-${task.template_task_id}`}
               variant="ghost"
-              size="sm"
-              className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}
+              size="icon-xs"
             >
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
-              <span className="sr-only">{t('templates.editor.taskActions', 'Task Actions')}</span>
+              <span className="sr-only">{t('templates.editor.taskActions', 'Task actions')}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem onSelect={() => onEdit(task)}>
-              <Pencil className="mr-2 h-4 w-4" />
-              <span>{t('templates.editor.editTask', 'Edit Task')}</span>
+              <Pencil className="mr-toolbar h-4 w-4" />
+              <span>{t('templates.editor.editTask', 'Edit task')}</span>
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => onDelete(task)}
               className="text-destructive focus:text-destructive focus:bg-destructive/10"
             >
-              <Trash className="mr-2 h-4 w-4" />
-              <span>{t('templates.editor.deleteTask', 'Delete Task')}</span>
+              <Trash className="mr-toolbar h-4 w-4" />
+              <span>{t('templates.editor.deleteTask', 'Delete task')}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
       {/* Task name and priority */}
-      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1 ${zoomLevel <= 15 ? 'mt-3' : zoomLevel <= 30 ? 'mt-4' : 'mt-6'}`}>
-        <div className="flex items-center gap-2">
+      <div className={`${isCompact ? '' : 'mb-fact'} w-full px-fact`}>
+        <div className="flex items-center gap-toolbar">
           <div
             ref={titleRef}
             className={`font-semibold ${zoomScales.titleSize} flex-1 ${!isTitleExpanded ? 'line-clamp-4' : ''}`}
@@ -2221,7 +2197,7 @@ function TaskCard({
             {task.task_name}
           </div>
           {priority && (
-            <div className="flex items-center gap-1 flex-shrink-0">
+            <div className="flex items-center gap-toolbar flex-shrink-0">
               <div
                 className={`${zoomLevel <= 15 ? 'w-2 h-2' : 'w-3 h-3'} rounded-full`}
                 style={{ backgroundColor: priority.color || '#6B7280' }}
@@ -2241,8 +2217,8 @@ function TaskCard({
           <Button
             id={`toggle-title-${task.template_task_id}`}
             variant="ghost"
-            size="sm"
-            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+            size="inline"
+            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-fact'}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsTitleExpanded(!isTitleExpanded);
@@ -2257,7 +2233,7 @@ function TaskCard({
 
       {/* Description */}
       {task.description && zoomScales.showDescription && (
-        <div className={isCompact ? 'mb-0.5 px-1' : 'mb-2 px-1'}>
+        <div className={isCompact ? 'mb-title px-fact' : 'mb-head px-fact'}>
           <p
             ref={descriptionRef}
             className={`${zoomScales.descSize} text-gray-600 dark:text-gray-400 ${!isDescriptionExpanded ? 'line-clamp-2' : ''}`}
@@ -2268,8 +2244,8 @@ function TaskCard({
             <Button
               id={`toggle-desc-${task.template_task_id}`}
               variant="ghost"
-              size="sm"
-              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+              size="inline"
+              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-fact'}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsDescriptionExpanded(!isDescriptionExpanded);
@@ -2284,7 +2260,7 @@ function TaskCard({
       )}
 
       {/* Assignee picker */}
-      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-2'} px-1`} onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-toolbar px-fact" onClick={(e) => e.stopPropagation()}>
         <UserPicker
           value={task.assigned_to || ''}
           onValueChange={(newAssigneeId: string) =>
@@ -2309,13 +2285,13 @@ function TaskCard({
         {additionalAgentsCount > 0 && (
           <Tooltip
             content={
-              <div className="text-xs space-y-1.5">
-                <div className="font-medium text-gray-300 mb-1">{t('templates.editor.additionalAgents', 'Additional Agents:')}</div>
+              <div className="text-xs space-y-fact">
+                <div className="font-medium text-gray-300 mb-label">{t('templates.editor.additionalAgents', 'Additional agents:')}</div>
                 {taskAssignments.map((assignment, i) => {
                   const assignmentUser = users.find(u => u.user_id === assignment.user_id);
                   const userName = assignmentUser ? `${assignmentUser.first_name} ${assignmentUser.last_name}` : t('templates.editor.unknownUser', 'Unknown');
                   return (
-                    <div key={i} className="flex items-center gap-2">
+                    <div key={i} className="flex items-center gap-toolbar">
                       <UserAvatar
                         userId={assignment.user_id}
                         userName={userName}
@@ -2330,7 +2306,7 @@ function TaskCard({
             }
           >
             <span
-              className={`font-medium cursor-help rounded ${zoomLevel <= 30 ? 'text-[10px] px-1 py-0.5' : 'text-xs px-1.5 py-0.5'}`}
+              className={`font-medium cursor-help rounded ${zoomLevel <= 30 ? 'text-[10px] px-fact py-title' : 'text-xs px-fact py-title'}`}
               style={{
                 color: 'rgb(var(--color-primary-500))',
                 backgroundColor: 'rgb(var(--color-primary-50))'
@@ -2343,22 +2319,22 @@ function TaskCard({
       </div>
 
       {/* Bottom row: estimated hours, duration, checklist, dependencies */}
-      <div className={`flex items-center justify-between px-1 ${zoomScales.metaSize} text-gray-500 dark:text-gray-400 ${isCompact ? 'mt-0.5' : 'mt-1'}`}>
-        <div className="flex items-center gap-2">
+      <div className={`flex items-center justify-between px-fact ${zoomScales.metaSize} text-gray-500 dark:text-gray-400 ${isCompact ? 'mt-title' : 'mt-fact'}`}>
+        <div className="flex items-center gap-toolbar">
           {task.estimated_hours && (
-            <span className="flex items-center gap-1 bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-2 py-1 rounded">
+            <span className="flex items-center gap-toolbar bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-inset-x py-fact rounded">
               <Clock className="w-3 h-3" />
               {Number(task.estimated_hours) / 60}h
             </span>
           )}
           {task.duration_days && (
-            <span className="bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-2 py-1 rounded">{task.duration_days}d</span>
+            <span className="bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-inset-x py-fact rounded">{task.duration_days}d</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {checklistItemsCount > 0 && (
             <span
-              className="flex items-center gap-1 bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-2 py-1 rounded"
+              className="flex items-center gap-toolbar bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-inset-x py-fact rounded"
               title={t('templates.editor.checklistCountTitle', '{{count}} checklist item', {
                 count: checklistItemsCount,
               })}
@@ -2371,15 +2347,15 @@ function TaskCard({
           {taskDependencies && (taskDependencies.predecessors.length > 0 || taskDependencies.successors.length > 0) && (
             <Tooltip
               content={
-                <div className="text-xs space-y-2 min-w-[220px]">
+                <div className="text-xs space-y-head min-w-[220px]">
                   {taskDependencies.predecessors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('templates.editor.dependsOn', 'Depends on:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('templates.editor.dependsOn', 'Depends on:')}</div>
                       {taskDependencies.predecessors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         const predecessorTask = allTasks.find(t => t.template_task_id === d.predecessor_task_id);
                         return (
-                          <div key={i} className="flex items-center gap-1.5 ml-2">
+                          <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                             <span className={isBlocking ? 'text-orange-400' : 'text-blue-400'}>
                               {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                             </span>
@@ -2391,12 +2367,12 @@ function TaskCard({
                   )}
                   {taskDependencies.successors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('templates.editor.blocks', 'Blocks:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('templates.editor.blocks', 'Blocks:')}</div>
                       {taskDependencies.successors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         const successorTask = allTasks.find(t => t.template_task_id === d.successor_task_id);
                         return (
-                          <div key={i} className="flex items-center gap-1.5 ml-2">
+                          <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                             <span className={isBlocking ? 'text-red-400' : 'text-blue-400'}>
                               {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                             </span>
@@ -2409,7 +2385,7 @@ function TaskCard({
                 </div>
               }
             >
-              <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${
+              <span className={`flex items-center gap-toolbar px-fact py-title rounded ${
                 taskDependencies.predecessors.some(d => d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by') ||
                 taskDependencies.successors.some(d => d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by')
                   ? 'bg-destructive/10 text-destructive'

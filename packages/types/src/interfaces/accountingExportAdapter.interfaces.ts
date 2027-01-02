@@ -1,3 +1,4 @@
+import type { AdjustmentAccountingProvider } from './adjustmentAccounting.interfaces';
 import type { Knex } from 'knex';
 import type { AccountingExportBatch, AccountingExportLine } from './accountingExport.interfaces';
 
@@ -25,7 +26,7 @@ export interface AccountingExportAdapterCapabilities {
 }
 
 /** Entity kinds reported by change polling */
-export type AccountingExternalChangeEntity = 'Customer' | 'Payment' | 'Invoice' | 'CreditMemo' | 'RefundReceipt';
+export type AccountingExternalChangeEntity = 'Customer' | 'Payment' | 'Invoice' | 'CreditMemo' | 'RefundReceipt' | 'JournalEntry';
 
 /** Provider-neutral allocation of an external payment/credit to an invoice. */
 export interface NormalizedExternalPaymentAllocation {
@@ -46,6 +47,11 @@ export interface NormalizedExternalPaymentPayload {
   totalCents?: number;
   unappliedCents?: number;
   allocations: NormalizedExternalPaymentAllocation[];
+  /**
+   * Amounts this system's own verified corrections moved from an invoice to a
+   * correcting record. They are no longer in `allocations`.
+   */
+  correctionAllocations?: NormalizedExternalPaymentAllocation[];
   /** True when the provider records this as a credit application rather than cash. */
   isCreditApplication: boolean;
   /** Opaque provider fields preserved for diagnostics and historical metadata. */
@@ -67,6 +73,8 @@ export type NormalizedExternalChangePayload =
 
 /** One changed entity in the external accounting system */
 export interface AccountingExternalChange {
+  /** Stable adjustment step reference when attested by a provider adapter. */
+  adjustmentReference?: string;
   entityType: AccountingExternalChangeEntity;
   externalId: string;
   syncToken?: string;
@@ -266,6 +274,7 @@ export interface PendingTaxImportRecord {
 
 export interface AccountingExportAdapter {
   readonly type: string;
+  adjustmentAccounting?(tenantId: string, targetRealm: string): Promise<AdjustmentAccountingProvider | undefined>;
   capabilities(): AccountingExportAdapterCapabilities;
   transform(context: AccountingExportAdapterContext): Promise<AccountingExportTransformResult>;
   deliver(transformResult: AccountingExportTransformResult, context: AccountingExportAdapterContext): Promise<AccountingExportDeliveryResult>;

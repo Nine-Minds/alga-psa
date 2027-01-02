@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, LayoutGrid, List } from 'lucide-react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IOpportunityDashboardSnapshot, IWorkQueue } from '@alga-psa/types';
@@ -88,7 +89,7 @@ export function WorkQueue({
       ) : null}
 
       {actionItems.length > 0 ? (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-head flex justify-end">
           <ViewSwitcher<'cards' | 'table'>
             currentView={view}
             onChange={changeView}
@@ -114,7 +115,7 @@ export function WorkQueue({
       {empty ? (
         <div
           id="opportunities-queue-clear"
-          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-6 py-14 text-center"
+          className="flex flex-col items-center gap-head rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
         >
           <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
           <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -142,7 +143,7 @@ export function WorkQueue({
               id="opportunities-queue-do-today"
               label={t('opportunities.queue.doToday', 'Do today')}
             >
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              <CardColumns>
                 {queue.do_today.map((item) => (
                   <QueueActionRow
                     key={item.opportunity_id}
@@ -153,7 +154,7 @@ export function WorkQueue({
                     primaryOverride={draftOverride(item.opportunity_id, item.days_overdue)}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </QueueSection>
           ) : null}
 
@@ -162,7 +163,7 @@ export function WorkQueue({
               id="opportunities-queue-going-quiet"
               label={t('opportunities.queue.goingQuiet', 'Going quiet')}
             >
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              <CardColumns>
                 {queue.going_quiet.map((item) => (
                   <QueueActionRow
                     key={item.opportunity_id}
@@ -173,7 +174,7 @@ export function WorkQueue({
                     onMarkLost={onMarkLost}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </QueueSection>
           ) : null}
 
@@ -183,7 +184,7 @@ export function WorkQueue({
               label={t('opportunities.queue.moneyFound', 'Money found')}
               subtitle={t('opportunities.queue.moneyFoundSource', 'from billing, contracts, and assets')}
             >
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <CardColumns>
                 {queue.money_found.map((item) => (
                   <MoneyFoundCard
                     key={item.suggestion_id}
@@ -194,7 +195,7 @@ export function WorkQueue({
                     onViewEvidence={onViewSuggestionEvidence}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </QueueSection>
           ) : null}
         </>
@@ -203,7 +204,7 @@ export function WorkQueue({
       {queue.lesson ? <LessonStrip lesson={queue.lesson} /> : null}
 
       {!empty ? (
-        <p className="pb-2 pt-1 text-center text-[13px] text-[rgb(var(--color-text-400))]">
+        <p className="pb-head pt-fact text-center text-[13px] text-[rgb(var(--color-text-400))]">
           {t('opportunities.queue.bottom', "That's everything. Nothing else needs you today.")}
         </p>
       ) : null}

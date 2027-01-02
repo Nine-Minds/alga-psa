@@ -15,11 +15,14 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useOptionalI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   assetActionErrorMessage,
   isAssetActionError,
@@ -200,15 +203,15 @@ export function LicenseFormDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={onClose}>
         {t('licenses.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
       <Button id={`${id}-submit`} type="button" disabled={saving} onClick={() => void handleSubmit()}>
         {saving
-          ? t('licenses.form.saving', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : isEdit
-            ? t('licenses.form.save', { defaultValue: 'Save changes' })
+            ? t('common:actions.saveChanges')
             : t('licenses.form.create', { defaultValue: 'Create license' })}
       </Button>
     </div>
@@ -227,7 +230,7 @@ export function LicenseFormDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div className="md:col-span-2">
             <Input
               id={`${id}-name`}
@@ -239,7 +242,7 @@ export function LicenseFormDialog({
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+            <label className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('licenses.form.client', { defaultValue: 'Client' })}
             </label>
             <ClientPicker
@@ -251,16 +254,15 @@ export function LicenseFormDialog({
               modal
             />
           </div>
-          <Input
+          <NumericInput
             id={`${id}-seats`}
             label={t('licenses.form.seats', { defaultValue: 'Seats' })}
-            type="number"
-            min={1}
-            step={1}
-            value={seats}
             required
-            onChange={(e) => setSeats(e.target.value)}
             disabled={saving}
+            maxDecimals={0}
+            min={1}
+            value={textToNumber(seats)}
+            onChange={(value) => setSeats(numberToText(value))}
           />
           <Input
             id={`${id}-manufacturer`}
@@ -293,7 +295,7 @@ export function LicenseFormDialog({
             disabled={saving}
           />
           <div>
-            <Label htmlFor={`${id}-purchase-date`} className="mb-1 block">
+            <Label htmlFor={`${id}-purchase-date`} className="mb-label block">
               {t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
             </Label>
             <DatePicker
@@ -329,7 +331,7 @@ export function LicenseFormDialog({
             disabled={saving}
           />
           <div>
-            <Label htmlFor={`${id}-expiration-date`} className="mb-1 block">
+            <Label htmlFor={`${id}-expiration-date`} className="mb-label block">
               {t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
             </Label>
             <DatePicker
@@ -341,7 +343,7 @@ export function LicenseFormDialog({
               disabled={saving}
             />
           </div>
-          <div className="flex items-end pb-2">
+          <div className="flex items-end pb-head">
             <Checkbox
               id={`${id}-reassignable`}
               label={t('licenses.form.reassignable', { defaultValue: 'Seats can be reassigned (checked in)' })}
@@ -351,13 +353,13 @@ export function LicenseFormDialog({
             />
           </div>
 
-          <div className="space-y-2 md:col-span-2">
+          <div className="space-y-field md:col-span-2">
             {isEdit && license?.has_product_key ? (
-              <div id={`${id}-key-current`} className="flex flex-wrap items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+              <div id={`${id}-key-current`} className="flex flex-wrap items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                 <span>{t('licenses.form.currentKey', { defaultValue: 'Current product key:' })}</span>
-                <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                <Code boxed className="text-xs">
                   {revealedKey ?? license.product_key_masked ?? '••••'}
-                </code>
+                </Code>
                 {canReveal && revealedKey === null ? (
                   <Button id={`${id}-key-reveal`} type="button" variant="outline" size="sm" onClick={() => void handleReveal()}>
                     {t('licenses.productKey.reveal', { defaultValue: 'Reveal' })}
@@ -402,7 +404,7 @@ export function LicenseFormDialog({
             <div
               id={`${id}-error`}
               role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))] md:col-span-2"
+              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))] md:col-span-2"
             >
               {error}
             </div>

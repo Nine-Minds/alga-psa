@@ -110,6 +110,7 @@ export function registerCheckoutRoutes(registry: ApiOpenApiRegistry) {
       acceptance_state: zOpenApi.enum(['not_required', 'pending', 'accepted', 'declined']),
       acceptance_request_id: zOpenApi.string().uuid().nullable(),
       origin_stock_location_id: zOpenApi.string().uuid().nullable(),
+      holder_name: zOpenApi.string().nullable().optional().describe('List only: display name of the holder (null when unreadable).'),
       is_overdue: zOpenApi.boolean().describe('Derived: open, not checked in, and past the expected check-in in the tenant timezone.'),
     }),
   );

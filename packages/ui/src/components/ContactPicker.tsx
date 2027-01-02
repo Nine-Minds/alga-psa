@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { RemoveScroll } from 'react-remove-scroll';
 import { Input } from './Input';
-import { Button } from './Button';
-import { ChevronDown, Plus, Search } from 'lucide-react';
+import { CreateButton } from './CreateButton';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
+import { ChevronDown, Search } from 'lucide-react';
 import ContactAvatar from './ContactAvatar';
 import { EntityTagBadges } from './EntityChip';
 import type { IContact } from '@alga-psa/types';
@@ -16,6 +17,9 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { AutomationProps, ButtonComponent, FormFieldComponent } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 
+type ContactPickerOption = Pick<IContact, 'contact_name_id' | 'full_name' | 'email'>
+  & Partial<Pick<IContact, 'client_id' | 'is_inactive' | 'locations' | 'primaryLocation' | 'work_arrangement' | 'avatarUrl' | 'displayTags'>>;
+
 /**
  * Where the person works, as secondary text beside the tag badges. A remote worker with no links
  * reads "Remote" (translated by the caller); a contact with neither reads as nothing rather than
@@ -23,7 +27,7 @@ import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
  * themselves.
  */
 function contactLocationHint(
-  contact: IContact,
+  contact: ContactPickerOption,
   remoteLabel: string,
 ): string | null {
   const locations = contact.locations ?? [];
@@ -38,7 +42,7 @@ function contactLocationHint(
 
 interface ContactPickerProps {
   id?: string;
-  contacts: IContact[];
+  contacts: ContactPickerOption[];
   value: string;
   onValueChange: (value: string) => void;
   clientId?: string;
@@ -109,7 +113,7 @@ export const ContactPicker = ({
   onValueChange,
   clientId,
   label = 'Contact',
-  placeholder = 'Select Contact',
+  placeholder: placeholderProp,
   disabled = false,
   className = '',
   buttonWidth = 'full',
@@ -118,6 +122,11 @@ export const ContactPicker = ({
   "data-automation-type": dataAutomationType = 'picker',
 }: ContactPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const generatedId = useId();
+  const triggerId = id || generatedId;
+  const field = useFormFieldButton(triggerId);
+  const placeholder = placeholderProp ?? t('pickers.selectContact', { defaultValue: 'Select contact' });
+  const noneLabel = t('pickers.none', { defaultValue: 'None' });
   const remoteLabel = t('pickers.contactRemoteLocation', { defaultValue: 'Remote' });
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -284,18 +293,18 @@ export const ContactPicker = ({
               <Input
                 ref={searchInputRef}
                 id={`contact-picker-search-${label.replace(/\s+/g, '-').toLowerCase()}`}
-                placeholder="Search contacts..."
+                placeholder={t('pickers.searchContacts', { defaultValue: 'Search contacts...' })}
                 value={searchTerm}
                 onChange={(e) => {
                   e.stopPropagation();
                   setSearchTerm(e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                leadingAdornment={<Search className="h-4 w-4" />}
+                className="w-full text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 autoComplete="off"
                 autoFocus
               />
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
             </div>
           </div>
           <div
@@ -304,22 +313,22 @@ export const ContactPicker = ({
             onWheel={(e) => e.stopPropagation()}
             role="listbox"
             id={`${id || 'contact-picker'}-listbox`}
-            aria-label="Contacts"
+            aria-label={t('pickers.contacts', { defaultValue: 'Contacts' })}
           >
             {/* "None" Option */}
             <ContactOptionButton
               id={`${id || 'contact-picker'}-option-none`}
-              label="None"
+              label={noneLabel}
               selected={value === ''}
               onSelect={() => handleSelect('')}
               className="relative flex w-full items-center px-3 py-2 text-left text-sm rounded text-gray-700 cursor-pointer hover:bg-[rgb(var(--color-primary-500)/0.08)] focus:bg-[rgb(var(--color-primary-500)/0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset"
             >
-              None
+              {noneLabel}
             </ContactOptionButton>
 
             {/* Contact List */}
             {filteredContacts.length === 0 ? (
-              <div className="px-4 py-2 text-gray-500">No contacts found</div>
+              <div className="px-4 py-2 text-gray-500">{t('pickers.noContactsFound', { defaultValue: 'No contacts found' })}</div>
             ) : (
               filteredContacts.map((contact) => (
                 <ContactOptionButton
@@ -359,7 +368,7 @@ export const ContactPicker = ({
                       </div>
                     </div>
                   </div>
-                  {contact.is_inactive && <span className="text-xs text-gray-400">(Inactive)</span>}
+                  {contact.is_inactive && <span className="text-xs text-gray-400">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
                 </ContactOptionButton>
               ))
             )}
@@ -367,17 +376,15 @@ export const ContactPicker = ({
           {onAddNew && (
             <>
               <div className="border-t border-[rgb(var(--color-border-200))]" />
-              <Button
+              <CreateButton
                 id="contact-picker-add-new-btn"
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="w-full justify-start gap-2 rounded-none text-primary"
+                className="w-full justify-start rounded-none text-primary"
                 onClick={handleAddNew}
-              >
-                <Plus className="h-4 w-4" />
-                {t('pickers.addNewContact', { defaultValue: 'Add new contact' })}
-              </Button>
+                label={t('pickers.addNewContact', { defaultValue: 'New contact' })}
+              />
             </>
           )}
         </div>
@@ -462,7 +469,8 @@ export const ContactPicker = ({
           data-automation-type={dataAutomationType}
         >
           <button
-            id={id}
+            id={field.inField ? triggerId : id}
+            {...field.aria}
             ref={buttonRef}
             type="button"
             onClick={toggleDropdown}
@@ -479,7 +487,7 @@ export const ContactPicker = ({
             aria-controls={`${id || 'contact-picker'}-listbox`}
             className={`
               inline-flex items-center justify-between
-              rounded-lg p-2 h-10
+              rounded-lg px-3 h-control
               text-sm font-medium transition-colors
               bg-[rgb(var(--color-card))] cursor-pointer
               border border-[rgb(var(--color-border-400))] text-[rgb(var(--color-text-700))]
@@ -490,7 +498,7 @@ export const ContactPicker = ({
               ${disabled ? 'cursor-not-allowed' : ''}
             `}
           >
-            <div className="flex items-center gap-2 flex-1">
+            <div className="flex min-w-0 items-center gap-2 flex-1">
               {selectedContact && (
                 <ContactAvatar
                   contactId={selectedContact.contact_name_id}
@@ -499,7 +507,7 @@ export const ContactPicker = ({
                   size="xs"
                 />
               )}
-              <span className={!selectedContact ? 'text-gray-400' : ''}>{selectedContact ? selectedContact.full_name : placeholder}</span>
+              <span className={`truncate ${!selectedContact ? 'text-gray-400' : ''}`}>{selectedContact ? selectedContact.full_name : placeholder}</span>
               {selectedContact && <EntityTagBadges tags={selectedContact.displayTags} maxBadges={2} />}
               {selectedContact && contactLocationHint(selectedContact, remoteLabel) ? (
                 <span className="text-xs text-gray-500" data-contact-location-selected>
@@ -513,7 +521,9 @@ export const ContactPicker = ({
           </button>
 
           {isOpen && typeof document !== 'undefined' && (
-            modal ? createPortal(dropdownContent, document.body) : dropdownContent
+            <FormFieldBoundary>
+              {modal ? createPortal(dropdownContent, document.body) : dropdownContent}
+            </FormFieldBoundary>
           )}
         </div>
       </div>

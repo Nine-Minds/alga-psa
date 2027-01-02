@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
 const dbRef = vi.hoisted(() => ({
@@ -15,7 +16,7 @@ const userRef = vi.hoisted(() => ({
 const hasPermissionMock = vi.hoisted(() => vi.fn(async () => true));
 const publishEventMock = vi.hoisted(() => vi.fn(async () => undefined));
 const publishWorkflowEventMock = vi.hoisted(() => vi.fn(async () => undefined));
-const sendNotificationMock = vi.hoisted(() => vi.fn(async () => undefined));
+const sendNotificationMock = vi.hoisted(() => vi.fn(async () => ({ status: 'sent' })));
 
 // The auto-close handler no longer sends the warning email itself — it emits a
 // TICKET_AUTO_CLOSE_WARNING event and the server-side subscriber resolves the
@@ -226,6 +227,21 @@ describe('auto-close engine', () => {
     expect(initialScheduled).toBeGreaterThan(Date.now());
     expect(initialScheduled).toBeLessThan(Date.now() + 3 * DAY_MS);
 
+    // The record of an email round to the contact group is not activity
+    await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+      tenant: fixture.tenantId,
+      ticket_id: ticketId,
+      event_type: 'TICKET_CONTACT_GROUP_NOTIFIED',
+      entity_type: 'ticket',
+      actor_type: 'system',
+      source: 'system',
+      occurred_at: db.fn.now(),
+      changes: '{}',
+      details: '{}',
+    });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBe(initialScheduled);
+
     // New activity (a fresh audit row) pushes the schedule back
     await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
       tenant: fixture.tenantId,
@@ -260,6 +276,115 @@ describe('auto-close engine', () => {
     expect(await getState(fixture, ticketId)).toBeUndefined();
   });
 
+  it('T030c: watcher events do not push the close back; a description edit does', async () => {
+    await insertAutoCloseRule(fixture);
+    const ticketId = await insertStaleTicket(fixture, 3); // idle 3d of 5d
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    const initial = new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime();
+
+    const audit = (eventType: string, changes: Record<string, unknown> = {}) =>
+      scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+        tenant: fixture.tenantId,
+        ticket_id: ticketId,
+        event_type: eventType,
+        entity_type: 'ticket',
+        actor_type: 'user',
+        source: 'ui',
+        occurred_at: db.fn.now(),
+        changes: JSON.stringify(changes),
+        details: '{}',
+      });
+
+    for (const eventType of ['TICKET_WATCHER_ADDED', 'TICKET_WATCHER_PAUSED', 'TICKET_WATCHER_RESUMED', 'TICKET_WATCHER_REMOVED']) {
+      await audit(eventType);
+    }
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBe(initial);
+
+    await audit('TICKET_UPDATED', { description: { old: null, new: null, redacted: true } });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBeGreaterThan(initial);
+  });
+
+  describe('automated timeline entries are not inactivity-clock activity', () => {
+    type Row = { actor: string; source: string; details?: Record<string, unknown> };
+    const writeRow = (ticketId: string, row: Row) =>
+      scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+        tenant: fixture.tenantId,
+        ticket_id: ticketId,
+        event_type: 'TICKET_UPDATED',
+        entity_type: 'ticket',
+        actor_type: row.actor,
+        source: row.source,
+        occurred_at: db.fn.now(),
+        changes: JSON.stringify({ description: { old: null, new: null, redacted: true } }),
+        details: JSON.stringify(row.details ?? {}),
+      });
+    const scheduledAt = async (ticketId: string) =>
+      new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime();
+
+    const automated: Array<[string, Row]> = [
+      ['system actor', { actor: 'system', source: 'system' }],
+      ['workflow actor', { actor: 'workflow', source: 'workflow' }],
+      ['workflow source', { actor: 'user', source: 'workflow' }],
+      ['inbound webhook', { actor: 'api', source: 'api', details: { inbound_webhook_slug: 'crm' } }],
+      ['bundle propagation', { actor: 'user', source: 'ui', details: { bundle_propagation: true } }],
+      ['time-entry auto-assign', { actor: 'user', source: 'ui', details: { trigger: 'time_entry_auto_assign' } }],
+    ];
+    const human: Array<[string, Row]> = [
+      ['UI edit by a person', { actor: 'user', source: 'ui' }],
+      ['REST edit by a person', { actor: 'api', source: 'api' }],
+      ['other trigger tag', { actor: 'user', source: 'ui', details: { trigger: 'something_else' } }],
+    ];
+
+    it.each(automated)('%s does not move scheduled_close_at', async (_name, row) => {
+      await insertAutoCloseRule(fixture);
+      const ticketId = await insertStaleTicket(fixture, 3);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const initial = await scheduledAt(ticketId);
+      await writeRow(ticketId, row);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      expect(await scheduledAt(ticketId)).toBe(initial);
+    });
+
+    it.each(human)('%s still pushes the clock back', async (_name, row) => {
+      await insertAutoCloseRule(fixture);
+      const ticketId = await insertStaleTicket(fixture, 3);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const initial = await scheduledAt(ticketId);
+      await writeRow(ticketId, row);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      expect(await scheduledAt(ticketId)).toBeGreaterThan(initial);
+    });
+
+    it.each(automated)('a due close still happens after a %s row', async (_name, row) => {
+      await insertAutoCloseRule(fixture);
+      const ticketId = await insertStaleTicket(fixture, 10);
+      await writeRow(ticketId, row);
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const ticket = await scopedDbFor(fixture.tenantId).table('tickets').where({ ticket_id: ticketId }).first();
+      expect(ticket.is_closed).toBe(true);
+    });
+
+    it('the in-transaction recheck ignores an automated row written after the scan, but a person row cancels', async () => {
+      const ruleId = await insertAutoCloseRule(fixture);
+      const autoTicket = await insertStaleTicket(fixture, 10);
+      const personTicket = await insertStaleTicket(fixture, 10);
+      // Snapshot rows claiming both are overdue, then fresh activity lands.
+      for (const id of [autoTicket, personTicket]) {
+        await scopedDbFor(fixture.tenantId).table('ticket_auto_close_state').insert({
+          tenant: fixture.tenantId, ticket_id: id, rule_id: ruleId, scheduled_close_at: daysAgo(1),
+        });
+      }
+      await writeRow(autoTicket, { actor: 'api', source: 'api', details: { inbound_webhook_slug: 'crm' } });
+      await writeRow(personTicket, { actor: 'api', source: 'api' });
+      await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+      const tickets = scopedDbFor(fixture.tenantId).table('tickets');
+      expect((await tickets.where({ ticket_id: autoTicket }).first()).is_closed).toBe(true);
+      expect((await scopedDbFor(fixture.tenantId).table('tickets').where({ ticket_id: personTicket }).first()).is_closed).toBe(false);
+    });
+  });
+
   it('T031: the warning sends once inside the window with audit and stamp', async () => {
     await insertAutoCloseRule(fixture, { warning_days_before: 2 });
     const warnTicket = await insertStaleTicket(fixture, 4); // closes in ~1d → inside 2d warning window
@@ -286,6 +411,34 @@ describe('auto-close engine', () => {
     // Second run: not resent
     await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
     expect(sendNotificationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('T031c: the contact group is warned with the requester, and a silent rule warns neither', async () => {
+    const scopedDb = scopedDbFor(fixture.tenantId);
+    const [group_id, contact_name_id] = [uuidv4(), uuidv4()];
+    await scopedDb.table('contacts').insert({
+      tenant: fixture.tenantId, contact_name_id, client_id: fixture.clientId, full_name: 'Group member', email: 'group.member@example.com',
+    });
+    await scopedDb.table('client_portal_visibility_groups').insert({
+      tenant: fixture.tenantId, group_id, client_id: fixture.clientId, name: 'Approvers', limits_portal_visibility: false,
+    });
+    await setContactGroups(db, fixture.tenantId, contact_name_id, group_id);
+    const rounds = (ticketId: string) => scopedDb.table('ticket_audit_logs')
+      .where({ ticket_id: ticketId, event_type: 'TICKET_CONTACT_GROUP_NOTIFIED' });
+
+    const ruleId = await insertAutoCloseRule(fixture, { warning_days_before: 2, suppress_contact_notifications: true });
+    const silent = await insertStaleTicket(fixture, 4, { contact_group_id: group_id });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect((await getState(fixture, silent)).warning_sent_at).not.toBeNull();
+    expect(sendNotificationMock).not.toHaveBeenCalled();
+    expect(await rounds(silent)).toEqual([]);
+
+    await scopedDb.table('board_auto_close_rules').where({ rule_id: ruleId }).update({ suppress_contact_notifications: false });
+    const warned = await insertStaleTicket(fixture, 4, { contact_group_id: group_id });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(sendNotificationMock.mock.calls.map(([args]: any[]) => args.emailAddress))
+      .toEqual([expect.stringContaining('close-rules-'), 'group.member@example.com']);
+    expect(await rounds(warned)).toHaveLength(1);
   });
 
   it('T031b: no warning configured means no send', async () => {

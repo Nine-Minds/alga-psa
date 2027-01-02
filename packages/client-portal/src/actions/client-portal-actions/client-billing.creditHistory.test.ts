@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('./clientBillingProfileAccess', () => ({ getPermittedBillingProfileIds: async () => new Set(['north']) }));
+
 let currentUser: any;
 let clientIdForCurrentUser: string | null;
 let billingPermissionGranted: boolean;
@@ -41,9 +43,6 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
   fetchInvoicesByClient: vi.fn().mockResolvedValue([]),
   getInvoiceLineItems: vi.fn().mockResolvedValue([]),
   getInvoiceForRendering: vi.fn(),
-}));
-vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({
-  getInvoiceTemplates: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
   finalizeInvoice: vi.fn(),
@@ -157,6 +156,14 @@ describe('getClientCreditHistory portal action', () => {
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
       callback(buildTrx(txQuery))
     );
+  });
+
+  it('refuses prepaid balances and history to profile-restricted users', async () => {
+    billingPermissionGranted = true;
+    const billing = await import('./client-billing');
+    for (const action of [billing.getClientHourBlocks, billing.getClientHourBlockBurnHistory, billing.getCurrentUsage]) {
+      expect(await action()).toMatchObject({ permissionError: 'Unauthorized to access billing data' });
+    }
   });
 
   it('T141: returns typed ledger rows including the left-joined invoice number', async () => {

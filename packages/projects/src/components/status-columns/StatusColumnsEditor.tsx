@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Circle, GripVertical, Trash2 } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 export interface StatusColumnItem {
   id: string;
@@ -54,9 +56,9 @@ export function StatusColumnName({
   return (
     <span className={className ?? 'text-sm font-medium'}>
       {name}{' '}
-      <span className="whitespace-nowrap rounded bg-gray-200 px-1.5 py-0.5 align-middle text-xs font-normal text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+      <Badge className="whitespace-nowrap bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200 border-transparent">
         {t('settings.statuses.closed_badge', '(Closed)')}
-      </span>
+      </Badge>
     </span>
   );
 }
@@ -127,7 +129,7 @@ export function StatusColumnsEditor({
   }
 
   return (
-    <div className={className ?? 'space-y-2'} role="list">
+    <div className={className ?? 'space-y-board-card'} role="list">
       {items.map((item, index) => {
         const deletable = editable && Boolean(onRequestDelete) && (canDelete ? canDelete(item, index) : true);
 
@@ -143,11 +145,11 @@ export function StatusColumnsEditor({
             }}
             onDragOver={(event) => handleDragOver(event, index)}
             onDragEnd={editable ? handleDragEnd : undefined}
-            className={`rounded-lg border bg-white p-3 dark:bg-[rgb(var(--color-card))] ${
+            className={`rounded-lg border bg-white p-tile dark:bg-[rgb(var(--color-card))] ${
               draggedIndex === index ? 'opacity-50' : ''
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <div
                 className={`shrink-0 ${editable ? 'cursor-grab' : 'opacity-40'}`}
                 aria-hidden="true"
@@ -157,29 +159,29 @@ export function StatusColumnsEditor({
               </div>
 
               {/* Arrow buttons stay as the keyboard / assistive-tech path for reordering. */}
-              <div className="flex shrink-0 flex-col gap-0.5">
-                <button
-                  type="button"
+              <div className="flex shrink-0 flex-col gap-title">
+                <Button
                   onClick={() => void handleArrowMove(index, index - 1)}
                   disabled={index === 0 || !editable}
-                  className="rounded p-0.5 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('settings.statuses.move_up', 'Move up')}
                   aria-label={t('settings.statuses.move_up', 'Move up')}
                   id={`${idPrefix}-move-up-${item.id}`}
                 >
                   <ChevronUp className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   onClick={() => void handleArrowMove(index, index + 1)}
                   disabled={index === items.length - 1 || !editable}
-                  className="rounded p-0.5 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('settings.statuses.move_down', 'Move down')}
                   aria-label={t('settings.statuses.move_down', 'Move down')}
                   id={`${idPrefix}-move-down-${item.id}`}
                 >
                   <ChevronDown className="h-3 w-3" />
-                </button>
+                </Button>
               </div>
 
               <span className="w-6 shrink-0 text-xs font-medium text-gray-500">{index + 1}.</span>
@@ -200,16 +202,17 @@ export function StatusColumnsEditor({
               </div>
 
               {deletable && (
-                <button
-                  type="button"
+                <Button
                   onClick={() => onRequestDelete?.(item, index)}
-                  className="shrink-0 rounded p-1 text-destructive hover:bg-destructive/15"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-destructive"
                   title={t('settings.statuses.remove', 'Remove status')}
                   aria-label={t('settings.statuses.remove', 'Remove status')}
                   id={`${idPrefix}-delete-${item.id}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               )}
             </div>
             {renderRowExtra?.(item, index)}

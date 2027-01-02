@@ -14,14 +14,19 @@
  */
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { ExternalLink, RefreshCw, Save, Users, Wand2 } from 'lucide-react';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+} from '@alga-psa/ui/components/SettingsSection';
+import { ExternalLink, RefreshCw, Save, Wand2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   clearHuduContactMapping,
@@ -356,371 +361,353 @@ export default function HuduContactSyncManager() {
 
   if (isLoading) {
     return (
-      <Card id="hudu-contact-sync-manager">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            {t('integrations.hudu.contactSync.title', { defaultValue: 'Contact sync' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            {t('integrations.hudu.contactSync.loading', { defaultValue: 'Loading contact sync settings...' })}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="hudu-contact-sync-manager"
+        title={t('integrations.hudu.contactSync.title', { defaultValue: 'Contact sync' })}
+        description={t('integrations.hudu.contactSync.description', {
+          defaultValue:
+            'Sync Hudu People assets with AlgaPSA contacts. Contacts owned by the Entra sync never take field changes from Hudu.',
+        })}
+      >
+        <div className="text-sm text-muted-foreground">
+          {t('integrations.hudu.contactSync.loading', { defaultValue: 'Loading contact sync settings...' })}
+        </div>
+      </SettingsSection>
     );
   }
 
   return (
-    <Card id="hudu-contact-sync-manager">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              {t('integrations.hudu.contactSync.title', { defaultValue: 'Contact sync' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.hudu.contactSync.description', {
-                defaultValue:
-                  'Sync Hudu People assets with AlgaPSA contacts. Contacts owned by the Entra sync never take field changes from Hudu.',
+    <SettingsSection
+      id="hudu-contact-sync-manager"
+      title={t('integrations.hudu.contactSync.title', { defaultValue: 'Contact sync' })}
+      description={t('integrations.hudu.contactSync.description', {
+        defaultValue:
+          'Sync Hudu People assets with AlgaPSA contacts. Contacts owned by the Entra sync never take field changes from Hudu.',
+      })}
+      actions={(
+        <Switch
+          id="hudu-contact-sync-enabled"
+          checked={settings.enabled}
+          aria-label={t('integrations.hudu.contactSync.title', { defaultValue: 'Contact sync' })}
+          onCheckedChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
+          disabled={busy}
+        />
+      )}
+    >
+      {successMessage && (
+        <Alert id="hudu-contact-sync-success" variant="success">
+          <AlertDescription>{successMessage}</AlertDescription>
+        </Alert>
+      )}
+      {error && (
+        <Alert id="hudu-contact-sync-error" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {runIssues.length > 0 && (
+        <Alert id="hudu-contact-sync-issues" variant="warning">
+          <AlertDescription>
+            <p className="font-medium">
+              {t('integrations.hudu.contactSync.issuesTitle', {
+                defaultValue: 'Some records could not be synced:',
               })}
-            </CardDescription>
-          </div>
-          <Switch
-            id="hudu-contact-sync-enabled"
-            checked={settings.enabled}
-            onCheckedChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
+            </p>
+            <ul className="mt-fact list-disc space-y-fact pl-indent">
+              {runIssues.map((issue, index) => (
+                <li key={issue} id={`hudu-contact-sync-issue-${index}`} className="text-xs">
+                  {issue}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <SettingsField
+        label={t('integrations.hudu.contactSync.directionLabel', { defaultValue: 'Direction' })}
+        htmlFor="hudu-contact-sync-direction"
+      >
+        <CustomSelect
+          id="hudu-contact-sync-direction"
+          options={directionOptions}
+          value={settings.direction}
+          onValueChange={(value) =>
+            setSettings((prev) => ({ ...prev, direction: value as HuduContactSyncSettings['direction'] }))
+          }
+          disabled={busy}
+        />
+      </SettingsField>
+
+      <SettingsField
+        label={t('integrations.hudu.contactSync.layoutLabel', { defaultValue: 'People layout' })}
+        htmlFor="hudu-contact-sync-layout"
+      >
+        <CustomSelect
+          id="hudu-contact-sync-layout"
+          options={layoutOptions}
+          value={settings.layout_ids.length > 0 ? String(settings.layout_ids[0]) : ''}
+          onValueChange={(value) =>
+            setSettings((prev) => ({ ...prev, layout_ids: value ? [Number(value)] : [] }))
+          }
+          disabled={busy}
+        />
+      </SettingsField>
+
+      <SettingsField
+        label={t('integrations.hudu.contactSync.deactivationLabel', { defaultValue: 'Deactivations' })}
+        htmlFor="hudu-contact-sync-deactivation"
+      >
+        <CustomSelect
+          id="hudu-contact-sync-deactivation"
+          options={deactivationOptions}
+          value={settings.deactivation}
+          onValueChange={(value) =>
+            setSettings((prev) => ({
+              ...prev,
+              deactivation: value as HuduContactSyncSettings['deactivation'],
+            }))
+          }
+          disabled={busy}
+        />
+      </SettingsField>
+
+      {settings.direction === 'two_way' && (
+        <Alert id="hudu-contact-sync-conflict-hint" variant="info">
+          <AlertDescription>
+            {t('integrations.hudu.contactSync.conflictHint', {
+              defaultValue:
+                'When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {undesignatedPick.length > 0 && (
+        <Alert id="hudu-contact-sync-layout-warning" variant="warning">
+          <AlertDescription>
+            {t('integrations.hudu.contactSync.layoutWarning', {
+              defaultValue:
+                'This layout is not marked "Import as contacts". While contact sync is on, its assets are read as people here and left out of the asset import.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <SettingsPart
+        title={t('integrations.hudu.contactSync.fieldMapLabel', { defaultValue: 'Field map' })}
+        help={t('integrations.hudu.contactSync.fieldMapHint', {
+          defaultValue: 'Enter the Hudu field label exactly as it appears on the layout.',
+        })}
+      >
+        <SettingsRow>
+          <Button
+            id="hudu-contact-sync-suggest-btn"
+            size="sm"
+            variant="outline"
+            onClick={handleSuggest}
             disabled={busy}
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {successMessage && (
-          <Alert id="hudu-contact-sync-success" variant="success">
-            <AlertDescription>{successMessage}</AlertDescription>
-          </Alert>
-        )}
-        {error && (
-          <Alert id="hudu-contact-sync-error" variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {runIssues.length > 0 && (
-          <Alert id="hudu-contact-sync-issues" variant="warning">
-            <AlertDescription>
-              <p className="font-medium">
-                {t('integrations.hudu.contactSync.issuesTitle', {
-                  defaultValue: 'Some records could not be synced:',
-                })}
-              </p>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {runIssues.map((issue, index) => (
-                  <li key={issue} id={`hudu-contact-sync-issue-${index}`} className="text-xs">
-                    {issue}
-                  </li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.contactSync.directionLabel', { defaultValue: 'Direction' })}
-            </p>
-            <CustomSelect
-              id="hudu-contact-sync-direction"
-              options={directionOptions}
-              value={settings.direction}
-              onValueChange={(value) =>
-                setSettings((prev) => ({ ...prev, direction: value as HuduContactSyncSettings['direction'] }))
-              }
-              disabled={busy}
-              className="w-full"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.contactSync.layoutLabel', { defaultValue: 'People layout' })}
-            </p>
-            <CustomSelect
-              id="hudu-contact-sync-layout"
-              options={layoutOptions}
-              value={settings.layout_ids.length > 0 ? String(settings.layout_ids[0]) : ''}
-              onValueChange={(value) =>
-                setSettings((prev) => ({ ...prev, layout_ids: value ? [Number(value)] : [] }))
-              }
-              disabled={busy}
-              className="w-full"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.contactSync.deactivationLabel', { defaultValue: 'Deactivations' })}
-            </p>
-            <CustomSelect
-              id="hudu-contact-sync-deactivation"
-              options={deactivationOptions}
-              value={settings.deactivation}
-              onValueChange={(value) =>
+          >
+            <Wand2 className="h-4 w-4" />
+            {isSuggesting
+              ? t('integrations.hudu.contactSync.buttons.suggesting', { defaultValue: 'Suggesting...' })
+              : t('integrations.hudu.contactSync.buttons.suggest', { defaultValue: 'Suggest from layout' })}
+          </Button>
+        </SettingsRow>
+        <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
+          {HUDU_CONTACT_FIELDS.map((field) => (
+            <Input
+              key={field}
+              id={`hudu-contact-field-${field}`}
+              type="text"
+              label={fieldLabel(field)}
+              placeholder={t('integrations.hudu.contactSync.fieldPlaceholder', {
+                defaultValue: 'Hudu field label',
+              })}
+              value={settings.field_map[field] ?? ''}
+              onChange={(event) =>
                 setSettings((prev) => ({
                   ...prev,
-                  deactivation: value as HuduContactSyncSettings['deactivation'],
+                  field_map: { ...prev.field_map, [field]: event.target.value },
                 }))
               }
               disabled={busy}
-              className="w-full"
             />
-          </div>
-
+          ))}
         </div>
+      </SettingsPart>
 
-        {settings.direction === 'two_way' && (
-          <Alert id="hudu-contact-sync-conflict-hint" variant="info">
-            <AlertDescription>
-              {t('integrations.hudu.contactSync.conflictHint', {
-                defaultValue:
-                  'When both sides change the same contact, nothing is written. The link is flagged below and waits for you to choose which side to keep.',
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
+      <SettingsRow>
+        <Button
+          id="hudu-contact-sync-run-btn"
+          size="sm"
+          variant="outline"
+          onClick={handleRun}
+          disabled={busy}
+        >
+          <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+          {isRunning
+            ? t('integrations.hudu.contactSync.buttons.running', { defaultValue: 'Syncing...' })
+            : t('integrations.hudu.contactSync.buttons.run', { defaultValue: 'Sync contacts now' })}
+        </Button>
+        <Button id="hudu-contact-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
+          <Save className="h-4 w-4" />
+          {isSaving
+            ? t('common:actions.saving')
+            : t('integrations.hudu.contactSync.buttons.save', { defaultValue: 'Save contact sync' })}
+        </Button>
+      </SettingsRow>
 
-        {undesignatedPick.length > 0 && (
-          <Alert id="hudu-contact-sync-layout-warning" variant="warning">
-            <AlertDescription>
-              {t('integrations.hudu.contactSync.layoutWarning', {
-                defaultValue:
-                  'This layout is not marked "Import as contacts". While contact sync is on, its assets are read as people here and left out of the asset import.',
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <div className="space-y-2 rounded-md border p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.contactSync.fieldMapLabel', { defaultValue: 'Field map' })}
-            </p>
-            <Button
-              id="hudu-contact-sync-suggest-btn"
-              size="sm"
-              variant="outline"
-              onClick={handleSuggest}
-              disabled={busy}
-            >
-              <Wand2 className="mr-2 h-4 w-4" />
-              {isSuggesting
-                ? t('integrations.hudu.contactSync.buttons.suggesting', { defaultValue: 'Suggesting...' })
-                : t('integrations.hudu.contactSync.buttons.suggest', { defaultValue: 'Suggest from layout' })}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t('integrations.hudu.contactSync.fieldMapHint', {
-              defaultValue: 'Enter the Hudu field label exactly as it appears on the layout.',
-            })}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {HUDU_CONTACT_FIELDS.map((field) => (
-              <Input
-                key={field}
-                id={`hudu-contact-field-${field}`}
-                type="text"
-                label={fieldLabel(field)}
-                placeholder={t('integrations.hudu.contactSync.fieldPlaceholder', {
-                  defaultValue: 'Hudu field label',
-                })}
-                value={settings.field_map[field] ?? ''}
-                onChange={(event) =>
-                  setSettings((prev) => ({
-                    ...prev,
-                    field_map: { ...prev.field_map, [field]: event.target.value },
-                  }))
-                }
-                disabled={busy}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          <Button
-            id="hudu-contact-sync-run-btn"
-            size="sm"
-            variant="outline"
-            onClick={handleRun}
-            disabled={busy}
-          >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
-            {isRunning
-              ? t('integrations.hudu.contactSync.buttons.running', { defaultValue: 'Syncing...' })
-              : t('integrations.hudu.contactSync.buttons.run', { defaultValue: 'Sync contacts now' })}
-          </Button>
-          <Button id="hudu-contact-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
-            <Save className="mr-2 h-4 w-4" />
-            {isSaving
-              ? t('integrations.hudu.contactSync.buttons.saving', { defaultValue: 'Saving...' })
-              : t('integrations.hudu.contactSync.buttons.save', { defaultValue: 'Save contact sync' })}
-          </Button>
-        </div>
-
-        {mappings.length > 0 && (
-          <div className="rounded-lg border">
-            <table id="hudu-contact-mappings-table" className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/50 text-left">
-                  <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.contactSync.table.contact', { defaultValue: 'Contact' })}
-                  </th>
-                  <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.contactSync.table.huduPerson', { defaultValue: 'Hudu person' })}
-                  </th>
-                  <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.contactSync.table.status', { defaultValue: 'Status' })}
-                  </th>
-                  <th className="px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {mappings.map((mapping) => (
-                  <tr key={mapping.mapping_id} id={`hudu-contact-mapping-${mapping.mapping_id}`}>
-                    <td className="px-4 py-2">
-                      <div className="font-medium">{mapping.contact_name ?? mapping.contact_id}</div>
-                      {mapping.contact_email && (
-                        <div className="text-xs text-muted-foreground">{mapping.contact_email}</div>
+      {mappings.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border">
+          <table id="hudu-contact-mappings-table" className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50 text-left">
+                <th className="px-cell-x py-list-row font-medium">
+                  {t('integrations.hudu.contactSync.table.contact', { defaultValue: 'Contact' })}
+                </th>
+                <th className="px-cell-x py-list-row font-medium">
+                  {t('integrations.hudu.contactSync.table.huduPerson', { defaultValue: 'Hudu person' })}
+                </th>
+                <th className="px-cell-x py-list-row font-medium">
+                  {t('integrations.hudu.contactSync.table.status', { defaultValue: 'Status' })}
+                </th>
+                <th className="px-cell-x py-list-row" />
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {mappings.map((mapping) => (
+                <tr key={mapping.mapping_id} id={`hudu-contact-mapping-${mapping.mapping_id}`}>
+                  <td className="px-cell-x py-list-row">
+                    <div className="font-medium">{mapping.contact_name ?? mapping.contact_id}</div>
+                    {mapping.contact_email && (
+                      <div className="text-xs text-muted-foreground">{mapping.contact_email}</div>
+                    )}
+                  </td>
+                  <td className="px-cell-x py-list-row">
+                    {mapping.url ? (
+                      <a
+                        id={`hudu-contact-mapping-link-${mapping.mapping_id}`}
+                        href={mapping.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
+                      >
+                        {mapping.hudu_name ?? mapping.hudu_asset_id}
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      </a>
+                    ) : (
+                      <span>{mapping.hudu_name ?? mapping.hudu_asset_id}</span>
+                    )}
+                  </td>
+                  <td className="px-cell-x py-list-row">
+                    <div className="flex flex-wrap gap-toolbar">
+                      {mapping.pending && (
+                        <Badge id={`hudu-contact-review-${mapping.mapping_id}`} variant="warning">
+                          {t('integrations.hudu.contactSync.reviewBadge', {
+                            defaultValue: 'Needs review',
+                          })}
+                        </Badge>
                       )}
-                    </td>
-                    <td className="px-4 py-2">
-                      {mapping.url ? (
-                        <a
-                          id={`hudu-contact-mapping-link-${mapping.mapping_id}`}
-                          href={mapping.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
-                        >
-                          {mapping.hudu_name ?? mapping.hudu_asset_id}
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                        </a>
-                      ) : (
-                        <span>{mapping.hudu_name ?? mapping.hudu_asset_id}</span>
+                      {mapping.conflict && (
+                        <Badge id={`hudu-contact-conflict-${mapping.mapping_id}`} variant="warning">
+                          {t('integrations.hudu.contactSync.conflictBadge', { defaultValue: 'Conflict' })}
+                        </Badge>
                       )}
-                    </td>
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap gap-1">
-                        {mapping.pending && (
-                          <Badge id={`hudu-contact-review-${mapping.mapping_id}`} variant="warning">
-                            {t('integrations.hudu.contactSync.reviewBadge', {
-                              defaultValue: 'Needs review',
-                            })}
-                          </Badge>
-                        )}
-                        {mapping.conflict && (
-                          <Badge id={`hudu-contact-conflict-${mapping.mapping_id}`} variant="warning">
-                            {t('integrations.hudu.contactSync.conflictBadge', { defaultValue: 'Conflict' })}
-                          </Badge>
-                        )}
-                        {mapping.stale && (
-                          <Badge id={`hudu-contact-stale-${mapping.mapping_id}`} variant="secondary">
-                            {t('integrations.hudu.contactSync.staleBadge', { defaultValue: 'Stale' })}
-                          </Badge>
-                        )}
-                        {!mapping.conflict && !mapping.stale && !mapping.pending && (
-                          <Badge id={`hudu-contact-synced-${mapping.mapping_id}`} variant="success">
-                            {t('integrations.hudu.contactSync.syncedBadge', { defaultValue: 'Synced' })}
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <div className="flex justify-end gap-2">
-                        {mapping.pending && (
-                          <Button
-                            id={`hudu-contact-confirm-${mapping.mapping_id}`}
-                            size="sm"
-                            onClick={() => handleConfirm(mapping.mapping_id)}
-                            disabled={busy}
-                          >
-                            {t('integrations.hudu.contactSync.buttons.confirm', {
-                              defaultValue: 'Confirm link',
-                            })}
-                          </Button>
-                        )}
-                        {mapping.conflict && (
-                          <>
-                            <Button
-                              id={`hudu-contact-keep-alga-${mapping.mapping_id}`}
-                              size="sm"
-                              onClick={() => handleResolve(mapping.mapping_id, 'alga')}
-                              disabled={busy}
-                            >
-                              {t('integrations.hudu.contactSync.buttons.keepAlga', {
-                                defaultValue: 'Keep AlgaPSA',
-                              })}
-                            </Button>
-                            <Button
-                              id={`hudu-contact-keep-hudu-${mapping.mapping_id}`}
-                              size="sm"
-                              onClick={() => handleResolve(mapping.mapping_id, 'hudu')}
-                              disabled={busy}
-                            >
-                              {t('integrations.hudu.contactSync.buttons.keepHudu', {
-                                defaultValue: 'Keep Hudu',
-                              })}
-                            </Button>
-                          </>
-                        )}
+                      {mapping.stale && (
+                        <Badge id={`hudu-contact-stale-${mapping.mapping_id}`} variant="secondary">
+                          {t('integrations.hudu.contactSync.staleBadge', { defaultValue: 'Stale' })}
+                        </Badge>
+                      )}
+                      {!mapping.conflict && !mapping.stale && !mapping.pending && (
+                        <Badge id={`hudu-contact-synced-${mapping.mapping_id}`} variant="success">
+                          {t('integrations.hudu.contactSync.syncedBadge', { defaultValue: 'Synced' })}
+                        </Badge>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-cell-x py-list-row text-right">
+                    <div className="flex justify-end gap-toolbar">
+                      {mapping.pending && (
                         <Button
-                          id={`hudu-contact-clear-${mapping.mapping_id}`}
+                          id={`hudu-contact-confirm-${mapping.mapping_id}`}
                           size="sm"
-                          variant="outline"
-                          onClick={() => handleClear(mapping.mapping_id)}
+                          onClick={() => handleConfirm(mapping.mapping_id)}
                           disabled={busy}
                         >
-                          {t('integrations.hudu.contactSync.buttons.clear', { defaultValue: 'Unlink' })}
+                          {t('integrations.hudu.contactSync.buttons.confirm', {
+                            defaultValue: 'Confirm link',
+                          })}
                         </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
-              <p className="text-xs text-muted-foreground">
-                {t('integrations.hudu.contactSync.mappingCount', {
-                  defaultValue: 'Showing {{shown}} of {{total}} links',
-                  shown: mappings.length,
-                  total: mappingTotal,
-                })}
-              </p>
-              {mappingTotal > mappings.length &&
-                (mappings.length < MAPPING_LIMIT_CAP ? (
-                  <Button
-                    id="hudu-contact-mappings-more-btn"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
-                    disabled={busy}
-                  >
-                    {t('integrations.hudu.contactSync.buttons.showMore', { defaultValue: 'Show more' })}
-                  </Button>
-                ) : (
-                  <p id="hudu-contact-mappings-cap-note" className="text-xs text-muted-foreground">
-                    {t('integrations.hudu.contactSync.mappingCapNote', {
-                      defaultValue: '{{hidden}} more links are not shown here.',
-                      hidden: mappingTotal - mappings.length,
-                    })}
-                  </p>
-                ))}
-            </div>
+                      )}
+                      {mapping.conflict && (
+                        <>
+                          <Button
+                            id={`hudu-contact-keep-alga-${mapping.mapping_id}`}
+                            size="sm"
+                            onClick={() => handleResolve(mapping.mapping_id, 'alga')}
+                            disabled={busy}
+                          >
+                            {t('integrations.hudu.contactSync.buttons.keepAlga', {
+                              defaultValue: 'Keep AlgaPSA',
+                            })}
+                          </Button>
+                          <Button
+                            id={`hudu-contact-keep-hudu-${mapping.mapping_id}`}
+                            size="sm"
+                            onClick={() => handleResolve(mapping.mapping_id, 'hudu')}
+                            disabled={busy}
+                          >
+                            {t('integrations.hudu.contactSync.buttons.keepHudu', {
+                              defaultValue: 'Keep Hudu',
+                            })}
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        id={`hudu-contact-clear-${mapping.mapping_id}`}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleClear(mapping.mapping_id)}
+                        disabled={busy}
+                      >
+                        {t('integrations.hudu.contactSync.buttons.clear', { defaultValue: 'Unlink' })}
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between gap-toolbar border-t px-tile-x py-list-row">
+            <p className="text-xs text-muted-foreground">
+              {t('integrations.hudu.contactSync.mappingCount', {
+                defaultValue: 'Showing {{shown}} of {{total}} links',
+                shown: mappings.length,
+                total: mappingTotal,
+              })}
+            </p>
+            {mappingTotal > mappings.length &&
+              (mappings.length < MAPPING_LIMIT_CAP ? (
+                <Button
+                  id="hudu-contact-mappings-more-btn"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
+                  disabled={busy}
+                >
+                  {t('integrations.hudu.contactSync.buttons.showMore', { defaultValue: 'Show more' })}
+                </Button>
+              ) : (
+                <p id="hudu-contact-mappings-cap-note" className="text-xs text-muted-foreground">
+                  {t('integrations.hudu.contactSync.mappingCapNote', {
+                    defaultValue: '{{hidden}} more links are not shown here.',
+                    hidden: mappingTotal - mappings.length,
+                  })}
+                </p>
+              ))}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </SettingsSection>
   );
 }

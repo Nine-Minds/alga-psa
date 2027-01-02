@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { reverseCreditApplicationsForInvoice } from './creditReversal';
 import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
+import { findLinkedVoidRefusal } from './algapayLinkedRecords';
 import { suppressPrepaidReplenishmentForVoidedInvoice } from './prepaidAutoReplenishment';
 import { voidHourBlocksForVoidedInvoice } from '../services/prepaidBlockLifecycleService';
 import {
@@ -16,6 +17,8 @@ import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationGuardBlocked,
 } from '../services/algapay/delegationMutationGuard';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { queueTaxProviderVoid } from './tax-provider/queueVoid';
 
 /**
  * Local invoice-void primitive shared by the user-facing void action
@@ -35,9 +38,12 @@ export interface VoidableInvoiceRow {
   status: string | null;
   finalized_at: string | null;
   total_amount: number | string | null;
+  invoice_number?: string | null;
   invoice_type?: string | null;
   is_prepayment?: boolean | null;
   credit_applied?: number | string | null;
+  tax_provider?: string | null;
+  tax_source?: string | null;
 }
 
 export function isCreditNoteInvoice(invoice: VoidableInvoiceRow): boolean {
@@ -52,7 +58,9 @@ export type LocalVoidBlockerCode =
   | 'payments_recorded'
   | 'credit_note_credit_applied'
   | 'active_attempt_reservation'
-  | 'remote_already_settled';
+  | 'remote_already_settled'
+  | 'linked_refund_note'
+  | 'linked_adjustment_source';
 
 export interface LocalVoidBlocker {
   code: LocalVoidBlockerCode;
@@ -74,7 +82,7 @@ const CREDIT_NOTE_CREDIT_BLOCKER: LocalVoidBlocker = {
 };
 
 function labelForSource(source: PaymentSourceDescriptor): string {
-  if (source.source === 'quickbooks' || source.source === 'xero') {
+  if (source.source === 'quickbooks' || source.source === 'xero' || source.source === 'algapay') {
     const provider = providerLabelForSource(source.source);
     return source.externalReference
       ? `${provider} payment ${source.externalReference}`
@@ -90,8 +98,8 @@ function labelForSource(source: PaymentSourceDescriptor): string {
  * Builds the refusal from the payment sources, so the message says WHERE the
  * money came from and what the operator can do about it: a manual payment can
  * be reversed in AlgaPSA, a synced one belongs to the accounting system, and a
- * gateway payment has to be refunded there. The payment-source read is
- * best-effort — when it yields nothing the historical generic sentence stands.
+ * gateway or AlgaPay payment has to be refunded there. The payment-source read
+ * is best-effort — when it yields nothing the historical generic sentence stands.
  */
 function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBlocker {
   if (sources.length === 0) {
@@ -109,14 +117,16 @@ function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBloc
     ? 'Mixed'
     : kinds.has('manual')
       ? 'Manual'
-      : kinds.has('gateway')
+      : kinds.has('gateway') || kinds.has('algapay')
         ? 'Gateway'
         : 'Integration';
 
   const message = variant === 'Manual'
     ? `Reverse the payments recorded in AlgaPSA (${list}) before voiding this invoice.`
     : variant === 'Gateway'
-      ? `This invoice has payments taken through a payment provider (${list}). Refund them there before voiding.`
+      ? kinds.has('algapay')
+        ? `This invoice has payments taken through AlgaPay (${list}). Refund them through AlgaPay before voiding.`
+        : `This invoice has payments taken through a payment provider (${list}). Refund them there before voiding.`
       : variant === 'Integration'
         ? `This invoice has payments from your accounting system (${list}). Delete or edit them there and the next sync will reverse them here, or reverse them in AlgaPSA only.`
         : `Unwind the payments on this invoice (${list}) before voiding it.`;
@@ -133,8 +143,8 @@ function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBloc
 }
 
 /**
- * Unlocked fast-fail guards: recorded payments and consumed credit-note credit
- * both block a void. Returns a structured reason, or null when clear: the code
+ * Unlocked fast-fail guards: linked AlgaPay corrections, recorded payments and
+ * consumed credit-note credit all block a void. Returns a structured reason, or null when clear: the code
  * is stable for the sync callers, the message names where the payments came
  * from for the operator. The authoritative re-check for consumed credit runs
  * under lock inside voidInvoiceLocally (TOCTOU).
@@ -145,6 +155,10 @@ export async function findLocalVoidBlocker(
   invoice: VoidableInvoiceRow
 ): Promise<LocalVoidBlocker | null> {
   const invoiceId = invoice.invoice_id;
+
+  // First: refunding the remaining payments would not make this void possible.
+  const linkedRefusal = await findLinkedVoidRefusal(knex, tenant, invoiceId);
+  if (linkedRefusal) return linkedRefusal;
 
   let paymentSum = 0;
   try {
@@ -198,7 +212,12 @@ export interface VoidInvoiceLocallyParams {
   /** Pre-transaction snapshot of the invoice (client, total, type). */
   invoice: VoidableInvoiceRow;
   /** `status` and `credit_applied` re-read under the caller's FOR UPDATE lock. */
-  lockedInvoice: { status: string | null; credit_applied?: number | string | null };
+  lockedInvoice: {
+    status: string | null;
+    credit_applied?: number | string | null;
+    tax_provider?: string | null;
+    tax_source?: string | null;
+  };
   reason: string;
   /** Null for system-driven voids (accounting sync). */
   actorUserId: string | null;
@@ -208,8 +227,8 @@ export interface VoidInvoiceLocallyParams {
 }
 
 /**
- * Void body. The caller holds the invoice row lock and has already refused
- * drafts and cancelled invoices. Statement order matters for the lock-order
+ * Void body. The caller holds the invoice row lock and has checked lifecycle
+ * and export eligibility. Statement order matters for the lock-order
  * contract with credit application (invoice row first, credit rows after).
  */
 export async function voidInvoiceLocally(
@@ -219,6 +238,13 @@ export async function voidInvoiceLocally(
 ): Promise<LocalVoidOutcome> {
   const { invoice, lockedInvoice, reason, actorUserId, now } = params;
   const invoiceId = invoice.invoice_id;
+
+  // Authoritative linked-correction check, under the caller's invoice lock and
+  // before any write.
+  const linkedRefusal = await findLinkedVoidRefusal(trx, tenant, invoiceId);
+  if (linkedRefusal) {
+    return { ok: false, error: linkedRefusal.message, code: linkedRefusal.code };
+  }
 
   // Authoritative read-only AlgaPay delegation blocker check under lock before
   // touching hour blocks, credits, or invoices (no writes when blocked).
@@ -344,6 +370,21 @@ export async function voidInvoiceLocally(
       ...(params.transactionMetadata ?? {})
     }
   });
+
+  // The provider hears of the void from the queue, never from here. Plain
+  // non-provider invoices exit here without touching tax_provider_* tables.
+  const effectiveInvoice = {
+    tax_provider: lockedInvoice.tax_provider !== undefined ? lockedInvoice.tax_provider : invoice.tax_provider,
+    tax_source: lockedInvoice.tax_source !== undefined ? lockedInvoice.tax_source : invoice.tax_source,
+  };
+  if (isTaxProviderInvoice(effectiveInvoice)) {
+    await queueTaxProviderVoid(trx, tenant, {
+      invoiceId,
+      reason: 'voided',
+      invoiceNumber: invoice.invoice_number ?? null,
+      clientId: invoice.client_id ?? null,
+    });
+  }
 
   return { ok: true };
 }

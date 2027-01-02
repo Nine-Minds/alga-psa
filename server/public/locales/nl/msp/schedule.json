@@ -91,7 +91,9 @@
       "views": {
         "month": "Maand",
         "week": "Week",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Werkweek"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Bezet",
       "close": "Sluiten",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Meer afspraken laden"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering aangemaakt"
     },
     "filters": {
-      "statusLabel": "Filter op status",
       "statusOptions": {
         "all": "Alle",
         "pending": "In behandeling",
         "approved": "Goedgekeurd",
         "declined": "Afgewezen",
         "cancelled": "Geannuleerd"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tijd"
@@ -197,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Terug naar lijst",
       "title": "Details aanvragen",
       "section": {
         "requestInformation": "Vraag informatie aan"
@@ -370,8 +372,7 @@
           "placeholder": "Laat leeg om de servicestandaard te gebruiken"
         },
         "bufferAfter": {
-          "label": "Buffertijd tussen afspraken (minuten)",
-          "placeholder": "15"
+          "label": "Buffertijd tussen afspraken (minuten)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",
@@ -412,15 +413,15 @@
       },
       "actions": {
         "save": "Bewaar gebruikersuren",
-        "retry": "Opnieuw proberen",
-        "saving": "Opslaan..."
+        "retry": "Opnieuw proberen"
       },
       "feedback": {
         "selectUserError": "Selecteer een gebruiker",
         "saveSuccess": "Gebruikersuren opgeslagen",
         "saveError": "Kan gebruikersuren niet opslaan",
         "deleteSuccess": "Beschikbaarheid van gebruiker verwijderd",
-        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen"
+        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen",
+        "loadError": "Kan gebruikersuren niet laden"
       },
       "deleteDialog": {
         "title": "Beschikbaarheid van gebruiker verwijderen",
@@ -441,7 +442,7 @@
     },
     "serviceRules": {
       "serviceSelect": {
-        "label": "Selecteer Service om te configureren",
+        "label": "Selecteer service om te configureren",
         "placeholder": "Selecteer een service om te configureren"
       },
       "editor": {
@@ -509,14 +510,19 @@
     "exceptions": {
       "form": {
         "title": "Uitzondering toevoegen",
+        "rangeTitle": "Uitzonderingen toevoegen",
+        "dateRange": {
+          "label": "Datumbereik"
+        },
         "date": {
-          "label": "Selecteer Datum"
+          "label": "Selecteer datum"
         },
         "user": {
           "label": "Gebruiker (optioneel - laat leeg voor het hele bedrijf)",
           "placeholder": "Selecteer gebruiker"
         },
         "isAvailable": {
+          "rangeLabel": "Beschikbaar op deze datums",
           "label": "Beschikbaar op deze dag"
         },
         "reason": {
@@ -525,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Onbekende gebruiker",
         "companyWide": "Bedrijfsbreed"
       },
       "actions": {
+        "addingRange": "Uitzonderingen toevoegen…",
+        "addRange": "Uitzonderingen toevoegen",
         "add": "Uitzondering toevoegen"
       },
       "list": {
@@ -539,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Kan uitzonderingen niet toevoegen",
+        "invalidRange": "Selecteer een datumbereik van 1 tot {{maxDays}} dagen.",
+        "rangeResult": "Datums toegevoegd: {{added}}. Datums overgeslagen: {{skipped}}.",
+        "refreshError": "Kan bestaande uitzonderingen niet vernieuwen",
         "selectDateError": "Selecteer een datum",
         "addSuccess": "Uitzondering toegevoegd",
         "addError": "Kan uitzondering niet toevoegen",
@@ -573,8 +586,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Opslaan",
-        "saving": "Opslaan...",
         "verify": "Verifiëren",
         "verifying": "Verifiëren...",
         "openRunbook": "Setup-runbook openen"
@@ -640,7 +651,6 @@
     "actions": {
       "cancel": "Annuleren",
       "close": "Sluiten",
-      "save": "Opslaan",
       "delete": "Invoer verwijderen"
     },
     "workItem": {
@@ -841,9 +851,7 @@
       "description": "Vrij/bezet toont alleen wanneer u bezet bent. Details bekijken toont uw items, behalve privé-items. Bewerken laat hen ook items voor u toevoegen en wijzigen."
     },
     "actions": {
-      "cancel": "Annuleren",
-      "saving": "Opslaan...",
-      "save": "Opslaan"
+      "cancel": "Annuleren"
     },
     "settings": {
       "title": "Agenda delen",

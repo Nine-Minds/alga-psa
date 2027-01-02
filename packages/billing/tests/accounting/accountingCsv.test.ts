@@ -53,7 +53,17 @@ const harness = vi.hoisted(() => {
     // The fake resolves joined tables by name, so a tenant join is a no-op here.
     tenantJoin: () => undefined
   });
-  return { rows, knex, tenantDb };
+  const resolver = {
+    resolveServiceMapping: vi.fn(async ({ serviceId }: any) => ({
+      external_entity_id: serviceId,
+      metadata: { name: serviceId, itemCode: serviceId, accountCode: '200', taxType: 'OUTPUT' }
+    })),
+    resolveTaxCodeMapping: vi.fn(async () => ({ external_entity_id: 'OUTPUT' })),
+    resolveProviderTaxCodeMapping: vi.fn(async () => ({ external_entity_id: 'PROV_TAX' })),
+    resolvePaymentTermMapping: vi.fn(async () => null),
+    resolveClientMapping: vi.fn(async () => null),
+  };
+  return { rows, knex, tenantDb, resolver };
 });
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -65,18 +75,18 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 
 vi.mock('../../src/services/accountingMappingResolver', () => ({
   AccountingMappingResolver: {
-    create: vi.fn(async () => ({
-      resolveServiceMapping: async ({ serviceId }: any) => ({ external_entity_id: serviceId,
-        metadata: { name: serviceId, itemCode: serviceId, accountCode: '200', taxType: 'OUTPUT' } }),
-      resolveTaxCodeMapping: async () => ({ external_entity_id: 'OUTPUT' }),
-      resolvePaymentTermMapping: async () => null,
-      resolveClientMapping: async () => null,
-    }))
+    create: vi.fn(async () => harness.resolver)
   }
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  harness.resolver.resolveServiceMapping.mockImplementation(async ({ serviceId }: any) => ({
+    external_entity_id: serviceId,
+    metadata: { name: serviceId, itemCode: serviceId, accountCode: '200', taxType: 'OUTPUT' }
+  }));
+  harness.resolver.resolveTaxCodeMapping.mockImplementation(async () => ({ external_entity_id: 'OUTPUT' }));
+  harness.resolver.resolveProviderTaxCodeMapping.mockImplementation(async () => ({ external_entity_id: 'PROV_TAX' }));
   for (const key of Object.keys(harness.rows)) delete harness.rows[key];
 });
 
@@ -151,5 +161,118 @@ describe('fixed-plan CSV seat quantities', () => {
     });
     expect(amounts).toEqual([19196, allocation, 4000].map(amount => Math.round(amount / scale * 100) / 100));
     expect(harness.rows.invoice_charge_details.map(row => row.tax_amount)).toEqual([1920, 560, 400]);
+  });
+});
+
+describe('tax provider invoices on CSV adapters', () => {
+  it('QuickBooks CSV resolves single provider tax mapping and writes stored provider TaxAmount', async () => {
+    harness.rows.invoices = [{
+      invoice_id: 'inv-1', invoice_number: 'INV-P1', invoice_date: '2026-03-01', due_date: '2026-03-31',
+      total_amount: 15_873, client_id: 'client-1', currency_code: 'USD', tax_source: 'internal', tax_provider: 'fake'
+    }];
+    harness.rows.clients = [{ client_id: 'client-1', client_name: 'Managed client', billing_email: null, payment_terms: null }];
+    harness.rows.invoice_charges = [
+      {
+        item_id: 'c-1', invoice_id: 'inv-1', service_id: 'svc-1', is_manual: true, is_discount: false,
+        quantity: 1, unit_price: 10_000, net_amount: 10_000, tax_amount: 873, total_price: 10_873,
+        tax_region: 'US-NY', is_taxable: true
+      },
+      {
+        item_id: 'c-2', invoice_id: 'inv-1', service_id: 'svc-1', is_manual: true, is_discount: false,
+        quantity: 1, unit_price: 5_000, net_amount: 5_000, tax_amount: 0, total_price: 5_000,
+        tax_region: 'US-CA', is_taxable: false
+      }
+    ];
+    const context: any = {
+      batch: { tenant: 'tenant-x', batch_id: 'batch-1', adapter_type: 'quickbooks_csv', export_type: 'invoice' },
+      lines: [
+        { line_id: 'l-1', document_id: 'inv-1', document_line_id: 'c-1', client_id: 'client-1', amount_cents: 10_873, currency_code: 'USD' },
+        { line_id: 'l-2', document_id: 'inv-1', document_line_id: 'c-2', client_id: 'client-1', amount_cents: 5_000, currency_code: 'USD' },
+      ],
+    };
+
+    const { QuickBooksCSVAdapter } = await import('../../src/adapters/accounting/quickBooksCSVAdapter');
+    const adapter = await QuickBooksCSVAdapter.create();
+    const transformed = await adapter.transform(context);
+    const files = (await adapter.deliver(transformed, context)).metadata!.files as Array<{ content: string }>;
+    const rows = parseCSV(String(files[0].content), { header: true }) as Record<string, string>[];
+
+    expect(rows.map((r) => [r['*ItemAmount'], r.TaxCode, r.TaxAmount])).toEqual([
+      ['100.00', 'PROV_TAX', '8.73'],
+      ['50.00', '', '0.00'],
+    ]);
+    expect(harness.resolver.resolveProviderTaxCodeMapping).toHaveBeenCalledTimes(1);
+    expect(harness.resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+  });
+
+  it('Xero CSV resolves single provider tax mapping when service metadata omits taxType', async () => {
+    harness.resolver.resolveServiceMapping.mockImplementation(async ({ serviceId }: any) => ({
+      external_entity_id: serviceId,
+      metadata: { name: serviceId, itemCode: serviceId, accountCode: '200' }
+    }));
+    harness.rows.invoices = [{
+      invoice_id: 'inv-1', invoice_number: 'INV-XP1', invoice_date: '2026-03-01', due_date: '2026-03-31',
+      total_amount: 15_873, client_id: 'client-1', currency_code: 'USD', tax_source: 'internal', tax_provider: 'fake'
+    }];
+    harness.rows.clients = [{ client_id: 'client-1', client_name: 'Managed client', billing_email: null, payment_terms: null }];
+    harness.rows.invoice_charges = [
+      {
+        item_id: 'c-1', invoice_id: 'inv-1', service_id: 'svc-1', is_manual: true, is_discount: false,
+        quantity: 1, unit_price: 10_000, net_amount: 10_000, tax_amount: 873, total_price: 10_873,
+        tax_region: 'US-NY', is_taxable: true
+      },
+      {
+        item_id: 'c-2', invoice_id: 'inv-1', service_id: 'svc-1', is_manual: true, is_discount: false,
+        quantity: 1, unit_price: 5_000, net_amount: 5_000, tax_amount: 0, total_price: 5_000,
+        tax_region: 'US-CA', is_taxable: false
+      }
+    ];
+    const context: any = {
+      batch: { tenant: 'tenant-x', batch_id: 'batch-1', adapter_type: 'xero_csv', export_type: 'invoice' },
+      lines: [
+        { line_id: 'l-1', document_id: 'inv-1', document_line_id: 'c-1', client_id: 'client-1', amount_cents: 10_873, currency_code: 'USD' },
+        { line_id: 'l-2', document_id: 'inv-1', document_line_id: 'c-2', client_id: 'client-1', amount_cents: 5_000, currency_code: 'USD' },
+      ],
+    };
+
+    const { XeroCsvAdapter } = await import('../../src/adapters/accounting/xeroCsvAdapter');
+    const adapter = await XeroCsvAdapter.create();
+    const transformed = await adapter.transform(context);
+    const rows = parseCSV(String(transformed.files![0].content), { header: true }) as Record<string, string>[];
+
+    expect(rows.map((r) => [r['*UnitAmount'], r['*TaxType']])).toEqual([
+      ['100.00', 'PROV_TAX'],
+      ['50.00', ''],
+    ]);
+    expect(harness.resolver.resolveProviderTaxCodeMapping).toHaveBeenCalledTimes(1);
+    expect(harness.resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+  });
+
+  it('non-provider CSV invoices keep per-region tax mapping and never call resolveProviderTaxCodeMapping', async () => {
+    harness.rows.invoices = [{
+      invoice_id: 'inv-1', invoice_number: 'INV-NP1', invoice_date: '2026-03-01', due_date: '2026-03-31',
+      total_amount: 10_800, client_id: 'client-1', currency_code: 'USD', tax_source: 'internal', tax_provider: null
+    }];
+    harness.rows.clients = [{ client_id: 'client-1', client_name: 'Managed client', billing_email: null, payment_terms: null }];
+    harness.rows.invoice_charges = [{
+      item_id: 'c-1', invoice_id: 'inv-1', service_id: 'svc-1', is_manual: true, is_discount: false,
+      quantity: 1, unit_price: 10_000, net_amount: 10_000, tax_amount: 800, total_price: 10_800,
+      tax_region: 'US-NY', is_taxable: true
+    }];
+    const context: any = {
+      batch: { tenant: 'tenant-x', batch_id: 'batch-1', adapter_type: 'quickbooks_csv', export_type: 'invoice' },
+      lines: [{ line_id: 'l-1', document_id: 'inv-1', document_line_id: 'c-1', client_id: 'client-1', amount_cents: 10_800, currency_code: 'USD' }],
+    };
+
+    const { QuickBooksCSVAdapter } = await import('../../src/adapters/accounting/quickBooksCSVAdapter');
+    const adapter = await QuickBooksCSVAdapter.create();
+    const transformed = await adapter.transform(context);
+    const files = (await adapter.deliver(transformed, context)).metadata!.files as Array<{ content: string }>;
+    const rows = parseCSV(String(files[0].content), { header: true }) as Record<string, string>[];
+
+    expect(rows[0].TaxCode).toBe('OUTPUT');
+    expect(rows[0].TaxAmount).toBe('8.00');
+    expect(harness.resolver.resolveTaxCodeMapping).toHaveBeenCalledTimes(1);
+    expect(harness.resolver.resolveProviderTaxCodeMapping).not.toHaveBeenCalled();
   });
 });

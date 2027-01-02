@@ -87,6 +87,8 @@ describe('T002: static i18n wiring audit', () => {
     'TaskCommentThread.tsx',
     'TaskCommentForm.tsx',
     'ProjectActiveToggle.tsx',
+    'TaskExternalLinksSection.tsx',
+    'ProjectExternalLinks.tsx',
   ];
 
   it('all target components import useTranslation', () => {
@@ -238,7 +240,7 @@ describe('T010: /msp/projects list page i18n coverage', () => {
     const source = read('./DeadlineFilter.tsx');
     expect(source).toContain("useTranslation");
     expect(source).toContain("features/projects");
-    expect(getLeaf(pseudo, 'filters.deadline.placeholder')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'filters.deadline.filterTypeLabel')).toMatch(pseudoPattern('xx'));
   });
 });
 
@@ -272,7 +274,6 @@ describe('T011: /msp/projects/[id] detail page i18n coverage', () => {
       'projectInfo.client',
       'projectInfo.contact',
       'projectInfo.budget',
-      'backToProjects',
       'hoursUsage',
     ];
     for (const key of keys) {
@@ -303,6 +304,18 @@ describe('T011: /msp/projects/[id] detail page i18n coverage', () => {
     const source = read('./TaskTicketLinks.tsx');
     expect(source).toContain("useTranslation");
     expect(getLeaf(pseudo, 'taskTicketLinks.title')).toMatch(pseudoPattern('xx'));
+  });
+
+  it('ProjectPage.tsx permission-denied notice is backed by locale keys', () => {
+    const source = read('./ProjectPage.tsx');
+    expect(source).toContain("t('projectDetail.permissionDenied'");
+    const en = readJson<Record<string, unknown>>(
+      '../../../../server/public/locales/en/features/projects.json'
+    );
+    expect(getLeaf(en, 'projectDetail.permissionDenied')).toBe(
+      'You do not have permission to view this project.'
+    );
+    expect(getLeaf(pseudo, 'projectDetail.permissionDenied')).toMatch(pseudoPattern('xx'));
   });
 
   it('the ticket-time billing choice is translated on both the task and the ticket side', () => {
@@ -404,7 +417,7 @@ describe('T013: /msp/settings/project-settings i18n coverage', () => {
   it('ProjectSettings.tsx wires settings keys', () => {
     const source = read('./settings/ProjectSettings.tsx');
     expect(source).toContain("useTranslation");
-    expect(getLeaf(pseudo, 'settings.page.title')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'settings.page.tabs.projectNumbering')).toMatch(pseudoPattern('xx'));
   });
 
   it('ProjectStatusSettings.tsx wires status config keys', () => {

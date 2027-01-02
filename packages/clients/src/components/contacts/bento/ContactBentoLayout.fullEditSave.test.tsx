@@ -7,9 +7,11 @@
  */
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ContactBentoLayout from './ContactBentoLayout';
+import { ClientPickerSearchProvider } from '@alga-psa/ui/context/ClientPickerSearchContext';
+import { ClientTagsProvider } from '@alga-psa/ui/context/ClientTagsContext';
 import { DateFormatProvider } from '@alga-psa/ui/lib/dateFormat/useDateFormat';
 
 const hoisted = vi.hoisted(() => ({
@@ -17,6 +19,7 @@ const hoisted = vi.hoisted(() => ({
   closeDrawer: vi.fn(),
   getClientById: vi.fn(),
   getContactPortalSummary: vi.fn(),
+  updateContact: vi.fn(),
 }));
 
 // Stable references: the layout lists these in effect dependencies.
@@ -27,7 +30,8 @@ vi.mock('@alga-psa/ui', () => {
   return { useDrawer: () => drawer, useToast: () => toastApi };
 });
 vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
-  const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
+  const t = (key: string, options?: string | { defaultValue?: string }) =>
+    typeof options === 'string' ? options : options?.defaultValue ?? key;
   const value = { t };
   return { ...await importOriginal<typeof import('@alga-psa/ui/lib/i18n/client')>(), useTranslation: () => value };
 });
@@ -36,19 +40,37 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => {
   return { useDocumentsCrossFeature: () => value };
 });
 vi.mock('@alga-psa/clients/actions', () => ({
-  updateContact: vi.fn(),
+  updateContact: hoisted.updateContact,
   getClientById: hoisted.getClientById,
   getContactPortalSummary: hoisted.getContactPortalSummary,
   getInteractionsForEntity: vi.fn().mockResolvedValue([]),
+  getContactsByClient: vi.fn().mockResolvedValue([]),
+  listInboundTicketDestinationOptions: vi.fn().mockResolvedValue([]),
+  getAllCountries: vi.fn().mockResolvedValue([]),
+  getTenantDefaultCountry: vi.fn().mockResolvedValue(null),
+  listContactPhoneTypeSuggestions: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('@alga-psa/auth/actions', () => ({
+  checkCurrentUserPermission: vi.fn().mockResolvedValue(true),
 }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
+vi.mock('@alga-psa/tags/actions', () => ({
+  findTagsByEntityIds: vi.fn().mockResolvedValue([]),
+  isTagActionError: () => false,
+}));
+vi.mock('@alga-psa/tags/context', () => ({ useTags: () => ({ tags: [] }) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/msp/contacts/contact-1',
 }));
-vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ usePageCreateShortcut: () => undefined }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({
+vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
+  usePageCreateShortcut: () => undefined,
+  usePageSaveShortcut: () => undefined,
+  usePanelSubmitShortcut: () => undefined,
+}));
+vi.mock('@alga-psa/ui/components/Dialog', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/ui/components/Dialog')>(),
   Dialog: ({ isOpen, children }: any) => isOpen ? <div>{children}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
@@ -61,7 +83,7 @@ vi.mock('../ContactPortalTab', () => ({
   ),
 }));
 vi.mock('../ContactCredentialsSection', () => ({ ContactCredentialsSection: () => null }));
-vi.mock('../ContactDetailsEdit', () => ({ default: () => null }));
+vi.mock('../ContactAvatarUpload', () => ({ default: () => null }));
 
 const contact: any = {
   contact_name_id: 'contact-1',
@@ -74,10 +96,104 @@ const contact: any = {
   is_inactive: false,
 };
 
+const portalContact = {
+  ...contact,
+  contact_name_id: '7af77e5e-a84c-49af-861d-6379c0aba02e',
+  full_name: 'Portal Review Contact',
+};
+const pendingSummary = {
+  hasAccount: false,
+  accountInactive: false,
+  lastSignIn: null,
+  invitedAt: null,
+  invitationState: 'pending',
+} as const;
+
+function openPortalContactEditor() {
+  const overview = render(
+    <ContactBentoLayout
+      contact={portalContact}
+      clientName="Triage Co"
+      canUpdateContact
+      portalSummary={pendingSummary}
+      userPermissions={{ canRead: true, canInvite: true, canUpdateRoles: false }}
+    />,
+  );
+  fireEvent.click(overview.getAllByRole('button', { name: /edit contact/i })[0]);
+  const drawer = render(
+    <ClientTagsProvider value={{ fetchClientTags: async () => [], fetchClientTagOptions: async () => [] }}>
+      <ClientPickerSearchProvider value={{ searchClients: async () => ({ clients: [], total: 0 }) }}>
+        {hoisted.openDrawer.mock.calls[0][0]}
+      </ClientPickerSearchProvider>
+    </ClientTagsProvider>,
+  );
+  return within(drawer.container);
+}
+
+function addEmail(editor: ReturnType<typeof within>, makeDefault: boolean) {
+  fireEvent.click(editor.getByRole('button', { name: 'Add email' }));
+  const additional = within(editor.getByTestId(/-additional-row-0$/));
+  fireEvent.change(additional.getByRole('textbox', { name: 'Email address' }), {
+    target: { value: 'new-main@example.com' },
+  });
+  if (makeDefault) fireEvent.click(additional.getByRole('radio', { name: 'Default' }));
+}
+
 describe('ContactBentoLayout full edit save', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.getClientById.mockResolvedValue({ client_id: 'triage-id', client_name: 'Looked Up Co' });
+    hoisted.updateContact.mockImplementation(async (input) => input);
+  });
+
+  it('refreshes both overview indicators after promoting a new main email and retaining the old one', async () => {
+    hoisted.getContactPortalSummary.mockResolvedValue({ ...pendingSummary, invitationState: 'expired' });
+    const editor = openPortalContactEditor();
+    const manageButton = screen.getByRole('button', { name: 'Manage' });
+    expect(screen.getByText('Invitation sent')).toBeInTheDocument();
+    expect(screen.getByText('Portal · invited')).toBeInTheDocument();
+    expect(hoisted.getContactPortalSummary).not.toHaveBeenCalled();
+
+    addEmail(editor, true);
+    fireEvent.click(editor.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(hoisted.closeDrawer).toHaveBeenCalledTimes(1));
+    expect(hoisted.updateContact).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'new-main@example.com',
+      additional_email_addresses: [expect.objectContaining({ email_address: portalContact.email })],
+    }));
+    expect(await screen.findByText('Invitation expired')).toBeInTheDocument();
+    expect(screen.getByText('Portal · invitation expired')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manage' })).toBe(manageButton);
+    expect(hoisted.getContactPortalSummary).toHaveBeenCalledExactlyOnceWith(portalContact.contact_name_id);
+  });
+
+  it('keeps the invitation pending without refreshing when only an additional address changes', async () => {
+    const editor = openPortalContactEditor();
+    addEmail(editor, false);
+    fireEvent.click(editor.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(hoisted.closeDrawer).toHaveBeenCalledTimes(1));
+    expect(hoisted.updateContact).toHaveBeenCalledWith(expect.objectContaining({
+      email: portalContact.email,
+      additional_email_addresses: [expect.objectContaining({ email_address: 'new-main@example.com' })],
+    }));
+    expect(hoisted.getContactPortalSummary).not.toHaveBeenCalled();
+    expect(screen.getByText('Invitation sent')).toBeInTheDocument();
+    expect(screen.getByText('Portal · invited')).toBeInTheDocument();
+  });
+
+  it('keeps the invitation pending without refreshing when the main email save fails', async () => {
+    hoisted.updateContact.mockResolvedValueOnce({ actionError: 'Email already exists' });
+    const editor = openPortalContactEditor();
+    addEmail(editor, true);
+    fireEvent.click(editor.getByRole('button', { name: /save/i }));
+
+    expect(await editor.findByText('Email already exists')).toBeInTheDocument();
+    expect(hoisted.closeDrawer).not.toHaveBeenCalled();
+    expect(hoisted.getContactPortalSummary).not.toHaveBeenCalled();
+    expect(screen.getByText('Invitation sent')).toBeInTheDocument();
+    expect(screen.getByText('Portal · invited')).toBeInTheDocument();
   });
 
   it('fires onChangesSaved and onContactUpdated when the edit drawer saves', () => {
@@ -88,6 +204,7 @@ describe('ContactBentoLayout full edit save', () => {
         contact={contact}
         clientName="Triage Co"
         quickView
+        canUpdateContact
         onChangesSaved={onChangesSaved}
         onContactUpdated={onContactUpdated}
       />,
@@ -151,7 +268,7 @@ describe('ContactBentoLayout full edit save', () => {
   });
 
   it('shows the supplied client name without a lookup', () => {
-    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView />);
+    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView canUpdateContact />);
     expect(screen.getByText('Triage Co')).toBeInTheDocument();
     expect(hoisted.getClientById).not.toHaveBeenCalled();
   });
@@ -164,7 +281,7 @@ describe('ContactBentoLayout full edit save', () => {
   });
 
   it('re-resolves the name when a save moves the contact to another client', async () => {
-    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView />);
+    render(<ContactBentoLayout contact={contact} clientName="Triage Co" quickView canUpdateContact />);
     fireEvent.click(screen.getAllByRole('button', { name: /edit contact/i })[0]);
     const drawerElement = hoisted.openDrawer.mock.calls[0][0] as React.ReactElement<any>;
     hoisted.getClientById.mockResolvedValue({ client_id: 'life-id', client_name: 'Life Landscaping' });

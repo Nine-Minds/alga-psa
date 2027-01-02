@@ -8,6 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 import { getWorkflowSaveAsDisplayPath } from './workflowSaveAsPath';
 
@@ -82,7 +83,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       <div className="flex items-center justify-between">
         <Label htmlFor={`workflow-step-saveAs-toggle-${stepId}`} className="text-sm font-medium">
           {t('stepSaveOutput.toggleLabel', { defaultValue: 'Save output' })}
@@ -96,8 +97,8 @@ export const WorkflowStepSaveOutputSection: React.FC<{
       </div>
 
       {isSaveEnabled && (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-fact">
+          <div className="flex items-center gap-toolbar">
             <Input
               id={`workflow-step-saveAs-${stepId}`}
               placeholder={t('stepSaveOutput.placeholder', { defaultValue: 'e.g., ticketDefaults' })}
@@ -110,7 +111,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
             <Button
               id={`workflow-step-saveAs-copy-${stepId}`}
               variant="outline"
-              size="sm"
+              size="icon"
               onClick={() => onCopyPath(displayPath)}
               title={t('stepSaveOutput.copyPathTitle', { defaultValue: 'Copy full path' })}
               className="flex-shrink-0"
@@ -120,15 +121,15 @@ export const WorkflowStepSaveOutputSection: React.FC<{
             </Button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+          <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
             <span>{t('stepSaveOutput.accessibleAs', { defaultValue: 'Accessible as:' })}</span>
-            <code className="bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 rounded text-[rgb(var(--color-text-700))] font-mono">
+            <Code boxed>
               {displayPath}
-            </code>
+            </Code>
           </div>
 
           {saveAsValidation && (
-            <div className={`flex items-center gap-1 text-xs ${
+            <div className={`flex items-center gap-toolbar text-xs ${
               saveAsValidation.type === 'error' ? 'text-destructive' : 'text-warning'
             }`}>
               <AlertTriangle className="w-3 h-3" />

@@ -7,7 +7,7 @@ import { z } from 'zod';
  * `ticket_id` is intentionally not in this list. It is an always-required
  * correlation key that consumers can never turn off.
  *
- * `comment` and `changes` are group toggles: selecting them includes the
+ * `comment`, `changes` and `external_link` are group toggles: selecting them includes the
  * entire sub-object when present for the event.
  *
  * `comments` includes the full thread for the ticket, fetched fresh per event.
@@ -26,6 +26,10 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'new_response_state',
   'priority_id',
   'priority_name',
+  'previous_priority_id',
+  'previous_priority_name',
+  'new_priority_id',
+  'new_priority_name',
   'client_id',
   'client_name',
   'contact_name_id',
@@ -33,7 +37,15 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'contact_email',
   'assigned_to',
   'assigned_to_name',
+  'previous_assigned_to',
+  'previous_assigned_to_name',
   'assigned_team_id',
+  'sla_policy_id',
+  'sla_policy_name',
+  'sla_stage',
+  'sla_target_at',
+  'sla_breached_at',
+  'sla_overdue_seconds',
   'board_id',
   'board_name',
   'category_id',
@@ -48,6 +60,7 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'comment',
   'changes',
   'comments',
+  'external_link',
 ] as const;
 
 export type WebhookTicketPayloadField = (typeof WEBHOOK_TICKET_PAYLOAD_FIELDS)[number];
@@ -83,6 +96,11 @@ export const WEBHOOK_PROJECT_PAYLOAD_FIELDS = [
   'changes',
   'phases',
   'task_counts',
+  'comment',
+  'comment_id',
+  'checklist',
+  'checklist_items',
+  'previous_assigned_to',
   'task_id',
   'phase_id',
   'phase_name',
@@ -93,6 +111,7 @@ export const WEBHOOK_PROJECT_PAYLOAD_FIELDS = [
   'priority_id',
   'priority_name',
   'tags',
+  'external_link',
 ] as const;
 
 export type WebhookProjectPayloadField = (typeof WEBHOOK_PROJECT_PAYLOAD_FIELDS)[number];
@@ -385,6 +404,10 @@ export function applyPayloadAllowlist<T extends Record<string, unknown>>(
   }
   for (const key of extraAlwaysIncluded) {
     allowed.add(key);
+  }
+  // Kept here rather than with the always-included keys, which also become filterable fields.
+  if (entity === 'ticket' || entity === 'project') {
+    allowed.add('origin');
   }
 
   const projected: Record<string, unknown> = {};

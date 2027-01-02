@@ -3,6 +3,8 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Plus, Trash2, AlertTriangle, Wand2, Sparkles, RotateCcw, Expand } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -15,7 +17,9 @@ import {
   DialogHeader,
 } from '@alga-psa/ui/components/Dialog';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import type { TFunction } from 'i18next';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import type { InputMapping, MappingValue, Expr } from '@alga-psa/workflows/runtime';
 import {
   useWorkflowEntityTypeOptions,
@@ -56,7 +60,7 @@ import { WorkflowTextTemplateEditor } from './WorkflowTextTemplateEditor';
 import { WorkflowValueSourceChooser } from './WorkflowValueSourceChooser';
 import { countMissingRequiredInputs, isMappingValueSet } from './mappingValueState';
 import { isWorkflowFreeTextInput, isWorkflowMultilineTextInput } from './workflowTextInput';
-import { humanizeWorkflowRecordKind, takesAnArticle } from '../workflowFieldNames';
+import { humanizeWorkflowRecordKind, takesAnArticle, workflowRecordKindLabel } from '../workflowFieldNames';
 import {
   WorkflowPickableFieldsContext,
   buildWorkflowPickableFields,
@@ -586,12 +590,12 @@ export const MappingFieldEditor: React.FC<{
     const classes = getCompatibilityClasses(compatibility);
 
     return {
-      label: getCompatibilityLabel(compatibility),
+      label: getCompatibilityLabel(compatibility, t),
       classes,
       sourceType,
       targetType: field.type
     };
-  }, [valueType, value, field.type, resolveReferenceType, targetTypeForReference]);
+  }, [valueType, value, field.type, resolveReferenceType, targetTypeForReference, t]);
 
   const [showBrowseSources, setShowBrowseSources] = useState(false);
   const currentSourceMode = effectiveValueType === 'legacy' ? deriveWorkflowActionInputSourceMode(value).mode : effectiveValueType;
@@ -655,15 +659,15 @@ export const MappingFieldEditor: React.FC<{
 
   return (
     <WorkflowPickableFieldsContext.Provider value={pickableFields}>
-    <Card className="p-3 space-y-2">
-      <div className="flex items-start justify-between gap-3">
+    <Card className="p-tile space-y-head">
+      <div className="flex items-start justify-between gap-toolbar">
         <button
           onClick={() => setExpanded(!expanded)}
           className="min-w-0 flex-1 text-left text-sm font-medium text-gray-800 hover:text-gray-600"
           disabled={disabled}
         >
-          <div className="flex min-w-0 items-start gap-2">
-            {expanded ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0" />}
+          <div className="flex min-w-0 items-start gap-toolbar">
+            {expanded ? <ChevronDown className="mt-title h-4 w-4 shrink-0" /> : <ChevronRight className="mt-title h-4 w-4 shrink-0" />}
             <WorkflowActionInputFieldInfo
               field={field}
               isMissingRequired={isMissingRequired}
@@ -672,23 +676,24 @@ export const MappingFieldEditor: React.FC<{
           </div>
         </button>
         {showJsonataAskAi || showRegexAskAi ? (
-          <button
+          <Button
             id={`${idPrefix}-ask-ai`}
-            type="button"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
-            title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: showRegexAskAi ? 'Open Quick Ask for regex guidance' : 'Open Quick Ask for JSONata guidance' })}
-            aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: showRegexAskAi ? 'Ask AI for regex help' : 'Ask AI for JSONata help' })}
+            variant="ghost"
+            size="xs"
+            className="shrink-0"
+            title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: 'Open Quick ask for transform guidance' })}
+            aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: 'Ask AI for transform help' })}
             onClick={openQuickAsk}
             disabled={disabled}
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>{t('inputMappingEditor.askAi.title', { defaultValue: 'Ask AI' })}</span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {expanded && (
-        <div className="space-y-3 pl-2">
+        <div className="space-y-field pl-inset-x">
           {effectiveValueType !== 'legacy' && (
             <WorkflowValueSourceChooser
               idPrefix={idPrefix}
@@ -712,29 +717,29 @@ export const MappingFieldEditor: React.FC<{
             </p>
           )}
           {effectiveValueType === 'reference' && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
+            <div className="space-y-head">
+              <div className="flex items-center justify-between gap-toolbar">
                 <Button
                   id={`${idPrefix}-browse-sources-toggle`}
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   type="button"
                   disabled={disabled}
                   aria-expanded={showBrowseSources}
                   onClick={() => setShowBrowseSources((current) => !current)}
-                  className="h-7 px-2 text-xs text-gray-600 hover:text-gray-900"
+                  className="text-gray-600 hover:text-gray-900"
                 >
                   {showBrowseSources ? (
-                    <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   ) : (
-                    <ChevronRight className="mr-1 h-3.5 w-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5" />
                   )}
                   {t('inputMappingEditor.browseSources', { defaultValue: 'Browse step by step' })}
                 </Button>
                 {compatibilityBadge && (
                   <Badge
                     className={`text-[10px] ${compatibilityBadge.classes.bg} ${compatibilityBadge.classes.text} ${compatibilityBadge.classes.border}`}
-                    title={`${compatibilityBadge.label}: ${compatibilityBadge.sourceType ?? 'unknown'} → ${compatibilityBadge.targetType}`}
+                    title={`${compatibilityBadge.label}: ${compatibilityBadge.sourceType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' })} → ${compatibilityBadge.targetType}`}
                   >
                     {compatibilityBadge.label}
                   </Badge>
@@ -782,9 +787,9 @@ export const MappingFieldEditor: React.FC<{
           )}
 
           {effectiveValueType === 'legacy' && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2">
-              <div className="flex items-start gap-2 text-sm text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-tile space-y-head">
+              <div className="flex items-start gap-toolbar text-sm text-amber-900">
+                <AlertTriangle className="mt-title h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-medium">
                     {t('inputMappingEditor.legacy.title', { defaultValue: 'Legacy mapping no longer supported here' })}
@@ -796,10 +801,10 @@ export const MappingFieldEditor: React.FC<{
                   </p>
                 </div>
               </div>
-              <pre className="overflow-x-auto rounded bg-white/70 px-2 py-1 text-xs text-amber-900">
+              <CodeBlock>
                 {getDisplayValue(value)}
-              </pre>
-              <div className="flex gap-2">
+              </CodeBlock>
+              <div className="flex gap-toolbar">
                 <Button
                   id={`${idPrefix}-replace-with-reference`}
                   type="button"
@@ -825,7 +830,7 @@ export const MappingFieldEditor: React.FC<{
           )}
 
           {effectiveValueType === 'expression' && (
-            <div className="space-y-2">
+            <div className="space-y-field">
               <ExpressionEditorField
                 idPrefix={idPrefix}
                 value={getDisplayValue(value)}
@@ -903,19 +908,19 @@ const ExplicitChoiceOptions: React.FC<{
   onChoose: (value: MappingValue) => void;
   disabled?: boolean;
 }> = ({ id, field, onChoose, disabled }) => (
-  <div id={id} role="group" aria-label={field.explicitChoice?.prompt} className="space-y-1.5">
+  <div id={id} role="group" aria-label={field.explicitChoice?.prompt} className="space-y-fact">
     <p className="text-xs font-medium text-[rgb(var(--color-text-700))]">{field.explicitChoice?.prompt}</p>
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-toolbar">
       {(field.enum ?? []).map((option) => (
         <Button
           key={String(option)}
           id={`${id}-${String(option)}`}
           type="button"
           variant="outline"
-          size="sm"
+          size="row"
           disabled={disabled}
           onClick={() => onChoose(option as MappingValue)}
-          className="h-auto whitespace-normal py-1 text-left text-xs"
+          className="whitespace-normal text-xs"
         >
           {field.optionLabels?.[String(option)] ?? String(option)}
         </Button>
@@ -942,7 +947,7 @@ const StructuredLiteralGroup: React.FC<{
 
   return (
     <div className="rounded-md border border-gray-200">
-      <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2">
+      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 p-inset">
         <button
           id={`${id}-toggle`}
           type="button"
@@ -958,7 +963,7 @@ const StructuredLiteralGroup: React.FC<{
               defaultValue: 'Expand {{title}}',
               title,
             })}
-          className="flex items-center gap-2 text-xs font-medium text-gray-700 hover:text-gray-900"
+          className="flex items-center gap-toolbar text-xs font-medium text-gray-700 hover:text-gray-900"
         >
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           <span>{title}</span>
@@ -967,7 +972,7 @@ const StructuredLiteralGroup: React.FC<{
       </div>
 
       {expanded && (
-        <div id={`${id}-content`} className="space-y-3 p-3">
+        <div id={`${id}-content`} className="space-y-block p-tile">
           {children}
         </div>
       )}
@@ -985,7 +990,8 @@ const formatPrimitiveList = (value: MappingValue | undefined): string => {
 const parsePrimitiveList = (
   text: string,
   itemType: string,
-  constraints?: ActionInputField['constraints']
+  constraints: ActionInputField['constraints'] | undefined,
+  t: TFunction
 ): { values: MappingValue[]; errors: string[] } => {
   const tokens = text
     .split(/[\n,;]+/g)
@@ -999,19 +1005,33 @@ const parsePrimitiveList = (
     if (itemType === 'number' || itemType === 'integer') {
       const parsed = Number(token);
       if (Number.isNaN(parsed)) {
-        errors.push(`Item ${index + 1} is not a valid number`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.number', {
+          defaultValue: 'Item {{index}} is not a valid number',
+          index: index + 1,
+        }));
         return;
       }
       if (itemType === 'integer' && !Number.isInteger(parsed)) {
-        errors.push(`Item ${index + 1} must be an integer`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.integer', {
+          defaultValue: 'Item {{index}} must be an integer',
+          index: index + 1,
+        }));
         return;
       }
       if (typeof constraints?.minimum === 'number' && parsed < constraints.minimum) {
-        errors.push(`Item ${index + 1} must be >= ${constraints.minimum}`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.minimum', {
+          defaultValue: 'Item {{index}} must be >= {{value}}',
+          index: index + 1,
+          value: constraints.minimum,
+        }));
         return;
       }
       if (typeof constraints?.maximum === 'number' && parsed > constraints.maximum) {
-        errors.push(`Item ${index + 1} must be <= ${constraints.maximum}`);
+        errors.push(t('inputMappingEditor.primitiveList.errors.maximum', {
+          defaultValue: 'Item {{index}} must be <= {{value}}',
+          index: index + 1,
+          value: constraints.maximum,
+        }));
         return;
       }
       values.push(parsed);
@@ -1028,28 +1048,47 @@ const parsePrimitiveList = (
         values.push(false);
         return;
       }
-      errors.push(`Item ${index + 1} must be true/false`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.boolean', {
+        defaultValue: 'Item {{index}} must be true/false',
+        index: index + 1,
+      }));
       return;
     }
 
     if (constraints?.format === 'email' && !looksLikeEmail(token)) {
-      errors.push(`Item ${index + 1} is not a valid email address`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.email', {
+        defaultValue: 'Item {{index}} is not a valid email address',
+        index: index + 1,
+      }));
       return;
     }
 
     if (typeof constraints?.minLength === 'number' && token.length < constraints.minLength) {
-      errors.push(`Item ${index + 1} must be at least ${constraints.minLength} characters`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.minLength', {
+        index: index + 1,
+        count: constraints.minLength,
+        defaultValue_one: 'Item {{index}} must be at least {{count}} character',
+        defaultValue_other: 'Item {{index}} must be at least {{count}} characters',
+      }));
       return;
     }
     if (typeof constraints?.maxLength === 'number' && token.length > constraints.maxLength) {
-      errors.push(`Item ${index + 1} must be at most ${constraints.maxLength} characters`);
+      errors.push(t('inputMappingEditor.primitiveList.errors.maxLength', {
+        index: index + 1,
+        count: constraints.maxLength,
+        defaultValue_one: 'Item {{index}} must be at most {{count}} character',
+        defaultValue_other: 'Item {{index}} must be at most {{count}} characters',
+      }));
       return;
     }
     if (constraints?.pattern) {
       try {
         const regex = new RegExp(constraints.pattern);
         if (!regex.test(token)) {
-          errors.push(`Item ${index + 1} does not match required format`);
+          errors.push(t('inputMappingEditor.primitiveList.errors.pattern', {
+            defaultValue: 'Item {{index}} does not match required format',
+            index: index + 1,
+          }));
           return;
         }
       } catch {
@@ -1060,10 +1099,18 @@ const parsePrimitiveList = (
   });
 
   if (typeof constraints?.minItems === 'number' && values.length < constraints.minItems) {
-    errors.push(`At least ${constraints.minItems} value(s) required`);
+    errors.push(t('inputMappingEditor.primitiveList.errors.minItems', {
+      count: constraints.minItems,
+      defaultValue_one: 'At least {{count}} value required',
+      defaultValue_other: 'At least {{count}} values required',
+    }));
   }
   if (typeof constraints?.maxItems === 'number' && values.length > constraints.maxItems) {
-    errors.push(`At most ${constraints.maxItems} value(s) allowed`);
+    errors.push(t('inputMappingEditor.primitiveList.errors.maxItems', {
+      count: constraints.maxItems,
+      defaultValue_one: 'At most {{count}} value allowed',
+      defaultValue_other: 'At most {{count}} values allowed',
+    }));
   }
 
   return { values, errors };
@@ -1102,7 +1149,7 @@ const FixedValueEditorShell: React.FC<{
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="space-y-head">
         {inlineEditor}
         <div className="flex justify-end">
           <Button
@@ -1112,7 +1159,6 @@ const FixedValueEditorShell: React.FC<{
             size="sm"
             onClick={openDialog}
             disabled={disabled}
-            className="gap-1"
           >
             <Expand className="h-3.5 w-3.5" />
             {t('inputMappingEditor.fixedValueDialog.openEditor', { defaultValue: 'Open editor' })}
@@ -1129,7 +1175,7 @@ const FixedValueEditorShell: React.FC<{
         })}
         className="max-w-4xl"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${idPrefix}-dialog-cancel`}
               type="button"
@@ -1158,7 +1204,7 @@ const FixedValueEditorShell: React.FC<{
               })}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <TextArea
               id={`${idPrefix}-dialog-textarea`}
               value={draftValue}
@@ -1320,7 +1366,7 @@ const LiteralValueEditor: React.FC<{
     if (!supportsNull) return editor;
 
     return (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         <CustomSelect
           id={`${idPrefix}-literal-null-mode`}
           options={nullableOptions}
@@ -1346,14 +1392,14 @@ const LiteralValueEditor: React.FC<{
   // Purpose-built editors replace the generic nested-object editor when the value is fixed.
   if (customLiteralEditor && !showCustomEditorFields) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {customLiteralEditor}
         <Button
           id={`${idPrefix}-${customEditorComponent}-edit-fields`}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))]"
+          size="xs"
+          className="text-[rgb(var(--color-text-600))]"
           onClick={() => setShowCustomEditorFields(true)}
         >
           {t('inputMappingEditor.ticketAssignment.editFields', { defaultValue: 'Edit as individual fields' })}
@@ -1497,16 +1543,12 @@ const LiteralValueEditor: React.FC<{
   // Handle number/integer
   if (fieldType === 'number' || fieldType === 'integer') {
     return wrapNullableEditor(
-      <Input
+      <NumericInput
         id={`${idPrefix}-literal-num`}
-        type="number"
-        value={typeof value === 'number' ? value : Number(value ?? 0)}
-        onChange={(e) => {
-          const parsed = Number(e.target.value);
-          if (Number.isNaN(parsed)) return;
-          onChange(parsed);
-        }}
         disabled={disabled}
+        maxDecimals={fieldType === 'integer' ? 0 : 20}
+        value={typeof value === 'number' ? value : Number(value ?? 0)}
+        onChange={(next) => onChange(next ?? 0)}
       />
     );
   }
@@ -1530,7 +1572,7 @@ const LiteralValueEditor: React.FC<{
     };
 
     const renderJsonEditor = () => (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         <TextArea
           id={`${idPrefix}-literal-json`}
           value={jsonText}
@@ -1541,7 +1583,7 @@ const LiteralValueEditor: React.FC<{
           disabled={disabled}
         />
         {jsonError && (
-          <div className="flex items-center gap-1 text-xs text-destructive">
+          <div className="flex items-center gap-toolbar text-xs text-destructive">
             <AlertTriangle className="w-3 h-3" />
             {jsonError}
           </div>
@@ -1559,11 +1601,11 @@ const LiteralValueEditor: React.FC<{
             <Button
               id={`${idPrefix}-literal-object-reset`}
               variant="ghost"
-              size="sm"
+              size="xs"
               type="button"
               onClick={() => onChange(buildDefaultWorkflowActionInputLiteralValue(field, { chosen: true }))}
               disabled={disabled}
-              className="h-7 px-2 text-gray-500 hover:text-gray-900"
+              className="text-gray-500 hover:text-gray-900"
             >
               {t('inputMappingEditor.reset', { defaultValue: 'Reset' })}
             </Button>
@@ -1583,7 +1625,7 @@ const LiteralValueEditor: React.FC<{
                 <div
                   key={child.name}
                   id={`${idPrefix}-literal-object-choice-${child.name}`}
-                  className="space-y-2 rounded-md border border-dashed border-destructive/40 px-3 py-2"
+                  className="space-y-head rounded-md border border-dashed border-destructive/40 p-inset"
                 >
                   <WorkflowActionInputFieldInfo field={child} isMissingRequired compact />
                   <ExplicitChoiceOptions
@@ -1600,7 +1642,7 @@ const LiteralValueEditor: React.FC<{
                 <div
                   key={child.name}
                   id={`${idPrefix}-literal-object-unset-${child.name}`}
-                  className="flex items-start justify-between gap-3 rounded-md border border-dashed border-[rgb(var(--color-border-200))] px-3 py-2"
+                  className="flex items-start justify-between gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-inset"
                 >
                   <div className="min-w-0 flex-1">
                     <WorkflowActionInputFieldInfo field={child} compact />
@@ -1620,14 +1662,14 @@ const LiteralValueEditor: React.FC<{
                       ),
                     })}
                   >
-                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" />
                     {t('inputMappingEditor.setOptionalField', { defaultValue: 'Set' })}
                   </Button>
                 </div>
               );
             }
             return (
-              <div key={child.name} className="space-y-1">
+              <div key={child.name} className="space-y-fact">
                 <MappingFieldEditor
                   field={child}
                   fieldPath={`${field.name}.${child.name}`}
@@ -1654,11 +1696,11 @@ const LiteralValueEditor: React.FC<{
                   <Button
                     id={`${idPrefix}-literal-object-unset-button-${child.name}`}
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     type="button"
                     disabled={disabled}
                     onClick={removeChild}
-                    className="h-6 px-2 text-xs text-[rgb(var(--color-text-500))]"
+                    className="text-[rgb(var(--color-text-500))]"
                   >
                     {t('inputMappingEditor.unsetOptionalField', { defaultValue: 'Leave {{name}} unset', name: child.name })}
                   </Button>
@@ -1689,7 +1731,7 @@ const LiteralValueEditor: React.FC<{
       };
 
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {rows.map((row, rowIndex) => (
             <StructuredLiteralGroup
               key={`${idPrefix}-row-${rowIndex}`}
@@ -1699,11 +1741,11 @@ const LiteralValueEditor: React.FC<{
                 index: rowIndex + 1,
               })}
               actions={
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Button
                     id={`${idPrefix}-literal-row-reset-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     type="button"
                     onClick={() => {
                       const nextRows = [...rows];
@@ -1711,18 +1753,18 @@ const LiteralValueEditor: React.FC<{
                       onChange(nextRows);
                     }}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-gray-900"
+                    className="text-gray-500 hover:text-gray-900"
                   >
                     {t('inputMappingEditor.reset', { defaultValue: 'Reset' })}
                   </Button>
                   <Button
                     id={`${idPrefix}-literal-row-remove-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     type="button"
                     onClick={() => onChange(rows.filter((_, idx) => idx !== rowIndex))}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-destructive"
+                    className="text-gray-500 hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -1753,18 +1795,16 @@ const LiteralValueEditor: React.FC<{
             </StructuredLiteralGroup>
           ))}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-literal-array-add`}
             variant="outline"
             size="sm"
             type="button"
             onClick={addRow}
             disabled={disabled}
-            className="w-full justify-center"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            className="w-full"
+            label={t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     };
@@ -1772,7 +1812,7 @@ const LiteralValueEditor: React.FC<{
     const renderStructuredPrimitiveArrayEditor = () => {
       const itemType = fieldConstraints?.itemType ?? 'string';
       return (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <TextArea
             id={`${idPrefix}-literal-list`}
             value={listText}
@@ -1781,7 +1821,7 @@ const LiteralValueEditor: React.FC<{
             onChange={(e) => {
               const nextText = e.target.value;
               setListText(nextText);
-              const { values, errors } = parsePrimitiveList(nextText, itemType, fieldConstraints);
+              const { values, errors } = parsePrimitiveList(nextText, itemType, fieldConstraints, t);
               setListError(errors[0] ?? null);
               if (errors.length === 0) {
                 onChange(values);
@@ -1800,7 +1840,7 @@ const LiteralValueEditor: React.FC<{
             })}
           </p>
           {listError && (
-            <div className="flex items-center gap-1 text-xs text-destructive">
+            <div className="flex items-center gap-toolbar text-xs text-destructive">
               <AlertTriangle className="w-3 h-3" />
               {listError}
             </div>
@@ -1827,7 +1867,7 @@ const LiteralValueEditor: React.FC<{
       };
 
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {rows.map((rowValue, rowIndex) => (
             <StructuredLiteralGroup
               key={`${idPrefix}-dynamic-row-${rowIndex}`}
@@ -1837,11 +1877,11 @@ const LiteralValueEditor: React.FC<{
                 index: rowIndex + 1,
               })}
               actions={
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Button
                     id={`${idPrefix}-literal-dynamic-row-reset-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     type="button"
                     onClick={() => {
                       const nextRows = [...rows];
@@ -1853,18 +1893,18 @@ const LiteralValueEditor: React.FC<{
                       onChange(nextRows);
                     }}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-gray-900"
+                    className="text-gray-500 hover:text-gray-900"
                   >
                     {t('inputMappingEditor.reset', { defaultValue: 'Reset' })}
                   </Button>
                   <Button
                     id={`${idPrefix}-literal-dynamic-row-remove-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     type="button"
                     onClick={() => onChange(rows.filter((_, idx) => idx !== rowIndex))}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-destructive"
+                    className="text-gray-500 hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -1891,18 +1931,16 @@ const LiteralValueEditor: React.FC<{
             </StructuredLiteralGroup>
           ))}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-literal-dynamic-array-add`}
             variant="outline"
             size="sm"
             type="button"
             onClick={addRow}
             disabled={disabled}
-            className="w-full justify-center"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            className="w-full"
+            label={t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     };
@@ -1910,7 +1948,7 @@ const LiteralValueEditor: React.FC<{
     const showStructured = supportsStructuredEditor && editorMode === 'structured';
 
     return wrapNullableEditor(
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {supportsStructuredEditor && (
           <CustomSelect
             id={`${idPrefix}-literal-mode`}
@@ -2159,7 +2197,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
 
   if (targetFields.length === 0) {
     return (
-      <div className="text-sm text-gray-500 p-3 bg-gray-50 rounded border border-gray-200">
+      <div className="text-sm text-gray-500 p-tile bg-gray-50 rounded border border-gray-200">
         {t('inputMappingEditor.empty', { defaultValue: 'This action has no input fields.' })}
       </div>
     );
@@ -2168,7 +2206,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
   return (
     <SourceKindContext.Provider value={sourceKindMap}>
     <div
-      className="space-y-4"
+      className="space-y-block"
       onKeyDown={keyboardHandlers.handleKeyDown}
       onFocus={keyboardHandlers.activate}
       onBlur={keyboardHandlers.deactivate}
@@ -2180,8 +2218,8 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
           : undefined
       }
     >
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+      <div className="flex flex-col gap-head">
+        <div className="flex flex-wrap items-center gap-x-block gap-y-fact text-xs text-gray-500">
           <div>
             {t('inputMappingEditor.summary.filledCount', {
               defaultValue: '{{filled}} of {{total}} fields filled',
@@ -2191,7 +2229,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
           </div>
           {missingRequiredCount > 0 && (
             <div
-              className="text-xs text-destructive flex items-center gap-1"
+              className="text-xs text-destructive flex items-center gap-toolbar"
               title={t('inputMappingEditor.summary.missingTitle', { defaultValue: 'Required fields are missing values' })}
             >
               <AlertTriangle className="w-3 h-3" />
@@ -2202,7 +2240,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
             </div>
           )}
         </div>
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-start gap-fact">
           {applicableSuggestions.length > 0 && (
             <Button
               id={`auto-map-${stepId}`}
@@ -2213,7 +2251,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
               className="text-xs text-primary-600 hover:text-primary-700"
               title={applicableSuggestions.map((s) => `${s.targetField} ← ${s.sourcePath}`).join('\n')}
             >
-              <Wand2 className="w-3.5 h-3.5 mr-1" />
+              <Wand2 className="w-3.5 h-3.5" />
               {t('inputMappingEditor.applySuggestions', {
                 defaultValue: 'Apply suggestions ({{count}})',
                 count: applicableSuggestions.length,
@@ -2229,7 +2267,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
               disabled={disabled}
               className="text-xs text-gray-500 hover:text-destructive"
             >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
+              <RotateCcw className="w-3.5 h-3.5" />
               {t('inputMappingEditor.clearValues', { defaultValue: 'Clear values' })}
             </Button>
           )}
@@ -2237,7 +2275,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
       </div>
 
       <div
-        className="space-y-2"
+        className="space-y-head"
         role="group"
         aria-label={t('inputMappingEditor.aria.fieldList', { defaultValue: 'Action input fields list' })}
       >
@@ -2310,7 +2348,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                 />
                 <button
                   onClick={() => handleRemoveMapping(field.name)}
-                  className={`absolute -right-2 -top-2 p-1 bg-white dark:bg-[rgb(var(--color-card))] border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-full shadow-sm transition-opacity hover:bg-destructive/10 hover:border-destructive/30 ${
+                  className={`absolute -right-2 -top-2 p-fact bg-white dark:bg-[rgb(var(--color-card))] border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-full shadow-sm transition-opacity hover:bg-destructive/10 hover:border-destructive/30 ${
                     isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                   }`}
                   title={t('inputMappingEditor.removeMapping', { defaultValue: 'Remove mapping (Delete/Backspace)' })}
@@ -2332,12 +2370,12 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
               aria-selected={fieldProps['aria-selected']}
               onFocus={fieldProps.onFocus}
               onKeyDown={fieldProps.onKeyDown}
-              className={`rounded px-2.5 py-2 transition-all ${
+              className={`rounded p-inset transition-all ${
                 suggestion ? 'bg-primary-50 border border-primary-100' : ''
               } hover:bg-gray-50 ${isFocused ? 'ring-2 ring-primary-500 ring-offset-1' : ''}`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-start justify-between gap-block">
+                <div className="min-w-0 flex-1 space-y-fact">
                   <WorkflowActionInputFieldInfo
                     field={field}
                     isMissingRequired={isMissingRequired}
@@ -2352,7 +2390,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     />
                   ) : null}
                   {suggestion && (
-                    <span className="flex min-w-0 items-center gap-1 text-xs text-primary-600">
+                    <span className="flex min-w-0 items-center gap-toolbar text-xs text-primary-600">
                       <Sparkles className="w-3 h-3" />
                       <span className="truncate">← {suggestion.sourcePath}</span>
                       {suggestion.confidence === 'partial' && (
@@ -2362,26 +2400,27 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                       )}
                       {suggestion.confidence === 'kind' && (() => {
                         // Say what the match is: "(also a contact)", not "same kind of record".
-                        const kind = humanizeWorkflowRecordKind(field.editor?.picker?.resource ?? field.picker?.kind ?? '');
+                        const kindCode = field.editor?.picker?.resource ?? field.picker?.kind ?? '';
+                        const kind = workflowRecordKindLabel(kindCode, t);
                         return (
                           <span className="text-primary-400">
                             {kind
-                              ? takesAnArticle(kind)
+                              ? takesAnArticle(humanizeWorkflowRecordKind(kindCode))
                                 ? t('inputMappingEditor.kindMatchSuffixAn', { defaultValue: '(also an {{kind}})', kind })
                                 : t('inputMappingEditor.kindMatchSuffixA', { defaultValue: '(also a {{kind}})', kind })
-                              : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(the same kind of record)' })}
+                              : t('inputMappingEditor.kindMatchSuffix', { defaultValue: '(same kind of record)' })}
                           </span>
                         );
                       })()}
                     </span>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-toolbar">
                   {suggestion && (
                     <Button
                       id={`apply-suggestion-${stepId}-${field.name}`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => handleApplySuggestion(suggestion)}
                       disabled={disabled}
                       className="text-xs text-primary-600"
@@ -2397,22 +2436,22 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     (actionId === 'transform.query_json' && field.name === 'expression')
                     || (isRegexTransformActionId(actionId) && (field.name === 'pattern' || field.name === 'replacement'))
                   ) ? (
-                    <button
+                    <Button
                       id={`mapping-${stepId}-${field.name}-ask-ai`}
-                      type="button"
-                      className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
+                      variant="ghost"
+                      size="xs"
                       title={t('inputMappingEditor.askAi.shortcutHint', {
-                        defaultValue: isRegexTransformActionId(actionId) ? 'Open Quick Ask for regex guidance' : 'Open Quick Ask for JSONata guidance'
+                        defaultValue: 'Open Quick ask for transform guidance'
                       })}
                       aria-label={t('inputMappingEditor.askAi.ariaLabel', {
-                        defaultValue: isRegexTransformActionId(actionId) ? 'Ask AI for regex help' : 'Ask AI for JSONata help'
+                        defaultValue: 'Ask AI for transform help'
                       })}
                       onClick={openQuickAsk}
                       disabled={disabled}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>{t('inputMappingEditor.askAi.title', { defaultValue: 'Ask AI' })}</span>
-                    </button>
+                    </Button>
                   ) : null}
                   {/* A choice the author must make is answered with the option buttons, not Fill. */}
                   {!(field.explicitChoice && field.enum?.length) && (
@@ -2423,7 +2462,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     onClick={() => handleAddMapping(field.name)}
                     disabled={disabled}
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    <Plus className="w-3.5 h-3.5" />
                     {t('inputMappingEditor.fill', { defaultValue: 'Fill' })}
                   </Button>
                   )}

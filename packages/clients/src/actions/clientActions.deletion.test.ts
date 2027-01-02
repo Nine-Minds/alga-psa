@@ -6,9 +6,12 @@ const tenantDbMock = vi.hoisted(() => vi.fn((conn: any) => ({
 })));
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
+const lockTenantBillingMock = vi.hoisted(() => vi.fn());
 const preCheckDeletionMock = vi.hoisted(() => vi.fn());
 const hasPermissionAsyncMock = vi.hoisted(() => vi.fn());
 const deleteEntityTagsMock = vi.hoisted(() => vi.fn());
+const paymentTermGuardMock = vi.hoisted(() => vi.fn());
+const seatArrangementGuardMock = vi.hoisted(() => vi.fn());
 const isEnterpriseRef = vi.hoisted(() => ({ value: false }));
 const authUserRef = vi.hoisted(() => ({
   value: {
@@ -34,8 +37,10 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 // The billing-column projection has its own DB suite (coManagedSeatCommercialLookups); here the subject may read billing.
-vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
+vi.mock('@alga-psa/auth/lib/clientBillingProjection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/lib/clientBillingProjection')>()),
   canReadClientBilling: async () => true,
+  canWriteClientBilling: async () => true,
   projectClientForSubject: async (_user: unknown, client: unknown) => client,
   projectClientsForSubject: async (_user: unknown, clients: unknown) => clients,
 }));
@@ -50,6 +55,15 @@ vi.mock('@alga-psa/core', () => ({
 
 vi.mock('@alga-psa/core/server', () => ({
   deleteEntityWithValidation: deleteEntityWithValidationMock,
+}));
+
+vi.mock('@alga-psa/core/config/deletion', () => ({
+  assertClientPatchKeepsSeatArrangement: seatArrangementGuardMock,
+  ClientSeatArrangementError: class ClientSeatArrangementError extends Error {},
+}));
+vi.mock('@alga-psa/shared/billingClients/paymentTermValidation', () => ({
+  assertPaymentTermAssignment: paymentTermGuardMock,
+  InvalidPaymentTermError: class InvalidPaymentTermError extends Error {},
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -127,7 +141,9 @@ vi.mock('@alga-psa/workflow-streams', () => ({
   buildContactPrimarySetPayload: vi.fn(),
 }));
 
-vi.mock('@alga-psa/shared/billingClients/defaultContract', () => ({
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: lockTenantBillingMock }));
+vi.mock('@alga-psa/shared/billingClients/defaultContract', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/billingClients/defaultContract')>()),
   ensureDefaultContractForClientIfBillingConfigured: vi.fn(),
 }));
 
@@ -200,6 +216,80 @@ describe('client deletion actions', () => {
   });
 
   describe('updateClient', () => {
+    it('does not let client:read authorize the separate client:update mutation', async () => {
+      hasPermissionAsyncMock.mockImplementation(async (_user: unknown, _resource: string, action: string) => action === 'read');
+      const { updateClient } = await import('./clientActions');
+
+      await expect(updateClient('client-1', { client_name: 'Changed' })).resolves.toMatchObject({
+        permissionError: expect.stringContaining('Permission denied'),
+      });
+      expect(createTenantKnexMock).not.toHaveBeenCalled();
+      expect(withTransactionMock).not.toHaveBeenCalled();
+    });
+
+    it('persists a visible-field partial edit without overwriting omitted hidden or billing columns', async () => {
+      const currentClient = {
+        client_id: 'client-1', tenant: 'tenant-1', client_name: 'Original', url: '', is_inactive: false,
+        properties: {}, tax_id_number: 'stored-secret-tax', billing_contact_id: 'billing-1',
+        billing_email: 'billing@example.test', created_at: '2026-01-01', updated_at: '2026-01-01',
+      };
+      let persistedClient = { ...currentClient };
+      let updateObject: Record<string, unknown> = {};
+      createTenantKnexMock.mockResolvedValue({ knex: {} });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: TransactionCallback) => {
+        const trx = ((table: string) => ({
+          where: vi.fn(() => ({
+            first: vi.fn(async () => currentClient),
+            update: vi.fn((value: Record<string, unknown>) => {
+              updateObject = value;
+              persistedClient = { ...persistedClient, ...value };
+              return { returning: vi.fn(async () => [persistedClient]) };
+            }),
+          })),
+        })) as LookupTransaction;
+        return callback(trx);
+      });
+
+      const { updateClient } = await import('./clientActions');
+      await updateClient('client-1', {
+        client_name: 'Visible edit',
+        billing_contact_id: 'billing-1',
+        billing_email: 'billing@example.test',
+      });
+
+      expect(updateObject).toMatchObject({ client_name: 'Visible edit' });
+      expect(persistedClient).toMatchObject({
+        client_name: 'Visible edit', tax_id_number: 'stored-secret-tax',
+        billing_contact_id: 'billing-1', billing_email: 'billing@example.test',
+      });
+    });
+
+    it('runs seat-arrangement and payment-term mutation guards before persisting an edit', async () => {
+      const currentClient = {
+        client_id: 'client-1', tenant: 'tenant-1', client_name: 'Original', url: '', is_inactive: false,
+        properties: {}, payment_terms: 'net_30', created_at: '2026-01-01', updated_at: '2026-01-01',
+      };
+      let persistedClient = { ...currentClient };
+      const trx = ((table: string) => ({
+        where: vi.fn(() => ({
+          first: vi.fn(async () => currentClient),
+          update: vi.fn((value: Record<string, unknown>) => {
+            persistedClient = { ...persistedClient, ...value };
+            return { returning: vi.fn(async () => [persistedClient]) };
+          }),
+        })),
+      })) as LookupTransaction;
+      createTenantKnexMock.mockResolvedValue({ knex: {} });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: TransactionCallback) => callback(trx));
+
+      const { updateClient } = await import('./clientActions');
+      await updateClient('client-1', { client_name: 'Guarded edit' });
+
+      expect(paymentTermGuardMock).toHaveBeenCalledWith(trx, 'tenant-1', undefined, 'net_30');
+      expect(seatArrangementGuardMock).toHaveBeenCalledWith(trx, 'tenant-1', 'client-1', expect.objectContaining({ client_name: 'Guarded edit' }));
+      expect(persistedClient.client_name).toBe('Guarded edit');
+    });
+
     it('limits client portal updates to self-service client fields', async () => {
       authUserRef.value = {
         user_id: 'client-user-1',
@@ -370,13 +460,13 @@ describe('client deletion actions', () => {
       expect(result.alternatives).toEqual([
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: 'Keeps data',
         },
         {
           action: 'deactivate',
-          label: 'Client & Contacts',
+          label: 'Client & contacts',
           warning: 'Keeps data',
         },
       ]);
@@ -472,10 +562,11 @@ describe('client deletion actions', () => {
       expect(deleteEntityWithValidationMock).toHaveBeenCalledWith(
         'client',
         'client-1',
-        {},
+        expect.any(Function),
         'tenant-1',
         expect.any(Function)
       );
+      expect(lockTenantBillingMock).toHaveBeenCalledBefore(deleteEntityWithValidationMock);
       expect(result).toMatchObject({
         success: true,
         deleted: true,

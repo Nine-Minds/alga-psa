@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import yaml from 'js-yaml';
-import { buildPhase, transfer, verifyRecord } from '../wait-for-candidate-images.mjs';
+import { buildPhase, transfer, verifyRecord, waitForImages } from '../wait-for-candidate-images.mjs';
 
 const matrix = yaml.load(readFileSync('.github/workflows/e2e-fresh-install-tests.yaml', 'utf8')).jobs['build-images'].strategy.matrix.include;
 function jobs() {
@@ -40,6 +40,29 @@ test('standalone workflows and uneven editions wait for complete archives', () =
   assert.equal(buildPhase(state, 'artifact'), 'building');
   second.conclusion = 'success';
   for (const transport of ['registry', 'artifact']) assert.equal(buildPhase(state, transport), 'complete');
+});
+
+test('one exporting edition can overlap the other compilation without releasing a partial matrix', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  for (const swap of [false, true]) {
+    const state = jobs();
+    const [first, second] = state.filter(job => !job.conclusion);
+    const [fast, slow] = swap ? [first, second] : [second, first];
+    const compile = { name: 'Build the production application on the runner', status: 'in_progress',
+      started_at: new Date(now - 720_000).toISOString() };
+    slow.steps = [compile];
+    assert.equal(buildPhase(state, 'registry', now - 1), 'building');
+    assert.equal(buildPhase(state, 'registry', now), 'packaging');
+    assert.equal(buildPhase(state, 'artifact', now), 'building');
+    fast.steps = [compile];
+    assert.equal(buildPhase(state, 'registry', now), 'building');
+    fast.conclusion = 'success';
+    assert.equal(buildPhase(state, 'registry', now), 'packaging');
+    compile.started_at = null;
+    assert.equal(buildPhase(state, 'registry', now), 'building');
+    slow.conclusion = 'failure';
+    assert.throws(() => buildPhase(state, 'registry', now), /build failure/);
+  }
 });
 
 test('late server records require the exact archive, edition, run, attempt and revision', t => {
@@ -101,5 +124,46 @@ test('image transfers bound persistent outages and reject permanent errors immed
     let count = 0;
     await assert.rejects(transfer(command, [path], () => { count++; throw failure; }, () => {}), failure);
     assert.equal(count, attempts);
+  }
+});
+
+// A fake clock: waiting only moves the time forward.
+async function shardWait(t, { failedAt = Infinity, recordAt = Infinity, lookup } = {}) {
+  const cwd = mkdtempSync(join(tmpdir(), 'image-wait-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const env = { RUNNER_TEMP: cwd, BUILD_RECORD_DIRECTORY: cwd, GITHUB_SHA: 'a'.repeat(40), GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' };
+  writeFileSync(join(cwd, 'server-ee-build.json'), JSON.stringify({ kind: 'docker-registry-build', service: 'server-ee',
+    revision: env.GITHUB_SHA, build: { runId: '123', attempt: 1 } }));
+  const bytes = execFileSync('zip', ['-q', '-', 'server-ee-build.json'], { cwd });
+  rmSync(join(cwd, 'server-ee-build.json'));
+  let clock = 0, jobLookups = 0, error;
+  const request = async path => {
+    if (path.endsWith('/zip')) return bytes;
+    if (path.includes('/artifacts?')) {
+      return JSON.stringify({ artifacts: clock < recordAt ? [] : [{ id: 1, name: 'fresh-install-build-record-server-ee', expired: false,
+        digest: 'sha256:' + createHash('sha256').update(bytes).digest('hex') }] });
+    }
+    jobLookups++;
+    if (lookup) return lookup();
+    return JSON.stringify([{ jobs: jobs().map(job => clock >= failedAt && job.name.includes('(server-ee)') ? { ...job, conclusion: 'failure' } : job) }]);
+  };
+  await waitForImages('server-ee', { env, request, now: () => clock, wait: async ms => { clock += ms; } }).catch(e => { error = e; });
+  return { minutes: clock / 60000, jobLookups, error };
+}
+
+test('a shard outwaits a slow server image and stops soon after its builder fails', async t => {
+  const slow = await shardWait(t, { recordAt: 30 * 60000 });
+  assert.equal(slow.error, undefined);
+  assert.ok(slow.minutes >= 30 && slow.minutes < 32);
+
+  const failed = await shardWait(t, { failedAt: 12 * 60000 });
+  assert.match(failed.error.message, /server-ee build failure/);
+  assert.ok(failed.minutes < 18, `stopped after ${failed.minutes} minutes`);
+
+  for (const lookup of [undefined, () => { throw new Error('HTTP 502'); }]) {
+    const stuck = await shardWait(t, { lookup });
+    assert.match(stuck.error.message, /Timed out waiting for server-ee/);
+    assert.ok(stuck.minutes >= 35 && stuck.minutes < 36);
+    assert.ok(stuck.jobLookups <= 5);
   }
 });

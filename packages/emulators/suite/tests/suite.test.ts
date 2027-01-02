@@ -30,17 +30,20 @@ describe('emulator suite', () => {
     expect(catalog.emulators.map((emu: any) => emu.id).sort()).toEqual([
       'action1',
       'algapay',
+      'avalara',
       'google-calendar',
       'huntress',
       'levelio',
       'msgraph',
       'qbo',
+      'salesbuildr',
       'smtp-sink',
       'stripe',
       'threecx',
       'webhook-sink',
       'xero',
       'yeastar',
+      'zoom-phone',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);
@@ -60,11 +63,15 @@ describe('emulator suite', () => {
     expect(selectEmulators('').map((emulator) => emulator.id).sort()).toEqual(pinnedInCi);
   });
 
-  it('adds algapay to the served catalog only when ALGASIM_OPT_IN names it', () => {
-    expect(DEFAULT_EMULATORS.some((emulator) => emulator.id === 'algapay')).toBe(false);
-    const ids = selectEmulators(' algapay , algapay').map((emulator) => emulator.id);
-    expect(ids.filter((id) => id === 'algapay')).toHaveLength(1);
-    expect(ids.sort()).toEqual(SUITE_EMULATORS.map((emulator) => emulator.id).sort());
+  it('adds an opt-in emulator to the served catalog only when ALGASIM_OPT_IN names it', () => {
+    const defaults = DEFAULT_EMULATORS.map((emulator) => emulator.id);
+    for (const id of ['algapay', 'avalara']) {
+      expect(defaults).not.toContain(id);
+      const ids = selectEmulators(` ${id} , ${id}`).map((emulator) => emulator.id);
+      expect(ids.sort()).toEqual([...defaults, id].sort());
+    }
+    expect(selectEmulators('algapay,avalara').map((emulator) => emulator.id).sort())
+      .toEqual(SUITE_EMULATORS.map((emulator) => emulator.id).sort());
     expect(() => selectEmulators('algapay,nope')).toThrow(/unknown emulator "nope"/);
   });
 
@@ -88,6 +95,12 @@ describe('emulator suite', () => {
     expect(algapay.defaultPort).toBe(4130);
   });
 
+  it('every emulator listens on its own default port', () => {
+    const ports = SUITE_EMULATORS.map((emulator) => emulator.defaultPort);
+    expect(new Set(ports).size).toBe(ports.length);
+    expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'salesbuildr')!.defaultPort).toBe(4150);
+  });
+
   it('runs the bundled scenarios end to end', async () => {
     const scenarios = ((await (await fetch(`${control}/control/scenarios`)).json()) as any).result;
     expect(scenarios.map((s: any) => s.name).sort()).toEqual([
@@ -106,6 +119,8 @@ describe('emulator suite', () => {
       'multi-tenant-common-ok',
       'platform-app-authority',
       'redirect-uri-missing',
+      'salesbuildr-first-connection',
+      'salesbuildr-ordered-quote',
       'single-tenant-common-rejected',
       'single-tenant-tenant-authority-ok',
       'token-trouble',
@@ -119,6 +134,13 @@ describe('emulator suite', () => {
     expect(invoices).toHaveLength(1);
     const messages = ((await (await fetch(`${control}/control/msgraph/state/messages`)).json()) as any).result;
     expect(messages[0].subject).toBe('Server down at Acme');
+  });
+
+  it('leaves the Salesbuildr quote ready to be ordered', async () => {
+    const run = await fetch(`${control}/control/scenarios/salesbuildr-ordered-quote/run`, { method: 'POST' });
+    expect(run.status).toBe(200);
+    const quotes = ((await (await fetch(`${control}/control/salesbuildr/state/quotes`)).json()) as any).result;
+    expect(quotes).toMatchObject([{ id: 'quo-tea-party', status: 'draft', opportunityId: 'opp-tea-party' }]);
   });
 
   it('drives the Action1 endpoint lifecycle scenario to its drifted state', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -169,6 +169,12 @@ async function setup(opts: {
   };
 }
 
+// Pin today before the fixture's 2027-01-01 handoff and 2027-06-30 block expirations
+// so re-ownership eligibility and balance reads do not drift with the wall clock.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
+
 afterEach(async () => {
   vi.useRealTimers();
   if (!db) return;
@@ -289,6 +295,8 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
   });
 
   it('keeps source work covered before a future handoff and successor work covered from its start', async () => {
+    // Balances are read as of today, which must precede the 2027-01-01 handoff.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
     const w = await setup();
     const blockId = await insertBlock(w);
     const ticketId = uuidv4();

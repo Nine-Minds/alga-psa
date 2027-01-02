@@ -50,6 +50,10 @@ export interface ITicket extends TenantEntity, ITaggable {
    */
   billing_profile_id?: string | null;
   contact_name_id: string | null;
+  /** A contact group of the ticket's client the ticket is shared with, next to its requester. */
+  contact_group_id?: string | null;
+  /** Display-only: name of that group, joined on read. */
+  contact_group_name?: string | null;
   status_id: string;
   category_id: string | null;
   subcategory_id: string | null;
@@ -174,7 +178,20 @@ export interface ITicketListViewSummary {
   count: number;
 }
 
+export type TicketReportScope = 'client' | 'roster';
+
+export type TicketStat = 'open' | 'unassigned' | 'slaAtRisk' | 'slaBreached' | 'awaitingCustomer';
+
+export interface TicketStats {
+  asOf: string;
+  counts: Record<TicketStat, number>;
+}
+
 export interface ITicketListFilters {
+  invalidReportLink?: boolean;
+  reportScope?: TicketReportScope;
+  reportWhere?: PredicateGroup;
+  quickStat?: { key: TicketStat; asOf?: string };
   boardId?: string;                   // Legacy single-board include (deep links)
   boardIds?: string[];                // Boards to include ('no-board' sentinel matches tickets with no board)
   excludeBoardIds?: string[];         // Boards to exclude ('no-board' sentinel excludes tickets with no board)
@@ -238,6 +255,8 @@ export interface IStandardPriority {
   item_type: 'ticket' | 'project_task';
   created_at: Date;
   updated_at: Date;
+  is_itil_standard?: boolean;
+  itil_priority_level?: number | null;
 }
 
 export interface ITicketStatus {

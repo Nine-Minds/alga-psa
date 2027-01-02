@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Lock, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Lock, MoreVertical } from "lucide-react";
 import { IInteractionType, ISystemInteractionType } from '@alga-psa/types';
 import {
   getAllInteractionTypes,
@@ -24,6 +25,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ColumnDefinition } from '@alga-psa/types';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -38,6 +40,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useDeletionValidation } from '@alga-psa/auth/hooks/useDeletionValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -72,17 +75,6 @@ const InteractionTypesSettings: React.FC = () => {
   const [selectedImportTypes, setSelectedImportTypes] = useState<string[]>([]);
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>>({});
-
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   useEffect(() => {
     fetchTypes();
@@ -196,8 +188,9 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.name'),
       dataIndex: 'type_name',
+      kind: 'name',
       render: (value: string, record: IInteractionType) => (
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-toolbar">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
           <span className="text-gray-700">{value}</span>
         </div>
@@ -206,7 +199,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
-      width: '10%',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => (
         <span className="text-gray-600">{value || 0}</span>
       ),
@@ -214,13 +208,14 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (_: any, record: IInteractionType) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`interaction-type-actions-menu-${record.type_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -256,24 +251,21 @@ const InteractionTypesSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator 
-            layout="stacked" 
-            text={t('interactions.types.loading')}
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
+      <div className="flex items-center justify-center py-empty">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('interactions.types.loading')}
+          spinnerProps={{ size: 'md' }}
+        />
       </div>
     );
   }
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold mb-4 text-gray-800">{t('interactions.types.title')}</h3>
+    <>
+      <SettingsSection title={t('interactions.types.title')} description={t('interactions.types.description')}>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -282,19 +274,13 @@ const InteractionTypesSettings: React.FC = () => {
           data={interactionTypes}
           columns={tenantTypeColumns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
         />
-        <div className="mt-4 flex gap-2">
-          <Button 
+        <SettingsRow>
+          <CreateButton
             id='add-interaction-type-button'
-            onClick={() => setShowAddDialog(true)} 
-            className="bg-primary-500 text-white hover:bg-primary-600"
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('interactions.types.actions.addType')}
-          </Button>
+            onClick={() => setShowAddDialog(true)}
+            label={t('interactions.types.actions.addType')}
+          />
           <Button 
             id="import-interaction-types-button" 
             variant="outline"
@@ -311,8 +297,8 @@ const InteractionTypesSettings: React.FC = () => {
           >
             {t('interactions.types.actions.importStandard')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       <DeleteEntityDialog
         id="delete-interaction-type-dialog"
@@ -354,7 +340,7 @@ const InteractionTypesSettings: React.FC = () => {
         }}
         title={t('interactions.types.dialog.import.title')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-interaction-types"
               variant="outline"
@@ -376,7 +362,7 @@ const InteractionTypesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!availableReferenceTypes || availableReferenceTypes.length === 0 ? (
               <p className="text-muted-foreground">{t('interactions.types.dialog.import.empty')}</p>
             ) : (
@@ -386,7 +372,7 @@ const InteractionTypesSettings: React.FC = () => {
                 </p>
                 <div className="border rounded-md">
                   {/* Table Header */}
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8"></div> {/* Checkbox column */}
                     <div className="w-12"></div> {/* Icon column */}
                     <div className="flex-1">{t('interactions.types.table.name')}</div>
@@ -397,7 +383,7 @@ const InteractionTypesSettings: React.FC = () => {
                     {availableReferenceTypes.map((type) => (
                       <label 
                         key={type.type_id} 
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        className="flex items-center space-x-toolbar p-inset hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -439,7 +425,7 @@ const InteractionTypesSettings: React.FC = () => {
         }}
         title={t('interactions.types.dialog.conflicts.title')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-resolve-conflicts"
               variant="outline"
@@ -460,30 +446,33 @@ const InteractionTypesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('interactions.types.dialog.conflicts.description')}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.type_id;
                 const resolution = conflictResolutions[itemId] || { action: 'skip' };
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div>
                       <h4 className="font-medium">{conflict.referenceItem.type_name}</h4>
                       <p className="text-sm text-muted-foreground">
-                        Conflict: {conflict.conflictType === 'name'
-                          ? t('interactions.types.dialog.conflicts.nameConflict')
-                          : t('interactions.types.dialog.conflicts.orderConflict', { order: conflict.referenceItem.display_order })}
+                        {t('interactions.types.dialog.conflicts.summary', {
+                          defaultValue: 'Conflict: {{reason}}',
+                          reason: conflict.conflictType === 'name'
+                            ? t('interactions.types.dialog.conflicts.nameConflict')
+                            : t('interactions.types.dialog.conflicts.orderConflict', { order: conflict.referenceItem.display_order }),
+                        })}
                       </p>
                     </div>
                     
-                    <div className="space-y-2">
-                      <label className="flex items-center space-x-2">
-                        <input
-                          type="radio"
+                    <div className="space-y-field">
+                      <label className="flex items-center space-x-toolbar">
+                        <Radio
+                          id={`conflict-${itemId}-skip`}
                           name={`conflict-${itemId}`}
                           checked={resolution.action === 'skip'}
                           onChange={() => setConflictResolutions({
@@ -494,9 +483,9 @@ const InteractionTypesSettings: React.FC = () => {
                         <span>{t('interactions.types.dialog.conflicts.skipItem')}</span>
                       </label>
 
-                      <label className="flex items-center space-x-2">
-                        <input
-                          type="radio"
+                      <label className="flex items-center space-x-toolbar">
+                        <Radio
+                          id={`conflict-${itemId}-rename`}
                           name={`conflict-${itemId}`}
                           checked={resolution.action === 'rename'}
                           onChange={() => setConflictResolutions({
@@ -512,16 +501,16 @@ const InteractionTypesSettings: React.FC = () => {
                               ...conflictResolutions,
                               [itemId]: { ...resolution, newName: e.target.value }
                             })}
-                            className="ml-2 flex-1"
+                            className="ml-toolbar flex-1"
                             onClick={(e) => e.stopPropagation()}
                           />
                         )}
                       </label>
                       
                       {conflict.conflictType === 'order' && (
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution.action === 'reorder'}
                             onChange={() => setConflictResolutions({
@@ -540,7 +529,7 @@ const InteractionTypesSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

@@ -67,6 +67,19 @@ vi.mock('../../../../models/ticketModel', async (importOriginal) => {
   };
 });
 
+// The shared small-writer reads and updates through the fake trx so the close patch lands in the tables.
+vi.mock('../../../../lib/ticketActivity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../lib/ticketActivity')>();
+  return {
+    ...actual,
+    applyTicketPatch: async (_trx: unknown, input: { ticketId: string; patch: Record<string, any> }) => {
+      const trx = runtimeState.currentTenantTx!.trx;
+      await trx('tickets').where({ ticket_id: input.ticketId }).update(input.patch);
+      return { before: {}, after: {}, auditId: null };
+    },
+  };
+});
+
 vi.mock('../../../../services/tickets/createTicketWithSideEffects', () => ({
   createTicketWithSideEffects: runtimeState.createWithEffectsMock,
 }));
@@ -89,6 +102,7 @@ class FakeQueryBuilder {
   private conditions: Record<string, any> = {};
   private comparisons: Array<{ column: string; operator: string; value: any }> = [];
   private inclusions: Array<{ column: string; values: any[] }> = [];
+  private nonNullColumns: string[] = [];
   private orderings: Array<{ column: string; direction: 'asc' | 'desc' }> = [];
   private joins: Array<{
     tableName: string;
@@ -158,6 +172,16 @@ class FakeQueryBuilder {
     return this;
   }
 
+  // The main-stream predicate: every fixture comment is main stream.
+  whereRaw(): this {
+    return this;
+  }
+
+  whereNotNull(column: string): this {
+    this.nonNullColumns.push(column);
+    return this;
+  }
+
   andWhereRaw(sql: string, bindings: any[]): this {
     if (sql.includes("attributes->>'external_ref'")) {
       this.rawExternalRef = String(bindings[0]);
@@ -213,6 +237,7 @@ class FakeQueryBuilder {
     cloned.conditions = { ...this.conditions };
     cloned.comparisons = [...this.comparisons];
     cloned.inclusions = [...this.inclusions];
+    cloned.nonNullColumns = [...this.nonNullColumns];
     cloned.orderings = [...this.orderings];
     cloned.joins = this.joins.map((join) => ({ ...join, clauses: [...join.clauses] }));
     cloned.selectedColumns = [...this.selectedColumns];
@@ -223,6 +248,11 @@ class FakeQueryBuilder {
   }
 
   whereExists(): this {
+    return this;
+  }
+
+  // Not evaluated here: the Zoom Phone database suite covers the call media restriction.
+  whereNotExists(): this {
     return this;
   }
 
@@ -276,6 +306,7 @@ class FakeQueryBuilder {
   private matches(row: TableRow): boolean {
     return Object.entries(this.conditions).every(([column, value]) => this.valueFor(row, column) === value)
       && this.inclusions.every(({ column, values }) => values.includes(this.valueFor(row, column)))
+      && this.nonNullColumns.every((column) => this.valueFor(row, column) != null)
       && this.comparisons.every(({ column, operator, value }) => {
         const rowValue = this.valueFor(row, column);
         if (operator === '>') {

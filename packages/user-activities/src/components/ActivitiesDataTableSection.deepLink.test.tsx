@@ -154,11 +154,16 @@ describe('ActivitiesDataTableSection deep link', () => {
   it('does not fetch or resolve until saved filters have loaded', async () => {
     mocks.prefs.filtersLoaded = false;
     const onFocusConsumed = vi.fn();
-    render(<ActivitiesDataTableSection focusActivityKey="ticket:missing" onFocusConsumed={onFocusConsumed} />);
+    const view = render(<ActivitiesDataTableSection focusActivityKey="ticket:missing" onFocusConsumed={onFocusConsumed} />);
     await new Promise((r) => setTimeout(r, 30));
     expect(mocks.getActivities).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(onFocusConsumed).not.toHaveBeenCalled();
+
+    mocks.prefs.filtersLoaded = true;
+    view.rerender(<ActivitiesDataTableSection focusActivityKey="ticket:missing" onFocusConsumed={onFocusConsumed} />);
+    await waitFor(() => expect(mocks.getActivities).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
   it('shows the not-in-view alert and consumes the param when the item is not in the loaded set', async () => {

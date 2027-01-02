@@ -47,11 +47,11 @@ export function BillingTimingField({
   if (!isAdvanceTimingAllowedForLineType(lineType)) {
     return (
       <div className={className}>
-        <p id={`${id}-readonly-arrears`} className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
-          {t('billingTimingField.arrears', { defaultValue: 'In Arrears' })}
+        <p id={`${id}-readonly-arrears`} className="mt-fact text-sm text-[rgb(var(--color-text-800))]">
+          {t('billingTimingField.arrears', { defaultValue: 'In arrears' })}
         </p>
         {!hideHelp && (
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-fact">
             {t('billingTimingField.nonFixedHelp', {
               defaultValue: 'Hourly and usage lines always bill in arrears, after the work happens.',
             })}
@@ -100,19 +100,19 @@ export function BillingTimingField({
           {
             value: 'arrears',
             label: t('billingTimingField.options.arrears', {
-              defaultValue: 'In Arrears (bill at end of period)',
+              defaultValue: 'In arrears (bill at end of period)',
             }),
           },
           {
             value: 'advance',
             label: t('billingTimingField.options.advance', {
-              defaultValue: 'In Advance (bill at start of period)',
+              defaultValue: 'In advance (bill at start of period)',
             }),
           },
         ]}
       />
       {!hideHelp && (
-        <p className="text-xs text-muted-foreground mt-1">
+        <p className="text-xs text-muted-foreground mt-help">
           {t('billingTimingField.fixedHelp', {
             defaultValue: 'Fixed lines can bill in advance or in arrears.',
           })}

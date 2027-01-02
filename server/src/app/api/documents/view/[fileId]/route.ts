@@ -4,12 +4,14 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 import { StorageProviderFactory, FileStoreModel } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { ApiKeyServiceForApi } from 'server/src/lib/services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
 import { assertApiPrincipal } from '@/lib/api/middleware/apiMiddleware';
 import { runWithTenant } from 'server/src/lib/db';
 import { getAuthorizedDocumentByFileId } from '@alga-psa/documents/actions/documentActions';
+import { isHiddenInvoiceDocument } from '@alga-psa/shared/lib/invoiceDocumentAuthorization';
 import { resolveDocumentServingPolicy, buildContentDisposition } from '@alga-psa/core';
 
 // LEVERAGE: pattern document-byte-serving — serving policy now lives in @alga-psa/core resolveDocumentServingPolicy; byte fetching is still per-route
@@ -138,7 +140,8 @@ export async function GET(
       }
     }
 
-    if (!fileRecord) {
+    // An export or migration file is never a document, whatever row names it.
+    if (!fileRecord || isProductArtifact(fileRecord)) {
       return new NextResponse('File not found', { status: 404 });
     }
 
@@ -150,10 +153,13 @@ export async function GET(
       const denial = await coManagedWorkspaceDenial(tenant);
       if (denial) return denial;
       const authorizedDocument = await withTransaction(knex, async (trx) =>
-        getAuthorizedDocumentByFileId(trx, tenant, user, fileRecord.file_id)
+        getAuthorizedDocumentByFileId(trx, tenant, user, fileRecord.file_id, { allowServiceRequestCommentAttachments: true })
       );
       if (!authorizedDocument) {
-        return new NextResponse('Forbidden', { status: 403 });
+        // Another profile's invoice file answers like a file that does not exist.
+        return await isHiddenInvoiceDocument(knex, tenant, user, fileRecord.file_id)
+          ? new NextResponse('File not found', { status: 404 })
+          : new NextResponse('Forbidden', { status: 403 });
       }
     }
 

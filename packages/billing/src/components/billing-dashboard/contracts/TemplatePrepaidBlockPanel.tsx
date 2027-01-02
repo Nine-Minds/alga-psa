@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { describeRollover, isCadenceBlock } from './prepaidBlockLabels';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -150,9 +151,9 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
   if (!config && !editing) {
     if (isReadOnly || coveredServices.length === 0) return null;
     return (
-      <div className="mt-3">
+      <div className="mt-block">
         <Button id={`${idPrefix}-setup`} type="button" variant="outline" size="sm" onClick={() => startEdit(false)}>
-          <Plus className="mr-1 h-3 w-3" />
+          <Plus className="h-3 w-3" />
           {t('templateDetail.prepaidBlock.setup', { defaultValue: 'Sell as a prepaid block' })}
         </Button>
       </div>
@@ -160,19 +161,19 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
   }
 
   return (
-    <div id={`${idPrefix}-panel`} className="mt-3 space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-card p-3">
-      <div className="flex items-center justify-between gap-2">
+    <div id={`${idPrefix}-panel`} className="mt-field space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-card p-tile">
+      <div className="flex items-center justify-between gap-toolbar">
         <h4 className="text-sm font-semibold">
-          {t('prepaidBlock.heading', { defaultValue: 'Prepaid Block' })}
+          {t('prepaidBlock.heading', { defaultValue: 'Prepaid block' })}
         </h4>
         {!isReadOnly && !editing && config && (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button id={`${idPrefix}-edit`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => startEdit(true)}>
-              <Pencil className="mr-1 h-3 w-3" />
+              <Pencil className="h-3 w-3" />
               {t('prepaidBlock.actions.edit', { defaultValue: 'Edit' })}
             </Button>
             <Button id={`${idPrefix}-remove`} type="button" variant="outline" size="sm" disabled={busy} onClick={remove}>
-              <Trash2 className="mr-1 h-3 w-3" />
+              <Trash2 className="h-3 w-3" />
               {t('prepaidBlock.actions.remove', { defaultValue: 'Remove block config' })}
             </Button>
           </div>
@@ -186,7 +187,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
       )}
 
       {editing && draft ? (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <PrepaidBlockConfigFields
             idPrefix={`${idPrefix}-edit`}
             value={draft}
@@ -197,18 +198,18 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
             errors={draftErrors}
             neutralPrice
           />
-          <div className="flex justify-end gap-2">
-            <Button id={`${idPrefix}-edit-cancel`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditing(false)}>
-              {t('prepaidBlock.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id={`${idPrefix}-edit-save`} type="button" size="sm" disabled={busy} onClick={save}>
-              {t('prepaidBlock.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${idPrefix}-edit`}
+            mode="edit"
+            isSaving={busy}
+            onCancel={() => setEditing(false)}
+            onSave={save}
+            size="sm"
+          />
         </div>
       ) : (
         config && (
-          <dl id={`${idPrefix}-config`} className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+          <dl id={`${idPrefix}-config`} className="grid gap-x-field gap-y-field text-sm md:grid-cols-3">
             <div>
               <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
               <dd id={`${idPrefix}-config-block`}>
@@ -241,7 +242,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
               <dt className="text-muted-foreground">{isCadenceBlock(config)
                 ? t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })
                 : t('prepaidBlock.summary.triggers', { defaultValue: 'Next block is invoiced when' })}</dt>
-              <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-1 pt-1">
+              <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-toolbar pt-fact">
                 {isCadenceBlock(config) && <Badge variant="default-muted">{t('prepaidBlock.fields.issueModeCadence', { defaultValue: 'Every billing period' })}</Badge>}
               {config.trigger_on_exhaustion && <Badge variant="default-muted">{t('prepaidBlock.summary.onExhaustion', { defaultValue: 'The block runs out' })}</Badge>}
                 {config.trigger_threshold_percent != null && (

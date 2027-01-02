@@ -84,7 +84,7 @@ export function OpportunityMeetingMode() {
     return (
       <div
         id="opportunities-meeting-done"
-        className="mx-auto flex max-w-xl flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-6 py-14 text-center"
+        className="mx-auto flex max-w-xl flex-col items-center gap-head rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
       >
         <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
         <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -106,32 +106,32 @@ export function OpportunityMeetingMode() {
 
   return (
     <div id="opportunities-meeting" className="mx-auto w-full max-w-2xl">
-      <div id="opportunities-meeting-intro" className="mb-4">
+      <div id="opportunities-meeting-intro" className="mb-block">
         <h2 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t('opportunities.meeting.title', 'Pipeline review')}
         </h2>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-[13px] leading-relaxed text-[rgb(var(--color-text-500))]">
           {t(
             'opportunities.meeting.intro',
             'Runs the weekly pipeline meeting one deal at a time, quietest first, with the evidence shown next to the owner\u2019s own confidence. Mark each deal reviewed and the session is recorded, so you can show the whole pipeline was walked.'
           )}
         </p>
       </div>
-      <div className="mb-3 flex items-center justify-between text-[13px] text-[rgb(var(--color-text-500))]">
+      <div className="mb-block flex items-center justify-between text-[13px] text-[rgb(var(--color-text-500))]">
         <span>
           {t('opportunities.meeting.progress', 'Deal {{n}} of {{total}}', { n: cursor + 1, total: deals.length })}
         </span>
         <span>{t('opportunities.meeting.keys', '← back · → reviewed')}</span>
       </div>
 
-      <div className="rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-6 card-elevated">
-        <div className="mb-1 flex flex-wrap items-center gap-2.5">
+      <div className="rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card card-elevated">
+        <div className="mb-fact flex flex-wrap items-center gap-toolbar">
           <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{deal.title}</h2>
           {reviewedIds.has(deal.opportunity_id) ? (
             <Badge variant="success" size="sm">{t('opportunities.meeting.reviewed', 'Reviewed')}</Badge>
           ) : null}
         </div>
-        <div className="mb-4 text-sm text-[rgb(var(--color-text-500))]">
+        <div className="mb-block text-sm text-[rgb(var(--color-text-500))]">
           <Link
             href={`/msp/clients/${deal.client_id}`}
             className="font-medium text-[rgb(var(--color-primary-600))] hover:underline"
@@ -145,20 +145,20 @@ export function OpportunityMeetingMode() {
           </span>
         </div>
 
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-lg bg-[rgb(var(--color-border-50,248_250_252))] p-3">
+        <div className="mb-block grid grid-cols-1 gap-block sm:grid-cols-3">
+          <div className="rounded-lg bg-[rgb(var(--color-border-50,248_250_252))] p-tile">
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
               {t('opportunities.meeting.evidenceSays', 'Evidence says')}
             </div>
             <div className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{stageLabel}</div>
           </div>
-          <div className="rounded-lg bg-[rgb(var(--color-border-50,248_250_252))] p-3">
+          <div className="rounded-lg bg-[rgb(var(--color-border-50,248_250_252))] p-tile">
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
               {t('opportunities.meeting.repSays', 'Owner says')}
             </div>
             <div className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{confidenceLabel}</div>
           </div>
-          <div className="rounded-lg bg-[rgb(var(--color-border-50,248_250_252))] p-3">
+          <div className="rounded-lg bg-[rgb(var(--color-border-50,248_250_252))] p-tile">
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
               {t('opportunities.meeting.silence', 'Last touch')}
             </div>
@@ -169,7 +169,7 @@ export function OpportunityMeetingMode() {
         </div>
 
         {optimistGap ? (
-          <p className="mb-4 rounded-lg border border-[rgb(var(--badge-warning-border,253_230_138))] bg-[rgb(var(--badge-warning-bg,255_251_235))] px-3 py-2 text-[13px] text-[rgb(var(--badge-warning-text,146_64_14))]">
+          <p className="mb-block rounded-lg border border-[rgb(var(--badge-warning-border,253_230_138))] bg-[rgb(var(--badge-warning-bg,255_251_235))] p-inset text-[13px] text-[rgb(var(--badge-warning-text,146_64_14))]">
             {t(
               'opportunities.meeting.gap',
               'Confidence is {{confidence}} but the evidence stops at {{stage}}. What has the client actually done?',
@@ -178,7 +178,7 @@ export function OpportunityMeetingMode() {
           </p>
         ) : null}
 
-        <div className="mb-5 text-sm">
+        <div className="mb-block text-sm">
           <span className="text-[rgb(var(--color-text-400))]">{t('opportunities.meeting.next', 'Next action:')} </span>
           <span className="font-medium text-[rgb(var(--color-text-900))]">
             {deal.next_action ?? t('opportunities.meeting.noAction', 'none set')}
@@ -200,7 +200,7 @@ export function OpportunityMeetingMode() {
           >
             {t('opportunities.queue.openDeal', 'Open deal')}
           </Button>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id="opportunities-meeting-back"
               size="sm"

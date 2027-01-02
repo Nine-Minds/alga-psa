@@ -152,6 +152,7 @@ describe('menuConfig i18n metadata', () => {
       'settings.tabs.secrets',
       'settings.tabs.importExport',
       'settings.tabs.integrations',
+      'settings.tabs.mcpServer',
       'settings.tabs.extensions',
       'settings.tabs.experimentalFeatures',
     ]);
@@ -189,6 +190,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.billing.usageTracking',
       'nav.billing.reports',
       'nav.billing.accountingExports',
+      'nav.billing.marketplaceIssues',
     ]);
   });
 
@@ -227,6 +229,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.inventoryKits',
       'nav.inventoryMargin',
       'nav.inventoryGhostUsage',
+      'nav.inventoryValue',
     ]);
   });
 });

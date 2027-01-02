@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
-import { createClient, type RedisClientType } from 'redis';
-import { getSecret } from '@alga-psa/core/secrets';
+import { getSharedRedisClient, type SharedRedisClient } from '@alga-psa/core/redis';
 import { recordQueueJobOutcome } from './inboundEmailMetrics';
 import type {
   GoogleInboundEmailPointer,
@@ -14,6 +13,7 @@ const DEFAULT_PROCESSING_QUEUE_KEY = 'email:inbound:unified:pointer:processing';
 const DEFAULT_INFLIGHT_HASH_KEY = 'email:inbound:unified:pointer:inflight';
 const DEFAULT_INFLIGHT_LEASE_KEY = 'email:inbound:unified:pointer:lease';
 const DEFAULT_DLQ_QUEUE_KEY = 'email:inbound:unified:pointer:dlq';
+const DEFAULT_DELAYED_KEY = 'email:inbound:unified:pointer:delayed';
 const DEFAULT_MAX_ATTEMPTS = 5;
 const DEFAULT_CLAIM_TTL_MS = 60_000;
 const DEFAULT_BLOCK_SECONDS = 1;
@@ -70,7 +70,16 @@ return cjson.encode({
 })
 `;
 
-let redisClientPromise: Promise<RedisClientType> | null = null;
+// LPUSH: claims pop from the other end, so a job that waited goes behind the mail already queued.
+const PROMOTE_DELAYED_LUA = `
+local due = redis.call('ZRANGEBYSCORE', KEYS[1], 0, tonumber(ARGV[1]), 'LIMIT', 0, tonumber(ARGV[2]))
+for _, payload in ipairs(due) do
+  redis.call('ZREM', KEYS[1], payload)
+  redis.call('LPUSH', KEYS[2], payload)
+end
+return #due
+`;
+
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -90,6 +99,8 @@ export interface UnifiedInboundEmailQueueConfig {
   inflightHashKey: string;
   inflightLeaseKey: string;
   deadLetterQueueKey: string;
+  /** Sorted set of jobs that wait for a later look, scored by due time (ms). */
+  delayedKey: string;
   maxAttempts: number;
   claimTtlMs: number;
   claimBlockSeconds: number;
@@ -107,6 +118,7 @@ export function getUnifiedInboundEmailQueueConfig(): UnifiedInboundEmailQueueCon
       (process.env.UNIFIED_INBOUND_EMAIL_INFLIGHT_LEASE_KEY || '').trim() || DEFAULT_INFLIGHT_LEASE_KEY,
     deadLetterQueueKey:
       (process.env.UNIFIED_INBOUND_EMAIL_DLQ_KEY || '').trim() || DEFAULT_DLQ_QUEUE_KEY,
+    delayedKey: (process.env.UNIFIED_INBOUND_EMAIL_DELAYED_KEY || '').trim() || DEFAULT_DELAYED_KEY,
     maxAttempts: parsePositiveInteger(
       process.env.UNIFIED_INBOUND_EMAIL_QUEUE_MAX_ATTEMPTS,
       DEFAULT_MAX_ATTEMPTS
@@ -122,43 +134,14 @@ export function getUnifiedInboundEmailQueueConfig(): UnifiedInboundEmailQueueCon
   };
 }
 
-async function getRedisClient(): Promise<RedisClientType> {
-  if (redisClientPromise) {
-    return redisClientPromise;
-  }
-
-  redisClientPromise = (async () => {
-    const host = process.env.REDIS_HOST || 'localhost';
-    const port = process.env.REDIS_PORT || '6379';
-    const password = await getSecret('redis_password', 'REDIS_PASSWORD');
-
-    const options: Parameters<typeof createClient>[0] = {
-      url: `redis://${host}:${port}`,
-    };
-
-    if (password) {
-      (options as any).password = password;
-    }
-
-    const client = createClient(options);
-    client.on('error', (error) => {
-      console.error('[UnifiedInboundEmailQueue] Redis client error:', error);
-    });
-    await client.connect();
-    return client as RedisClientType;
-  })();
-
-  return redisClientPromise;
-}
-
 /**
  * Shared accessor for the inbound-email Redis connection. Reused by the inbound
  * reopen rate limiter so the limiter rides the same connection the email-service
  * worker already establishes (instead of opening a second one or depending on a
  * server-only singleton).
  */
-export async function getInboundEmailRedisClient(): Promise<RedisClientType> {
-  return getRedisClient();
+export async function getInboundEmailRedisClient(): Promise<SharedRedisClient> {
+  return getSharedRedisClient();
 }
 
 export type UnifiedInboundEmailQueueJobInput =
@@ -198,7 +181,8 @@ export interface ClaimedUnifiedInboundEmailQueueJob {
 }
 
 export interface FailUnifiedInboundEmailQueueJobResult {
-  action: 'retried' | 'dlq';
+  /** `given_up`: a job that only waited for a ticket; its message is already recorded as skipped. */
+  action: 'retried' | 'dlq' | 'given_up';
   attempt: number;
   queueDepth: number;
 }
@@ -342,7 +326,7 @@ export async function enqueueUnifiedInboundEmailQueueJob(
 ): Promise<EnqueueUnifiedInboundEmailQueueJobResult> {
   assertPointerOnlyPayload(input);
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const job = buildUnifiedInboundEmailQueueJob(input);
   let queueDepth: number;
   try {
@@ -374,7 +358,7 @@ export async function claimUnifiedInboundEmailQueueJob(params: {
   claimTtlMs?: number;
 }): Promise<ClaimedUnifiedInboundEmailQueueJob | null> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const blockSeconds = Math.max(0, params.blockSeconds ?? queueConfig.claimBlockSeconds);
   const claimTtlMs = Math.max(1, params.claimTtlMs ?? queueConfig.claimTtlMs);
   const deadline = Date.now() + blockSeconds * 1000;
@@ -481,7 +465,7 @@ export async function ackUnifiedInboundEmailQueueJob(
   claim: ClaimedUnifiedInboundEmailQueueJob
 ): Promise<void> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
 
   await client.multi()
     .lRem(queueConfig.processingQueueKey, 1, claim.originalPayload)
@@ -502,7 +486,7 @@ export async function failUnifiedInboundEmailQueueJob(params: {
   error: string;
 }): Promise<FailUnifiedInboundEmailQueueJobResult> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const nextAttempt = (params.claim.job.attempt || 0) + 1;
   const maxAttempts = params.claim.job.maxAttempts || queueConfig.maxAttempts;
 
@@ -510,6 +494,11 @@ export async function failUnifiedInboundEmailQueueJob(params: {
     ...params.claim.job,
     attempt: nextAttempt,
   };
+
+  if (nextAttempt >= maxAttempts && params.claim.job.ticketWaits) {
+    await ackUnifiedInboundEmailQueueJob(params.claim);
+    return { action: 'given_up', attempt: nextAttempt, queueDepth: 0 };
+  }
 
   if (nextAttempt >= maxAttempts) {
     const execResult = await client.multi()
@@ -569,11 +558,58 @@ export async function failUnifiedInboundEmailQueueJob(params: {
   };
 }
 
+/** Put a claimed job aside until `delayMs` from now. Not a failure: the attempt count starts over. */
+export async function deferUnifiedInboundEmailQueueJob(params: {
+  claim: ClaimedUnifiedInboundEmailQueueJob;
+  delayMs: number;
+  /** Which waits this one counts towards. */
+  counters?: Array<'ticketWaits' | 'fileWaits'>;
+  /** Gmail only: the messages the next run must fetch, whatever the history cursor says by then. */
+  discoveredMessageIds?: string[];
+}): Promise<void> {
+  const queueConfig = getUnifiedInboundEmailQueueConfig();
+  const client = await getSharedRedisClient();
+  const { job, originalPayload, consumerId } = params.claim;
+  const deferredJob: UnifiedInboundEmailQueueJob = { ...job, attempt: 0 };
+  for (const counter of params.counters ?? ['ticketWaits']) deferredJob[counter] = (job[counter] ?? 0) + 1;
+  if (deferredJob.provider === 'google' && params.discoveredMessageIds?.length) {
+    deferredJob.pointer = { ...deferredJob.pointer, discoveredMessageIds: params.discoveredMessageIds };
+  }
+
+  await client.multi()
+    .lRem(queueConfig.processingQueueKey, 1, originalPayload)
+    .hDel(queueConfig.inflightHashKey, job.jobId)
+    .zRem(queueConfig.inflightLeaseKey, job.jobId)
+    .zAdd(queueConfig.delayedKey, { score: Date.now() + params.delayMs, value: JSON.stringify(deferredJob) })
+    .exec();
+
+  recordQueueJobOutcome({ queue: 'v1', providerType: job.provider, outcome: 'defer' });
+  console.log('[UnifiedInboundEmailQueue] defer', {
+    event: 'inbound_email_queue_defer',
+    ...getJobLogFields(deferredJob),
+    ticketWaits: deferredJob.ticketWaits,
+    fileWaits: deferredJob.fileWaits,
+    delayMs: params.delayMs,
+    consumerId,
+  });
+}
+
+/** Move jobs whose waiting time is over back to the ready queue. */
+export async function promoteDueUnifiedInboundEmailQueueJobs(limit: number = 20): Promise<number> {
+  const queueConfig = getUnifiedInboundEmailQueueConfig();
+  const client = await getSharedRedisClient();
+  const promoted = await (client as any).eval(PROMOTE_DELAYED_LUA, {
+    keys: [queueConfig.delayedKey, queueConfig.readyQueueKey],
+    arguments: [String(Date.now()), String(Math.max(1, limit))],
+  });
+  return Number(promoted) || 0;
+}
+
 export async function reclaimExpiredUnifiedInboundEmailQueueJobs(
   limit: number = 20
 ): Promise<number> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
-  const client = await getRedisClient();
+  const client = await getSharedRedisClient();
   const now = Date.now();
   const reclaimedJobIds = await client.zRangeByScore(
     queueConfig.inflightLeaseKey,

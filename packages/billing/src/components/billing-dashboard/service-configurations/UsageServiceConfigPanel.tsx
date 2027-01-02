@@ -1,15 +1,17 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { Trash2, Plus } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceUsageConfig, IContractLineServiceRateTier } from '@alga-psa/types';
@@ -21,6 +23,8 @@ interface UsageServiceConfigPanelProps {
   rateTiers?: IContractLineServiceRateTier[];
   onConfigurationChange: (updates: Partial<IContractLineServiceUsageConfig>) => void;
   onRateTiersChange?: (tiers: IContractLineServiceRateTier[]) => void;
+  /** Currency of the contract; the tenant's unless given. */
+  currencyCode?: string;
   idPrefix?: string;
   className?: string;
   disabled?: boolean;
@@ -40,6 +44,7 @@ export function UsageServiceConfigPanel({
   rateTiers = EMPTY_RATE_TIERS,
   onConfigurationChange,
   onRateTiersChange,
+  currencyCode,
   idPrefix = '',
   className = '',
   disabled = false
@@ -165,8 +170,8 @@ export function UsageServiceConfigPanel({
     onConfigurationChange({ measurement_mode: mode });
   };
 
-  const handleMinimumUsageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+  const handleMinimumUsageChange = (usage: number | undefined) => {
+    const value = usage ?? 0;
     setMinimumUsage(value);
     onConfigurationChange({ minimum_usage: value });
   };
@@ -260,10 +265,10 @@ export function UsageServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-field">
         <h3 className="text-md font-medium">
-          {t('usageConfig.title', { defaultValue: 'Usage-Based Configuration' })}
+          {t('usageConfig.title', { defaultValue: 'Usage-based configuration' })}
         </h3>
         <p
           className="text-sm text-muted-foreground"
@@ -271,10 +276,10 @@ export function UsageServiceConfigPanel({
         >
           {t('usageConfig.recordDrivenNote', {
             defaultValue:
-              'Usage services bill from usage recorded in Usage Tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
+              'Usage services bill from usage recorded in Usage tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
           })}
         </p>
-        <div className="grid gap-4">
+        <div className="grid gap-field">
           {/* Measurement mode is the operator's billing intent for this
               service on this contract line: additive consumption entries that
               sum, or one replaceable count reported for each period. The
@@ -315,7 +320,7 @@ export function UsageServiceConfigPanel({
                 },
               ]}
             />
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="text-sm text-muted-foreground mt-help">
               {t('usageConfig.measurementMode.transitionNote', {
                 defaultValue:
                   'Changing the mode takes effect from the next unbilled service period. Recorded entries or counts already in an open period must be billed or removed first.',
@@ -325,7 +330,7 @@ export function UsageServiceConfigPanel({
 
           <div>
             <Label htmlFor={`${idPrefix}usage-unit-of-measure`}>
-              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of Measure' })}
+              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of measure' })}
             </Label>
             <UnitOfMeasureInput
               id={`${idPrefix}usage-unit-of-measure`}
@@ -336,9 +341,9 @@ export function UsageServiceConfigPanel({
               registerCustomUnit={registerTenantUnitOfMeasure}
             />
               {validationErrors.unitOfMeasure ? (
-              <p className="text-sm text-red-500 mt-1">{validationErrors.unitOfMeasure}</p>
+              <p className="text-sm text-red-500 mt-help">{validationErrors.unitOfMeasure}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {t('usageConfig.fields.unitOfMeasure.help', {
                   defaultValue: 'The unit used to measure usage (e.g., GB, User, Device)',
                 })}
@@ -356,23 +361,19 @@ export function UsageServiceConfigPanel({
                     defaultValue: 'Minimum per entry',
                   })}
             </Label>
-            <Input
+            <NumericInput
               id={`${idPrefix}minimum-usage`}
-              type="number"
-              value={minimumUsage.toString()}
-              onChange={handleMinimumUsageChange}
-              placeholder={t('usageConfig.fields.minimumUsage.placeholder', {
-                defaultValue: '0',
-              })}
               disabled={disabled}
-              min={0}
-              step={1}
               className={validationErrors.minimumUsage ? 'border-red-500' : ''}
+              maxDecimals={0}
+              min={0}
+              value={minimumUsage || undefined}
+              onChange={handleMinimumUsageChange}
             />
               {validationErrors.minimumUsage ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.minimumUsage}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.minimumUsage}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {measurementMode === 'period_total'
                     ? t('usageConfig.fields.minimumUsage.helpPeriodTotal', {
                         defaultValue:
@@ -386,7 +387,7 @@ export function UsageServiceConfigPanel({
               )}
           </div>
 
-          <div className="flex items-center space-x-2 pt-2">
+          <div className="flex items-center space-x-toolbar pt-head">
             <Switch
               id={`${idPrefix}enable-tiered-pricing`}
               checked={enableTieredPricing}
@@ -395,47 +396,45 @@ export function UsageServiceConfigPanel({
             />
             <Label htmlFor={`${idPrefix}enable-tiered-pricing`} className="cursor-pointer">
               {t('usageConfig.fields.enableTieredPricing', {
-                defaultValue: 'Enable Tiered Pricing',
+                defaultValue: 'Enable tiered pricing',
               })}
             </Label>
           </div>
 
           {enableTieredPricing && (
-            <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
-              <div className="mb-2 flex justify-between items-center">
+            <div className="pl-inset-x border-l-2 border-[rgb(var(--color-border-200))]">
+              <div className="mb-head flex justify-between items-center">
                 <h4 className="font-medium">
-                  {t('usageConfig.tiers.title', { defaultValue: 'Pricing Tiers' })}
+                  {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
                 </h4>
-                <Button
+                <CreateButton
                   id={`${idPrefix}add-tier-button`}
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={handleAddTier}
                   disabled={disabled || !onRateTiersChange}
-                  className="flex items-center gap-1"
-                >
-                  <Plus className="h-4 w-4" /> {t('usageConfig.tiers.addTier', { defaultValue: 'Add Tier' })}
-                </Button>
+                  label={t('usageConfig.tiers.addTier', { defaultValue: 'Add tier' })}
+                />
               </div>
               
               {validationErrors.tiers && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{validationErrors.tiers}</AlertDescription>
                 </Alert>
               )}
               
               {tiers.length === 0 ? (
-                <p className="text-sm text-muted-foreground mb-2">
+                <p className="text-sm text-muted-foreground mb-head">
                   {t('usageConfig.tiers.empty', {
                     defaultValue: 'No tiers configured. Add a tier to define volume-based pricing.',
                   })}
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-field">
                   {tiers.map((tier, index) => (
-                    <div key={tier.id} className="grid grid-cols-12 gap-2 items-end border p-2 rounded-md bg-muted">
+                    <div key={tier.id} className="grid grid-cols-12 gap-field items-end border p-inset rounded-md bg-muted">
                       <div className="col-span-3">
                         <Label htmlFor={`${idPrefix}tier-${tier.id}-from`} className="text-xs">
                           {t('usageConfig.tiers.from', {
@@ -443,14 +442,13 @@ export function UsageServiceConfigPanel({
                             defaultValue: 'From ({{unit}})',
                           })}
                         </Label>
-                        <Input
+                        <NumericInput
                           id={`${idPrefix}tier-${tier.id}-from`}
-                          type="number"
-                          value={tier.min_quantity}
-                          onChange={(e) => handleTierChange(tier.id, 'min_quantity', Number(e.target.value))}
                           disabled={disabled || !onRateTiersChange || index === 0} // First tier always starts at 0
+                          maxDecimals={0}
                           min={0}
-                          step={1}
+                          value={tier.min_quantity}
+                          onChange={(quantity) => handleTierChange(tier.id, 'min_quantity', quantity ?? 0)}
                         />
                       </div>
                       <div className="col-span-3">
@@ -460,21 +458,16 @@ export function UsageServiceConfigPanel({
                             defaultValue: 'To ({{unit}})',
                           })}
                         </Label>
-                        <Input
+                        <NumericInput
                           id={`${idPrefix}tier-${tier.id}-to`}
-                          type="number"
-                          value={tier.max_quantity === null ? '' : tier.max_quantity}
-                          onChange={(e) => handleTierChange(
-                            tier.id,
-                            'max_quantity',
-                            e.target.value === '' ? null : Number(e.target.value)
-                          )}
                           placeholder={index === tiers.length - 1
                             ? t('usageConfig.tiers.unlimited', { defaultValue: 'Unlimited' })
                             : ''}
                           disabled={disabled || !onRateTiersChange}
-                          min={tier.min_quantity + 1}
-                          step={1}
+                          maxDecimals={0}
+                          min={0}
+                          value={tier.max_quantity}
+                          onChange={(quantity) => handleTierChange(tier.id, 'max_quantity', quantity ?? null)}
                         />
                       </div>
                       <div className="col-span-4">
@@ -484,14 +477,13 @@ export function UsageServiceConfigPanel({
                             defaultValue: 'Rate per {{unit}}',
                           })}
                         </Label>
-                        <Input
+                        <CurrencyInput
                           id={`${idPrefix}tier-${tier.id}-rate`}
-                          type="number"
-                          value={(tier.rate / 100).toString()} // Display in dollars
-                          onChange={(e) => handleTierChange(tier.id, 'rate', Number(e.target.value))} // handleTierChange will convert to cents
                           disabled={disabled || !onRateTiersChange}
+                          currencyCode={currencyCode}
                           min={0}
-                          step={0.01}
+                          value={tier.rate / 100}
+                          onChange={(rate) => handleTierChange(tier.id, 'rate', rate ?? 0)}
                         />
                       </div>
                       <div className="col-span-2 flex justify-end">
@@ -499,7 +491,7 @@ export function UsageServiceConfigPanel({
                           id={`${idPrefix}remove-tier-${tier.id}-button`}
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleRemoveTier(tier.id)}
                           disabled={disabled || !onRateTiersChange}
                           className="text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -512,7 +504,7 @@ export function UsageServiceConfigPanel({
                 </div>
               )}
               
-              <p className="text-sm text-muted-foreground mt-3">
+              <p className="text-sm text-muted-foreground mt-help">
                 {t('usageConfig.tiers.help', {
                   defaultValue:
                     'Configure volume-based pricing tiers. Each tier applies its rate to usage that falls within its range.',

@@ -10,6 +10,11 @@ import MyRequestDetailPage from './page';
 
 const getMyServiceRequestSubmissionDetailAction = vi.fn();
 const notFound = vi.fn();
+const getLinkedTicket = vi.fn();
+
+vi.mock('./ServiceRequestConversation', () => ({
+  ServiceRequestConversation: () => <h2>Conversation</h2>,
+}));
 
 vi.mock('next/link', () => ({
   default: ({
@@ -32,6 +37,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('../actions', () => ({
+  getMyServiceRequestLinkedTicketAction: (...args: unknown[]) => getLinkedTicket(...args),
   getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) =>
     getMyServiceRequestSubmissionDetailAction(...args),
 }));
@@ -40,10 +46,43 @@ describe('MyRequestDetailPage', () => {
   beforeEach(() => {
     getMyServiceRequestSubmissionDetailAction.mockReset();
     notFound.mockReset();
+    getLinkedTicket.mockReset().mockResolvedValue(null);
   });
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('renders a readable request whose execution status and outcome events are hidden', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'masked-request',
+      request_name: 'Readable request with hidden status',
+      submitted_payload: {},
+      submitted_at: '2026-12-21T14:30:00.000Z',
+      form_schema_snapshot: { fields: [] },
+      audit_events: [{ audit_id: 'created', operation: 'service_request_submission_created', timestamp: '2026-12-21T14:30:00.000Z' }],
+      attachments: [],
+    });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'masked-request' }) }));
+    expect(screen.getByRole('heading', { name: 'Readable request with hidden status' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('Request submitted')).toBeInTheDocument();
+    expect(screen.queryByText(/pending|failed|cancelled/i)).not.toBeInTheDocument();
+  });
+
+  it('omits the history section when history is withheld', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'withheld-history',
+      request_name: 'Readable request with withheld history',
+      submitted_payload: {},
+      form_schema_snapshot: { fields: [] },
+    });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'withheld-history' }) }));
+
+    expect(screen.getByRole('heading', { name: 'Readable request with withheld history' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Request submitted')).not.toBeInTheDocument();
+    expect(screen.queryByText('No history recorded yet.')).not.toBeInTheDocument();
   });
 
   it('renders snapshot-aware answers and linked ticket references for submission history detail', async () => {
@@ -92,6 +131,7 @@ describe('MyRequestDetailPage', () => {
       ],
     });
 
+    getLinkedTicket.mockResolvedValue({ ticket: { ticket_id: 'ticket-123' }, can_view_ticket_link: true });
     render(
       await MyRequestDetailPage({
         params: Promise.resolve({ submissionId: 'submission-1' }),
@@ -101,15 +141,39 @@ describe('MyRequestDetailPage', () => {
     expect(screen.getByText('Standard Access')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
     const submittedAnswersSection = screen
-      .getByRole('heading', { name: 'Submitted Answers' })
+      .getByRole('heading', { name: 'Submitted answers' })
       .closest('section');
     expect(submittedAnswersSection).not.toBeNull();
     expect(within(submittedAnswersSection as HTMLElement).getByText('quote.pdf')).toBeInTheDocument();
 
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('No history recorded yet.')).toBeInTheDocument();
     const ticketLink = screen.getByRole('link', { name: '#100150' });
     expect(ticketLink).toHaveAttribute('href', '/client-portal/tickets/ticket-123');
     expect(screen.queryByText('submission-1')).not.toBeInTheDocument();
     expect(screen.queryByText('ticket-123')).not.toBeInTheDocument();
+  });
+
+  it('shows requester and current status with an inline conversation on a hidden board', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'hidden-request',
+      request_name: 'Access request',
+      requester_name: 'Casey Client',
+      created_ticket_id: 'hidden-ticket',
+      ticket_number: '3688',
+      execution_status: 'succeeded',
+      ticket_status_name: 'Waiting for review',
+      ticket_updated_at: '2026-12-22T14:30:00.000Z',
+    });
+    getLinkedTicket.mockResolvedValue({ ticket: { ticket_id: 'hidden-ticket' }, can_view_ticket_link: false });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'hidden-request' }) }));
+    expect(screen.getByText('Requested by Casey Client')).toBeInTheDocument();
+    // The record header and the status section both badge the current status.
+    expect(screen.getAllByText('Waiting for review')).toHaveLength(2);
+    expect(screen.getByText(/Last updated/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Conversation' })).toBeInTheDocument();
+    expect(screen.getByText('#3688')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '#3688' })).not.toBeInTheDocument();
   });
 
   it('falls back to a "View ticket" link when the ticket number did not resolve', async () => {
@@ -131,6 +195,7 @@ describe('MyRequestDetailPage', () => {
       attachments: [],
     });
 
+    getLinkedTicket.mockResolvedValue({ ticket: { ticket_id: 'ticket-123' }, can_view_ticket_link: true });
     render(
       await MyRequestDetailPage({
         params: Promise.resolve({ submissionId: 'submission-1' }),

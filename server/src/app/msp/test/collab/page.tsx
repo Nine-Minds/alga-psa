@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.test.collab.title', { defaultValue: 'Collaboration Test' }),
+    title: t('msp.test.collab.title', { defaultValue: 'Collaboration test' }),
   };
 }
 
@@ -24,7 +24,7 @@ export default async function CollabTestPage() {
 
   if (!session.user.tenant) {
     return (
-      <Card className="p-4 text-sm text-red-500">
+      <Card className="p-card text-sm text-red-500">
         Missing tenant context for collaborative editing.
       </Card>
     );

@@ -37,6 +37,9 @@ export async function processTelephonyCanonicalCall(
   }
 
   await runWithTenant(data.tenantId, async () => {
+    const isZoom = data.record.provider === 'zoom-phone';
+    const zoom = isZoom ? await (await import('./zoomPhoneArtifacts')).activeZoomProvider(data.tenantId) : null;
+    if (isZoom && !zoom) return;
     const telephony = await import('@alga-psa/telephony');
     const raw = data.record.raw ?? {};
     const preferredContactId = preferredContactFromRaw(raw);
@@ -54,6 +57,11 @@ export async function processTelephonyCanonicalCall(
 
     if (outcome.status !== 'ingested') {
       return;
+    }
+
+    // Media may have arrived before the first matchable number.
+    if (zoom?.row.voicemail_create_tickets && (outcome.matchStatus === 'matched' || outcome.matchStatus === 'resolved')) {
+      await (await import('./zoomPhoneArtifacts')).applyZoomVoicemailPolicy(data.tenantId, outcome.callRecordId);
     }
 
     const transcription = typeof raw.transcription === 'string' ? raw.transcription.trim() : '';

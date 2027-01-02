@@ -6,6 +6,7 @@ import type { ITicketFixedFeeService } from '@alga-psa/types';
 import { ContentCard } from '@alga-psa/ui/components';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect from '@alga-psa/ui/components/AsyncSearchableSelect';
@@ -39,7 +40,7 @@ export default function TicketFixedFeeServicesCard({
   const [categoryId, setCategoryId] = useState('');
   const [prices, setPrices] = useState<TicketFixedFeeServicePrice[]>([]);
   const [currency, setCurrency] = useState('');
-  const [quantity, setQuantity] = useState('1');
+  const [quantity, setQuantity] = useState<number | undefined>(1);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [deleteEntry, setDeleteEntry] = useState<ITicketFixedFeeService | null>(null);
@@ -48,7 +49,7 @@ export default function TicketFixedFeeServicesCard({
   const activeTicket = useRef(ticketId);
   activeTicket.current = ticketId;
   const price = prices.find((row) => row.currency_code === currency);
-  const validQuantity = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= 2147483647;
+  const validQuantity = quantity !== undefined && quantity >= 1 && quantity <= 2147483647;
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -76,7 +77,7 @@ export default function TicketFixedFeeServicesCard({
     setCategoryId('');
     setPrices([]);
     setCurrency('');
-    setQuantity('1');
+    setQuantity(1);
     setDescription('');
     setSaving(false);
     setError(null);
@@ -141,7 +142,7 @@ export default function TicketFixedFeeServicesCard({
     setServiceLabel('');
     setPrices([]);
     setCurrency('');
-    setQuantity('1');
+    setQuantity(1);
     setDescription('');
     setError(null);
   };
@@ -152,7 +153,7 @@ export default function TicketFixedFeeServicesCard({
     setError(null);
     try {
       const result = await fixedFees.addTicketFixedFeeService({
-        ticket_id: ticketId, service_id: serviceId, quantity: Number(quantity),
+        ticket_id: ticketId, service_id: serviceId, quantity,
         currency_code: currency, description,
       });
       if (activeTicket.current !== ticketId) return;
@@ -194,8 +195,8 @@ export default function TicketFixedFeeServicesCard({
       count={entries.length} defaultExpanded={entries.length > 0}
       addButton={readOnly || showForm ? undefined : { id: `${id}-add-button`, label: t('fixedFeeServices.add'), onClick: () => setShowForm(true) }}>
       {showForm && !readOnly && (
-        <div className="mb-4 space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-          <div className="space-y-2">
+        <div className="mb-field space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-service-select-trigger`}>{t('fixedFeeServices.service')}</Label>
             <AsyncSearchableSelect id={`${id}-service-select`} value={serviceId} selectedLabel={serviceLabel || undefined}
               triggerId={`${id}-service-select-trigger`}
@@ -205,43 +206,43 @@ export default function TicketFixedFeeServicesCard({
                 id={`${id}-category-filter`} value={categoryId} onChange={setCategoryId}
                 loadCategories={loadCategories} />} />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-currency-select`}>{t('fixedFeeServices.currency')}</Label>
             <CustomSelect id={`${id}-currency-select`} value={currency} onValueChange={setCurrency}
               options={prices.map((row) => ({ value: row.currency_code, label: `${row.currency_code} - ${money(Number(row.rate), row.currency_code)}` }))}
               disabled={saving || prices.length === 0} />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
-            <div className="flex items-center gap-2">
-              <Button id={`${id}-decrease-button`} variant="outline" className="h-8 w-8 shrink-0 p-0" aria-label={t('fixedFeeServices.decreaseQuantity')}
-                disabled={saving || !validQuantity || Number(quantity) <= 1} onClick={() => setQuantity(String(Number(quantity) - 1))}><Minus className="h-4 w-4" /></Button>
-              <Input id={`${id}-quantity-input`} className="min-w-0" type="number" min={1} max={2147483647} step={1} value={quantity}
-                disabled={saving} onChange={(event) => setQuantity(event.target.value)} />
-              <Button id={`${id}-increase-button`} variant="outline" className="h-8 w-8 shrink-0 p-0" aria-label={t('fixedFeeServices.increaseQuantity')}
-                disabled={saving || !validQuantity || Number(quantity) >= 2147483647} onClick={() => setQuantity(String(Number(quantity) + 1))}><Plus className="h-4 w-4" /></Button>
+            <div className="flex items-center gap-toolbar">
+              <Button id={`${id}-decrease-button`} variant="outline" size="icon" aria-label={t('fixedFeeServices.decreaseQuantity')}
+                disabled={saving || !validQuantity || quantity <= 1} onClick={() => setQuantity((quantity ?? 1) - 1)}><Minus className="h-4 w-4" /></Button>
+              <NumericInput id={`${id}-quantity-input`} className="min-w-0" maxDecimals={0} min={1} max={2147483647} value={quantity}
+                disabled={saving} onChange={setQuantity} />
+              <Button id={`${id}-increase-button`} variant="outline" size="icon" aria-label={t('fixedFeeServices.increaseQuantity')}
+                disabled={saving || !validQuantity || quantity >= 2147483647} onClick={() => setQuantity((quantity ?? 0) + 1)}><Plus className="h-4 w-4" /></Button>
             </div>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label>{t('fixedFeeServices.total')}</Label>
-            <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-              {price && validQuantity ? money(Number(price.rate) * Number(quantity), currency) : '-'}
+            <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
+              {price && validQuantity ? money(Number(price.rate) * quantity, currency) : '-'}
             </div>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-description-input`}>{t('fixedFeeServices.description')}</Label>
             <Input id={`${id}-description-input`} value={description} maxLength={2000}
               disabled={saving} onChange={(event) => setDescription(event.target.value)} />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id={`${id}-cancel-button`} size="sm" variant="outline" disabled={saving} onClick={reset}>{t('actions.cancel')}</Button>
             <Button id={`${id}-save-button`} size="sm" disabled={saving || !serviceId || !price || !validQuantity} onClick={() => void save()}>{t('fixedFeeServices.add')}</Button>
           </div>
         </div>
       )}
-      {error && <p role="alert" className="rounded border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-2 text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}
-      {loading ? <p role="status" className="animate-pulse rounded bg-[rgb(var(--color-border-100))] py-8 text-center text-sm">{t('fixedFeeServices.loading')}</p> : entries.length === 0 ? (
-        <p className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]">{t('fixedFeeServices.empty')}</p>
+      {error && <p role="alert" className="rounded border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}
+      {loading ? <p role="status" className="animate-pulse rounded bg-[rgb(var(--color-border-100))] p-empty text-center text-sm">{t('fixedFeeServices.loading')}</p> : entries.length === 0 ? (
+        <p className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">{t('fixedFeeServices.empty')}</p>
       ) : (
         <TicketChargeTable itemLabel={t('fixedFeeServices.service')} money={money}
           rows={entries.map((entry) => ({
@@ -249,12 +250,12 @@ export default function TicketFixedFeeServicesCard({
             quantity: entry.quantity, rate: Number(entry.rate), currency: entry.currency_code, billed: entry.is_billed,
             actions: !readOnly && !entry.is_billed ? <>
                 <Button {...withDataAutomationId({ id: `ticket-fixed-fee-${entry.entry_id}-edit-button` })}
-                  variant="ghost" size="sm" className="h-8 w-8 shrink-0 p-0" disabled={saving}
+                  variant="ghost" size="icon" disabled={saving}
                   aria-label={t('chargeEdit.edit')} data-entry-id={entry.entry_id}
                   onClick={() => setEditingEntry(entry)}><Pencil className="h-4 w-4" /></Button>
                 <Button {...withDataAutomationId({ id: `ticket-fixed-fee-${entry.entry_id}-remove-button` })}
-                  variant="ghost" size="sm"
-                  className="h-8 w-8 shrink-0 p-0 text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
+                  variant="ghost" size="icon"
+                  className="text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
                   disabled={saving} data-entry-id={entry.entry_id} aria-label={t('fixedFeeServices.remove')}
                   onClick={() => setDeleteEntry(entry)}><Trash2 className="h-4 w-4" /></Button>
               </> : undefined,

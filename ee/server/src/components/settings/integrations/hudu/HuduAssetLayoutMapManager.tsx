@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { LayoutGrid, RefreshCw, Save } from 'lucide-react';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { RefreshCw, Save } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getHuduAssetLayoutMap,
@@ -175,135 +175,126 @@ const HuduAssetLayoutMapManager: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Card id="hudu-asset-layout-map-manager">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <LayoutGrid className="h-5 w-5" />
-            {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset Layouts' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            {t('integrations.hudu.layoutMap.loading', { defaultValue: 'Loading asset layouts...' })}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="hudu-asset-layout-map-manager"
+        title={t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset layouts' })}
+        description={t('integrations.hudu.layoutMap.description', {
+          defaultValue:
+            'Choose which AlgaPSA asset type each Hudu asset layout imports as. Unconfigured layouts import as Unknown.',
+        })}
+      >
+        <div className="text-sm text-muted-foreground">
+          {t('integrations.hudu.layoutMap.loading', { defaultValue: 'Loading asset layouts...' })}
+        </div>
+      </SettingsSection>
     );
   }
 
   return (
-    <Card id="hudu-asset-layout-map-manager">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <LayoutGrid className="h-5 w-5" />
-          {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset Layouts' })}
-        </CardTitle>
-        <CardDescription>
-          {t('integrations.hudu.layoutMap.description', {
-            defaultValue:
-              'Choose which AlgaPSA asset type each Hudu asset layout imports as. Unconfigured layouts import as Unknown.',
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {successMessage && (
-          <Alert id="hudu-layout-map-success" variant="success">
-            <AlertDescription>{successMessage}</AlertDescription>
-          </Alert>
-        )}
+    <SettingsSection
+      id="hudu-asset-layout-map-manager"
+      title={t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset layouts' })}
+      description={t('integrations.hudu.layoutMap.description', {
+        defaultValue:
+          'Choose which AlgaPSA asset type each Hudu asset layout imports as. Unconfigured layouts import as Unknown.',
+      })}
+    >
+      {successMessage && (
+        <Alert id="hudu-layout-map-success" variant="success">
+          <AlertDescription>{successMessage}</AlertDescription>
+        </Alert>
+      )}
 
-        {error && (
-          <Alert id="hudu-layout-map-error" variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+      {error && (
+        <Alert id="hudu-layout-map-error" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-        {layouts.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center">
-            <LayoutGrid className="mx-auto h-10 w-10 text-muted-foreground/50" />
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t('integrations.hudu.layoutMap.empty', { defaultValue: 'No asset layouts found in Hudu.' })}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="rounded-lg border">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-sm font-medium">
-                      {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu Layout' })}
-                    </th>
-                    <th className="px-4 py-3 text-left text-sm font-medium w-64">
-                      {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA Asset Type' })}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {layouts.map((layout) => (
-                    <tr key={layout.id} className="border-b last:border-b-0 hover:bg-muted/30">
-                      <td className="px-4 py-3">
-                        <div className="font-medium">{layout.name}</div>
-                        {!layout.configuredType && (
-                          <div
-                            id={`hudu-layout-suggestion-${layout.id}`}
-                            className="text-xs text-muted-foreground"
-                          >
-                            {t('integrations.hudu.layoutMap.suggested', { defaultValue: 'Suggested' })}:{' '}
-                            {assetTypeLabel(layout.suggestedType)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-col gap-2">
-                          <CustomSelect
-                            id={`hudu-layout-type-select-${layout.id}`}
-                            options={typeOptions}
-                            value={selections[String(layout.id)] ?? 'unknown'}
-                            onValueChange={(value) => handleSelect(layout.id, value)}
-                            disabled={isSaving}
-                            className="w-full"
-                          />
-                          <HuduLayoutCreateTypeButton
-                            layoutId={layout.id}
-                            disabled={isSaving}
-                            onSuccess={(message) => {
-                              setError(null);
-                              setSuccessMessage(message);
-                              void loadLayouts();
-                            }}
-                            onError={(message) => {
-                              setSuccessMessage(null);
-                              setError(message);
-                            }}
-                          />
+      {layouts.length === 0 ? (
+        <div className="space-y-title text-sm text-muted-foreground">
+          <p>
+            {t('integrations.hudu.layoutMap.empty', { defaultValue: 'No asset layouts found in Hudu.' })}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b bg-muted/50">
+                  <th className="px-cell-x py-list-row text-left text-sm font-medium">
+                    {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu layout' })}
+                  </th>
+                  <th className="px-cell-x py-list-row text-left text-sm font-medium w-64">
+                    {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA asset type' })}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {layouts.map((layout) => (
+                  <tr key={layout.id} className="border-b last:border-b-0 hover:bg-muted/30">
+                    <td className="px-cell-x py-list-row">
+                      <div className="font-medium">{layout.name}</div>
+                      {!layout.configuredType && (
+                        <div
+                          id={`hudu-layout-suggestion-${layout.id}`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {t('integrations.hudu.layoutMap.suggested', { defaultValue: 'Suggested' })}:{' '}
+                          {assetTypeLabel(layout.suggestedType)}
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      )}
+                    </td>
+                    <td className="px-cell-x py-list-row">
+                      <div className="flex flex-col gap-head">
+                        <CustomSelect
+                          id={`hudu-layout-type-select-${layout.id}`}
+                          options={typeOptions}
+                          value={selections[String(layout.id)] ?? 'unknown'}
+                          onValueChange={(value) => handleSelect(layout.id, value)}
+                          disabled={isSaving}
+                          className="w-full"
+                        />
+                        <HuduLayoutCreateTypeButton
+                          layoutId={layout.id}
+                          disabled={isSaving}
+                          onSuccess={(message) => {
+                            setError(null);
+                            setSuccessMessage(message);
+                            void loadLayouts();
+                          }}
+                          onError={(message) => {
+                            setSuccessMessage(null);
+                            setError(message);
+                          }}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-            <div className="flex items-center justify-end border-t pt-4">
-              <Button id="hudu-layout-map-save-btn" size="sm" onClick={() => void handleSave()} disabled={isSaving}>
-                {isSaving ? (
-                  <>
-                    <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    {t('integrations.hudu.layoutMap.buttons.saving', { defaultValue: 'Saving...' })}
-                  </>
-                ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    {t('integrations.hudu.layoutMap.buttons.save', { defaultValue: 'Save layout map' })}
-                  </>
-                )}
-              </Button>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          <SettingsRow>
+            <Button id="hudu-layout-map-save-btn" size="sm" onClick={() => void handleSave()} disabled={isSaving}>
+              {isSaving ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  {t('common:actions.saving')}
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  {t('integrations.hudu.layoutMap.buttons.save', { defaultValue: 'Save layout map' })}
+                </>
+              )}
+            </Button>
+          </SettingsRow>
+        </>
+      )}
+    </SettingsSection>
   );
 };
 

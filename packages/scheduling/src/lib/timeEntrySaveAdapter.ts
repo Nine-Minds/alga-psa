@@ -21,7 +21,7 @@ export class TimeEntrySaveRejectedError extends Error {
   }
 }
 
-type SaveableEntry = Omit<ITimeEntry, 'tenant'>;
+type SaveableEntry = Omit<ITimeEntry, 'tenant' | 'approval_status'>;
 
 /** Picks the sheet an entry belongs to at save time; returns its id or throws a rejection. */
 export type TimeSheetResolver = (timeEntry: SaveableEntry) => Promise<string>;
@@ -30,7 +30,7 @@ const STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 /** Localized label for a sheet status; shared by the form hint and save rejections. */

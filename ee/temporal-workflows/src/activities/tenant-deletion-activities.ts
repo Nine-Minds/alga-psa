@@ -8,7 +8,7 @@
  * - Comprehensive tenant data deletion
  */
 
-import { Context } from '@temporalio/activity';
+import { ApplicationFailure, Context } from '@temporalio/activity';
 import { Client, Connection } from '@temporalio/client';
 import crypto from 'crypto';
 import { getAdminConnection, refreshAdminConnection } from '@alga-psa/db/admin.js';
@@ -35,8 +35,10 @@ import type {
   TriggerReactivationPasswordResetInput,
   RecordReactivationPaymentAlertInput,
 } from '../types/tenant-deletion-types.js';
+import { ConversationFileRemovalError, removeConversationFileObjects } from './conversation-file-deletion.js';
 import { insertStripeSubscriptionForTenant, bindStripeCustomerToTenant } from '../db/tenant-operations.js';
 import { updateSubscriptionMetadata } from '../services/stripe-service.js';
+import { sendBillingOpsAlert } from '../services/billing-ops-alert.js';
 
 export {
   suspendTenantEmailIngestion,
@@ -58,6 +60,52 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_invoice_evidence_snapshot_segments',
+  'marketplace_invoice_evidence_snapshots',
+  'marketplace_quantity_applications',
+  'marketplace_workflow_occurrences',
+  'marketplace_renewal_window_rules',
+  'marketplace_reconciliation_issue_history',
+  'marketplace_reconciliation_issues',
+  'marketplace_contract_item_bindings',
+  'marketplace_pricing_review_issues',
+  'marketplace_pricing_publications',
+  'marketplace_pricing_decisions',
+  'marketplace_pricing_policy_assignments',
+  'marketplace_pricing_policy_versions',
+  'marketplace_pricing_policies',
+  'marketplace_pool_allocation_shares',
+  'marketplace_pool_funding_links',
+  'marketplace_snapshot_cycle_seen',
+  'marketplace_scope_coverage',
+  'marketplace_ingestion_row_rejections',
+  'marketplace_ingestion_staged_pages',
+  'marketplace_ingestion_runs',
+  'marketplace_stream_checkpoints',
+  'marketplace_mapping_reviews',
+  'marketplace_subject_mappings',
+  'marketplace_account_mappings',
+  'marketplace_offer_costs',
+  'marketplace_supplier_offers',
+  'marketplace_observations',
+  'marketplace_external_identities',
+  'marketplace_sources',
+  'marketplace_connections',
+  'algapay_accounting_reconciliations',
+  'algapay_accounting_steps',
+  'algapay_accounting_evidence',
+  'accounting_sync_operations',
+  'algapay_adjustment_effects',
+  'algapay_adjustment_attempts',
+  'algapay_adjustment_component_allocations',
+  'algapay_refund_credit_origins',
+  'algapay_adjustment_legs',
+  'algapay_adjustment_components',
+  'algapay_adjustments',
+  'algapay_reconciliation_discrepancies',
+  'algapay_disputes',
+  'algapay_payouts',
+  'algapay_fee_records',
   'algapay_allocation_identities',
   'algapay_transaction_identities',
   'algapay_attempt_reservations',
@@ -71,6 +119,13 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_merchant_mappings',
   'algapay_connections',
   'email_sender_routes',
+  'email_conversation_correspondents',
+  'email_conversation_follow_ups',
+  'email_conversation_inbound_receipts',
+  'email_conversation_held_sources',
+  'email_conversation_outbound_routes',
+  'email_conversation_send_operations',
+  'email_conversation_channels',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
   // stock_units/tickets deleted later, so rma_events (FK to rma_cases) then rma_cases precede asset_custody.
@@ -145,6 +200,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'task_resources',
   'project_ticket_links',
   'project_task_comment_reactions',
+  'project_task_description_upload_sessions',
   'project_task_comments',
   'project_materials',
   'ticket_materials',
@@ -153,6 +209,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'project_template_dependencies',
   'project_template_task_resources',
   'project_template_status_mappings',
+  'project_template_task_images',
   'project_template_tasks',
   'project_template_phases',
   'project_templates',
@@ -178,6 +235,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'opportunity_settings',
   'opportunities',
   'invoice_adjustment_operations',
+  'tax_provider_line_results',
+  'tax_provider_documents',
+  'tax_provider_operations',
   'invoice_charges',
   'invoice_annotations',
   'invoice_time_entries',
@@ -198,6 +258,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'contract_line_block_issuances',
   // Time tracking. Notes are children of time_sheets and must be deleted first.
   'time_tracking_session_entries',
+  'comment_time_entries',
   'time_tracking_session_segments',
   'time_tracking_sessions',
   'time_entry_suggestion_dismissals',
@@ -225,6 +286,14 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'email_reply_tokens',
   'comments',
   'comment_threads',
+  'conversation_ai_runs',
+  'conversation_drafts',
+  'conversation_lineage',
+  'conversation_message_publications',
+  'conversation_notification_deliveries',
+  'conversation_message_events',
+  'conversation_participants',
+  'conversations',
   'gmail_processed_history',
   'email_processed_attachments',
   'email_processed_messages',
@@ -240,6 +309,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'teams_integrations',
   'microsoft_profiles',
   'telephony_call_artifacts',
+  'zoom_phone_pending_media',
   'telephony_call_intents',
   'telephony_call_records',
   'telephony_call_ticket_claims',
@@ -286,6 +356,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_watchers',
   'document_fetch_hosts',
   'client_portal_visibility_group_boards',
+  'client_portal_visibility_group_contacts',
   'client_portal_notice_dismissals',
   'client_portal_notice_targets',
   'client_portal_notices',
@@ -300,6 +371,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_staged_attachments',
   'migration_jobs',
   'migration_source_connections',
+  'tenant_export_downloads',
+  'tenant_export_jobs',
   'job_details',
   'jobs',
   'audit_logs',
@@ -321,6 +394,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'inbound_webhooks',
   'external_entity_mappings',
   'import_sources',
+  'report_schedule_runs',
+  'report_schedules',
   'recurring_ticket_client_assets',
   'recurring_ticket_occurrences',
   'recurring_ticket_definition_clients',
@@ -413,7 +488,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'usage_period_totals',
   'usage_measurement_revisions',
   'contract_line_unit_pricing_revision_history',
+  'contract_recurring_unit_adjustment_segments',
   'contract_recurring_unit_adjustments',
+  'contract_assignment_unit_pricing_revisions',
   'contract_line_unit_pricing_revisions',
   'billing_semantics_locks',
   'usage_tracking',
@@ -425,7 +502,6 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'accounting_export_errors',
   'accounting_export_lines',
   'accounting_export_batches',
-  'accounting_sync_operations',
   'accounting_sync_cycles',
   'contract_line_bucket_services',
   'contract_line_buckets',
@@ -482,6 +558,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'client_name_aliases',
   'tenant_companies',
   'entra_contact_reconciliation_queue',
+  'entra_legacy_co_managed_seat_reviews',
+  'entra_transition_pending_effects',
+  'entra_contact_link_transitions',
   'entra_contact_links',
   'entra_managed_tenant_user_filters',
   'entra_client_tenant_mappings',
@@ -491,6 +570,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'entra_partner_connections',
   'entra_sync_settings',
   'hudu_integrations',
+  'salesbuildr_inbound_records',
+  'salesbuildr_integrations',
   'provider_disconnect_records',
   'project_billing_schedule_entries',
   'project_billing_cap_usage',
@@ -656,6 +737,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'user_invitations',
   'client_portal_user_billing_profiles',
   'billing_profile_contacts',
+  'client_invoice_copy_recipients',
   'client_billing_profiles',
   'client_merges',
   'client_tax_id_migration_conflicts',
@@ -765,6 +847,36 @@ interface TenantDeletionTableBoundary {
 }
 
 const logger = () => Context.current().log;
+
+async function removeTenantConversationFiles(knex: Knex, tenantId: string): Promise<number> {
+  const held = async (table: string) =>
+    (await resolveTenantDeletionTableBoundary(knex, table, tenantDeletionBoundaryReason(table))) !== null;
+  return removeConversationFileObjects(knex, tenantId,
+    {
+      files: await held('conversation_files'),
+      pending: await held('file_upload_session_files'),
+      heldReplies: await held('email_conversation_held_sources'),
+    });
+}
+
+/**
+ * Removes a tenant's conversation file objects from storage while the rows that record them still
+ * exist. Scheduled with a longer retry than the data deletion, to outlast a storage outage.
+ */
+export async function removeTenantConversationFileObjects(tenantId: string): Promise<{ removed: number }> {
+  const log = logger();
+  let knex = await getAdminConnection();
+  if (tenantId === await getManagementTenantIdInternal(knex)) {
+    throw ApplicationFailure.nonRetryable('BLOCKED: Cannot delete master/management tenant. This is a critical safety check.', 'ValidationError');
+  }
+  const removed = await retryOnReadOnly(
+    () => removeTenantConversationFiles(knex, tenantId),
+    async () => { knex = await refreshAdminConnection(); },
+    { logLabel: 'removeTenantConversationFileObjects', logger: { warn: (msg, meta) => log.warn(msg, meta as any) } },
+  );
+  if (removed) log.info('Removed tenant conversation file objects', { tenantId, removed });
+  return { removed };
+}
 
 /**
  * Get the management tenant ID for 'Nine Minds LLC'
@@ -1662,6 +1774,17 @@ async function breakCircularDependencies(
   log.info('Breaking circular dependencies for tenant', { tenantId });
   const tenantScopedDb = tenantDb(knex, tenantId);
 
+  // Credit documents refer to a leg through its origin. The adjustment in
+  // turn refers to its source invoice. Clear only the provenance edge during
+  // whole-tenant deletion so origins can be deleted before their legs.
+  for (const table of ['invoices', 'transactions', 'credit_tracking']) {
+    if (await knex.schema.hasColumn(table, 'refund_origin_leg_id')) {
+      await tenantScopedDb.table(table)
+        .whereNotNull('refund_origin_leg_id')
+        .update({ refund_origin_leg_id: null });
+    }
+  }
+
   // Step 1: NULL out account_manager_id in clients to break clients → users dependency
   try {
     const result1 = await tenantScopedDb.table('clients')
@@ -1895,6 +2018,11 @@ export async function deleteTenantData(
     let tablesAffected = 0;
     const errors: string[] = [];
 
+    // Conversation file objects go before any row does: the rows are what a retry reads. The
+    // workflow removes them in an activity of its own; this catches what arrived since, and
+    // workflows that started before it did.
+    await removeTenantConversationFiles(adminKnex, tenantId);
+
     // Step 1: Break circular dependencies first
     await withReadOnlyRetry(
       (k) => breakCircularDependencies(k, tenantId, log),
@@ -2039,6 +2167,8 @@ export async function deleteTenantData(
       tenantId,
       deletionId,
     });
+    // Nothing has been deleted yet, so let Temporal run the activity again.
+    if (error instanceof ConversationFileRemovalError) throw error;
     return { success: false, error: errorMsg };
   }
 }
@@ -2516,7 +2646,6 @@ export async function triggerReactivationPasswordReset(
 export async function recordReactivationPaymentAlert(
   input: RecordReactivationPaymentAlertInput,
 ): Promise<{ success: boolean }> {
-  const log = Context.current().log;
   const knex = await getAdminConnection();
 
   await tenantDb(knex, input.tenantId).table('pending_reactivation_refunds').insert({
@@ -2528,37 +2657,20 @@ export async function recordReactivationPaymentAlert(
     created_at: knex.fn.now(),
   });
 
-  const opsEmail = process.env.REACTIVATION_REFUND_ALERT_EMAIL || process.env.BILLING_OPS_EMAIL;
-  if (opsEmail) {
-    try {
-      const { emailService: emailServicePromise } = await import('../services/email-service.js');
-      const emailServiceInstance = await emailServicePromise;
-      await emailServiceInstance.sendEmail({
-        to: opsEmail,
-        from: 'info@nineminds.com',
-        subject: `Manual reactivation payment review: ${input.reason}`,
-        html: [
-          '<h1>Manual reactivation payment review</h1>',
-          `<p>Tenant: ${input.tenantId}</p>`,
-          `<p>Reason: ${input.reason}</p>`,
-          `<p>Checkout session: ${input.stripeCheckoutSessionId ?? 'n/a'}</p>`,
-          `<p>Payment intent: ${input.stripePaymentIntentId ?? 'n/a'}</p>`,
-          `<p>Subscription: ${input.stripeSubscriptionExternalId ?? 'n/a'}</p>`,
-        ].join(''),
-        text: `Manual reactivation payment review\nTenant: ${input.tenantId}\nReason: ${input.reason}\nCheckout session: ${input.stripeCheckoutSessionId ?? 'n/a'}\nPayment intent: ${input.stripePaymentIntentId ?? 'n/a'}\nSubscription: ${input.stripeSubscriptionExternalId ?? 'n/a'}`,
-        metadata: {
-          tenantId: input.tenantId,
-          entityType: 'tenant_reactivation',
-          entityId: input.stripeCheckoutSessionId ?? input.tenantId,
-        },
-      });
-    } catch (error) {
-      log.error('Failed to send reactivation payment alert email', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        tenantId: input.tenantId,
-      });
-    }
-  }
+  await sendBillingOpsAlert({
+    tenantId: input.tenantId,
+    subject: `Manual reactivation payment review: ${input.reason}`,
+    title: 'Manual reactivation payment review',
+    lines: [
+      `Tenant: ${input.tenantId}`,
+      `Reason: ${input.reason}`,
+      `Checkout session: ${input.stripeCheckoutSessionId ?? 'n/a'}`,
+      `Payment intent: ${input.stripePaymentIntentId ?? 'n/a'}`,
+      `Subscription: ${input.stripeSubscriptionExternalId ?? 'n/a'}`,
+    ],
+    entityType: 'tenant_reactivation',
+    entityId: input.stripeCheckoutSessionId ?? input.tenantId,
+  });
 
   return { success: true };
 }

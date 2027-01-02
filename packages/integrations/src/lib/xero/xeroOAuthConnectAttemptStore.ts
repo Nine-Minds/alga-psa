@@ -1,8 +1,6 @@
-import { createClient, type RedisClientType } from 'redis';
+import { getSharedRedisClient, type SharedRedisClient } from '@alga-psa/core/redis';
 import { createHash } from 'crypto';
 import logger from '@alga-psa/core/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getRedisConfig } from '@alga-psa/event-bus';
 
 // LEVERAGE: pattern redis-backed-oauth-state-store — same Redis client +
 // in-memory fallback shape as microsoftEmailSetupStateStore, microsoftEmailOAuthStateStore,
@@ -42,33 +40,18 @@ export interface XeroConnectAttempt {
   expiresAt: number;
 }
 
-let redisClientPromise: Promise<RedisClientType | null> | null = null;
 const memoryStore = new Map<string, { attempt: XeroConnectAttempt; expiresAt: number }>();
 
-async function getRedisClient(): Promise<RedisClientType | null> {
-  if (!redisClientPromise) {
-    redisClientPromise = (async () => {
-      try {
-        const config = getRedisConfig();
-        const secretProvider = await getSecretProviderInstance();
-        const password =
-          (await secretProvider.getAppSecret('redis_password')) ||
-          process.env.REDIS_PASSWORD ||
-          undefined;
-        const client = createClient({ url: config.url, password });
-        client.on('error', (error) => {
-          logger.error('[XeroConnectAttemptStore] Redis client error', error);
-        });
-        await client.connect();
-        return client as RedisClientType;
-      } catch (error) {
-        logger.error('[XeroConnectAttemptStore] Failed to create Redis client', error);
-        return null;
-      }
-    })();
+async function getStateRedisClient(): Promise<SharedRedisClient | null> {
+  try {
+    return await getSharedRedisClient();
+  } catch (error) {
+    logger.error(
+      '[XeroConnectAttemptStore] Redis unavailable',
+      error instanceof Error ? error.message : error
+    );
+    return null;
   }
-
-  return redisClientPromise;
 }
 
 export function hashXeroConnectNonce(nonce: string): string {
@@ -86,7 +69,7 @@ export async function storeXeroConnectAttempt(
 ): Promise<void> {
   const key = buildKey(nonce);
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       await client.set(key, JSON.stringify(attempt), { EX: ttlSeconds });
       return;
@@ -117,7 +100,7 @@ export async function consumeXeroConnectAttempt(
   const now = opts.now ?? Date.now();
 
   try {
-    const client = await getRedisClient();
+    const client = await getStateRedisClient();
     if (client) {
       const raw = await client.getDel(key);
       if (raw) {
@@ -148,12 +131,11 @@ export async function consumeXeroConnectAttempt(
 }
 
 /**
- * Test support: reset the singleton Redis handle and the in-memory fallback so
+ * Test support: reset the in-memory fallback so
  * suites start from a clean slate. Never called from application code.
  */
 export function _resetXeroConnectAttemptStoreForTests(): void {
   memoryStore.clear();
-  redisClientPromise = null;
 }
 
 /**

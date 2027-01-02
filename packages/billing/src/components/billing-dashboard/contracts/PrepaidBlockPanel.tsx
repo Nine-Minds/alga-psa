@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { describeRollover, isCadenceBlock } from './prepaidBlockLabels';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -220,19 +221,19 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
   const soldAsName = summary.covered_services.find((s) => s.service_id === config.sold_as_service_id)?.service_name;
 
   return (
-    <div id={`${idPrefix}-panel`} className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] p-4">
-      <div className="flex items-center justify-between gap-2">
+    <div id={`${idPrefix}-panel`} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+      <div className="flex items-center justify-between gap-toolbar">
         <h4 className="text-sm font-semibold">
-          {t('prepaidBlock.heading', { defaultValue: 'Prepaid Block' })}
+          {t('prepaidBlock.heading', { defaultValue: 'Prepaid block' })}
         </h4>
         {!isReadOnly && !editing && (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button id={`${idPrefix}-edit`} type="button" variant="outline" size="sm" disabled={busy} onClick={startEdit}>
-              <Pencil className="mr-1 h-3 w-3" />
+              <Pencil className="h-3 w-3" />
               {t('prepaidBlock.actions.edit', { defaultValue: 'Edit' })}
             </Button>
             <Button id={`${idPrefix}-remove`} type="button" variant="outline" size="sm" disabled={busy} onClick={remove}>
-              <Trash2 className="mr-1 h-3 w-3" />
+              <Trash2 className="h-3 w-3" />
               {t('prepaidBlock.actions.remove', { defaultValue: 'Remove block config' })}
             </Button>
           </div>
@@ -249,7 +250,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         <Alert variant="warning" id={`${idPrefix}-warnings`}>
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            <ul className="list-disc pl-4">
+            <ul className="list-disc pl-indent">
               {warnings.map((w) => (
                 <li key={`${w.service_id}-${w.other_contract_line_id}`}>
                   {t('prepaidBlock.warnings.coveredServiceOnOtherLine', {
@@ -265,7 +266,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
       )}
 
       {editing && draft ? (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <PrepaidBlockConfigFields
             idPrefix={`${idPrefix}-edit`}
             value={draft}
@@ -275,17 +276,17 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             disabled={busy}
             errors={draftErrors}
           />
-          <div className="flex justify-end gap-2">
-            <Button id={`${idPrefix}-edit-cancel`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditing(false)}>
-              {t('prepaidBlock.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id={`${idPrefix}-edit-save`} type="button" size="sm" disabled={busy} onClick={save}>
-              {t('prepaidBlock.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${idPrefix}-edit`}
+            mode="edit"
+            isSaving={busy}
+            onCancel={() => setEditing(false)}
+            onSave={save}
+            size="sm"
+          />
         </div>
       ) : (
-        <dl id={`${idPrefix}-config`} className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+        <dl id={`${idPrefix}-config`} className="grid gap-x-field gap-y-field text-sm md:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
             <dd id={`${idPrefix}-config-block`}>
@@ -314,7 +315,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             <dt className="text-muted-foreground">{isCadenceBlock(config)
                 ? t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })
                 : t('prepaidBlock.summary.triggers', { defaultValue: 'Next block is invoiced when' })}</dt>
-            <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-1 pt-1">
+            <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-toolbar pt-fact">
               {isCadenceBlock(config) && <Badge variant="default-muted">{t('prepaidBlock.fields.issueModeCadence', { defaultValue: 'Every billing period' })}</Badge>}
               {config.trigger_on_exhaustion && <Badge variant="default-muted">{t('prepaidBlock.summary.onExhaustion', { defaultValue: 'The block runs out' })}</Badge>}
               {config.trigger_threshold_percent != null && (
@@ -341,7 +342,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         </p>
       )}
 
-      <div id={`${idPrefix}-balance`} className="space-y-1">
+      <div id={`${idPrefix}-balance`} className="space-y-fact">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">{t('prepaidBlock.balance.label', { defaultValue: 'Active balance' })}</span>
           <span id={`${idPrefix}-balance-value`}>
@@ -375,7 +376,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
       </div>
 
       {summary.pending_block && (
-        <div id={`${idPrefix}-pending`} className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-3 text-sm">
+        <div id={`${idPrefix}-pending`} className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-sm">
           <div className="font-medium">
             {t('prepaidBlock.pending.heading', { defaultValue: 'Pending block awaiting invoice finalization' })}
           </div>
@@ -410,7 +411,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex items-center justify-between gap-toolbar text-sm">
         <div id={`${idPrefix}-next-issuance`}>
           <span className="text-muted-foreground">{t('prepaidBlock.next.label', { defaultValue: 'Next scheduled issuance' })}:</span>{' '}
           {summary.next_issuance
@@ -423,7 +424,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy || hasOpenFollowOn || summary.assignment_ended}
+            disabled={busy || hasOpenFollowOn || summary.assignment_ended || !summary.line_is_active}
             onClick={issueNext}
           >
             {t('prepaidBlock.actions.issueNext', { defaultValue: 'Issue next block' })}
@@ -432,30 +433,30 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
       </div>
 
       <div id={`${idPrefix}-history`}>
-        <h5 className="mb-1 text-sm font-medium">{t('prepaidBlock.history.heading', { defaultValue: 'Block history' })}</h5>
+        <h5 className="mb-title text-sm font-medium">{t('prepaidBlock.history.heading', { defaultValue: 'Block history' })}</h5>
         {summary.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('prepaidBlock.history.empty', { defaultValue: 'No blocks have been issued yet.' })}</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted-foreground">
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.issued', { defaultValue: 'Issued' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.reason', { defaultValue: 'Reason' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.status', { defaultValue: 'Status' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.hours', { defaultValue: 'Remaining' })}</th>
-                <th className="py-1 pr-2 font-normal">{t('prepaidBlock.history.columns.amount', { defaultValue: 'Amount' })}</th>
-                <th className="py-1 font-normal">{t('prepaidBlock.history.columns.invoice', { defaultValue: 'Invoice' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.issued', { defaultValue: 'Issued' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.reason', { defaultValue: 'Reason' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.status', { defaultValue: 'Status' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.hours', { defaultValue: 'Remaining' })}</th>
+                <th className="py-list-row pr-cell-x font-normal">{t('prepaidBlock.history.columns.amount', { defaultValue: 'Amount' })}</th>
+                <th className="py-list-row font-normal">{t('prepaidBlock.history.columns.invoice', { defaultValue: 'Invoice' })}</th>
               </tr>
             </thead>
             <tbody>
               {summary.history.map((row) => (
                 <tr key={row.block_id} id={`${idPrefix}-history-row-${row.block_id}`}>
-                  <td className="py-1 pr-2">{dateText(row.purchased_at ?? row.created_at)}</td>
-                  <td className="py-1 pr-2">{triggerLabel(row.trigger_kind)}</td>
-                  <td className="py-1 pr-2">{statusLabel(row.status)}</td>
-                  <td className="py-1 pr-2">{hours(row.remaining_minutes)} / {hours(row.total_minutes)}</td>
-                  <td className="py-1 pr-2">{money(Number(row.purchase_amount), row.currency_code)}</td>
-                  <td className="py-1">
+                  <td className="py-list-row pr-cell-x">{dateText(row.purchased_at ?? row.created_at)}</td>
+                  <td className="py-list-row pr-cell-x">{triggerLabel(row.trigger_kind)}</td>
+                  <td className="py-list-row pr-cell-x">{statusLabel(row.status)}</td>
+                  <td className="py-list-row pr-cell-x">{hours(row.remaining_minutes)} / {hours(row.total_minutes)}</td>
+                  <td className="py-list-row pr-cell-x">{money(Number(row.purchase_amount), row.currency_code)}</td>
+                  <td className="py-list-row">
                     {row.invoice_id ? (
                       <Link
                         id={`${idPrefix}-history-invoice-${row.block_id}`}

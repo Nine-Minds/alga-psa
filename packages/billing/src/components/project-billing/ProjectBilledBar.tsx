@@ -36,10 +36,10 @@ export default function ProjectBilledBar({
   const denominator = totalCents && totalCents > 0 ? totalCents : captured;
 
   return (
-    <div className="flex items-center space-x-2">
-      <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('billing.billed.label', 'Billed:')}</h5>
-      <div className="flex items-center space-x-3">
-        <span className="whitespace-nowrap text-base text-gray-800 dark:text-gray-200">
+    <div className="flex items-center gap-label">
+      <span className="font-semibold">{t('billing.billed.label', 'Billed:')}</span>
+      <div className="flex items-center gap-toolbar">
+        <span className="whitespace-nowrap">
           {totalCents != null
             ? t('billing.billed.ofTotal', '{{invoiced}} of {{total}}', {
               invoiced: money(invoicedCents, currency ?? undefined),
@@ -49,7 +49,7 @@ export default function ProjectBilledBar({
         </span>
         <Tooltip
           content={
-            <div className="p-1">
+            <div className="p-fact">
               <p className="text-sm">{t('billing.billed.invoiced', 'Invoiced: {{amount}}', { amount: money(invoicedCents, currency ?? undefined) })}</p>
               <p className="text-sm">{t('billing.billed.approved', 'Approved: {{amount}}', { amount: money(approvedCents, currency ?? undefined) })}</p>
               <p className="text-sm">{t('billing.billed.ready', 'Ready: {{amount}}', { amount: money(readyCents, currency ?? undefined) })}</p>

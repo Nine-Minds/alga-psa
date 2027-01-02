@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Instellingen opslaan",
-      "saving": "Bezig met opslaan...",
       "reset": "Opnieuw instellen",
       "refresh": "Vernieuwen",
       "close": "Sluiten",
@@ -129,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Poort",
-        "placeholder": "587"
+        "label": "Poort"
       },
       "username": {
         "label": "Gebruikersnaam",
@@ -170,7 +167,8 @@
         "label": "Postvak voor verzending",
         "placeholder": "Selecteer een verbonden Microsoft 365-postvak",
         "none": "Voeg eerst een Microsoft 365-provider toe en autoriseer deze op het tabblad Inkomende e-mail.",
-        "help": "Berichten worden als dit postvak via Microsoft Graph verzonden en opgeslagen in Verzonden items. Verbind bestaande postvakken opnieuw om Mail.Send toe te kennen."
+        "help": "Berichten worden als dit postvak via Microsoft Graph verzonden en opgeslagen in Verzonden items. Verbind bestaande postvakken opnieuw om Mail.Send toe te kennen.",
+        "loadFailed": "Kan de Microsoft 365-postvakken niet laden"
       }
     },
     "domains": {
@@ -273,6 +271,11 @@
         "saveFailed": "Afzender toevoegen mislukt. Controleer het adres en probeer het opnieuw.",
         "duplicateRoute": "Deze afzenderroute bestaat al.",
         "saveRoutingFailed": "Afzenderroute opslaan is mislukt. Probeer het opnieuw."
+      },
+      "status": {
+        "unverified": "Niet geverifieerd",
+        "verified": "Geverifieerd",
+        "failed": "Mislukt"
       }
     }
   },
@@ -317,7 +320,7 @@
       "description": "Configureer standaardwaarden voor tickets die via e-mailverwerking worden aangemaakt"
     },
     "actions": {
-      "addDefaults": "Standaardwaarden toevoegen"
+      "addDefaults": "Nieuwe standaardwaarden"
     },
     "form": {
       "editTitle": "Standaardwaarden voor ticket bewerken",
@@ -350,6 +353,7 @@
     },
     "help": {
       "title": "Hoe het werkt",
+      "description": "Wanneer deze standaardwaarden voor een ticket gelden.",
       "items": {
         "providerReference": "• Elke e-mailprovider kan verwijzen naar één configuratie met standaardwaarden voor tickets",
         "requiredValues": "• Wanneer een e-mail een ticket aanmaakt, leveren deze standaardwaarden de vereiste veldwaarden",
@@ -379,7 +383,8 @@
       "clientPortfolio": "records voor de klantportfolio van de principal",
       "selectedClients": "records in geselecteerde klantscopes",
       "sameTeam": "records die eigendom zijn van hetzelfde team",
-      "selectedBoards": "records op geselecteerde borden"
+      "selectedBoards": "records op geselecteerde borden",
+      "sameVisibilityGroup": "records voor contacten die een contactgroep delen met de kijker"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokkeert zelfgoedkeuring",
@@ -398,7 +403,6 @@
       "description": "Geavanceerd beheer van autorisatiebundels is beschikbaar in de Pro-laag. Upgrade om herbruikbare beperkingsbundels te beheren."
     },
     "hero": {
-      "badge": "Pro-werkruimte",
       "title": "Autorisatiebundels",
       "subtitle": "Beheer Pro toegangsbeperkingen met conceptrevisies, scoped toewijzingen en veilige simulatie vanuit één bedieningscentrum.",
       "newBundle": "Nieuwe bundel",
@@ -424,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliotheek",
       "title": "Bibliotheek met autorisatiebundels",
       "description": "Bekijk de status van bundels, beheer levenscycluswijzigingen en open een gerichte werkruimte voor één bundel tegelijk.",
       "searchPlaceholder": "Zoek bundels op naam of beschrijving",
@@ -467,7 +470,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Terug naar bibliotheek",
       "updatedWithAssignments": "Bijgewerkt {{date}} · {{count}} actieve toewijzing(en)",
       "eyebrow": "Bundelwerkruimte",
       "fallbackBundleName": "Geselecteerde bundel",
@@ -562,8 +564,7 @@
       "groupEmpty": "Geen {{target}}-toewijzingen.",
       "statusActions": {
         "disable": "Uitschakelen",
-        "enable": "Inschakelen",
-        "saving": "Opslaan..."
+        "enable": "Inschakelen"
       },
       "statusLabels": {
         "active": "actief",
@@ -617,7 +618,7 @@
       "descriptionPlaceholder": "Herbruikbare beperkingsbundel voor een specifiek team, klantgroep of workflow."
     },
     "clone": {
-      "copySuffix": "{{name}} Kopie"
+      "copySuffix": "{{name}} kopie"
     },
     "errors": {
       "loadBundles": "Kan bundels niet laden.",
@@ -645,6 +646,7 @@
         "unsupportedAction": "De simulator ondersteunt controles voor Lezen, Aanmaken, Bijwerken, Verwijderen en Goedkeuren. Kies een van die acties en probeer het opnieuw.",
         "unsupportedResource": "Dit recordtype is nog niet beschikbaar in de simulator. Kies een ondersteund recordtype en probeer het opnieuw.",
         "clientTicketNotSupported": "Ticketcontroles voor klantgebruikers zijn nog niet beschikbaar in de simulator, omdat de zichtbaarheid van ticketborden ontbreekt. Probeer een interne gebruiker of controleer de tickettoegang voor klanten in de app.",
+        "serviceRequestNotSupported": "Controles voor serviceaanvragen zijn nog niet beschikbaar in de simulator, omdat contactgroepen en rapportagelijnen niet worden meegenomen. Controleer de toegang in het klantenportaal.",
         "syntheticRecordRequired": "Dit recordtype heeft geen opgeslagen records om te kiezen. Gebruik een synthetisch recordscenario en probeer het opnieuw."
       },
       "saveBaseline": "Kan niet wijzigen of de bundel gesloten is."
@@ -660,13 +662,15 @@
       "client": "Klanten",
       "contact": "Contactpersonen",
       "interaction": "Interacties",
-      "schedule_entry": "Agenda-items"
+      "schedule_entry": "Agenda-items",
+      "service_request_submission": "Serviceaanvragen"
     },
     "actions": {
       "read": "Lezen",
       "create": "Aanmaken",
       "update": "Bijwerken",
       "delete": "Verwijderen",
+      "create_task": "Taak aanmaken",
       "approve": "Goedkeuren"
     },
     "portfolio": {
@@ -677,7 +681,6 @@
       "empty": "Geen klanten. Een gebruiker met een leeg portfolio krijgt alles geweigerd wat een klantenportfolioregel dekt.",
       "removeClient": "{{client}} verwijderen",
       "save": "Portfolio opslaan",
-      "saving": "Opslaan...",
       "saved": "Klantenportfolio opgeslagen.",
       "errors": {
         "load": "Kan het klantenportfolio niet laden.",
@@ -700,10 +703,8 @@
       "startDate": "Startdatum",
       "endDate": "Einddatum",
       "status": "Status",
-      "recipient": "Ontvanger",
-      "recipientPlaceholder": "Zoek e-mail…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Zoeken op ontvanger…",
+      "ticket": "Ticketnummer",
       "statusOptions": {
         "all": "Alle",
         "sent": "Verzonden",
@@ -859,7 +860,8 @@
           "pass": "Geslaagd",
           "warn": "Waarschuwing",
           "fail": "Mislukt",
-          "skip": "Overgeslagen"
+          "skip": "Overgeslagen",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Editie, abonnementsniveau en toegangsgereedheid",
@@ -937,8 +939,9 @@
             "other": "Overig"
           },
           "details": {
-            "completed": "Voltooid",
-            "latestSyncFailure": "Laatste synchronisatiefout"
+            "latestSyncFailure": "Laatste synchronisatiefout",
+            "completeYes": "Voltooid: ja",
+            "completeNo": "Voltooid: nee"
           },
           "columns": {
             "client": "Klant",
@@ -949,7 +952,8 @@
             "details": "Details"
           },
           "complete": "Voltooid",
-          "partial": "Gedeeltelijk"
+          "partial": "Gedeeltelijk",
+          "partialRun": "(gedeeltelijk)"
         },
         "remedies": {
           "connectEntra": "Verbind Microsoft Entra via Instellingen > Integraties > Entra.",
@@ -1003,6 +1007,11 @@
           "schedulePaused": "Automatische synchronisatie is ingeschakeld, maar de Temporal-planning is gepauzeerd; er worden geen uitvoeringen gestart.",
           "temporalWorkerUnknown": "Temporal is bereikbaar, maar er zijn geen gegevens over de werkprocessen die de wachtrij bevragen; hun beschikbaarheid kon niet worden bevestigd.",
           "managedTenantConsentMissing": "Microsoft heeft de aanmelding geaccepteerd, maar de lijst met beheerde tenants geweigerd. Een globale beheerder moet toestemming verlenen voor de gevraagde machtigingen."
+        },
+        "connectionStatuses": {
+          "connected": "Verbonden",
+          "disconnected": "Niet verbonden",
+          "validation_failed": "Validatie mislukt"
         }
       }
     }

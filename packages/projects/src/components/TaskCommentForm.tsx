@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DEFAULT_BLOCK, hasEditorContent, TextEditor } from '@alga-psa/ui/editor';
 import { createTaskComment } from '../actions/projectTaskCommentActions';
 import { BlockNoteEditor, PartialBlock } from '@blocknote/core';
@@ -105,8 +106,17 @@ export function TaskCommentForm({
     enabled: !isSubmitting && !uploadSession.isUploading && !uploadSession.isDeletingDraftImages,
   });
 
+  const submitProps = {
+    onClick: (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void handleSubmit();
+    },
+    disabled: isSubmitting || uploadSession.isUploading || uploadSession.isDeletingDraftImages || (asksAudience && audience === null),
+  };
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <TextEditor
         id="task-comment-editor"
         editorRef={editorRef}
@@ -122,24 +132,19 @@ export function TaskCommentForm({
         onChange: setAudience,
         disabled: isSubmitting,
       })}
-      <div className="flex justify-end gap-2">
-        <Button
-          id="add-task-comment-button"
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            handleSubmit();
-          }}
-          disabled={isSubmitting || uploadSession.isUploading || uploadSession.isDeletingDraftImages || (asksAudience && audience === null)}
-          variant="default"
-        >
-          {isSubmitting
-            ? t('comments.submitting', 'Submitting...')
-            : parentCommentId
-              ? t('comments.reply', 'Reply')
-              : t('comments.addComment', 'Add Comment')}
-        </Button>
+      <div className="flex justify-end gap-toolbar">
+        {parentCommentId ? (
+          <Button id="add-task-comment-button" {...submitProps}>
+            {isSubmitting ? t('comments.submitting', 'Submitting...') : t('comments.reply', 'Reply')}
+          </Button>
+        ) : (
+          <CreateButton
+            id="add-task-comment-button"
+            {...submitProps}
+            busy={isSubmitting}
+            label={t('comments.addComment', 'Add comment')}
+          />
+        )}
         {onCancel && (
           <Button
             id="cancel-task-comment-button"

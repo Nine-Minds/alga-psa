@@ -1,5 +1,7 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTruncationDetection } from '@alga-psa/ui/hooks';
@@ -13,6 +15,7 @@ import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTheme } from 'next-themes';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
 import { taskDateText } from './taskDateText';
@@ -118,7 +121,7 @@ function TaskCard({
 }) {
   const { t } = useTranslation('features/projects');
   const [isDescriptionExpanded, setIsDescriptionExpanded] = React.useState(false);
-  const { ref: descriptionRef, isTruncated: isDescriptionTruncated } = useTruncationDetection<HTMLParagraphElement>();
+  const { ref: descriptionRef, isTruncated: isDescriptionTruncated } = useTruncationDetection<HTMLDivElement>();
   const visibleFields = config.visible_task_fields ?? ['task_name', 'due_date', 'status'];
   const allowUploads = visibleFields.includes('document_uploads');
   const showDependencies = visibleFields.includes('dependencies');
@@ -136,15 +139,15 @@ function TaskCard({
   );
 
   return (
-    <div className="bg-[rgb(var(--color-card))] rounded-lg border border-gray-200 dark:border-[rgb(var(--color-border-200))] p-3 transition-shadow card-elevated card-elevated-hover">
+    <div className="bg-[rgb(var(--color-card))] rounded-lg border border-gray-200 dark:border-[rgb(var(--color-border-200))] p-tile transition-shadow card-elevated card-elevated-hover">
       {/* Task Name with Priority */}
       {visibleFields.includes('task_name') && task.task_name && (
-        <div className="flex items-start gap-2 mb-2">
+        <div className="flex items-start gap-toolbar mb-head">
           <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-lg flex-1">{task.task_name}</h4>
           {visibleFields.includes('priority') && task.priority_name && (
             <Tooltip content={`${t('tasks.priorityLevel', 'Priority level')}: ${task.priority_name}`}>
               <div
-                className="w-3 h-3 rounded-full shrink-0 mt-1.5"
+                className="w-3 h-3 rounded-full shrink-0 mt-fact"
                 style={{ backgroundColor: task.priority_color || '#6B7280' }}
               />
             </Tooltip>
@@ -156,20 +159,20 @@ function TaskCard({
 
       {/* Task Description - Expandable */}
       {visibleFields.includes('description') && task.description && (
-        <div className="mb-2">
-          <p
+        <div className="mb-head">
+          <div
             ref={descriptionRef}
             className={`text-sm text-[rgb(var(--color-text-600))] ${!isDescriptionExpanded ? 'line-clamp-2' : ''}`}
           >
-            {task.description}
-          </p>
+            <RichTextViewer content={task.description} />
+          </div>
           {(isDescriptionTruncated || isDescriptionExpanded) && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 setIsDescriptionExpanded(!isDescriptionExpanded);
               }}
-              className="text-xs text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium mt-1"
+              className="text-xs text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium mt-fact"
             >
               {isDescriptionExpanded
                 ? t('tasks.seeLess', 'See less')
@@ -180,13 +183,13 @@ function TaskCard({
       )}
 
       {/* Task Details */}
-      <div className="space-y-1.5 text-sm text-gray-600 dark:text-gray-400">
+      <div className="space-y-fact text-sm text-gray-600 dark:text-gray-400">
         {/* Due Date row with badges inline */}
         {(visibleFields.includes('start_date') || visibleFields.includes('due_date') || visibleFields.includes('checklist_progress') || showDependencies) && (
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-toolbar">
             {/* Left side: Start / Due Date */}
             {dateText ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-toolbar">
                 <Calendar className="w-3 h-3 text-[rgb(var(--color-text-400))]" />
                 <span>{dateText}</span>
               </div>
@@ -195,16 +198,16 @@ function TaskCard({
             )}
 
             {/* Right side: Badges */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-toolbar">
               {/* Checklist Progress Badge */}
               {visibleFields.includes('checklist_progress') && task.checklist_total != null && task.checklist_total > 0 && (
                 <Tooltip
                   content={
                     task.checklist_items && task.checklist_items.length > 0 ? (
-                      <div className="text-xs space-y-1 max-w-xs">
-                        <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist Items')}:</div>
+                      <div className="text-xs space-y-fact max-w-xs">
+                        <div className="font-medium text-gray-300 mb-label">{t('tasks.checklistItems', 'Checklist items')}:</div>
                         {task.checklist_items.map((item, i) => (
-                          <div key={i} className="flex items-center gap-1.5">
+                          <div key={i} className="flex items-center gap-toolbar">
                             <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
                             <span className={item.completed ? 'line-through text-gray-400' : ''}>{item.item_name}</span>
                           </div>
@@ -215,7 +218,7 @@ function TaskCard({
                     )
                   }
                 >
-                  <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded cursor-help ${
+                  <div className={`flex items-center gap-toolbar px-fact py-title rounded cursor-help ${
                     (task.checklist_completed ?? 0) === task.checklist_total ? 'bg-success/10 text-success' : 'bg-[rgb(var(--color-border-50))] text-[rgb(var(--color-text-500))]'
                   }`}>
                     <CheckSquare className="w-3 h-3" />
@@ -228,14 +231,14 @@ function TaskCard({
               {showDependencies && hasDependencies && (
                 <Tooltip
                   content={
-                    <div className="text-xs space-y-2">
+                    <div className="text-xs space-y-head">
                       {dependencies!.predecessors.length > 0 && (
                         <div>
-                          <div className="font-medium text-gray-300 mb-1">{t('dependencies.dependsOn', 'Depends on')}:</div>
+                          <div className="font-medium text-gray-300 mb-label">{t('dependencies.dependsOn', 'Depends on')}:</div>
                           {dependencies!.predecessors.map((d, i) => {
                             const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                             return (
-                              <div key={i} className="flex items-center gap-1.5 ml-2">
+                              <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                                 <span className={isBlocking ? 'text-orange-400' : 'text-blue-400'}>
                                   {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                                 </span>
@@ -247,11 +250,11 @@ function TaskCard({
                       )}
                       {dependencies!.successors.length > 0 && (
                         <div>
-                          <div className="font-medium text-gray-300 mb-1">{t('dependencies.blocks', 'Blocks')}:</div>
+                          <div className="font-medium text-gray-300 mb-label">{t('dependencies.blocks', 'Blocks')}:</div>
                           {dependencies!.successors.map((d, i) => {
                             const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                             return (
-                              <div key={i} className="flex items-center gap-1.5 ml-2">
+                              <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                                 <span className={isBlocking ? 'text-red-400' : 'text-blue-400'}>
                                   {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                                 </span>
@@ -264,7 +267,7 @@ function TaskCard({
                     </div>
                   }
                 >
-                  <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                  <div className={`flex items-center gap-toolbar px-fact py-title rounded ${
                     hasBlockingDeps ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary'
                   }`}>
                     {hasBlockingDeps ? <Ban className="w-3 h-3" /> : <GitBranch className="w-3 h-3" />}
@@ -278,7 +281,7 @@ function TaskCard({
 
         {/* Assigned To */}
         {visibleFields.includes('assigned_to') && task.assigned_to_name && task.assigned_to_id && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <UserAvatar
               userId={task.assigned_to_id}
               userName={task.assigned_to_name}
@@ -301,10 +304,10 @@ function TaskCard({
             {task.additional_agents && task.additional_agents.length > 0 && (
               <Tooltip
                 content={
-                  <div className="text-xs space-y-1.5">
-                    <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional Agents')}:</div>
+                  <div className="text-xs space-y-fact">
+                    <div className="font-medium text-gray-300 mb-label">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                     {task.additional_agents.map((agent, i) => (
-                      <div key={i} className="flex items-center gap-2">
+                      <div key={i} className="flex items-center gap-toolbar">
                         <UserAvatar
                           userId={agent.user_id}
                           userName={agent.user_name}
@@ -320,15 +323,15 @@ function TaskCard({
                   </div>
                 }
               >
-                <span
-                  className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded"
+                <Badge
+                  className="cursor-help border-transparent"
                   style={{
                     color: 'rgb(var(--color-primary-500))',
                     backgroundColor: 'rgb(var(--color-primary-50))'
                   }}
                 >
                   +{task.additional_agents.length}
-                </span>
+                </Badge>
               </Tooltip>
             )}
           </div>
@@ -336,24 +339,24 @@ function TaskCard({
 
         {/* Estimated Hours */}
         {visibleFields.includes('estimated_hours') && task.estimated_hours != null && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <Clock className="w-3 h-3 text-[rgb(var(--color-text-400))]" />
-            <span>{t('tasks.estimatedHours', 'Est')}: {(task.estimated_hours / 60).toFixed(1)}</span>
+            <span>{t('tasks.estimatedHours', 'Estimated hours')}: {(task.estimated_hours / 60).toFixed(1)}</span>
           </div>
         )}
 
         {/* Actual Hours (Hours Logged) */}
         {visibleFields.includes('actual_hours') && task.actual_hours != null && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <Clock className="w-3 h-3 text-[rgb(var(--color-text-400))]" />
-            <span>{t('fields.hoursLogged', 'Logged')}: {(task.actual_hours / 60).toFixed(1)}</span>
+            <span>{t('fields.hoursLogged', 'Hours logged')}: {(task.actual_hours / 60).toFixed(1)}</span>
           </div>
         )}
       </div>
 
       {/* Document Upload Section */}
       {allowUploads && (
-        <div className="mt-3 pt-2 border-t border-gray-100 dark:border-[rgb(var(--color-border-200))]">
+        <div className="mt-block pt-line border-t border-gray-100 dark:border-[rgb(var(--color-border-200))]">
           <TaskDocumentUpload taskId={task.task_id} compact />
         </div>
       )}
@@ -380,15 +383,15 @@ function PhaseCard({
   return (
     <div
       onClick={onClick}
-      className={`p-3 rounded-lg cursor-pointer transition-all ${
+      className={`p-tile rounded-lg cursor-pointer transition-all ${
         isSelected
           ? 'bg-[rgb(var(--color-primary-50))] dark:bg-primary-500/10'
           : 'hover:bg-[rgb(var(--color-border-50))]'
       }`}
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-fact">
         {/* Phase name */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-toolbar">
           <span className={`text-lg font-bold ${isSelected ? 'text-[rgb(var(--color-primary-600))]' : 'text-[rgb(var(--color-text-900))]'}`}>
             {phase.phase_name}
           </span>
@@ -401,7 +404,7 @@ function PhaseCard({
 
         {/* Phase dates */}
         {(phase.start_date || phase.end_date) && (
-          <div className="flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))]">
+          <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
             <Calendar className="w-3 h-3" />
             {phase.start_date && format(new Date(phase.start_date), 'MMM d', { locale: dateLocale })}
             {phase.start_date && phase.end_date && ' - '}
@@ -462,7 +465,7 @@ export default function ClientKanbanBoard({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
+      <div className="flex items-center justify-center py-empty">
         <Spinner size="lg" />
       </div>
     );
@@ -470,19 +473,19 @@ export default function ClientKanbanBoard({
 
   if (orderedStatuses.length === 0) {
     return (
-      <div className="text-center py-8 text-[rgb(var(--color-text-500))]">
+      <div className="text-center py-empty text-[rgb(var(--color-text-500))]">
         {t('tasks.noTasks', 'No tasks to display')}
       </div>
     );
   }
 
   return (
-    <div className="flex gap-4">
+    <div className="flex gap-block">
       {/* Left Pane - Phase Cards */}
       {showPhases && phases.length > 0 && (
-        <div className="w-56 flex-shrink-0 space-y-2">
-          <h4 className="text-xs font-medium text-[rgb(var(--color-text-500))] px-1 mb-3">
-            {t('phases.title', 'Phases')}
+        <div className="w-56 flex-shrink-0 space-y-head">
+          <h4 className="text-xs font-medium text-[rgb(var(--color-text-500))] px-fact mb-head">
+            {t('phases.title', 'Project phases')}
           </h4>
           {phases.map((phase) => (
               <PhaseCard
@@ -498,7 +501,7 @@ export default function ClientKanbanBoard({
       )}
 
       {/* Right Pane - Kanban Columns */}
-      <div className="flex-1 flex gap-4 overflow-x-auto pb-4">
+      <div className="flex-1 flex gap-block overflow-x-auto pb-block">
         {orderedStatuses.map((status, index) => {
           const statusTasks = tasksByStatus[status.project_status_mapping_id] || [];
           const statusColor = status.color || fallbackColors[index % fallbackColors.length];
@@ -506,17 +509,17 @@ export default function ClientKanbanBoard({
           return (
             <div
               key={status.project_status_mapping_id}
-              className="flex-shrink-0 w-80 rounded-lg border-2"
+              className="flex max-h-[calc(100dvh-var(--ui-topbar-height)-var(--ui-space-page-top)-var(--ui-space-page-edge))] w-80 flex-shrink-0 flex-col rounded-lg border-2"
               style={{
                 backgroundColor: isDark ? darkenColor(statusColor, 0.75) : lightenColor(statusColor, 0.90),
                 borderColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.70)
               }}
             >
               {/* Column Header */}
-              <div className="p-3">
+              <div className="p-tile">
                 <div className="flex items-center justify-between">
                   <div
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-2xl border-2"
+                    className="flex items-center gap-toolbar p-inset rounded-2xl border-2"
                     style={{
                       backgroundColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.75),
                       borderColor: isDark ? darkenColor(statusColor, 0.40) : lightenColor(statusColor, 0.50)
@@ -528,23 +531,23 @@ export default function ClientKanbanBoard({
                     />
                     <h3 className="font-medium text-gray-900 dark:text-gray-100 text-sm">{status.name}</h3>
                   </div>
-                  <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                  <Badge
+                    className="border-transparent"
                     style={{
                       backgroundColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.70),
                       color: isDark ? lightenColor(statusColor, 0.40) : statusColor
                     }}
                   >
                     {statusTasks.length}
-                  </span>
+                  </Badge>
                 </div>
               </div>
 
               {/* Tasks */}
-              <div className="px-2 pb-2 space-y-2 max-h-[calc(100vh-400px)] overflow-y-auto">
+              <div className="px-inset-x pb-head space-y-board-card min-h-0 flex-1 overflow-y-auto">
                 {statusTasks.length === 0 ? (
-                  <div className="text-center py-4 text-xs text-[rgb(var(--color-text-400))]">
-                    {t('tasks.noTasks', 'No tasks')}
+                  <div className="text-center py-empty text-xs text-[rgb(var(--color-text-400))]">
+                    {t('tasks.noTasks', 'No tasks to display')}
                   </div>
                 ) : (
                   statusTasks.map((task) => (

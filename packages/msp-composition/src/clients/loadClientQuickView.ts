@@ -5,7 +5,7 @@ import { listClientInboundEmailDomains } from '@alga-psa/clients/actions/clientI
 import { listClientNameAliases } from '@alga-psa/clients/actions/clientNameAliasActions';
 import { canManageEntraSync } from '@alga-psa/clients/actions/entraClientSyncActions';
 import { listInboundTicketDestinationOptions } from '@alga-psa/clients/actions/inboundTicketDestinationActions';
-import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
+import { loadClientSlaPolicies } from './loadClientSlaPolicies';
 import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
 
@@ -20,7 +20,7 @@ export async function loadClientQuickView(clientId: string) {
     fields: {
       users: getAllUsersBasic(),
       tags: findTagsByEntityId(clientId, 'client'),
-      slaPolicies: getSlaPolicies().then((result) => Array.isArray(result) ? result : []),
+      slaPolicies: loadClientSlaPolicies(),
       inboundDomains: listClientInboundEmailDomains(clientId),
       inboundDestinations: listInboundTicketDestinationOptions(),
       aliases: listClientNameAliases(clientId),

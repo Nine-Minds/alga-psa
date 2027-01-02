@@ -65,11 +65,13 @@ export default function CollapsiblePasswordChangeForm({ onSuccess, className }: 
 
   return (
     <Card className={className}>
-      <div className="p-4">
-        <button
-          type="button"
+      <div className="p-tile">
+        <Button
+          id="password-change-toggle"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <span className="text-base font-medium">{t('password.changePassword')}</span>
           {isExpanded ? (
@@ -77,85 +79,79 @@ export default function CollapsiblePasswordChangeForm({ onSuccess, className }: 
           ) : (
             <ChevronDown className="h-5 w-5 text-gray-500" />
           )}
-        </button>
+        </Button>
       </div>
       {isExpanded && (
-        <CardContent className="pt-0">
-          <form onSubmit={handleChangePassword} className="space-y-4">
+        <CardContent>
+          <form onSubmit={handleChangePassword} className="space-y-field">
             <div>
               <Label htmlFor="currentPassword">{t('password.fields.currentPassword')}</Label>
-              <div className="relative">
-                <Input
-                  id="currentPassword"
-                  type={showCurrentPassword ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id="toggle-current-password-visibility"
-                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showCurrentPassword ? (
-                    <Eye className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <EyeOff className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="currentPassword"
+                type={showCurrentPassword ? "text" : "password"}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id="toggle-current-password-visibility"
+                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  >
+                    {showCurrentPassword ? (
+                      <Eye className="h-5 w-5 text-gray-400" />
+                    ) : (
+                      <EyeOff className="h-5 w-5 text-gray-400" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
             <div>
               <Label htmlFor="newPassword">{t('password.fields.newPassword')}</Label>
-              <div className="relative">
-                <Input
-                  id="newPassword"
-                  type={showNewPassword ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id="toggle-new-password-visibility"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showNewPassword ? (
-                    <Eye className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <EyeOff className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="newPassword"
+                type={showNewPassword ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id="toggle-new-password-visibility"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                  >
+                    {showNewPassword ? (
+                      <Eye className="h-5 w-5 text-gray-400" />
+                    ) : (
+                      <EyeOff className="h-5 w-5 text-gray-400" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
             <div>
               <Label htmlFor="confirmPassword">{t('password.fields.confirmNewPassword')}</Label>
-              <div className="relative">
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id="toggle-confirm-password-visibility"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showConfirmPassword ? (
-                    <Eye className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <EyeOff className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="confirmPassword"
+                type={showConfirmPassword ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id="toggle-confirm-password-visibility"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? (
+                      <Eye className="h-5 w-5 text-gray-400" />
+                    ) : (
+                      <EyeOff className="h-5 w-5 text-gray-400" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
             {passwordError && (
               <div className="text-destructive text-sm">{passwordError}</div>

@@ -6,19 +6,24 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { createTenantKnex } from '@alga-psa/db';
 import Invoice from '@alga-psa/billing/models/invoice'; // Assuming Invoice model has template methods
+import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplate';
 import {
     IInvoiceTemplate,
     ICustomField,
     IConditionalRule,
     IInvoiceAnnotation,
     InvoiceTemplateSource,
-    DeletionValidationResult
+    DeletionValidationResult,
+    isClientUserType
 } from '@alga-psa/types';
 import type { TemplateAst, WasmInvoiceViewModel, RenderOutput } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+import { writeTenantDefaultTemplate, type SetDefaultTemplatePayload } from '../lib/tenantDefaultInvoiceTemplate';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
     actionError,
     permissionError,
@@ -28,9 +33,19 @@ import {
 
 import { evaluateTemplateAst, TemplateEvaluationError } from '../lib/invoice-template-ast/evaluator';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
+import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
 import { renderEvaluatedTemplateAst } from '../lib/invoice-template-ast/react-renderer';
 import { localizeTemplateAstForLocale } from '../lib/invoice-template-ast/i18nLabels';
 import { createPDFGenerationService } from '../services/pdfGenerationService';
+import {
+    appendLicenceBreakdownAppendixToHtmlDocumentBridge,
+    buildInvoiceLicenceBreakdownTemplateRowsBridge,
+    isEnterpriseMarketplaceBuild,
+    isMarketplaceCoreFlagEnabled,
+    readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge,
+    renderInvoiceLicenceBreakdownAppendixHtmlBridge,
+    type MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+} from '../services/enterpriseMarketplaceBridge';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
 const GLOBAL_TEMPLATE_LOOKUP = 'global-template-lookup';
@@ -93,7 +108,11 @@ export const getInvoiceTemplate = withAuth(async (
     user,
     { tenant },
     templateId: string
-): Promise<IInvoiceTemplate | null> => {
+): Promise<IInvoiceTemplate | null | ActionPermissionError> => {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
+        return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+
     const { knex } = await createTenantKnex();
     const template = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
@@ -142,7 +161,7 @@ export const getInvoiceTemplates = withAuth(async (
     user,
     { tenant }
 ): Promise<IInvoiceTemplate[] | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
 
@@ -156,16 +175,36 @@ export const getInvoiceTemplates = withAuth(async (
     });
 });
 
-type SetDefaultTemplatePayload =
-    | { templateSource: Extract<InvoiceTemplateSource, 'custom'>; templateId: string }
-    | { templateSource: Extract<InvoiceTemplateSource, 'standard'>; standardTemplateCode: string };
+/**
+ * The template that would render this client's invoices; `null` client id (a
+ * hypothetical client) resolves to the tenant default. Takes an arbitrary client
+ * id, so only MSP users of the tenant are answered and a client outside the
+ * caller's read scope returns `null`.
+ */
+export const getClientInvoiceTemplate = withAuth(async (
+    user,
+    { tenant },
+    clientId: string | null
+): Promise<IInvoiceTemplate | null | ActionPermissionError> => {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'read')) {
+        return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+
+    const { knex } = await createTenantKnex();
+    if (clientId) {
+        const scope = await createClientScopeContext(knex, tenant, user);
+        if (!await scope.permits('client', clientId)) return null;
+    }
+    const { templateId, templates } = await resolveClientInvoiceTemplate(knex, tenant, clientId);
+    return templates.find((template) => template.template_id === templateId) ?? null;
+});
 
 export const setDefaultTemplate = withAuth(async (
     user,
     { tenant },
     payload: SetDefaultTemplatePayload
 ): Promise<void | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
         return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     if (payload.templateSource === 'standard' && !payload.standardTemplateCode) {
@@ -175,64 +214,12 @@ export const setDefaultTemplate = withAuth(async (
     const { knex } = await createTenantKnex();
 
     try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const db = tenantDb(trx, tenant);
-        await db.table('invoice_template_assignments')
-            .where({ scope_type: 'tenant' })
-            .whereNull('scope_id')
-            .del();
-
-        await db.table('invoice_templates')
-            .update({ is_default: false });
-
-        if (payload.templateSource === 'custom') {
-            const updated = await db.table('invoice_templates')
-                .where({ template_id: payload.templateId })
-                .update({ is_default: true });
-            if (updated === 0) {
-                throw new Error('TEMPLATE_NOT_FOUND');
-            }
-        }
-
-        const baseAssignment = {
-            tenant,
-            scope_type: 'tenant' as const,
-            scope_id: null,
-            template_source: payload.templateSource,
-            standard_invoice_template_code: null,
-            invoice_template_id: null,
-            created_by: null
-        };
-
-        const assignmentRecord =
-            payload.templateSource === 'standard'
-                ? {
-                      ...baseAssignment,
-                      standard_invoice_template_code: payload.standardTemplateCode
-                  }
-                : {
-                      ...baseAssignment,
-                      invoice_template_id: payload.templateId
-                  };
-
-        await db.table('invoice_template_assignments').insert(assignmentRecord);
-    });
+    return await withTransaction(knex, (trx: Knex.Transaction) => writeTenantDefaultTemplate(trx, tenant, payload));
     } catch (error) {
         const expected = invoiceTemplateActionErrorFrom(error);
         if (expected) return expected;
         throw error;
     }
-});
-
-export const getDefaultTemplate = withAuth(async (
-    user,
-    { tenant }
-): Promise<IInvoiceTemplate | null> => {
-    const { knex } = await createTenantKnex();
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
-        const templates = await Invoice.getAllTemplates(trx, tenant);
-        return templates.find((template) => template.isTenantDefault) ?? null;
-    });
 });
 
 export const setClientTemplate = withAuth(async (
@@ -241,18 +228,23 @@ export const setClientTemplate = withAuth(async (
     clientId: string,
     templateId: string | null
 ): Promise<void | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
         return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
 
     const { knex } = await createTenantKnex();
+    const assignedTemplateId = templateId?.trim() ? templateId : null;
     try {
     const updated = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // A client outside the caller's scope is answered like one that does not exist.
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', clientId)) return 0;
+      if (assignedTemplateId) await assertAssignableInvoiceTemplate(trx, tenant, assignedTemplateId);
       return tenantDb(trx, tenant).table('clients')
           .where({
               client_id: clientId
           })
-          .update({ invoice_template_id: templateId });
+          .update({ invoice_template_id: assignedTemplateId });
     });
     if (updated === 0) {
         return actionError('Client not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing:errors.client.notFoundRefresh');
@@ -270,7 +262,7 @@ export const saveInvoiceTemplate = withAuth(async (
     { tenant },
     template: Omit<IInvoiceTemplate, 'tenant'> & { isClone?: boolean }
 ): Promise<{ success: boolean; template?: IInvoiceTemplate; error?: string }> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'update')) {
         return { success: false, error: 'Permission denied: billing update required' };
     }
 
@@ -426,6 +418,12 @@ type RenderTemplateOnServerOptions = {
      * with page breaks reads as separate sheets instead of one endless roll.
      */
     paginate?: boolean;
+    /**
+     * Whether to include the optional customer-safe marketplace licence breakdown
+     * appendix when `marketplace-core` is enabled and a saved snapshot exists.
+     * Defaults to `true`.
+     */
+    includeLicenceBreakdownAppendix?: boolean;
 };
 
 export const renderTemplateOnServer = withAuth(async (
@@ -439,6 +437,11 @@ export const renderTemplateOnServer = withAuth(async (
     if (!invoiceData) {
         console.warn(`renderTemplateOnServer called with null invoiceData for template ${templateId}. Returning empty output.`);
         return { html: '', css: '' }; // Or throw an error if data is strictly required
+    }
+
+    // Portal rendering takes the layout from the invoice preview.
+    if (isClientUserType(user.user_type) && !options?.templateAst) {
+        return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
 
     try {
@@ -463,11 +466,6 @@ export const renderTemplateOnServer = withAuth(async (
           throw new Error(`Template ${templateId ?? '<inline>'} does not have a canonical templateAst payload.`);
         }
 
-        const evaluation = evaluateTemplateAst(
-          templateAst,
-          invoiceData as unknown as Record<string, unknown>,
-          { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
-        );
         // Same seam the PDF path uses, so the on-screen preview is authoritative.
         const invoiceId = options?.invoiceId ?? null;
         const pdfService = createPDFGenerationService(tenant);
@@ -478,11 +476,86 @@ export const renderTemplateOnServer = withAuth(async (
         // what an unsent document would be dated in.
         const dateFormat = await pdfService.resolveRenderCountry(invoiceId ? { invoiceId } : {});
         const localized = await localizeTemplateAstForLocale(templateAst, recipientLocale);
-        const { html, css } = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
+
+        let effectiveInvoiceData: WasmInvoiceViewModel = invoiceData;
+        let licenceSnapshot: MarketplaceClientSafeInvoiceEvidenceSnapshotBridge | null = null;
+        const actorUserId = user?.user_id ?? user?.id;
+        if (
+          invoiceId &&
+          options?.includeLicenceBreakdownAppendix !== false &&
+          isEnterpriseMarketplaceBuild() &&
+          typeof actorUserId === 'string' &&
+          actorUserId.trim().length > 0 &&
+          (await isMarketplaceCoreFlagEnabled({ tenantId: tenant, userId: actorUserId }))
+        ) {
+          const { knex } = await createTenantKnex();
+          const actor = {
+            user_id: actorUserId,
+            tenant: user?.tenant ?? tenant,
+            user_type: user?.user_type ?? null,
+            contact_id: user?.contact_id ?? null,
+          };
+          try {
+            const loaded = await readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(
+              knex,
+              tenant,
+              {
+                invoiceId,
+                user: actor,
+                allowDraftPreviewForInternal: !isClientUserType(actor.user_type),
+              }
+            );
+            if (loaded && Array.isArray(loaded.segments) && loaded.segments.length > 0) {
+              licenceSnapshot = loaded;
+              const breakdownRows = await buildInvoiceLicenceBreakdownTemplateRowsBridge(
+                loaded,
+                {
+                  locale: localized.locale ?? recipientLocale ?? undefined,
+                  dateFormat,
+                  t: localized.t,
+                }
+              );
+              if (breakdownRows.length > 0) {
+                effectiveInvoiceData = {
+                  ...invoiceData,
+                  licenseBreakdown: breakdownRows,
+                };
+              }
+            }
+          } catch (snapshotError: any) {
+            const code = snapshotError?.code;
+            if (code === 'not_finalized') {
+              licenceSnapshot = null;
+            } else if (code === 'forbidden' || code === 'unauthorized') {
+              return permissionError(snapshotError?.message || 'Permission denied');
+            } else {
+              throw snapshotError;
+            }
+          }
+        }
+
+        const evaluation = evaluateTemplateAst(
+          templateAst,
+          effectiveInvoiceData as unknown as Record<string, unknown>,
+          { bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES }
+        );
+        let { html, css } = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
           locale: localized.locale,
           dateFormat,
           t: localized.t,
         });
+
+        if (licenceSnapshot && !templateBindsLicenseBreakdown(templateAst)) {
+          const appendixHtml = await renderInvoiceLicenceBreakdownAppendixHtmlBridge(
+            licenceSnapshot,
+            {
+              locale: localized.locale ?? recipientLocale ?? undefined,
+              dateFormat,
+              t: localized.t,
+            }
+          );
+          html = await appendLicenceBreakdownAppendixToHtmlDocumentBridge(html, appendixHtml);
+        }
 
         console.log(`[Server Action] Successfully rendered template: ${templateId ?? 'inline-templateAst'}`);
         if (!options?.paginate) {
@@ -517,7 +590,7 @@ export const deleteInvoiceTemplate = withAuth(async (
     { tenant },
     templateId: string
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean; error?: string }> => {
-    if (!await hasPermission(user, 'billing', 'delete')) {
+    if (!await hasMspBillingPermission(user, tenant, 'billing', 'delete')) {
         return {
             success: false,
             canDelete: false,
@@ -579,7 +652,7 @@ export const deleteInvoiceTemplate = withAuth(async (
                     .first();
 
                 if (fallbackCustom) {
-                    await setDefaultTemplate({
+                    await writeTenantDefaultTemplate(trx, tenant, {
                         templateSource: 'custom',
                         templateId: fallbackCustom.template_id
                     });
@@ -592,7 +665,7 @@ export const deleteInvoiceTemplate = withAuth(async (
                         .first();
 
                     if (fallbackStandard) {
-                        await setDefaultTemplate({
+                        await writeTenantDefaultTemplate(trx, tenant, {
                             templateSource: 'standard',
                             standardTemplateCode: fallbackStandard.standard_invoice_template_code
                         });

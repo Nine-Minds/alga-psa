@@ -16,8 +16,16 @@ import type { Knex } from 'knex';
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
+import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
+import {
+  findStrongKeyAssetMatch,
+  isPlaceholderAssetSerial,
+  normalizeStrongAssetSerial,
+  strongAssetTagFromSnapshot,
+  upsertRmmAssetExternalMapping,
+} from '@alga-psa/shared/rmm/strongKeyAssetMatcher';
 import { prepareAssetIdentity } from '@alga-psa/shared/services/assetNumbering';
 
 import { TacticalRmmClient, normalizeTacticalBaseUrl } from './tacticalApiClient';
@@ -150,7 +158,7 @@ export async function buildConfiguredTacticalClient(args: {
       const unauth = new TacticalRmmClient({ baseUrl, authMode: 'knox' });
       const { totp } = await unauth.checkCreds({ username, password });
       if (totp) {
-        throw new Error('TOTP required. Run Test Connection with a TOTP code to save a Knox token.');
+        throw new Error('TOTP required. Run Test connection with a TOTP code to save a Knox token.');
       }
       const login = await unauth.login({ username, password });
       return login.token;
@@ -506,6 +514,42 @@ export async function upsertTacticalAssetExtension(
     .merge(args.patch);
 }
 
+function hasNonEmptyText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+async function createTacticalAssetRecordInTransaction(
+  trx: Knex.Transaction,
+  args: {
+    tenant: string;
+    clientId: string;
+    assetType: 'workstation' | 'server';
+    name: string;
+    serialNumber: string;
+    location: string;
+    /** FR-B6: the lifecycle status is set once, on create, like every provider. */
+    status?: string;
+  }
+): Promise<{ asset_id: string }> {
+  const now = new Date().toISOString();
+  const identity = await prepareAssetIdentity(trx, { tenant: args.tenant, clientId: args.clientId });
+  const [asset] = await tenantScopedTable(trx, 'assets', args.tenant)
+    .insert({
+      tenant: args.tenant,
+      asset_type: args.assetType,
+      client_id: args.clientId,
+      ...identity,
+      name: args.name,
+      status: args.status ?? 'active',
+      location: args.location,
+      serial_number: args.serialNumber,
+      created_at: now,
+      updated_at: now,
+    })
+    .returning(['asset_id']);
+  return { asset_id: String(asset.asset_id) };
+}
+
 export async function createTacticalAssetRecord(
   knex: Knex,
   args: {
@@ -519,25 +563,7 @@ export async function createTacticalAssetRecord(
     status?: string;
   }
 ): Promise<{ asset_id: string }> {
-  return withTransaction(knex, async (trx) => {
-    const now = new Date().toISOString();
-    const identity = await prepareAssetIdentity(trx, { tenant: args.tenant, clientId: args.clientId });
-    const [asset] = await tenantScopedTable(trx, 'assets', args.tenant)
-      .insert({
-        tenant: args.tenant,
-        asset_type: args.assetType,
-        client_id: args.clientId,
-        ...identity,
-        name: args.name,
-        status: args.status ?? 'active',
-        location: args.location,
-        serial_number: args.serialNumber,
-        created_at: now,
-        updated_at: now,
-      })
-      .returning(['asset_id']);
-    return { asset_id: String(asset.asset_id) };
-  });
+  return withTransaction(knex, async (trx) => createTacticalAssetRecordInTransaction(trx, args));
 }
 
 /**
@@ -723,15 +749,6 @@ export async function runTacticalRmmDeviceSync(
           const site = siteId ? siteById.get(siteId) : undefined;
           const siteName = site ? String((site as any).name ?? (site as any).site_name ?? '') : undefined;
 
-          const mapping = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
-            .where({
-              integration_type: PROVIDER,
-              alga_entity_type: 'asset',
-              external_entity_id: agentId,
-              external_realm_id: externalOrgId,
-            })
-            .first(['id', 'alga_entity_id']);
-
           const lastSeen = (agent as any).last_seen || (agent as any).lastSeen || null;
           const offlineTime = (agent as any).offline_time ?? (agent as any).offlineTime ?? null;
           const overdueTime = (agent as any).overdue_time ?? (agent as any).overdueTime ?? null;
@@ -744,79 +761,226 @@ export async function runTacticalRmmDeviceSync(
           const deviceName = String((agent as any).hostname || (agent as any).name || (agent as any).computer_name || agentId);
           const extensionPatch = buildTacticalExtensionPatch(agent);
           const hardware = extractHardware(agent);
+          const inferredAssetType = inferAssetTypeFromTacticalAgent(agent);
+          const candidateAssetTag =
+            typeof (agent as any)?.asset_tag === 'string'
+              ? (agent as any).asset_tag
+              : typeof (agent as any)?.assetTag === 'string'
+                ? (agent as any).assetTag
+                : null;
 
-          if (!mapping?.alga_entity_id) {
-            const assetType = inferAssetTypeFromTacticalAgent(agent);
-            const asset = await createTacticalAssetRecord(knex, {
-              tenant,
-              clientId: algaClientId,
-              assetType,
-              name: deviceName,
-              serialNumber: hardware.serial_number ?? '',
-              location: siteName || '',
-              // An agent that is already offline when we first meet it is not
-              // a deployed device; every other provider says the same.
-              status: status === 'offline' ? 'inactive' : 'active',
-            });
+          const outcome = await withTransaction(knex, async (trx) => {
+            // Serialize concurrent full/incremental runs or simultaneous agents for this integration.
+            await tenantScopedTable(trx, 'rmm_integrations', tenant)
+              .where({ integration_id: integration.integration_id, provider: PROVIDER })
+              .forUpdate()
+              .first(['integration_id']);
 
-            await tenantScopedTable(knex, 'assets', tenant)
-              .whereRaw('assets.asset_id::text = ?', [String(asset.asset_id)])
-              .update({
-                rmm_provider: PROVIDER,
-                rmm_device_id: agentId,
-                rmm_organization_id: externalOrgId,
-                agent_status: status,
-                last_seen_at: lastSeen ? new Date(lastSeen) : null,
-                last_rmm_sync_at: knex.fn.now(),
-                ...buildTacticalAssetIdentityPatch(hardware),
+            const mapping = await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant)
+              .where({
+                integration_type: PROVIDER,
+                alga_entity_type: 'asset',
+                external_entity_id: agentId,
+                external_realm_id: externalOrgId,
+              })
+              .whereNull('deleted_at')
+              .forUpdate()
+              .first(['id', 'alga_entity_id']);
+
+            let existingAssetId: string | null = mapping?.alga_entity_id ? String(mapping.alga_entity_id) : null;
+            if (!existingAssetId) {
+              const byRmmCols = await tenantScopedTable(trx, 'assets', tenant)
+                .where({ rmm_provider: PROVIDER, rmm_device_id: agentId })
+                .forUpdate()
+                .first(['asset_id']);
+              if (byRmmCols?.asset_id) {
+                existingAssetId = String(byRmmCols.asset_id);
+              }
+            }
+
+            if (!existingAssetId) {
+              const strongMatch = await findStrongKeyAssetMatch(trx, {
+                tenant,
+                clientId: algaClientId,
+                integrationType: PROVIDER,
+                serialNumber: hardware.serial_number,
+                assetTag: strongAssetTagFromSnapshot({ provider: PROVIDER, assetTag: candidateAssetTag }),
+                forUpdate: true,
               });
 
-            await upsertTacticalAssetExtension(knex, {
-              tenant,
-              assetType,
-              assetId: String(asset.asset_id),
-              patch: extensionPatch,
-            });
+              if (strongMatch.outcome === 'matched') {
+                const matchedAsset = await tenantScopedTable(trx, 'assets', tenant)
+                  .whereRaw('assets.asset_id::text = ?', [strongMatch.assetId])
+                  .forUpdate()
+                  .first([
+                    'asset_id',
+                    'asset_type',
+                    'client_id',
+                    'name',
+                    'location',
+                    'serial_number',
+                    'manufacturer',
+                    'model',
+                    'status',
+                  ]);
 
-            // FR-D4: after the extension row, so the matcher sees the signed-in
-            // user this run reported.
-            await applyRmmSignedInUserAssignment(knex, {
-              tenant,
-              assetId: String(asset.asset_id),
-              clientId: algaClientId,
-              integrationId: String(integration.integration_id),
-              provider: PROVIDER,
-              mode: assignmentMode,
-              currentUser: extensionPatch.current_user as string | null,
-              actorUserId: actorUserId ?? null,
-            });
+                if (matchedAsset?.asset_id) {
+                  const assetIdText = String(matchedAsset.asset_id);
+                  const effectiveAssetType =
+                    !matchedAsset.asset_type || matchedAsset.asset_type === 'unknown'
+                      ? inferredAssetType
+                      : matchedAsset.asset_type;
 
-            await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant).insert({
-              tenant,
-              integration_type: PROVIDER,
-              alga_entity_type: 'asset',
-              alga_entity_id: String(asset.asset_id),
-              external_entity_id: agentId,
-              external_realm_id: externalOrgId,
-              sync_status: 'synced',
-              last_synced_at: knex.fn.now(),
-              metadata: {
-                site_id: siteId || undefined,
-                site_name: siteName || undefined,
-                raw: agent,
-              },
-            });
+                  const attachPatch: Record<string, unknown> = {
+                    rmm_provider: PROVIDER,
+                    rmm_device_id: agentId,
+                    rmm_organization_id: externalOrgId,
+                    agent_status: status,
+                    last_seen_at: lastSeen ? new Date(lastSeen) : null,
+                    last_rmm_sync_at: trx.fn.now(),
+                  };
 
-            created += 1;
-          } else {
-            const assetIdText = String(mapping.alga_entity_id);
+                  if (!matchedAsset.asset_type || matchedAsset.asset_type === 'unknown') {
+                    attachPatch.asset_type = inferredAssetType;
+                  }
+                  if (!hasNonEmptyText(matchedAsset.name) && hasNonEmptyText(deviceName)) {
+                    attachPatch.name = deviceName;
+                  }
+                  if (!hasNonEmptyText(matchedAsset.location) && hasNonEmptyText(siteName)) {
+                    attachPatch.location = siteName;
+                  }
 
-            const assetRow = await tenantScopedTable(knex, 'assets', tenant)
-              .whereRaw('assets.asset_id::text = ?', [assetIdText])
+                  const existingSerialMissingOrPlaceholder =
+                    !hasNonEmptyText(matchedAsset.serial_number) || isPlaceholderAssetSerial(matchedAsset.serial_number);
+                  if (existingSerialMissingOrPlaceholder && normalizeStrongAssetSerial(hardware.serial_number)) {
+                    attachPatch.serial_number = hardware.serial_number!.trim();
+                  }
+
+                  if (!hasNonEmptyText(matchedAsset.manufacturer) && hardware.manufacturer) {
+                    attachPatch.manufacturer = hardware.manufacturer;
+                  }
+                  if (!hasNonEmptyText(matchedAsset.model) && hardware.model) {
+                    attachPatch.model = hardware.model;
+                  }
+
+                  await tenantScopedTable(trx, 'assets', tenant)
+                    .whereRaw('assets.asset_id::text = ?', [assetIdText])
+                    .update(attachPatch);
+
+                  await upsertTacticalAssetExtension(trx, {
+                    tenant,
+                    assetType: effectiveAssetType,
+                    assetId: assetIdText,
+                    patch: extensionPatch,
+                  });
+
+                  const assignmentClientId = matchedAsset.client_id ? String(matchedAsset.client_id) : algaClientId;
+                  await applyRmmSignedInUserAssignment(trx, {
+                    tenant,
+                    assetId: assetIdText,
+                    clientId: assignmentClientId,
+                    integrationId: String(integration.integration_id),
+                    provider: PROVIDER,
+                    mode: assignmentMode,
+                    currentUser: extensionPatch.current_user as string | null,
+                    actorUserId: actorUserId ?? null,
+                  });
+
+                  await upsertRmmAssetExternalMapping(trx, {
+                    tenant,
+                    integrationType: PROVIDER,
+                    assetId: assetIdText,
+                    externalDeviceId: agentId,
+                    externalRealmId: externalOrgId,
+                    metadata: {
+                      site_id: siteId || undefined,
+                      site_name: siteName || undefined,
+                      raw: agent,
+                    },
+                  });
+
+                  return 'updated' as const;
+                }
+              } else if (strongMatch.outcome === 'ambiguous') {
+                logger.warn('Skipping TacticalRMM strong-key auto-match due to multiple candidate assets', {
+                  tenant,
+                  integrationId: integration.integration_id,
+                  agentId,
+                  clientId: algaClientId,
+                  matchKey: strongMatch.matchKey,
+                  candidateAssetIds: strongMatch.candidateAssetIds,
+                });
+              }
+
+              const asset = await createTacticalAssetRecordInTransaction(trx, {
+                tenant,
+                clientId: algaClientId,
+                assetType: inferredAssetType,
+                name: deviceName,
+                serialNumber: hardware.serial_number ?? '',
+                location: siteName || '',
+                // An agent that is already offline when we first meet it is not
+                // a deployed device; every other provider says the same.
+                status: status === 'offline' ? 'inactive' : 'active',
+              });
+
+              await tenantScopedTable(trx, 'assets', tenant)
+                .whereRaw('assets.asset_id::text = ?', [String(asset.asset_id)])
+                .update({
+                  rmm_provider: PROVIDER,
+                  rmm_device_id: agentId,
+                  rmm_organization_id: externalOrgId,
+                  agent_status: status,
+                  last_seen_at: lastSeen ? new Date(lastSeen) : null,
+                  last_rmm_sync_at: trx.fn.now(),
+                  ...buildTacticalAssetIdentityPatch(hardware),
+                });
+
+              await upsertTacticalAssetExtension(trx, {
+                tenant,
+                assetType: inferredAssetType,
+                assetId: String(asset.asset_id),
+                patch: extensionPatch,
+              });
+
+              // FR-D4: after the extension row, so the matcher sees the signed-in
+              // user this run reported.
+              await applyRmmSignedInUserAssignment(trx, {
+                tenant,
+                assetId: String(asset.asset_id),
+                clientId: algaClientId,
+                integrationId: String(integration.integration_id),
+                provider: PROVIDER,
+                mode: assignmentMode,
+                currentUser: extensionPatch.current_user as string | null,
+                actorUserId: actorUserId ?? null,
+              });
+
+              await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant).insert({
+                tenant,
+                integration_type: PROVIDER,
+                alga_entity_type: 'asset',
+                alga_entity_id: String(asset.asset_id),
+                external_entity_id: agentId,
+                external_realm_id: externalOrgId,
+                sync_status: 'synced',
+                last_synced_at: trx.fn.now(),
+                metadata: {
+                  site_id: siteId || undefined,
+                  site_name: siteName || undefined,
+                  raw: agent,
+                },
+              });
+
+              return 'created' as const;
+            }
+
+            const assetRow = await tenantScopedTable(trx, 'assets', tenant)
+              .whereRaw('assets.asset_id::text = ?', [existingAssetId])
               .first(['asset_type', 'client_id']);
 
-            await tenantScopedTable(knex, 'assets', tenant)
-              .whereRaw('assets.asset_id::text = ?', [assetIdText])
+            await tenantScopedTable(trx, 'assets', tenant)
+              .whereRaw('assets.asset_id::text = ?', [existingAssetId])
               .update({
                 name: deviceName,
                 rmm_provider: PROVIDER,
@@ -824,24 +988,24 @@ export async function runTacticalRmmDeviceSync(
                 rmm_organization_id: externalOrgId,
                 agent_status: status,
                 last_seen_at: lastSeen ? new Date(lastSeen) : null,
-                last_rmm_sync_at: knex.fn.now(),
+                last_rmm_sync_at: trx.fn.now(),
                 ...(hardware.serial_number ? { serial_number: hardware.serial_number } : {}),
                 ...buildTacticalAssetIdentityPatch(hardware),
               });
 
-            await upsertTacticalAssetExtension(knex, {
+            await upsertTacticalAssetExtension(trx, {
               tenant,
               assetType: assetRow?.asset_type,
-              assetId: assetIdText,
+              assetId: existingAssetId,
               patch: extensionPatch,
             });
 
             // The asset's own client, not the mapping's: FR-G5 keeps a manual
             // move, so the matcher works where the device is now.
             const assignmentClientId = assetRow?.client_id ? String(assetRow.client_id) : algaClientId;
-            await applyRmmSignedInUserAssignment(knex, {
+            await applyRmmSignedInUserAssignment(trx, {
               tenant,
-              assetId: assetIdText,
+              assetId: existingAssetId,
               clientId: assignmentClientId,
               integrationId: String(integration.integration_id),
               provider: PROVIDER,
@@ -850,20 +1014,41 @@ export async function runTacticalRmmDeviceSync(
               actorUserId: actorUserId ?? null,
             });
 
-            await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
-              .where({ id: mapping.id })
-              .update({
-                external_realm_id: externalOrgId,
-                external_entity_id: agentId,
-                sync_status: 'synced',
-                last_synced_at: knex.fn.now(),
+            if (mapping?.id) {
+              await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant)
+                .where({ id: mapping.id })
+                .update({
+                  external_realm_id: externalOrgId,
+                  external_entity_id: agentId,
+                  sync_status: 'synced',
+                  last_synced_at: trx.fn.now(),
+                  metadata: {
+                    site_id: siteId || undefined,
+                    site_name: siteName || undefined,
+                    raw: agent,
+                  },
+                });
+            } else {
+              await upsertRmmAssetExternalMapping(trx, {
+                tenant,
+                integrationType: PROVIDER,
+                assetId: existingAssetId,
+                externalDeviceId: agentId,
+                externalRealmId: externalOrgId,
                 metadata: {
                   site_id: siteId || undefined,
                   site_name: siteName || undefined,
                   raw: agent,
                 },
               });
+            }
 
+            return 'updated' as const;
+          });
+
+          if (outcome === 'created') {
+            created += 1;
+          } else {
             updated += 1;
           }
         } catch {

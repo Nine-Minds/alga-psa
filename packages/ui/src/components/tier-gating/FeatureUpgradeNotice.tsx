@@ -33,8 +33,8 @@ export function FeatureUpgradeNotice({
   const tierLabel = TIER_LABELS[requiredTier];
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[400px] p-8 text-center">
-      <div className="rounded-full bg-muted p-4 mb-6">
+    <div className="flex flex-col items-center justify-center min-h-[400px] p-empty text-center">
+      <div className="rounded-full bg-muted p-field mb-block">
         <Lock className="w-8 h-8 text-muted-foreground" />
       </div>
 
@@ -42,16 +42,16 @@ export function FeatureUpgradeNotice({
         {t('featureUpgradeNotice.title', { featureName, tierLabel, defaultValue: `${featureName} requires ${tierLabel}` })}
       </h2>
 
-      <p className="text-muted-foreground max-w-md mb-6">
+      <p className="text-muted-foreground max-w-md mb-block">
         {description ||
           t('featureUpgradeNotice.description', { tierLabel, featureName, defaultValue: `Upgrade to the ${tierLabel} tier to unlock ${featureName} and more powerful features.` })}
       </p>
 
       <Link
         href={upgradeHref}
-        className="inline-flex items-center justify-center px-6 py-3 bg-primary text-primary-foreground hover:bg-primary/90 font-medium rounded-lg transition-colors"
+        className="inline-flex items-center justify-center px-control-x min-h-control bg-primary text-primary-foreground hover:bg-primary/90 font-medium rounded-lg transition-colors"
       >
-        {upgradeLabel ?? t('featureUpgradeNotice.actions.viewPlans', { defaultValue: 'View Plans' })}
+        {upgradeLabel ?? t('featureUpgradeNotice.actions.viewPlans', { defaultValue: 'View plans' })}
       </Link>
     </div>
   );

@@ -1,20 +1,23 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import {
   Check,
   ChevronDown,
   ChevronRight,
-  Code,
+  Code as CodeIcon,
   Copy,
   Eye,
   EyeOff,
   FileJson,
   Info,
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 
 import { getWorkflowSaveAsDisplayPath } from './workflowSaveAsPath';
 
@@ -120,35 +123,36 @@ const SchemaFieldRow: React.FC<{
   return (
     <div className="text-xs">
       <div
-        className={`flex items-center gap-1 py-1 px-1 rounded hover:bg-gray-50 group ${depth > 0 ? 'ml-3' : ''}`}
+        className={`flex items-center gap-toolbar py-fact px-fact rounded hover:bg-gray-50 group ${depth > 0 ? 'ml-toolbar' : ''}`}
         style={{ paddingLeft: depth > 0 ? `${depth * 12}px` : undefined }}
       >
         {hasChildren ? (
-          <button
-            type="button"
+          <Button
+            id={`schema-field-toggle-${fullPath}`}
             onClick={() => setExpanded(!expanded)}
-            className="p-0.5 hover:bg-gray-200 rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {expanded ? (
               <ChevronDown className="w-3 h-3 text-gray-500" />
             ) : (
               <ChevronRight className="w-3 h-3 text-gray-500" />
             )}
-          </button>
+          </Button>
         ) : (
-          <span className="w-4" />
+          <span className="w-control-xs shrink-0" />
         )}
 
         <span className="font-medium text-gray-800">{field.name}</span>
         {field.required && <span className="text-destructive">*</span>}
         <span
-          className={`${typeColor} font-mono relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
+          className={`${typeColor} relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
           onMouseEnter={() => setShowTooltip(true)}
           onMouseLeave={() => setShowTooltip(false)}
         >
-          {field.type}
+          <Code>{field.type}</Code>
           {showTooltip && constraintLines.length > 0 && (
-            <div className="absolute left-0 top-full mt-1 z-50 bg-gray-900 text-white text-[10px] px-2 py-1.5 rounded shadow-lg whitespace-nowrap">
+            <div className="absolute left-0 top-full mt-fact z-50 bg-gray-900 text-white text-[10px] p-inset rounded shadow-lg whitespace-nowrap">
               {constraintLines.map((line, index) => (
                 <div key={`${field.name}-constraint-${index}`}>{line}</div>
               ))}
@@ -161,10 +165,12 @@ const SchemaFieldRow: React.FC<{
           </span>
         )}
 
-        <button
-          type="button"
+        <Button
+          id={`schema-field-copy-${fullPath}`}
           onClick={handleCopy}
-          className="ml-auto opacity-0 group-hover:opacity-100 p-0.5 hover:bg-gray-200 rounded transition-opacity"
+          variant="ghost"
+          size="icon-xs"
+          className="ml-auto opacity-0 group-hover:opacity-100"
           title={t('schemaReference.copyPathTitle', {
             defaultValue: 'Copy {{path}}',
             path: fullPath,
@@ -175,17 +181,17 @@ const SchemaFieldRow: React.FC<{
           ) : (
             <Copy className="w-3 h-3 text-gray-500" />
           )}
-        </button>
+        </Button>
       </div>
 
       {field.description && (
-        <div className="text-gray-500 text-[10px] ml-6 pl-1" style={{ paddingLeft: depth > 0 ? `${depth * 12 + 12}px` : undefined }}>
+        <div className="text-gray-500 text-[10px] ml-indent pl-fact" style={{ paddingLeft: depth > 0 ? `${depth * 12 + 12}px` : undefined }}>
           {field.description}
         </div>
       )}
 
       {hasChildren && expanded && (
-        <div className="border-l border-gray-200 ml-2">
+        <div className="border-l border-gray-200 ml-toolbar">
           {(field.children ?? []).map((child) => (
             <SchemaFieldRow
               key={child.name}
@@ -234,18 +240,22 @@ const SchemaReferenceSection: React.FC<{
     navigator.clipboard.writeText(allPaths.join('\n'));
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
-    onCopyPath?.(t('schemaReference.pathsCopied', {
-      defaultValue: '{{count}} paths copied',
+    // The paths are on the clipboard already; onCopyPath would overwrite them with this message.
+    toast.success(t('schemaReference.pathsCopied', {
       count: allPaths.length,
-    }));
+      defaultValue_one: '{{count}} path copied',
+      defaultValue_other: '{{count}} paths copied',
+    }), { duration: 1500 });
   };
 
   return (
     <div className="border border-gray-200 rounded-md overflow-hidden">
-      <button
-        type="button"
+      <Button
+        id={`schema-section-toggle-${pathPrefix}`}
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+        variant="ghost"
+        size="row"
+        className="bg-gray-50 font-normal"
       >
         {expanded ? (
           <ChevronDown className="w-4 h-4 text-gray-500" />
@@ -254,23 +264,23 @@ const SchemaReferenceSection: React.FC<{
         )}
         {icon}
         <span className="text-xs font-semibold text-gray-700">{title}</span>
-        <Badge variant="default" className="ml-auto text-[10px] px-1.5 py-0">
+        <Badge variant="default" className="ml-auto text-[10px]">
           {fields.length}
         </Badge>
         {headerExtra}
-      </button>
+      </Button>
 
       {expanded && (
-        <div className="px-2 py-2 bg-white dark:bg-[rgb(var(--color-card))] max-h-64 overflow-y-auto">
+        <div className="p-inset bg-white dark:bg-[rgb(var(--color-card))] max-h-64 overflow-y-auto">
           {fields.length === 0 ? (
-            <div className="text-xs text-gray-400 text-center py-2">{resolvedEmptyMessage}</div>
+            <div className="text-xs text-gray-400 text-center py-list-row">{resolvedEmptyMessage}</div>
           ) : (
             <>
-              <div className="flex justify-end mb-1">
+              <div className="flex justify-end mb-fact">
                 <button
                   type="button"
                   onClick={handleCopyAllPaths}
-                  className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-1"
+                  className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-toolbar"
                   title={t('schemaReference.copyAllPathsTitle', { defaultValue: 'Copy all field paths' })}
                 >
                   {copiedAll ? (
@@ -322,7 +332,7 @@ export const ActionSchemaReference: React.FC<{
 
   if (!action) {
     return (
-      <div className="text-xs text-gray-400 p-3 border border-dashed border-gray-200 rounded-md text-center">
+      <div className="text-xs text-gray-400 p-tile border border-dashed border-gray-200 rounded-md text-center">
         {t('schemaReference.selectAction', { defaultValue: 'Select an action to see its input/output schema' })}
       </div>
     );
@@ -334,10 +344,10 @@ export const ActionSchemaReference: React.FC<{
   const saveAsDisplayPath = getWorkflowSaveAsDisplayPath(saveAs);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-block">
       {action.ui?.description && (
-        <div className="text-xs text-gray-600 bg-blue-500/10 p-2 rounded-md flex items-start gap-2">
-          <Info className="w-3.5 h-3.5 text-blue-500 mt-0.5 flex-shrink-0" />
+        <div className="text-xs text-gray-600 bg-blue-500/10 p-inset rounded-md flex items-start gap-toolbar">
+          <Info className="w-3.5 h-3.5 text-blue-500 mt-title flex-shrink-0" />
           <span>
             {t(`designer.actions.${action.id}.description`, { defaultValue: action.ui.description })}
           </span>
@@ -349,7 +359,7 @@ export const ActionSchemaReference: React.FC<{
           id={`workflow-step-schema-details-toggle-${action.id}`}
           type="button"
           onClick={() => setShowSchemaDetails((prev) => !prev)}
-          className="text-[11px] text-gray-500 hover:text-gray-700 flex items-center gap-1"
+          className="text-[11px] text-gray-500 hover:text-gray-700 flex items-center gap-toolbar"
         >
           {showSchemaDetails ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
           {showSchemaDetails
@@ -361,8 +371,8 @@ export const ActionSchemaReference: React.FC<{
       {showSchemaDetails && (
         <>
           <SchemaReferenceSection
-            title={t('schemaReference.inputSchemaTitle', { defaultValue: 'Input Schema' })}
-            icon={<Code className="w-3.5 h-3.5 text-gray-500" />}
+            title={t('schemaReference.inputSchemaTitle', { defaultValue: 'Input schema' })}
+            icon={<CodeIcon className="w-3.5 h-3.5 text-gray-500" />}
             fields={inputFields}
             pathPrefix="input"
             defaultExpanded={false}
@@ -371,7 +381,7 @@ export const ActionSchemaReference: React.FC<{
           />
 
           <SchemaReferenceSection
-            title={t('schemaReference.outputSchemaTitle', { defaultValue: 'Output Schema' })}
+            title={t('schemaReference.outputSchemaTitle', { defaultValue: 'Output schema' })}
             icon={<FileJson className="w-3.5 h-3.5 text-gray-500" />}
             fields={outputFields}
             pathPrefix={saveAs ? saveAsDisplayPath : 'output'}
@@ -388,20 +398,20 @@ export const ActionSchemaReference: React.FC<{
           />
 
           {saveAs && (
-            <div className="text-xs bg-success/10 border border-success/30 rounded-md p-2 flex items-center gap-2">
+            <div className="text-xs bg-success/10 border border-success/30 rounded-md p-inset flex items-center gap-toolbar">
               <Check className="w-3.5 h-3.5 text-success" />
               <span className="text-success">
                 {t('schemaReference.outputAvailablePrefix', { defaultValue: 'Output available at' })}{' '}
-                <code className="bg-success/15 px-1 rounded">${`{${saveAsDisplayPath}}`}</code>
+                <Code boxed className="bg-success/15">${`{${saveAsDisplayPath}}`}</Code>
               </span>
             </div>
           )}
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-toolbar">
             <button
               type="button"
               onClick={() => setShowRawSchema(!showRawSchema)}
-              className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-1"
+              className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-toolbar"
             >
               {showRawSchema ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
               {showRawSchema
@@ -426,7 +436,7 @@ export const ActionSchemaReference: React.FC<{
                 anchor.click();
                 URL.revokeObjectURL(url);
               }}
-              className="text-[10px] text-blue-500 hover:text-blue-700 flex items-center gap-1"
+              className="text-[10px] text-blue-500 hover:text-blue-700 flex items-center gap-toolbar"
               title={t('schemaReference.exportSchemaTitle', { defaultValue: 'Download schema as JSON file' })}
             >
               <FileJson className="w-3 h-3" />
@@ -435,12 +445,12 @@ export const ActionSchemaReference: React.FC<{
           </div>
 
           {showRawSchema && (
-            <div className="text-[10px] font-mono bg-gray-900 text-gray-100 p-2 rounded-md overflow-x-auto">
-              <div className="text-gray-400 mb-1">{t('schemaReference.rawInputComment', { defaultValue: '// Input Schema' })}</div>
-              <pre>{JSON.stringify(action.inputSchema, null, 2)}</pre>
-              <div className="text-gray-400 mt-2 mb-1">{t('schemaReference.rawOutputComment', { defaultValue: '// Output Schema' })}</div>
-              <pre>{JSON.stringify(resolvedOutputSchema, null, 2)}</pre>
-            </div>
+            <CodeBlock className="text-[10px]">
+              <div className="mb-fact text-[rgb(var(--color-text-500))]">{t('schemaReference.rawInputComment', { defaultValue: '// Input schema' })}</div>
+              {JSON.stringify(action.inputSchema, null, 2)}
+              <div className="mb-fact mt-fact text-[rgb(var(--color-text-500))]">{t('schemaReference.rawOutputComment', { defaultValue: '// Output schema' })}</div>
+              {JSON.stringify(resolvedOutputSchema, null, 2)}
+            </CodeBlock>
           )}
         </>
       )}

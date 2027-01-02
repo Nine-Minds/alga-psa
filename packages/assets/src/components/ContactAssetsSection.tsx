@@ -34,7 +34,7 @@ export function ContactAssetsSection({ contactId, id = 'contact-assets' }: { con
   const hasWorkspaces = (workspaces?.length ?? 0) > 0;
 
   const sharedWorkspacesFooter = hasWorkspaces ? (
-    <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-3">
+    <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-block">
       <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
         {t('contactAssets.sharedWorkspaces', { defaultValue: 'Shared workspaces' })}
       </div>
@@ -43,7 +43,7 @@ export function ContactAssetsSection({ contactId, id = 'contact-assets' }: { con
           <div
             key={group.group_id}
             id={`${id}-workspace-${group.group_id}`}
-            className="flex items-center justify-between gap-3 py-2 text-sm"
+            className="flex items-center justify-between gap-block py-list-row text-sm"
           >
             <span className="truncate font-medium text-[rgb(var(--color-text-800))]">{group.name}</span>
             <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">

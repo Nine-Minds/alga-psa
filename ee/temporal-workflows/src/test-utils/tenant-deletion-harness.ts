@@ -90,6 +90,10 @@ export async function expectTenantDeletion(
     unscoped: (table: string) => query(table),
   }));
   harness.getAdminConnection.mockResolvedValue({
+    schema: {
+      hasColumn: async (table: string, column: string) =>
+        rows.get(table)?.some(row => Object.hasOwn(row, column)) ?? false,
+    },
     raw: async (_sql: string, [table]: string[]) => ({
       rows: rows.has(table) ? [{ column_name: 'tenant' }] : [],
     }),

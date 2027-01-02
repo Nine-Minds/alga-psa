@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -20,10 +19,14 @@ import { buildCippConnectionView } from './entraConsoleModel';
 import { ConnectionMethodChooser, type EntraConnectionMethod } from './ConnectionMethodChooser';
 import { EntraDirectConsentDialog } from './EntraDirectConsentDialog';
 import { normalizeEntraFieldSyncConfig } from './fieldSyncModel';
+import { EntraDiagnosticsDialog } from './EntraDiagnosticsDialog';
 import { PilotSyncControl } from './PilotSyncControl';
+import { EntraSection } from './EntraSection';
 import { PreConsentDisclosure } from './PreConsentDisclosure';
 import { MicrosoftAppRegistrationPicker } from './MicrosoftAppRegistrationPicker';
 import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsRow, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import {
   ENTRA_SETUP_STEP_SHORT_LABEL_KEYS,
   deriveEntraSetupSteps,
@@ -32,11 +35,19 @@ import {
 } from './entraSetupModel';
 
 interface EntraSetupWizardProps {
+  back?: React.ReactNode;
+  /** An error of the whole page, under its header. */
+  notice?: React.ReactNode;
   status: EntraStatusResponse | null;
   statusLoading: boolean;
   cippAvailable: boolean;
   onStatusChanged: () => void | Promise<void>;
 }
+
+const DIAGNOSTICS_DESTINATIONS: ReadonlyMap<string, EntraSetupStepId> = new Map([
+  ['connection', 'connect'],
+  ['clients', 'map'],
+]);
 
 const STEP_TITLE_KEYS: Record<EntraSetupStepId, string> = {
   connect: 'integrations.entra.setup.steps.connect.title',
@@ -64,12 +75,15 @@ const STEP_DESCRIPTION_KEYS: Record<EntraSetupStepId, string> = {
  * three quarters of the screen and teaches nothing either.
  */
 export function EntraSetupWizard({
+  back,
+  notice,
   status,
   statusLoading,
   cippAvailable,
   onStatusChanged,
 }: EntraSetupWizardProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tAdmin } = useTranslation('msp/admin');
   const [directProfile, setDirectProfile] = React.useState<{ id: string; name: string } | null>();
 
   const [method, setMethod] = React.useState<EntraConnectionMethod | null>(null);
@@ -77,6 +91,9 @@ export function EntraSetupWizard({
   const [cippDialogOpen, setCippDialogOpen] = React.useState(false);
   const [connectBusy, setConnectBusy] = React.useState(false);
   const [connectError, setConnectError] = React.useState<string | null>(null);
+
+  const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false);
+  const openDiagnostics = () => setDiagnosticsOpen(true);
 
   const [disconnectOpen, setDisconnectOpen] = React.useState(false);
   const [disconnectBusy, setDisconnectBusy] = React.useState(false);
@@ -125,6 +142,19 @@ export function EntraSetupWizard({
     ? steps.find((step) => step.id === revisiting && step.state === 'complete')
     : undefined;
   const current = revisited ?? furthest;
+
+  // Status is returned only after the server's Entra read gate succeeds.
+  const canRunDiagnostics = Boolean(status?.connectionType);
+  const diagnosticsDestinations = [...DIAGNOSTICS_DESTINATIONS]
+    .filter(([, stepId]) => steps.some((step) => step.id === stepId && step.state !== 'locked'))
+    .map(([tab]) => tab);
+
+  const navigateFromDiagnostics = (tab: string) => {
+    const destination = DIAGNOSTICS_DESTINATIONS.get(tab);
+    if (!destination || !diagnosticsDestinations.includes(tab)) return;
+    setRevisiting(destination === furthest.id ? null : destination);
+    setDiagnosticsOpen(false);
+  };
 
   // A step that stops being complete (a disconnect, say) must not strand the
   // operator on a card the ladder no longer offers.
@@ -210,7 +240,7 @@ export function EntraSetupWizard({
   const renderStepAction = (stepId: EntraSetupStepId): React.ReactNode => {
     if (stepId === 'connect') {
       return (
-        <div className="space-y-4">
+        <>
           <PreConsentDisclosure />
           {status?.connectionDetails?.directProfileMissing ? (
             <p className="text-sm text-destructive" id="entra-direct-profile-missing">
@@ -231,13 +261,13 @@ export function EntraSetupWizard({
               {connectError}
             </p>
           ) : null}
-        </div>
+        </>
       );
     }
 
     if (stepId === 'discover') {
       return (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Button
             id="entra-setup-run-discovery"
             type="button"
@@ -261,6 +291,7 @@ export function EntraSetupWizard({
       return (
         <EntraTenantMappingTable
           refreshKey={mappingRefreshKey}
+          sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
           onPersistedMappingChange={() => void onStatusChanged()}
         />
       );
@@ -270,6 +301,7 @@ export function EntraSetupWizard({
     // only then offer the rest.
     return (
       <PilotSyncControl
+        onRunDiagnostics={canRunDiagnostics ? openDiagnostics : undefined}
         onPilotStarted={onStatusChanged}
         approvedMappingCount={approvedMappingCount}
         fieldSyncConfig={fieldSyncConfig}
@@ -280,55 +312,49 @@ export function EntraSetupWizard({
   };
 
   return (
-    <div className="space-y-5" id="entra-setup-wizard">
-      <div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">
-                {t('integrations.entra.setup.title')}
-              </h1>
-              <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
-            </div>
-            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              {t('integrations.entra.setup.description')}
-            </p>
-          </div>
-
-          {isConnected ? (
-            <div className="flex flex-shrink-0 items-center gap-2" id="entra-setup-connection-state">
-              <Badge variant="success">
-                {t('integrations.entra.setup.connectedVia', {
-                  method: status?.connectionType
-                    ? t(`integrations.entra.settings.connection.types.${status.connectionType}`)
-                    : t('integrations.entra.settings.connection.notConfigured'),
-                })}
-              </Badge>
-              <Button
-                id="entra-setup-disconnect"
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setDisconnectOpen(true)}
-                disabled={disconnectBusy}
-              >
-                {t('integrations.entra.settings.actions.disconnect')}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-
-        {cippView ? (
-          <div className="mt-3 max-w-xl" id="entra-setup-cipp-connection">
-            <EntraCippConnectionDetails
-              view={cippView}
-              idPrefix="entra-setup"
-              onReconnect={() => setCippDialogOpen(true)}
-            />
+    <div className="h-full" id="entra-setup-wizard">
+      <SettingsPageFrame
+        back={back}
+        title={t('integrations.entra.setup.title')}
+        badges={
+          <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
+        }
+        subtitle={t('integrations.entra.setup.description')}
+        actions={isConnected ? (
+          <div className="flex flex-shrink-0 items-center gap-toolbar" id="entra-setup-connection-state">
+            <Badge variant="success">
+              {t('integrations.entra.setup.connectedVia', {
+                method: status?.connectionType
+                  ? t(`integrations.entra.settings.connection.types.${status.connectionType}`)
+                  : t('integrations.entra.settings.connection.notConfigured'),
+              })}
+            </Badge>
+            <Button
+              id="entra-setup-disconnect"
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setDisconnectOpen(true)}
+              disabled={disconnectBusy}
+            >
+              {t('integrations.entra.settings.actions.disconnect')}
+            </Button>
           </div>
         ) : null}
+      >
+        <SettingsSections>
+          {notice}
 
-        <div className="mt-4">
+          {cippView ? (
+            <div id="entra-setup-cipp-connection">
+              <EntraCippConnectionDetails
+                view={cippView}
+                idPrefix="entra-setup"
+                onReconnect={() => setCippDialogOpen(true)}
+              />
+            </div>
+          ) : null}
+
           <WizardProgress
             id="entra-setup-ladder"
             steps={steps.map((step) => ({
@@ -338,38 +364,58 @@ export function EntraSetupWizard({
             }))}
             onStepClick={(_index, step) => setRevisiting(step.id as EntraSetupStepId)}
           />
-        </div>
-      </div>
 
-      <div id={`entra-setup-step-${current.stepNumber}`} data-step-state={current.state}>
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>{t(STEP_TITLE_KEYS[current.id])}</CardTitle>
-              <div className="flex items-center gap-2">
-                {revisited ? (
-                  <Button
-                    id="entra-setup-resume"
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setRevisiting(null)}
-                  >
-                    {t('integrations.entra.setup.backToCurrentStep', {
-                      step: ladderLabels[furthest.id],
-                    })}
-                  </Button>
-                ) : null}
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+
+          <div id={`entra-setup-step-${current.stepNumber}`} data-step-state={current.state}>
+            <EntraSection
+              title={t(STEP_TITLE_KEYS[current.id])}
+              badges={
+                <span className="text-xs text-muted-foreground">
                   {t('integrations.entra.setup.stepLabel', { number: current.stepNumber })}
                 </span>
-              </div>
-            </div>
-            <CardDescription>{t(STEP_DESCRIPTION_KEYS[current.id])}</CardDescription>
-          </CardHeader>
-          <CardContent>{renderStepAction(current.id)}</CardContent>
-        </Card>
-      </div>
+              }
+              description={t(STEP_DESCRIPTION_KEYS[current.id])}
+              wide={current.id === 'map'}
+              action={revisited ? (
+                <Button
+                  id="entra-setup-resume"
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setRevisiting(null)}
+                >
+                  {t('integrations.entra.setup.backToCurrentStep', {
+                    step: ladderLabels[furthest.id],
+                  })}
+                </Button>
+              ) : null}
+            >
+              {canRunDiagnostics && (
+                <SettingsRow>
+                  <Button
+                    id={`entra-setup-run-diagnostics-${current.id}`}
+                    type="button"
+                    variant="outline"
+                    onClick={openDiagnostics}
+                  >
+                    {tAdmin('integrations.entra.diagnostics.run')}
+                  </Button>
+                </SettingsRow>
+              )}
+              {renderStepAction(current.id)}
+            </EntraSection>
+          </div>
+        </SettingsSections>
+      </SettingsPageFrame>
+
+      {canRunDiagnostics && (
+        <EntraDiagnosticsDialog
+          isOpen={diagnosticsOpen}
+          onClose={() => setDiagnosticsOpen(false)}
+          onNavigate={navigateFromDiagnostics}
+          navigationDestinations={diagnosticsDestinations}
+        />
+      )}
 
       <EntraDirectConsentDialog
         open={directConsentOpen}
@@ -399,7 +445,7 @@ export function EntraSetupWizard({
         isConfirming={disconnectBusy}
         title={t('integrations.entra.settings.disconnectConfirm.title')}
         message={
-          <div className="space-y-2 text-sm text-muted-foreground">
+          <div className="space-y-text text-sm text-muted-foreground">
             <p>{t('integrations.entra.settings.disconnectConfirm.stops')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.keeps')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.reconnect')}</p>

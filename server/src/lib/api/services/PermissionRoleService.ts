@@ -17,11 +17,13 @@
 
 import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, tenantDb } from '@alga-psa/db';
 import type { UserRoleFloorChange } from '@alga-psa/db';
 import { ListOptions } from '../controllers/types';
 import { withTransaction } from '@alga-psa/db';
 import { isManagedRoleOwnershipError } from '@alga-psa/types';
+import { isBuiltInRoleName } from '@alga-psa/auth/lib/policy/builtInRoles';
 import { unservedManagedOwners, unservedPermissionResources } from '@alga-psa/auth/lib/permissionCapabilities';
 import { 
   IRole, 
@@ -584,9 +586,19 @@ export class PermissionRoleService extends BaseService<IRole> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
-      // Check for duplicate role name
+      // Built-in names are reserved: the MSP Admin role is identified by system_role_key, so a
+      // look-alike must not be creatable (alga-2026-0003730). system_role_key is never caller-set.
+      if (isBuiltInRoleName(data.role_name)) {
+        throw new ConflictError(`Role name '${data.role_name}' is reserved for a built-in role`);
+      }
+
+      // Check for duplicate role name (case-insensitive). A managed role's identity is left to the
+      // write-admission guard, which refuses it with MANAGED_ROLE_IDENTITY_RESERVED.
       const existing = await tenantDb(trx, context.tenant).table('roles')
-        .where('role_name', data.role_name)
+        .whereRaw('LOWER(role_name) = ?', [String(data.role_name).trim().toLowerCase()])
+        // Names are unique per portal; roles created here are MSP roles (roles.msp defaults to true).
+        .where('msp', true)
+        .whereNull('managed_by')
         .first();
       
       if (existing) {
@@ -683,9 +695,24 @@ export class PermissionRoleService extends BaseService<IRole> {
 
       // Check for duplicate name if changing
       if (data.role_name && data.role_name !== existing.role_name) {
+        // MSP built-in roles are found by name across the product, so they keep their names and no
+        // MSP role may take one (alga-2026-0003730). Client-portal roles stay renameable: renaming the
+        // client "Admin" role is how its contacts' is_client_admin flags are converged.
+        if (existing.system_role_key || (existing.msp && isBuiltInRoleName(existing.role_name))) {
+          throw new ConflictError('Built-in roles cannot be renamed');
+        }
+        if (existing.msp && isBuiltInRoleName(data.role_name)) {
+          throw new ConflictError(`Role name '${data.role_name}' is reserved for a built-in role`);
+        }
         const duplicate = await tenantDb(trx, context.tenant).table('roles')
-          .where('role_name', data.role_name)
+          .whereRaw('LOWER(role_name) = ?', [String(data.role_name).trim().toLowerCase()])
           .whereNot('role_id', roleId)
+          // Names are unique per portal: MSP "Admin" and client-portal "Admin" coexist.
+          .andWhere((portals: any) => {
+            if (existing.msp) portals.orWhere('msp', true);
+            if (existing.client) portals.orWhere('client', true);
+          })
+          .whereNull('managed_by')
           .first();
         
         if (duplicate) {
@@ -741,6 +768,10 @@ export class PermissionRoleService extends BaseService<IRole> {
       
       if (!role) {
         throw new NotFoundError('Role not found');
+      }
+
+      if (role.system_role_key) {
+        throw new ConflictError('System roles cannot be deleted');
       }
 
       // Check if role is in use
@@ -1107,6 +1138,7 @@ export class PermissionRoleService extends BaseService<IRole> {
       // A live seat technician holds the seat role and no other.
       await assertSeatTechnicianWrite(trx, context.tenant, [userId], { roleIds });
 
+      await lockClientPortalMutations(trx, context.tenant);
       // Get current roles to avoid duplicates
       const currentRoles = await tenantDb(trx, context.tenant).table('user_roles')
         .where('user_id', userId)
@@ -1124,6 +1156,7 @@ export class PermissionRoleService extends BaseService<IRole> {
 
       // Add the new roles, re-deriving contacts.is_client_admin from the result.
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, newRoles);
       await addUserRoles(trx, context.tenant, userId, newRoles);
 
       // Log audit event
@@ -1233,6 +1266,7 @@ export class PermissionRoleService extends BaseService<IRole> {
 
       // Replace the role set, re-deriving contacts.is_client_admin from it.
       // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await assertMspRoleGrantsWithinActorPermissions(context.userId, context.tenant, trx, roleIds, userId);
       await setUserRoles(trx, context.tenant, userId, roleIds);
 
       // Log audit event

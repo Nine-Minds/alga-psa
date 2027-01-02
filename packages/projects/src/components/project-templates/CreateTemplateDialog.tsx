@@ -143,7 +143,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
   };
 
   const footer = (
-    <div className="flex w-full justify-between">
+    <div className="flex w-full justify-between gap-toolbar">
       <Button
         id="cancel-button"
         variant="ghost"
@@ -161,7 +161,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
       >
         {isSubmitting
           ? t('templates.create.creating', 'Creating...')
-          : t('templates.create.create', 'Create Template')}
+          : t('templates.create.create', 'Create template')}
       </Button>
     </div>
   );
@@ -170,16 +170,16 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
     <Dialog
       isOpen={true}
       onClose={guard.requestClose}
-      title={t('templates.create.title', 'Create Template from Project')}
+      title={t('templates.create.title', 'Create template from project')}
       className="max-w-[600px]"
       footer={footer}
     >
       <DialogContent>
         <form id="create-template-dialog-form" onSubmit={handleSubmit} className="flex flex-col">
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.create.sourceProjectLabel', 'Source Project *')}
+              <label className="block text-sm font-medium text-gray-700 mb-label">
+                {t('templates.create.sourceProjectLabel', 'Source project *')}
               </label>
               <CustomSelect
                 id="source-project"
@@ -195,8 +195,8 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('templates.create.templateNameLabel', 'Template Name *')}
+              <label className="block text-sm font-medium text-gray-700 mb-label">
+                {t('templates.create.templateNameLabel', 'Template name *')}
               </label>
               <Input
                 id="template-name"
@@ -211,7 +211,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.create.descriptionLabel', 'Description')}
               </label>
               <TextArea
@@ -226,7 +226,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.create.categoryLabel', 'Category')}
               </label>
               <Input
@@ -235,7 +235,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setFormData({ ...formData, category: e.target.value })
                 }
-                placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software Development, Network Setup')}
+                placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software development, Network setup')}
                 list="category-suggestions"
               />
               <datalist id="category-suggestions">
@@ -245,11 +245,11 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
               </datalist>
             </div>
 
-            <div className="border-t pt-4 mt-2">
-              <label className="block text-sm font-medium text-gray-700 mb-3">
+            <div className="border-t pt-field mt-field">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.create.whatToInclude', 'What to include from the project:')}
               </label>
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <Checkbox
                   id="copy-phases"
                   label={t('templates.create.copyPhases', 'Copy project phases')}

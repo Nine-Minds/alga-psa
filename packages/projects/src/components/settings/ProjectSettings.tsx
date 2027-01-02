@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import NumberingSettings from '@alga-psa/reference-data/components/settings/NumberingSettings';
 import { TenantProjectTaskStatusSettings } from './projects/TenantProjectTaskStatusSettings';
 import { ProjectStatusSettings } from './projects/ProjectStatusSettings';
@@ -11,7 +12,12 @@ import { useTranslation } from 'react-i18next';
 
 const DEFAULT_TAB = 'project-numbering';
 
-const ProjectSettings = (): React.JSX.Element => {
+interface ProjectSettingsProps {
+  /** The list of external systems; the host brings it because tickets use the same one. */
+  externalSystemsTab?: React.ReactNode;
+}
+
+const ProjectSettings = ({ externalSystemsTab }: ProjectSettingsProps): React.JSX.Element => {
   const { t } = useTranslation('features/projects');
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
@@ -32,25 +38,31 @@ const ProjectSettings = (): React.JSX.Element => {
   const tabs = [
     {
       id: 'project-numbering',
-      label: t('settings.page.tabs.projectNumbering', 'Project Numbering'),
+      label: t('settings.page.tabs.projectNumbering', 'Project numbering'),
       content: <NumberingSettings entityType="PROJECT" />
     },
     {
       id: 'project-statuses',
-      label: t('settings.page.tabs.projectStatuses', 'Project Statuses'),
+      label: t('settings.page.tabs.projectStatuses', 'Project statuses'),
       content: <ProjectStatusSettings />
     },
     {
       id: 'task-statuses',
-      label: t('settings.page.tabs.taskStatuses', 'Task Statuses'),
+      label: t('settings.page.tabs.taskStatuses', 'Task statuses'),
       content: <TenantProjectTaskStatusSettings />
     },
     {
       id: 'task-priorities',
-      label: t('settings.page.tabs.taskPriorities', 'Task Priorities'),
+      label: t('settings.page.tabs.taskPriorities', 'Task priorities'),
       content: <TaskPrioritySettings />
-    }
+    },
+    ...(externalSystemsTab ? [{
+      id: 'external-systems',
+      label: t('settings.page.tabs.externalSystems', 'External systems'),
+      content: externalSystemsTab
+    }] : [])
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === activeTab)?.label);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and section parameters
@@ -72,19 +84,14 @@ const ProjectSettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="p-6 bg-[rgb(var(--color-app-ground))] min-h-screen">
-      <h2 className="text-xl font-bold mb-4 text-gray-800">
-        {t('settings.page.title', 'Project Settings')}
-      </h2>
-      <CustomTabs
-        tabs={tabs}
-        defaultTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          updateURL(tab);
-        }}
-      />
-    </div>
+    <CustomTabs
+      tabs={tabs}
+      defaultTab={activeTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+        updateURL(tab);
+      }}
+    />
   );
 };
 

@@ -2,7 +2,7 @@
 
 Tenant-scoped SCIM 2.0 service provider (EE, Pro tier or higher) that lets Microsoft Entra de/reactivate **existing** internal Alga users — closing the offboarding gap SSO leaves. Never creates users, never mutates profiles/roles/licenses, revokes all sessions immediately on deactivation.
 
-- **Status:** Design approved 2026-07-23, not yet implemented
+- **Status:** Shipped (design approved 2026-07-23)
 - **Branch:** `feature/scim-support`
 
 ## Artifacts
@@ -21,6 +21,7 @@ Tenant-scoped SCIM 2.0 service provider (EE, Pro tier or higher) that lets Micro
 - **Exact normalized primary-email auto-linking.** No aliases, UPN fallback, or fuzzy matching; mismatches go to an unresolved-identity review queue.
 - **Lifecycle-only authority.** SCIM manages active/inactive state and nothing else; drift is observed, not applied.
 - **Source-aware reactivation.** `active=true` reverses only SCIM-applied inactivity, never manual deactivation.
+- **The last active MSP Admin is never deactivated.** SCIM (including manual identity resolution) refuses with 409, leaves the user and their sessions as they were, and succeeds on a later attempt once another active MSP Admin exists.
 - **DELETE = reversible deprovisioning.** Tombstones the link, preserves the user and all PSA history.
 - **Immediate session revocation.** Revoked sessions are denied on the next authenticated request across all pods — fail closed, no throttle window.
 - **First-party emulator** as the primary deterministic integration harness, plus a smaller live-Entra acceptance suite.

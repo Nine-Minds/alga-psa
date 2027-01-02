@@ -17,7 +17,11 @@ import { GoogleCalendarAdapter } from '@alga-psa/ee-calendar/lib/services/calend
 import { MicrosoftCalendarAdapter } from '@alga-psa/ee-calendar/lib/services/calendar/providers/MicrosoftCalendarAdapter';
 import { CalendarSyncService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarSyncService';
 import { CalendarWebhookMaintenanceService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarWebhookMaintenanceService';
-import { isMappedMicrosoftOAuthMessage } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
+import {
+  getMicrosoftCalendarCategoryConsentWarning,
+  isMicrosoftCalendarRefreshMessage,
+  MicrosoftCalendarRefreshError,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { MICROSOFT_MULTI_TENANT_AUTHORITY, microsoftIssuerKindFromSource, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
 
 type CalendarActionContext = {
@@ -66,8 +70,8 @@ function calendarActionErrorMessage(error: unknown, fallback: string): string {
 
   // Mapped Microsoft OAuth rejections are already user-facing `<code>: <message>`.
   if (
-    (error as { microsoftOAuthFailureKind?: unknown } | null)?.microsoftOAuthFailureKind ||
-    isMappedMicrosoftOAuthMessage(message)
+    error instanceof MicrosoftCalendarRefreshError ||
+    isMicrosoftCalendarRefreshMessage(message)
   ) {
     return message;
   }
@@ -132,15 +136,16 @@ export async function initiateCalendarOAuthImpl(
       return { success: false, error: 'Forbidden: calendar integrations are not available in the client portal' };
     }
 
-    if (params.calendarProviderId) {
-      const owned = await getOwnedCalendarProviderOrNull({
-        tenant,
-        userId: user.user_id,
-        calendarProviderId: params.calendarProviderId,
-        includeSecrets: true,
-      });
-      if (!owned) return { success: false, error: 'Forbidden: calendar provider not found or not owned by user' };
+    if (!params.calendarProviderId) {
+      return { success: false, error: 'A calendar provider is required to start authorization' };
     }
+    const owned = await getOwnedCalendarProviderOrNull({
+      tenant,
+      userId: user.user_id,
+      calendarProviderId: params.calendarProviderId,
+      includeSecrets: true,
+    });
+    if (!owned) return { success: false, error: 'Forbidden: calendar provider not found or not owned by user' };
 
     const { provider, calendarProviderId, redirectUri: requestedRedirectUri, isPopup } = params;
     const secretProvider = await getSecretProviderInstance();
@@ -190,13 +195,13 @@ export async function initiateCalendarOAuthImpl(
       tenant,
       provider,
       secretProvider,
-      hosted: false,
       requestedRedirectUri,
       existingRedirectUri,
     });
 
     const state = {
       tenant,
+      userId: user.user_id,
       provider,
       calendarProviderId,
       nonce: generateCalendarNonce(),
@@ -574,6 +579,13 @@ export async function syncCalendarProviderImpl(
       try {
         const syncService = new CalendarSyncService();
         const failures: string[] = [];
+        let refreshFailure: string | undefined;
+        const recordFailure = (context: string, message = 'unknown error') => {
+          if (provider.provider_type === 'microsoft' && isMicrosoftCalendarRefreshMessage(message)) {
+            refreshFailure ??= message;
+          }
+          failures.push(`${context}: ${message}`);
+        };
         let pushed = 0;
         let pulled = 0;
 
@@ -630,7 +642,7 @@ export async function syncCalendarProviderImpl(
               if (pullResult.success) {
                 pulled += 1;
               } else {
-                failures.push(`Pull ${mapping.external_event_id}: ${pullResult.error || 'unknown error'}`);
+                recordFailure(`Pull ${mapping.external_event_id}`, pullResult.error);
                 // No write is safe when reconciliation failed: the provider
                 // version may contain edits that were not read successfully.
                 // Conflicts remain available to the existing resolution flow.
@@ -660,7 +672,7 @@ export async function syncCalendarProviderImpl(
                 if (result.success) {
                   pushed += 1;
                 } else {
-                  failures.push(`Push ${mapping.schedule_entry_id}: ${result.error || 'unknown error'}`);
+                  recordFailure(`Push ${mapping.schedule_entry_id}`, result.error);
                 }
               }
             }
@@ -689,7 +701,7 @@ export async function syncCalendarProviderImpl(
               if (result.success) {
                 pushed += 1;
               } else {
-                failures.push(`Push ${entry.entry_id}: ${result.error || 'unknown error'}`);
+                recordFailure(`Push ${entry.entry_id}`, result.error);
               }
             }
           }
@@ -713,9 +725,8 @@ export async function syncCalendarProviderImpl(
                   await adapter.registerWebhookSubscription();
                 }
               } catch (subscriptionError: any) {
-                failures.push(
-                  `Webhook registration failed: ${calendarActionErrorMessage(subscriptionError, 'Calendar webhook setup failed.')}`
-                );
+                recordFailure('Webhook registration failed',
+                  calendarActionErrorMessage(subscriptionError, 'Calendar webhook setup failed.'));
               }
             }
           }
@@ -724,10 +735,14 @@ export async function syncCalendarProviderImpl(
         const duration = Date.now() - startTime;
 
         if (failures.length === 0) {
+          // Individual event operations may have discovered or cleared the category warning.
+          const latestProvider = provider.provider_type === 'microsoft'
+            ? await providerService.getProvider(calendarProviderId, tenantId, { includeSecrets: false })
+            : null;
           await providerService.updateProviderStatus(calendarProviderId, {
             status: 'connected',
             lastSyncAt: new Date().toISOString(),
-            errorMessage: null,
+            errorMessage: getMicrosoftCalendarCategoryConsentWarning(latestProvider?.error_message) ?? null,
           });
           console.log(
             `[calendarActions] Background sync completed successfully in ${duration}ms. Pushed=${pushed}, Pulled=${pulled}`
@@ -736,7 +751,7 @@ export async function syncCalendarProviderImpl(
           const summary = `Manual sync completed with ${failures.length} issue(s). Pushed=${pushed}, Pulled=${pulled}.`;
           await providerService.updateProviderStatus(calendarProviderId, {
             status: 'error',
-            errorMessage: `${summary} Details: ${failures.join('; ').slice(0, 500)}`,
+            errorMessage: refreshFailure ?? `${summary} Details: ${failures.join('; ').slice(0, 500)}`,
           });
           console.warn(`[calendarActions] Background sync completed with errors in ${duration}ms: ${summary}`);
         }

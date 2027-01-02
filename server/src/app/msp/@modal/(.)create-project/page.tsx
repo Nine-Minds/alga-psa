@@ -7,11 +7,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.createProject.title', { defaultValue: 'Create Project' }),
+    title: t('msp.createProject.title', { defaultValue: 'Create project' }),
   };
 }
 
-export default function CreateProjectModalPage() {
+export default async function CreateProjectModalPage() {
+
   return (
     <WorkspaceRouteLayout>
       <CreateProjectRouteClient closeMode="back" />

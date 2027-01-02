@@ -7,6 +7,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { getAllPriorities, getPrioritiesByBoardType } from '@alga-psa/reference-data/actions/priorityActions';
 import { updateActivityPriorityById } from '@alga-psa/user-activities/actions';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InlinePriorityPickerProps {
@@ -57,11 +58,11 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
       setOpen(false);
       onPriorityChange?.();
     } catch (err) {
-      console.error('Error updating priority:', err);
+      handleError(err, t('drawer.adHoc.toggleDoneError', { defaultValue: 'Failed to update item.' }));
     } finally {
       setUpdating(false);
     }
-  }, [activity.id, activity.type, itemType, updating, onPriorityChange]);
+  }, [activity.id, activity.type, itemType, updating, onPriorityChange, t]);
 
   // For unsupported types, render read-only display
   if (!itemType) {
@@ -69,7 +70,7 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
       return <span className="text-muted-foreground">—</span>;
     }
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <div
           className="w-3 h-3 rounded-full flex-shrink-0"
           style={{ backgroundColor: activity.priorityColor }}
@@ -85,7 +86,7 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
         <button
           type="button"
           className={cn(
-            'flex items-center gap-1.5 px-1.5 py-0.5 rounded',
+            'flex items-center gap-toolbar px-fact py-title rounded',
             'hover:bg-muted/60 transition-colors',
             'focus:outline-none focus:ring-1 focus:ring-primary-500',
             updating && 'opacity-60 pointer-events-none'
@@ -103,20 +104,20 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
           <span className="text-sm">
             {activity.priorityName || <span className="text-muted-foreground">{t('pickers.priority.none', { defaultValue: 'None' })}</span>}
           </span>
-          <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5" />
+          <ChevronDown className="h-3 w-3 text-muted-foreground ml-toolbar" />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[200px] p-1"
+        className="w-[200px] p-fact"
         align="start"
         onClick={(e) => e.stopPropagation()}
       >
         {loading ? (
-          <div className="px-2 py-1.5 text-sm text-muted-foreground">{t('pickers.priority.loading', { defaultValue: 'Loading...' })}</div>
+          <div className="px-inset-x py-list-row text-sm text-muted-foreground">{t('pickers.priority.loading', { defaultValue: 'Loading...' })}</div>
         ) : priorities.length === 0 ? (
-          <div className="px-2 py-1.5 text-sm text-muted-foreground">{t('pickers.priority.empty', { defaultValue: 'No priorities available' })}</div>
+          <div className="px-inset-x py-list-row text-sm text-muted-foreground">{t('pickers.priority.empty', { defaultValue: 'No priorities available' })}</div>
         ) : (
-          <div className="space-y-0.5">
+          <div className="space-y-title">
             {priorities.map((p) => {
               const isSelected = p.priority_name === activity.priorityName;
               return (
@@ -124,7 +125,7 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
                   key={p.priority_id}
                   type="button"
                   className={cn(
-                    'w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded',
+                    'w-full flex items-center gap-toolbar px-inset-x py-list-row text-sm rounded',
                     'hover:bg-muted/60 focus:outline-none focus:bg-muted/60',
                     isSelected && 'bg-muted/40'
                   )}

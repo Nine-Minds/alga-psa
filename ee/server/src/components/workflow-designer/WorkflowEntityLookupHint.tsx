@@ -29,16 +29,16 @@ export const WorkflowEntityLookupHint: React.FC<{
   return (
     <div
       id={`${idPrefix}-entity-lookup-hint`}
-      className="space-y-2 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2"
+      className="space-y-board-card rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset"
       role="note"
     >
       {suggestions.map((suggestion) => {
         const actionLabel = getActionLabel(suggestion);
         const entity = t(`designer.entityLookup.entities.${suggestion.kind}`, { defaultValue: suggestion.kind });
         return (
-          <div key={`${suggestion.kind}:${suggestion.payloadField}`} className="flex items-start gap-2 text-xs text-[rgb(var(--color-text-700))]">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-1.5">
+          <div key={`${suggestion.kind}:${suggestion.payloadField}`} className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-700))]">
+            <Lightbulb className="mt-title h-3.5 w-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-fact">
               <p>
                 {suggestion.carriedFields.length > 0
                   ? t('designer.entityLookup.messageWithCarried', {
@@ -63,7 +63,7 @@ export const WorkflowEntityLookupHint: React.FC<{
                 onClick={() => onAdd(suggestion)}
                 disabled={disabled}
               >
-                <Plus className="mr-1 h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" />
                 {t('designer.entityLookup.addButton', { defaultValue: 'Add “{{action}}”', action: actionLabel })}
               </Button>
             </div>
@@ -76,9 +76,9 @@ export const WorkflowEntityLookupHint: React.FC<{
           <div
             key={`tip:${tip.key}`}
             id={`${idPrefix}-event-detail-tip-${tip.key}`}
-            className="flex items-start gap-2 text-xs text-[rgb(var(--color-text-700))]"
+            className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-700))]"
           >
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+            <Lightbulb className="mt-title h-3.5 w-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
             <p className="min-w-0 flex-1">
               {tip.availableAt
                 ? t(`designer.entityLookup.tips.${tip.key}.available`, {

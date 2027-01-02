@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import InvoicePreviewPanel from './InvoicePreviewPanel';
+import { voidInvoice } from '../../../actions/voidInvoiceActions';
 
 const getEnrichedInvoiceViewModelMock = vi.fn();
 const getInvoicePurchaseOrderSummaryMock = vi.fn();
@@ -58,6 +59,13 @@ vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({
 
 vi.mock('@alga-psa/billing/actions/quoteActions', () => ({
   getQuoteByConvertedInvoiceId: (...args: unknown[]) => getQuoteByConvertedInvoiceIdMock(...args),
+}));
+
+vi.mock('./AlgaPayDelegationStatusBanner', () => ({ default: () => null }));
+vi.mock('./AlgaPayInvoiceTimelinePanel', () => ({
+  default: ({ onUpdated, refreshKey }: { onUpdated: () => void; refreshKey: number }) => (
+    <button data-testid="payment-timeline-probe" data-refresh-key={refreshKey} onClick={onUpdated}>Refresh invoice</button>
+  ),
 }));
 
 vi.mock('./InvoiceHistorySection', () => ({ default: () => null }));
@@ -256,6 +264,14 @@ describe('InvoicePreviewPanel', () => {
     expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2);
   });
 
+  it('says the invoice was not found without a hard-coded English sentence', async () => {
+    getEnrichedInvoiceViewModelMock.mockResolvedValue(null);
+    render(<InvoicePreviewPanel invoiceId="inv-1" templates={defaultTemplates as any} selectedTemplateId={null} onTemplateChange={vi.fn()} isFinalized={false} />);
+
+    expect(await screen.findByText(/Invoice not found\./)).toBeTruthy();
+    expect(screen.queryByText(/Invoice data for ID/)).toBeNull();
+  });
+
   it('refreshes the parent DraftsTab summary after an adjustment save', async () => {
     const onDraftInvoiceUpdated = vi.fn(async () => {});
     render(<InvoicePreviewPanel
@@ -312,17 +328,24 @@ describe('InvoicePreviewPanel', () => {
     expect(screen.queryByText(/Your session expired while loading this invoice/)).toBeNull();
   });
 
-  it('ignores an invoice preview response after the operator selects a different invoice', async () => {
-    let resolvePrevious!: (value: any) => void;
-    getEnrichedInvoiceViewModelMock.mockImplementationOnce(() => new Promise((resolve) => { resolvePrevious = resolve; }));
+  it('ignores late Void eligibility from a previous invoice revalidation', async () => {
+    const eligibleDraft = { ...defaultViewModel, invoiceNumber: 'INV-OLD', canVoidExportedDraft: true };
+    const revalidation = Promise.withResolvers<typeof eligibleDraft>();
+    getEnrichedInvoiceViewModelMock
+      .mockResolvedValueOnce({ ...eligibleDraft, canVoidExportedDraft: false })
+      .mockReturnValueOnce(revalidation.promise);
     const props = { templates: defaultTemplates as any, selectedTemplateId: null, onTemplateChange: vi.fn(), isFinalized: false };
     const view = render(<InvoicePreviewPanel {...props} invoiceId="inv-old" />);
-    await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(1));
-    view.rerender(<InvoicePreviewPanel {...props} invoiceId="inv-new" />);
-    await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2));
-    resolvePrevious({ ...defaultViewModel, invoiceNumber: 'STALE-OLD' });
-    expect(await screen.findByText('INV-1001::tpl-resolved')).toBeTruthy();
-    expect(screen.queryByText('STALE-OLD::tpl-resolved')).toBeNull();
+    await screen.findByText('INV-OLD::tpl-resolved');
+    view.rerender(<InvoicePreviewPanel {...props} invoiceId="inv-old" invoiceDataRefreshVersion={1} />);
+    expect(getEnrichedInvoiceViewModelMock).toHaveBeenNthCalledWith(2, 'inv-old');
+
+    view.rerender(<InvoicePreviewPanel {...props} invoiceId="inv-new" invoiceDataRefreshVersion={1} />);
+    await screen.findByText('INV-1001::tpl-resolved');
+    await act(async () => revalidation.resolve(eligibleDraft));
+    expect(screen.getByText('INV-1001::tpl-resolved')).toBeTruthy();
+    expect(screen.queryByText('INV-OLD::tpl-resolved')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
   });
 
   it('ignores a late source quote authentication failure after invoice reselection', async () => {
@@ -336,6 +359,56 @@ describe('InvoicePreviewPanel', () => {
     rejectPrevious({ success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required' });
     await waitFor(() => expect(screen.getByText('INV-1001::tpl-resolved')).toBeTruthy());
     expect(screen.queryByText(/session expired while loading this invoice/i)).toBeNull();
+  });
+
+  describe('Draft void recovery', () => {
+    const renderDraft = (onInvoiceVoided = vi.fn()) => render(
+      <InvoicePreviewPanel
+        invoiceId="inv-1"
+        templates={defaultTemplates as any}
+        selectedTemplateId={null}
+        onTemplateChange={vi.fn()}
+        isFinalized={false}
+        onInvoiceVoided={onInvoiceVoided}
+      />
+    );
+
+    it('keeps Void hidden when the preview says the draft is ineligible', async () => {
+      getEnrichedInvoiceViewModelMock.mockResolvedValue({ ...defaultViewModel, canVoidExportedDraft: false });
+      renderDraft();
+      await screen.findByText('INV-1001::tpl-resolved');
+      expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    });
+
+    it('uses the existing void dialog and action for an eligible draft', async () => {
+      getEnrichedInvoiceViewModelMock.mockResolvedValue({ ...defaultViewModel, canVoidExportedDraft: true });
+      vi.mocked(voidInvoice).mockResolvedValueOnce({ success: true });
+      const onInvoiceVoided = vi.fn();
+      renderDraft(onInvoiceVoided);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Void invoice' }));
+      fireEvent.change(screen.getByPlaceholderText('Reason for voiding...'), { target: { value: 'Duplicate invoice' } });
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Void invoice' }));
+      await waitFor(() => expect(onInvoiceVoided).toHaveBeenCalledOnce());
+      expect(voidInvoice).toHaveBeenCalledWith('inv-1', 'Duplicate invoice');
+      expect(screen.queryByRole('button', { name: 'Void invoice' })).toBeNull();
+    });
+  });
+
+  it('keeps the payment timeline mounted while the invoice preview refreshes', async () => {
+    let finish!: (value: typeof defaultViewModel) => void;
+    const pending = new Promise<typeof defaultViewModel>(resolve => { finish = resolve; });
+    getEnrichedInvoiceViewModelMock.mockResolvedValueOnce(defaultViewModel).mockReturnValueOnce(pending);
+    render(<InvoicePreviewPanel invoiceId="inv-1" templates={defaultTemplates as any}
+      selectedTemplateId={null} onTemplateChange={vi.fn()} isFinalized />);
+    const timeline = await screen.findByTestId('payment-timeline-probe');
+    fireEvent.click(timeline);
+    await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('payment-timeline-probe')).toBe(timeline);
+    expect(timeline.getAttribute('data-refresh-key')).toBe('1');
+    finish(defaultViewModel);
+    await screen.findByText('INV-1001::tpl-resolved');
+    expect(screen.getByTestId('payment-timeline-probe')).toBe(timeline);
   });
 
   describe('Copy payment link', () => {

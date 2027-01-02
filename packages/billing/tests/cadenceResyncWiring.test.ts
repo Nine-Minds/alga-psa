@@ -14,6 +14,7 @@ const rspActions = read('../src/actions/recurringServicePeriodActions.ts');
 const automaticInvoices = read('../src/components/billing-dashboard/AutomaticInvoices.tsx');
 // The real cadence editor saves through the clients package helper.
 const billingHelpers = read('../../clients/src/lib/billingHelpers.ts');
+const composition = read('../../msp-composition/src/clients/MspClientCrossFeatureProvider.tsx');
 const cadenceEditor = read('../../clients/src/components/clients/ClientBillingSchedule.tsx');
 
 describe('Cadence-change resync wiring', () => {
@@ -45,23 +46,23 @@ describe('Cadence-change resync wiring', () => {
   });
 
   it('alga-2026-0002499: the billed boundary that gates a line is scoped to its contract, not the line or the client', () => {
-    // Regeneration, gap discovery and operator repair must share the per-contract
-    // boundary: a line added to an already-billed contract starts after that
+    // Regeneration, gap discovery and operator repair must share the line rules
+    // that hold the per-contract boundary: a line added to an already-billed contract starts after that
     // contract's ledger, while another contract's invoices must not hide a new
     // contract's first partial period.
-    expect(regeneration).toContain('export async function loadClientCadenceContractBilledBoundaries');
+    expect(regeneration).toContain('export async function loadClientCadenceLineRules');
     // The billed-row filter lives once, in the shared loader that the simulator's
     // cadence history also reads.
     const billedLoader = read('../../../shared/billingClients/billedClientCadenceRecurringPeriods.ts');
     expect(billedLoader).toContain("contract_id: 'cl.contract_id'");
     expect(regeneration).toContain('loadBilledClientCadenceRecurringPeriods(trx, params)');
     expect(read('../../../shared/billingClients/billingSchedule.ts')).toContain('loadBilledClientCadenceRecurringPeriods(');
-    expect(regeneration).toContain('billedBoundaryByContract.get(obligation.contract_id)');
+    expect(regeneration).toContain('contractId: obligation.contract_id');
     const billingAndTax = read('../src/actions/billingAndTax.ts');
-    expect(billingAndTax).toContain('?.get(row.contract_id)');
-    expect(rspActions).toContain('.get(context.contract_id)');
+    expect(billingAndTax).toContain('contractId: row.contract_id');
+    expect(rspActions).toContain('contractId: context.contract_id');
     for (const source of [billingAndTax, rspActions]) {
-      expect(source).toContain('loadClientCadenceContractBilledBoundaries');
+      expect(source).toContain('loadClientCadenceLineRules');
       expect(source).not.toContain('loadClientBilledLedgerBoundary');
       expect(source).not.toContain('LineBilledBoundaries');
     }
@@ -90,8 +91,8 @@ describe('Cadence-change resync wiring', () => {
   });
 
   it('T012: the cadence editor previews impact and applies only on a second confirm click', () => {
-    expect(billingHelpers).toContain('export const previewClientCadenceChangeAsync');
-    expect(cadenceEditor).toContain('previewClientCadenceChangeAsync');
+    expect(composition).toContain('previewClientCadenceChange,');
+    expect(cadenceEditor).toContain('useOptionalClientCrossFeature()?.previewClientCadenceChange');
     // First click reviews, second click (once an impact exists) applies.
     expect(cadenceEditor).toContain('onClick={cadenceImpact ? saveSchedule : reviewChange}');
     expect(cadenceEditor).toContain('client-billing-cadence-impact');

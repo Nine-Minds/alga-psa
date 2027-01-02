@@ -5,6 +5,7 @@
  * for all available functions in workflow expressions.
  */
 
+import type { TFunction } from 'i18next';
 import { getWorkflowExpressionExampleSource, listWorkflowExpressionFunctions } from '@alga-psa/workflows/authoring';
 
 export interface FunctionParameter {
@@ -738,6 +739,30 @@ export const builtinFunctions: FunctionDefinition[] = [
   ...runtimeBuiltinFunctions,
   ...jsonataBuiltinFunctions.filter((fn) => !runtimeFunctionNames.has(fn.name)),
 ];
+
+/**
+ * A function with its description and parameter descriptions in the reader's language. Names,
+ * signatures, types and examples are what the author types and stay as they are.
+ */
+export function describeFunction(fn: FunctionDefinition, t: TFunction): FunctionDefinition {
+  const name = fn.name.slice(1); // without the $ prefix
+  const key = `expressionEditor.functions.${name}`;
+  // The syntax help panel already describes the runtime's own functions.
+  const descriptionKey = runtimeFunctionNames.has(fn.name)
+    ? `expressionEditor.syntaxHelp.functions.${name}`
+    : `${key}.description`;
+  return {
+    ...fn,
+    description: t(descriptionKey, { defaultValue: fn.description }),
+    parameters: fn.parameters.map((parameter) => ({
+      ...parameter,
+      // Dots separate key segments, so the "..." parameter needs a name.
+      description: t(`${key}.params.${parameter.name === '...' ? 'rest' : parameter.name}`, {
+        defaultValue: parameter.description,
+      }),
+    })),
+  };
+}
 
 /**
  * Get functions by category

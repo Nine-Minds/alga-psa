@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSlaOverview = vi.fn();
@@ -77,15 +77,17 @@ afterEach(() => {
  */
 describe('SlaDashboardView hosted in the reports hub', () => {
   it('filters by the window it was handed and hides its own selector', async () => {
-    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31', timeZone: 'America/New_York' }} />);
 
     await waitFor(() => {
       expect(getSlaOverview).toHaveBeenCalled();
     });
 
-    expect(getSlaOverview).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31' });
+    const filters = { dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' };
+    expect(getSlaOverview).toHaveBeenCalledWith(filters, expect.any(String));
+    expect(getTicketsAtRisk).toHaveBeenCalledWith(10, filters, getSlaOverview.mock.calls[0][1]);
     // 31 inclusive days, so the trend is asked for the same span the header names.
-    expect(getSlaTrend).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31' }, 31);
+    expect(getSlaTrend).toHaveBeenCalledWith({ dateFrom: '2026-01-01', dateTo: '2026-01-31', timeZone: 'America/New_York' }, 31);
     // No second range control inside the pane to disagree with the header's.
     expect(document.querySelector('#sla-dashboard-range')).toBeNull();
   });
@@ -123,7 +125,7 @@ describe('SlaDashboardView hosted in the reports hub', () => {
     // button printed an all-hidden document. The region carries the figures, not just a heading.
     const region = document.querySelector('#sla-dashboard-print-region') as HTMLElement;
     expect(region.className).toContain('app-print-root');
-    expect(region.textContent).toContain('SLA Attainment');
+    expect(region.textContent).toContain('SLA attainment');
     // The window named through the date formatter, not as a raw ISO pair.
     expect(region.textContent).toContain('2026-01-01 to 2026-01-31');
     expect(region.textContent).toContain('92');
@@ -140,4 +142,79 @@ describe('SlaDashboardView hosted in the reports hub', () => {
       expect(screen.getByText('Report not available for your role.')).toBeTruthy();
     });
   });
+
+  it('shows the ticket-access refusal as a plain message, not an error state', async () => {
+    const refusal = 'Permission denied: Ticket reports are unavailable when your access policy hides ticket fields.';
+    getSlaOverview.mockResolvedValue({ permissionError: refusal });
+
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+
+    const message = await screen.findByText(refusal);
+    expect(message.id).toBe('sla-dashboard-no-access');
+    expect(message.className).not.toContain('destructive');
+  });
+});
+
+it('keeps links to tracked, at-risk and paused populations when all three counts are zero', async () => {
+  const links = {
+    tracked: '/msp/tickets?reportWhere=measured',
+    responseMeasured: '/msp/tickets?reportWhere=response-measured',
+    responseMet: '/msp/tickets?reportWhere=met',
+    responseBreached: '/msp/tickets?reportWhere=breached',
+    atRisk: '/msp/tickets?reportWhere=risk',
+    paused: '/msp/tickets?reportWhere=paused',
+  };
+  getSlaOverview.mockResolvedValue({
+    ...overview,
+    links,
+    compliance: { ...overview.compliance, totalTickets: 0, responseMetCount: 0, responseBreachedCount: 0 },
+    atRiskCount: 0,
+    pausedCount: 0,
+  });
+  render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+  await waitFor(() => {
+    const destinations = screen.getAllByRole('link').map(link => link.getAttribute('href'));
+    for (const destination of Object.values(links)) expect(destinations).toContain(destination);
+    for (const [rate, href] of [[overview.compliance.overallRate, links.tracked], [overview.compliance.responseRate, links.responseMeasured]]) {
+      expect(screen.getAllByRole('link', { name: `${rate}%` }).map(link => link.getAttribute('href'))).toEqual([href, href]);
+    }
+  });
+});
+
+it('links chart rates and counts to their distinct server-provided populations', async () => {
+  const measured = (key: string) => `/msp/tickets?reportWhere=${key}-measured`;
+  const breached = (key: string) => `/msp/tickets?reportWhere=${key}-breached`;
+  getBreachRateByPriority.mockResolvedValue([
+    { dimensionId: 'high', dimensionName: 'High', breachRate: 50, totalTickets: 2, breachedCount: 1,
+      ticketsHref: measured('high'), breachesHref: breached('high') },
+    { dimensionId: 'low', dimensionName: 'Low', breachRate: 0, totalTickets: 1, breachedCount: 0,
+      ticketsHref: measured('low'), breachesHref: breached('low') },
+  ]);
+  getSlaTrend.mockResolvedValue([
+    { date: '2026-01-01', complianceRate: 50, ticketCount: 2, breachCount: 1,
+      ticketsHref: measured('day-one'), breachesHref: breached('day-one') },
+    { date: '2026-01-02', complianceRate: 100, ticketCount: 1, breachCount: 0,
+      ticketsHref: measured('day-two'), breachesHref: breached('day-two') },
+  ]);
+  render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-02', timeZone: 'America/New_York' }} />);
+
+  const high = await screen.findByRole('link', { name: 'High Breach rate 50%' });
+  expect(high.tagName).toBe('A');
+  expect(high.tabIndex).toBe(0);
+  const low = screen.getByRole('link', { name: 'Low Breach rate 0%' });
+
+  fireEvent.click(screen.getByText('Tickets by day'));
+  const dayOne = screen.getByRole('link', { name: '2026-01-01 Compliance 50%' });
+  const dayTwo = screen.getByRole('link', { name: '2026-01-02 Compliance 100%' });
+  for (const [link, key, countName, breachName] of [
+    [high, 'high', '2 measured', '1 breached'],
+    [low, 'low', '1 measured', '0 breached'],
+    [dayOne, 'day-one', '2 tickets', '1 breached'],
+    [dayTwo, 'day-two', '1 tickets', '0 breached'],
+  ] as const) {
+    expect(link.getAttribute('href')).toBe(measured(key));
+    const row = within(link.closest('li')!);
+    expect(row.getByRole('link', { name: countName }).getAttribute('href')).toBe(measured(key));
+    expect(row.getByRole('link', { name: breachName }).getAttribute('href')).toBe(breached(key));
+  }
 });

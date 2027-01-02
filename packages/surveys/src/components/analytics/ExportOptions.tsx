@@ -19,12 +19,12 @@ export default function ExportOptions({
   const { t } = useTranslation('msp/surveys');
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-toolbar">
       <Button
         id="export-csv"
         variant="outline"
         onClick={onExportCsv}
-        className="flex items-center gap-2"
+        className="flex items-center"
       >
         <Download className="h-4 w-4" />
         {t('analytics.export.csv', { defaultValue: 'Export CSV' })}
@@ -33,19 +33,19 @@ export default function ExportOptions({
         id="share-snapshot"
         variant="outline"
         onClick={onShareSnapshot}
-        className="flex items-center gap-2"
+        className="flex items-center"
       >
         <Share2 className="h-4 w-4" />
-        {t('analytics.export.shareSnapshot', { defaultValue: 'Share Snapshot' })}
+        {t('analytics.export.shareSnapshot', { defaultValue: 'Share snapshot' })}
       </Button>
       <Button
         id="email-digest"
         variant="outline"
         onClick={onEmailDigest}
-        className="flex items-center gap-2"
+        className="flex items-center"
       >
         <Mail className="h-4 w-4" />
-        {t('analytics.export.emailDigest', { defaultValue: 'Email Digest' })}
+        {t('analytics.export.emailDigest', { defaultValue: 'Email digest' })}
       </Button>
     </div>
   );

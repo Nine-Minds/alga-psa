@@ -28,6 +28,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
   return { ...real, hasPermission: vi.fn(async () => true),
     withAuth: (handler: any) => (...args: any[]) => handler(h.user, { tenant: h.user.tenant }, ...args) };
 });
+// The delegation core reads hasPermission from the rbac subpath that the package root re-exports.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({ ...(await importOriginal<any>()), hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({ ...(await importOriginal<any>()), publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(), publishStoredWorkflowEvent: vi.fn() }));
 
 import { createCoManagedSeatArrangement } from '@alga-psa/co-managed';
@@ -189,7 +191,7 @@ describeDb('operational time stays out of billing and approval; the technician m
     const edit = (entryId: string, userId: string, notes: string) => (saveTimeEntry as any)({
       entry_id: entryId, work_item_id: w.ticketId, work_item_type: 'ticket', notes, user_id: userId, time_sheet_id: w.sheetA,
       start_time: '2026-11-05T09:00:00.000Z', end_time: '2026-11-05T10:30:00.000Z', created_at: '2026-11-05T09:00:00.000Z', updated_at: '2026-11-05T09:00:00.000Z',
-      billable_duration: 0, approval_status: 'DRAFT',
+      billable_duration: 0,
     });
     const saved: any = await edit(w.entries.opA1, w.techA, 'edited by the technician');
     expect(saved?.permissionError, JSON.stringify(saved)).toBeUndefined();

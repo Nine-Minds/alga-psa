@@ -2,9 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Phone } from 'lucide-react';
+import { ProviderHeader, ProviderList, ProviderListRow, ProviderMark } from '@alga-psa/ui/components/ProviderList';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getTelephonyOverview,
@@ -14,9 +14,10 @@ import {
 } from '../../../../actions/integrations/telephonyActions';
 import type { TelephonyOverview, TelephonyProviderCard } from '../../../../actions/integrations/telephonyActions';
 import { getTelephonyProviderRegistryEntry } from '../../../../lib/telephony/providerRegistry';
-import { TelephonyStatusBadge } from './TelephonyStatusBadge';
+import { TelephonyProviderState } from './TelephonyProviderState';
 import { TelephonyUnavailableCard } from './TelephonyUnavailableCard';
 import { TeamsPhoneIntegrationSettings } from './TeamsPhoneIntegrationSettings';
+import { ZoomPhoneIntegrationSettings } from './ZoomPhoneIntegrationSettings';
 import { ThreecxIntegrationSettings } from './ThreecxIntegrationSettings';
 import { YeastarIntegrationSettings } from './YeastarIntegrationSettings';
 import { SoftphoneLinkCard } from './SoftphoneLinkCard';
@@ -25,6 +26,7 @@ const PROVIDER_LABEL_DEFAULTS: Record<string, string> = {
   'teams-phone': 'Teams Phone',
   '3cx': '3CX',
   yeastar: 'Yeastar',
+  'zoom-phone': 'Zoom Phone',
 };
 
 const PROVIDER_DESCRIPTION_DEFAULTS: Record<string, string> = {
@@ -36,16 +38,15 @@ const PROVIDER_DESCRIPTION_DEFAULTS: Record<string, string> = {
     'Journal Yeastar P-Series calls as interactions, show the caller to the technician whose extension rings, and dial from AlgaPSA.',
 };
 
-function ProviderMark() {
-  return (
-    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500))] text-white shadow-sm ring-1 ring-border">
-      <Phone className="h-5 w-5" />
-    </div>
-  );
-}
+const PHONE_MARK = (
+  <ProviderMark className="bg-[rgb(var(--color-primary-500))]">
+    <Phone className="h-5 w-5" />
+  </ProviderMark>
+);
 
 export function TelephonyIntegrationSettings() {
   const { t } = useTranslation('msp/integrations');
+  const { t: tSettings } = useTranslation('msp/settings');
   const searchParams = useSearchParams();
   const [overview, setOverview] = useState<TelephonyOverview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,9 +56,9 @@ export function TelephonyIntegrationSettings() {
     try {
       const next = await getTelephonyOverview();
       setOverview(next);
-      setError(next.available ? null : next.error ?? null);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+      setError(null);
+    } catch {
+      setError('requestFailed');
     }
   }, []);
 
@@ -80,15 +81,12 @@ export function TelephonyIntegrationSettings() {
     return null;
   };
 
-  const [selected, setSelected] = useState<string | null>(() => resolveRequestedSelection());
-  const [showProviderChooser, setShowProviderChooser] = useState(() => resolveRequestedSelection() === null);
+  // Null is the list of providers; an id opens that provider's settings.
+  const [selected, setSelected] = useState<string | null>(resolveRequestedSelection);
 
   useEffect(() => {
     const requested = resolveRequestedSelection();
-    if (requested) {
-      setSelected(requested);
-      setShowProviderChooser(false);
-    }
+    if (requested) setSelected(requested);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedProvider, threecxPending]);
 
@@ -96,8 +94,8 @@ export function TelephonyIntegrationSettings() {
   const canManage = Boolean(overview?.canManage);
 
   // The tier-gated surfaces are self-gating on the server (edition + Pro
-  // tier); the chooser honours that so an unentitled tenant is never offered a
-  // card that leads to an empty page.
+  // tier); the list honours that so an unentitled tenant is never offered a
+  // row that leads to an empty page.
   const visibleProviders = useMemo(
     () =>
       providers.filter((provider) => {
@@ -126,9 +124,12 @@ export function TelephonyIntegrationSettings() {
     try {
       const result = await setTelephonyProviderEnabled({ provider, enabled });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(result.error || 'requestFailed');
+        return;
       }
       await load();
+    } catch {
+      setError('requestFailed');
     } finally {
       setBusy(false);
     }
@@ -136,9 +137,16 @@ export function TelephonyIntegrationSettings() {
 
   const toggleAutoTicket = async (provider: string, autoCreateTickets: boolean) => {
     setBusy(true);
+    setError(null);
     try {
-      await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      const result = await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      if (!result.success) {
+        setError(result.error || 'requestFailed');
+        return;
+      }
       await load();
+    } catch {
+      setError('requestFailed');
     } finally {
       setBusy(false);
     }
@@ -154,11 +162,17 @@ export function TelephonyIntegrationSettings() {
     }
   };
 
-  const updateUrlSelection = (nextSelection: string) => {
+  const selectProvider = (nextSelection: string | null) => {
+    setSelected(nextSelection);
     const currentSearchParams = new URLSearchParams(window.location.search);
     currentSearchParams.delete('tab');
     currentSearchParams.set('category', 'communication');
-    currentSearchParams.set('telephony_provider', nextSelection);
+    if (nextSelection) {
+      currentSearchParams.set('telephony_provider', nextSelection);
+    } else {
+      currentSearchParams.delete('telephony_provider');
+      currentSearchParams.delete('threecxPending');
+    }
     const newUrl = `${window.location.pathname}?${currentSearchParams.toString()}`;
     window.history.pushState({}, '', newUrl);
   };
@@ -167,16 +181,17 @@ export function TelephonyIntegrationSettings() {
   // may not see the call log to go buy an add-on would be the wrong answer.
   if (overview && !overview.success) {
     return (
-      <Card id="telephony-forbidden-card">
-        <CardHeader>
-          <CardTitle>{t('integrations.telephony.paywall.title', { defaultValue: 'Telephony' })}</CardTitle>
-          <CardDescription id="telephony-forbidden-message">
-            {t('integrations.telephony.forbidden', {
-              defaultValue: 'You do not have permission to view telephony settings for this tenant.',
-            })}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <SettingsSection
+        id="telephony-forbidden-card"
+        title={t('integrations.telephony.paywall.title', { defaultValue: 'Telephony' })}
+        description={tSettings('integrations.items.telephony.description', { defaultValue: 'Journal calls as interactions, recognise callers, and turn a call into a ticket' })}
+      >
+        <p id="telephony-forbidden-message" className="text-sm text-muted-foreground">
+          {t('integrations.telephony.forbidden', {
+            defaultValue: 'You do not have permission to view telephony settings for this tenant.',
+          })}
+        </p>
+      </SettingsSection>
     );
   }
 
@@ -189,91 +204,54 @@ export function TelephonyIntegrationSettings() {
     : undefined;
 
   return (
-    <div className="space-y-6" id="telephony-integrations-setup">
-      {showProviderChooser ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div className="space-y-block" id="telephony-integrations-setup">
+      {selected === null ? (
+        <ProviderList aria-label={t('integrations.telephony.setup.title', { defaultValue: 'Telephony providers' })}>
           {visibleProviders.map((provider) => (
-            <Card
+            <ProviderListRow
               key={provider.provider}
-              className="relative overflow-hidden transition-shadow hover:shadow-md"
               id={`telephony-provider-card-${provider.provider}`}
-            >
-              <CardHeader className="space-y-3 p-4 pb-3">
-                <div className="flex items-start justify-between gap-3">
-                  <ProviderMark />
-                  <TelephonyStatusBadge status={provider.status} />
-                </div>
-                <div className="space-y-1">
-                  <CardTitle className="text-base leading-tight">{providerLabel(provider.provider)}</CardTitle>
-                  <CardDescription className="min-h-10 text-sm leading-5">
-                    {providerDescription(provider.provider)}
-                  </CardDescription>
-                </div>
-              </CardHeader>
-
-              {!provider.prerequisiteMet && (
-                <CardContent className="px-4 pb-3 pt-0 text-xs text-muted-foreground">
-                  <p id={`telephony-provider-prerequisite-${provider.provider}`}>
-                    {t('integrations.telephony.providers.teamsPhone.prerequisite', {
-                      defaultValue:
-                        'Configure the Microsoft Teams integration first — Teams Phone reuses its Microsoft profile.',
-                    })}
-                  </p>
-                </CardContent>
+              mark={PHONE_MARK}
+              name={providerLabel(provider.provider)}
+              description={providerDescription(provider.provider)}
+              state={<TelephonyProviderState status={provider.status} />}
+              note={provider.prerequisiteMet ? undefined : (
+                <p id={`telephony-provider-prerequisite-${provider.provider}`}>
+                  {t('integrations.telephony.providers.teamsPhone.prerequisite', {
+                    defaultValue:
+                      'Configure the Microsoft Teams integration first — Teams Phone reuses its Microsoft profile.',
+                  })}
+                </p>
               )}
-
-              <CardFooter className="px-4 pb-4 pt-0">
-                <Button
-                  id={`telephony-provider-configure-${provider.provider}`}
-                  className="w-full"
-                  variant={provider.provider === selected ? 'default' : 'outline'}
-                  onClick={() => {
-                    setSelected(provider.provider);
-                    setShowProviderChooser(false);
-                    updateUrlSelection(provider.provider);
-                  }}
-                >
-                  {provider.provider === selected
-                    ? t('integrations.telephony.setup.selectedAction', { defaultValue: 'Selected' })
-                    : t('integrations.telephony.setup.configure', { defaultValue: 'Configure' })}
-                </Button>
-              </CardFooter>
-            </Card>
+              action={{
+                id: `telephony-provider-configure-${provider.provider}`,
+                label: t('integrations.setup.configure', { defaultValue: 'Configure' }),
+                onClick: () => selectProvider(provider.provider),
+              }}
+            />
           ))}
-        </div>
+        </ProviderList>
       ) : (
-        <>
-          {selected && (
-            <Card id="telephony-integration-current-provider">
-              <div className="flex flex-wrap items-center gap-4 px-6 py-4">
-                <ProviderMark />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('integrations.telephony.setup.currentIntegration', { defaultValue: 'Telephony provider' })}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <p className="text-lg font-semibold text-foreground">{providerLabel(selected)}</p>
-                    {selectedProvider && <TelephonyStatusBadge status={selectedProvider.status} />}
-                  </div>
-                </div>
-                <Button
-                  id="telephony-integration-change-provider"
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowProviderChooser(true)}
-                >
-                  {t('integrations.telephony.setup.changeIntegration', { defaultValue: 'Choose another' })}
-                </Button>
-              </div>
-            </Card>
-          )}
+        <div className="space-y-head">
+          <ProviderHeader
+            id="telephony-integration-current-provider"
+            back={{
+              id: 'telephony-integration-change-provider',
+              onBack: () => selectProvider(null),
+              backTo: 'telephonyProviders',
+            }}
+            mark={PHONE_MARK}
+            name={providerLabel(selected)}
+            state={selectedProvider ? <TelephonyProviderState status={selectedProvider.status} /> : undefined}
+          />
 
           <div id="telephony-integrations-active-config">
             {selected === '3cx' ? (
-              <ThreecxIntegrationSettings />
+              <ThreecxIntegrationSettings onChange={load} />
             ) : selected === 'yeastar' ? (
-              <YeastarIntegrationSettings />
+              <YeastarIntegrationSettings onChange={load} />
+            ) : selectedProvider?.provider === 'zoom-phone' && selectedProvider.providerAvailability?.enabled ? (
+              <ZoomPhoneIntegrationSettings canManage={canManage} onChange={load} />
             ) : selectedProvider?.provider === 'teams-phone' ? (
               <TeamsPhoneIntegrationSettings
                 provider={selectedProvider}
@@ -289,7 +267,7 @@ export function TelephonyIntegrationSettings() {
               />
             ) : null}
           </div>
-        </>
+        </div>
       )}
 
       {/* Needs no provider: any softphone that can open a URL can use it. */}
@@ -297,7 +275,11 @@ export function TelephonyIntegrationSettings() {
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-error-message">
-          {error}
+          {error === 'requestFailed'
+            ? t('integrations.telephony.callsPanel.errors.failed', { defaultValue: 'The request failed. Try again.' })
+            : error === 'Forbidden' || error.startsWith('Permission denied')
+              ? t('integrations.telephony.callsPanel.errors.actionDenied', { defaultValue: 'You do not have permission to perform this action.' })
+              : error}
         </p>
       )}
     </div>

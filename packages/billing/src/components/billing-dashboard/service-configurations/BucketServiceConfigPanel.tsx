@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -67,8 +68,8 @@ export function BucketServiceConfigPanel({
     setValidationErrors(errors);
   }, [totalMinutes, overageRate, t]);
 
-  const handleTotalMinutesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+  const handleTotalMinutesChange = (minutes: number | undefined) => {
+    const value = minutes ?? 0;
     setTotalMinutes(value);
     onConfigurationChange({ total_minutes: value });
   };
@@ -78,8 +79,8 @@ export function BucketServiceConfigPanel({
     onConfigurationChange({ billing_period: value });
   };
 
-  const handleOverageRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Math.round(Number(e.target.value) * 100); // Store in cents
+  const handleOverageRateChange = (rate: number | undefined) => {
+    const value = Math.round((rate ?? 0) * 100); // Store in cents
     setOverageRate(value);
     onConfigurationChange({ overage_rate: value });
   };
@@ -90,34 +91,30 @@ export function BucketServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-head">
         <h3 className="text-md font-medium">
-          {t('bucketConfig.title', { defaultValue: 'Bucket Hours Configuration' })}
+          {t('bucketConfig.title', { defaultValue: 'Bucket hours configuration' })}
         </h3>
         
-        <div className="grid gap-4">
+        <div className="grid gap-field">
           <div>
             <Label htmlFor="bucket-total-minutes">
-              {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total Minutes' })}
+              {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total minutes' })}
             </Label>
-            <Input
+            <NumericInput
               id="bucket-total-minutes"
-              type="number"
-              value={totalMinutes.toString()}
-              onChange={handleTotalMinutesChange}
-              placeholder={t('bucketConfig.fields.totalMinutes.placeholder', {
-                defaultValue: 'Enter total hours',
-              })}
               disabled={disabled}
-              min={1}
-              step={1}
               className={validationErrors.totalMinutes ? 'border-red-500' : ''}
+              maxDecimals={0}
+              min={1}
+              value={totalMinutes || undefined}
+              onChange={handleTotalMinutesChange}
             />
               {validationErrors.totalMinutes ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.totalMinutes}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.totalMinutes}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                 {t('bucketConfig.fields.totalMinutes.help', {
                   defaultValue: 'The total number of minutes included in this bucket contract line',
                 })}
@@ -127,7 +124,7 @@ export function BucketServiceConfigPanel({
 
           <div>
             <Label htmlFor="bucket-billing-period">
-              {t('bucketConfig.fields.billingPeriod.label', { defaultValue: 'Billing Period' })}
+              {t('bucketConfig.fields.billingPeriod.label', { defaultValue: 'Billing period' })}
             </Label>
             <CustomSelect
               id="bucket-billing-period"
@@ -141,7 +138,7 @@ export function BucketServiceConfigPanel({
               disabled={disabled}
             />
             {contractLineBillingFrequency && billingPeriod !== contractLineBillingFrequency ? (
-              <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
+              <p className="text-sm text-amber-600 mt-help flex items-center gap-toolbar">
                 <span className="font-semibold">
                   {t('bucketConfig.fields.billingPeriod.mismatchPrefix', {
                     defaultValue: 'Mismatch:',
@@ -155,7 +152,7 @@ export function BucketServiceConfigPanel({
                 })}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {t('bucketConfig.fields.billingPeriod.help', {
                   defaultValue: 'The period over which the bucket hours are allocated',
                 })}
@@ -165,25 +162,20 @@ export function BucketServiceConfigPanel({
 
           <div>
             <Label htmlFor="bucket-overage-rate">
-              {t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage Rate' })}
+              {t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage rate' })}
             </Label>
-            <Input
+            <CurrencyInput
               id="bucket-overage-rate"
-              type="number"
-              value={(overageRate / 100).toString()} // Display in dollars
-              onChange={handleOverageRateChange}
-              placeholder={t('bucketConfig.fields.overageRate.placeholder', {
-                defaultValue: 'Enter overage rate',
-              })}
               disabled={disabled}
-              min={0}
-              step={0.01}
               className={validationErrors.overageRate ? 'border-red-500' : ''}
+              min={0}
+              value={overageRate / 100}
+              onChange={handleOverageRateChange}
             />
               {validationErrors.overageRate ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.overageRate}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.overageRate}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                 {t('bucketConfig.fields.overageRate.help', {
                   defaultValue: 'The hourly rate charged for hours used beyond the bucket limit',
                 })}
@@ -191,7 +183,7 @@ export function BucketServiceConfigPanel({
             )}
           </div>
 
-          <div className="flex items-center space-x-2 pt-2">
+          <div className="flex items-center space-x-toolbar pt-head">
             <Switch
               id="bucket-allow-rollover"
               checked={allowRollover}

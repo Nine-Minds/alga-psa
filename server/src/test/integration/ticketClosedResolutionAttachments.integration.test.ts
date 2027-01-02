@@ -18,6 +18,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   checkMultiplePermissions: async (_user: unknown, checks: { resource: string; action: string }[]) =>
     checks.map(check => ({ ...check, granted: routeSession.permitted })),
 }));
+vi.mock('@alga-psa/authorization/rbac', async () => import('@alga-psa/auth/rbac'));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => routeSession.permitted }));
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';

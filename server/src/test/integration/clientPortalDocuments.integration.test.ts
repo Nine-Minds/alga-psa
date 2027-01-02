@@ -5,7 +5,7 @@
  * - T015: getClientDocuments() returns only documents with is_client_visible=true
  * - T016: getClientDocuments() aggregates documents across multiple sources
  * - T017: Client A cannot see client B's documents (security)
- * - T018: downloadClientDocument() returns 403 for non-visible and other client's docs
+ * - T018: downloadClientDocument() maps denials for non-visible and other clients’ documents
  * - T019: File view API route respects is_client_visible for client users
  * - T045: Contract-linked documents resolve for the owning client
  * - T046: Contract-linked documents do not leak through stale shared assignments
@@ -23,6 +23,14 @@ import { setupCommonMocks, createMockUser, setMockUser } from '../../../test-uti
 import { NextRequest } from 'next/server';
 
 const portalRouteMocks = vi.hoisted(() => ({ downloadFile: vi.fn() }));
+// Parent-ticket checks must use the same coarse grants as the document actions.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: vi.fn(async (...args: Parameters<typeof import('@alga-psa/authorization/rbac').hasPermission>) => {
+    const { hasPermission } = await import('@alga-psa/auth');
+    return hasPermission(args[0] as import('@alga-psa/types').IUser, args[1], args[2], args[3]);
+  }),
+}));
 vi.mock('@alga-psa/storage/StorageService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/storage/StorageService')>();
   return { ...actual, StorageService: { ...actual.StorageService, downloadFile: portalRouteMocks.downloadFile } };
@@ -618,7 +626,7 @@ describe('Client Portal Documents Integration Tests', () => {
   });
 
   describe('T018: downloadClientDocument access control', () => {
-    it('should reject download for non-visible document', async () => {
+    it('should deny download for non-visible document', async () => {
       const clientId = await createClient(db, tenantId, 'Download Test Client');
       createdIds.clientIds.push(clientId);
 
@@ -646,10 +654,12 @@ describe('Client Portal Documents Integration Tests', () => {
         permissionCheck: () => true
       });
 
-      await expect(downloadClientDocument(hiddenDocId)).rejects.toThrow(/not found|access denied/i);
+      await expect(downloadClientDocument(hiddenDocId)).resolves.toEqual({
+        actionError: 'Document not found or access denied',
+      });
     });
 
-    it('should reject download for document belonging to different client', async () => {
+    it('should deny download for document belonging to different client', async () => {
       const clientAId = await createClient(db, tenantId, 'Owner Client');
       const clientBId = await createClient(db, tenantId, 'Other Client');
       createdIds.clientIds.push(clientAId, clientBId);
@@ -679,7 +689,9 @@ describe('Client Portal Documents Integration Tests', () => {
         permissionCheck: () => true
       });
 
-      await expect(downloadClientDocument(docId)).rejects.toThrow(/not found|access denied/i);
+      await expect(downloadClientDocument(docId)).resolves.toEqual({
+        actionError: 'Document not found or access denied',
+      });
     });
 
     it('should allow download for visible document owned by client', async () => {
@@ -750,8 +762,10 @@ describe('Client Portal Documents Integration Tests', () => {
         permissionCheck: () => true
       });
 
-      // The downloadClientDocument action is what the API route uses
-      await expect(downloadClientDocument(hiddenDocId)).rejects.toThrow();
+      // The action applies the same visibility policy as the file route.
+      await expect(downloadClientDocument(hiddenDocId)).resolves.toEqual({
+        actionError: 'Document not found or access denied',
+      });
     });
 
     it('should allow visible contract-associated document access for client user', async () => {
@@ -920,7 +934,9 @@ describe('Client Portal Documents Integration Tests', () => {
 
       expect(listed.documents.map((doc) => doc.document_id)).not.toContain(leakedDocumentId);
       expect(collectFolderPaths(folders)).not.toContain('/contracts/owner-only');
-      await expect(downloadClientDocument(leakedDocumentId)).rejects.toThrow(/not found|access denied/i);
+      await expect(downloadClientDocument(leakedDocumentId)).resolves.toEqual({
+        actionError: 'Document not found or access denied',
+      });
     });
   });
 

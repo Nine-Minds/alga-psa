@@ -18,6 +18,7 @@
  */
 
 import { mappedInvoiceTerm } from './invoicePaymentTerm';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
 import { AppError, currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText } from '@alga-psa/core';
@@ -109,6 +110,7 @@ type DbInvoice = InvoiceTermSnapshot & {
   client_id?: string | null;
   currency_code?: string | null;
   tax_source?: string | null;
+  tax_provider?: string | null;
 };
 
 type DbCharge = {
@@ -333,6 +335,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
 
       const currency = invoice.currency_code ?? exportLines.find((line) => line.currency_code)?.currency_code ?? 'USD';
       const excludeTax = invoice.tax_source === 'external' || invoice.tax_source === 'pending_external';
+      const isProviderInvoice = isTaxProviderInvoice(invoice);
       const date = formatIifDate(invoice.invoice_date);
       if (!date) {
         throw new AppError('QBD_INVOICE_DATE_INVALID', `QuickBooks Desktop export: invoice ${invoiceNumber} has no valid invoice date`);
@@ -436,7 +439,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         const taxable = Boolean(charge.is_taxable) || toCents(charge.tax_amount) > 0;
 
         if (lineTax !== 0) {
-          const salesTax = await this.resolveSalesTax(resolver, tenantId, context, charge, settings, invoiceNumber);
+          const salesTax = await this.resolveSalesTax(resolver, tenantId, context, charge, settings, invoiceNumber, isProviderInvoice);
           taxItems.add(salesTax.item);
           taxAccounts.add(salesTax.account);
         }
@@ -844,16 +847,23 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     context: AccountingExportAdapterContext,
     charge: DbCharge,
     settings: QuickBooksDesktopAdapterSettings,
-    invoiceNumber: string
+    invoiceNumber: string,
+    isProviderInvoice = false
   ): Promise<{ item: string; account: string }> {
-    const taxMapping = charge.tax_region
-      ? await resolver.resolveTaxCodeMapping({
+    const taxMapping = isProviderInvoice
+      ? await resolver.resolveProviderTaxCodeMapping({
           tenantId,
           adapterType: MAPPING_ADAPTER_TYPE,
-          taxRegionId: charge.tax_region,
           targetRealm: context.batch.target_realm
         })
-      : null;
+      : charge.tax_region
+        ? await resolver.resolveTaxCodeMapping({
+            tenantId,
+            adapterType: MAPPING_ADAPTER_TYPE,
+            taxRegionId: charge.tax_region,
+            targetRealm: context.batch.target_realm
+          })
+        : null;
     // IIF has no per-line tax code, only one sales tax *item* (or group) per
     // invoice, posted to its liability account. The Tax Codes mapping names the
     // account (its value) and the item (metadata.qbdSalesTaxItem); the settings
@@ -864,7 +874,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     if (!item) {
       throw new AppError(
         'QBD_SALES_TAX_ITEM_MISSING',
-        `QuickBooks Desktop export: invoice ${invoiceNumber} has sales tax${charge.tax_region ? ` for region ${charge.tax_region}` : ''} but no sales tax item. Set the sales tax item on the QuickBooks Desktop Tax Codes mapping for the region, or the default sales tax item in the QuickBooks Desktop settings.`
+        `QuickBooks Desktop export: invoice ${invoiceNumber} has sales tax${!isProviderInvoice && charge.tax_region ? ` for region ${charge.tax_region}` : ''} but no sales tax item. Set the sales tax item on the QuickBooks Desktop Tax codes mapping${isProviderInvoice ? ' for provider tax' : ' for the region'}, or the default sales tax item in the QuickBooks Desktop settings.`
       );
     }
     this.assertListName(item, MAX_ITEM_NAME_LENGTH, 'item', invoiceNumber,
@@ -939,7 +949,8 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         'total_amount',
         'client_id',
         'currency_code',
-        'tax_source'
+        'tax_source',
+        'tax_provider'
       )
       .whereIn('invoice_id', invoiceIds);
 

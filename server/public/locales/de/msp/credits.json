@@ -38,6 +38,7 @@
     "edit": "Bearbeiten",
     "expire": "Verfallen lassen",
     "addCredit": "Gutschrift hinzufügen",
+    "newCredit": "Neue Gutschrift",
     "cancel": "Abbrechen",
     "viewAllCredits": "Alle Gutschriften anzeigen",
     "running": "Läuft...",
@@ -46,8 +47,6 @@
     "applying": "Wird angewendet...",
     "select": "Auswählen",
     "selected": "Ausgewählt",
-    "saveChanges": "Änderungen speichern",
-    "saving": "Wird gespeichert...",
     "transfer": "Übertragen"
   },
   "settings": {
@@ -70,7 +69,6 @@
     "loadFailed": "Gutschriften konnten nicht geladen werden. Erneut versuchen."
   },
   "application": {
-    "title": "Gutschrift anwenden",
     "applyToInvoice": "Verfügbare Gutschriften auf diese Rechnung anwenden",
     "applyToBalance": "Gutschriften anwenden, um den Kundensaldo zu reduzieren",
     "totalAvailableCredit": "Insgesamt verfügbare Gutschrift:",
@@ -180,7 +178,6 @@
       "expirationDate": "Ablaufdatum (optional)"
     },
     "placeholders": {
-      "amount": "Betrag eingeben",
       "description": "Grund für das Guthaben",
       "expirationDate": "Ablaufdatum auswählen"
     },

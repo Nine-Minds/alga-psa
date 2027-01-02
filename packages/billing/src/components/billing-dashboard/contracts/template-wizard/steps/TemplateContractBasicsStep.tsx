@@ -26,10 +26,10 @@ export function TemplateContractBasicsStep({
   const billingFrequencyOptions = useBillingFrequencyOptions();
 
   return (
-    <div className="space-y-6" data-automation-id="template-contract-basics-step">
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold mb-2">
-          {t('templateBasics.heading', { defaultValue: 'Template Basics' })}
+    <div className="space-y-field" data-automation-id="template-contract-basics-step">
+      <div className="mb-block">
+        <h3 className="text-lg font-semibold mb-title">
+          {t('templateBasics.heading', { defaultValue: 'Template basics' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('templateBasics.description', {
@@ -39,10 +39,10 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-name" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-name" className="flex items-center gap-toolbar">
           <FileText className="h-4 w-4" />
-          {t('templateBasics.fields.templateName', { defaultValue: 'Template Name *' })}
+          {t('templateBasics.fields.templateName', { defaultValue: 'Template name *' })}
         </Label>
         <Input
           id="template-name"
@@ -50,7 +50,7 @@ export function TemplateContractBasicsStep({
           value={data.contract_name}
           onChange={(event) => updateData({ contract_name: event.target.value })}
           placeholder={t('templateBasics.placeholders.templateName', {
-            defaultValue: 'Managed Services Starter, Premium Support Bundle, etc.',
+            defaultValue: 'Managed services starter, Premium support bundle, etc.',
           })}
           className={nameError ? 'border-red-500' : ''}
         />
@@ -66,10 +66,10 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-description" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-description" className="flex items-center gap-toolbar">
           <StickyNote className="h-4 w-4" />
-          {t('templateBasics.fields.internalNotes', { defaultValue: 'Internal Notes' })}
+          {t('templateBasics.fields.internalNotes', { defaultValue: 'Internal notes' })}
         </Label>
         <TextArea
           id="template-description"
@@ -79,7 +79,7 @@ export function TemplateContractBasicsStep({
             defaultValue:
               'Describe where this template applies, onboarding tips, or approval requirements.',
           })}
-          className="min-h-[96px]"
+          minLines="few"
         />
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('templateBasics.help.internalNotes', {
@@ -89,11 +89,11 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-billing-frequency" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-billing-frequency" className="flex items-center gap-toolbar">
           <Repeat className="h-4 w-4" />
           {t('templateBasics.fields.recommendedBillingFrequency', {
-            defaultValue: 'Recommended Billing Frequency *',
+            defaultValue: 'Recommended billing frequency *',
           })}
         </Label>
         <CustomSelect
@@ -118,7 +118,7 @@ export function TemplateContractBasicsStep({
           {(data.cadence_owner ?? 'client') === 'client'
             ? t('templateBasics.help.billingFrequencyFollowsClient', {
                 defaultValue:
-                  "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+                  "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
               })
             : t('templateBasics.help.billingFrequencyContractCadence', {
                 defaultValue: "Applies when lines bill on the contract's own cadence.",
@@ -126,8 +126,8 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-currency" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-currency" className="flex items-center gap-toolbar">
           <Coins className="h-4 w-4" />
           {t('templateWizard.currency', { defaultValue: 'Base currency *' })}
         </Label>

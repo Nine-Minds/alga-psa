@@ -53,21 +53,22 @@ export default function CoManagedHandoffHistoryDrawer({ resource, isOpen, onClos
     finally { if (generation.current === current) { setBusy(false); inFlight.current = false; } }
   }
 
-  return <Drawer id="co-ticket-history-drawer" isOpen={isOpen} onClose={onClose}>
-    <section className="space-y-3 pr-8" aria-labelledby="co-ticket-history-title">
-      <h2 id="co-ticket-history-title" className="text-lg font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.ticket.history')}</h2>
+  return <Drawer id="co-ticket-history-drawer" isOpen={isOpen} onClose={onClose} title={t('coManaged.ticket.history')}>
+    <section className="space-y-block" aria-label={t('coManaged.ticket.history')}>
       {loaded && !history.items.length && !busy && !failed && <p className="text-sm text-[rgb(var(--color-text-400))]">{t('coManaged.ticket.noHistory')}</p>}
-      <ol id="co-ticket-history-list" className="divide-y divide-[rgb(var(--color-border-100))]">{history.items.map(item => <li key={item.operationId} className="space-y-1 py-3 first:pt-0 last:pb-0">
+      <ol id="co-ticket-history-list" className="divide-y divide-[rgb(var(--color-border-100))]">{history.items.map(item => <li key={item.operationId} className="space-y-fact py-list-row first:pt-0 last:pb-0">
         <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">{t(`coManaged.ticket.transitions.${item.transition}`)}</p>
         {item.author && <p className="text-xs text-[rgb(var(--color-text-500))]">{item.author.name} · {item.author.organization}</p>}
         <time className="block text-xs text-[rgb(var(--color-text-500))]" dateTime={item.occurredAt}>{formatDate(new Date(item.occurredAt), { dateStyle: 'medium', timeStyle: 'short' })}</time>
         {item.note !== undefined && <p className="whitespace-pre-wrap break-words text-sm text-[rgb(var(--color-text-700))]">{item.note}</p>}
       </li>)}</ol>
       {busy && <div role="status" aria-label={t('coManaged.ticket.loading')} className="h-16 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" />}
-      {failed && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{t('coManaged.ticket.historyError')}</p>}
-      {(history.nextBeforeRevision !== null || failed) && loaded && <Button id="co-ticket-history-older" variant="outline" disabled={busy} onClick={() => void older()}>
-        {t(`coManaged.ticket.${failed ? 'retry' : 'older'}`)}</Button>}
-      {failed && !loaded && <Button id="co-ticket-history-retry" variant="outline" disabled={busy} onClick={() => setAttempt(value => value + 1)}>{t('coManaged.ticket.retry')}</Button>}
+      {failed && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-inset text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{t('coManaged.ticket.historyError')}</p>}
+      <div className="flex flex-wrap items-center gap-toolbar">
+        {(history.nextBeforeRevision !== null || failed) && loaded && <Button id="co-ticket-history-older" variant="outline" disabled={busy} onClick={() => void older()}>
+          {t(`coManaged.ticket.${failed ? 'retry' : 'older'}`)}</Button>}
+        {failed && !loaded && <Button id="co-ticket-history-retry" variant="outline" disabled={busy} onClick={() => setAttempt(value => value + 1)}>{t('coManaged.ticket.retry')}</Button>}
+      </div>
     </section>
   </Drawer>;
 }

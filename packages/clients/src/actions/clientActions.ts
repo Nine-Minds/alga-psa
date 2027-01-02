@@ -1,8 +1,21 @@
 'use server'
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
-import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
-import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
+import {
+  InvoiceCopyRecipientError,
+  removeInvoiceCopyRecipientsForClient,
+  replaceInvoiceCopyRecipients,
+  type InvoiceCopyRecipientInput,
+} from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
+import { CLIENT_BILLING_PERMISSION, CLIENT_BILLING_COLUMNS, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -12,7 +25,6 @@ import { unparseCSV, isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } from '@alga-psa/core/config/deletion';
 import { preCheckDeletion } from '@alga-psa/auth';
-import { parseClientCsvBoolean } from '../lib/clientCsvFields';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { revalidatePath } from 'next/cache';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
@@ -28,7 +40,6 @@ import { getClientLogoUrlAsync, getClientLogoUrlsBatchAsync, getClientWideLogoUr
 import { uploadEntityImage, deleteEntityImage, recropEntityLogo, parseLogoCrop } from '@alga-psa/storage';
 import type { LogoCropRect } from '@alga-psa/storage';
 import { Knex } from 'knex';
-import { createTag, findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -52,11 +63,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { applyClientListIndexedSearchFilter } from '../lib/listSearchSql';
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate, withClientSinceDateString } from '../lib/clientSince';
-import { normalizeClientType } from '../lib/normalizeClientType';
-import { clientCoreFieldsSchema, normalizePhone, parseSubmittedFields } from '@alga-psa/validation';
+import { clientCoreFieldsSchema, parseSubmittedFields } from '@alga-psa/validation';
 import { isStructuralFailure, type StructuralResult } from '../lib/structuralResult';
-import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
-import { queueClientLocationCreated, queueClientLocationUpdated } from '../lib/clientLocationEvents';
 import { mergeClientWebsiteUpdate } from '../lib/clientWebsiteUpdate';
 
 const CLIENT_PORTAL_MUTABLE_CLIENT_PROPERTIES = new Set([
@@ -95,10 +103,15 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+const TEMPLATE_NOT_FOUND_MESSAGE = 'Invoice template not found. It may have been updated or deleted. Please refresh and try again.';
+
 function updateClientExpectedErrorFrom(error: unknown, clientName?: string | null): ClientUpdateActionError | null {
   if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
     return actionError(error.message, error.i18nKey);
+  }
+  if (error instanceof SystemManagedDefaultContractCurrencyConflictError) {
+    return actionError(error.message);
   }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
@@ -109,6 +122,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
     }
     if (error.message === 'Client not found') {
       return actionError('Client not found', 'msp/clients:errors.client.notFound');
+    }
+    if (error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError(TEMPLATE_NOT_FOUND_MESSAGE, 'msp/invoicing:errors.template.notFoundRefresh');
     }
   }
 
@@ -290,7 +306,17 @@ async function cleanupEntraReferencesBeforeClientDelete(
   }
 }
 
-export const updateClient = withAuth(async (user, { tenant }, clientId: string, updateData: Partial<Omit<IClient, 'account_manager_full_name'>>): Promise<IClient | ClientUpdateActionError> => {
+/**
+ * Changing a billing column, or supplying `options.invoiceCopyRecipients`, needs `billing:update`.
+ * The list replaces the client's "Also send invoices to" list in the same transaction as the client row.
+ */
+export const updateClient = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  updateData: Partial<Omit<IClient, 'account_manager_full_name'>>,
+  options?: { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] },
+): Promise<IClient | ClientUpdateActionError> => {
   try {
     await assertMspOrClientPortalOwnClientPermission(
       user,
@@ -312,6 +338,11 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
     : updateData;
 
   let permittedUpdateData = sanitizedUpdateData;
+
+  const invoiceCopyRecipients = options?.invoiceCopyRecipients;
+  if (isClientPortalUpdate && invoiceCopyRecipients !== undefined) {
+    return permissionError('Permission denied: Cannot update client billing settings. Please contact your administrator if you need additional access.');
+  }
 
   const { knex: db } = await createTenantKnex();
 
@@ -341,6 +372,19 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       }
       permittedUpdateData = structural.data;
 
+      // Values equal to the stored ones are not changes, so a full-record round-trip still saves.
+      // Refuse the whole save rather than dropping fields.
+      const { changedBillingFields } = partitionClientBillingWrite(
+        permittedUpdateData as Record<string, unknown>,
+        currentClient
+      );
+      if (
+        (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined) &&
+        !(await canWriteClientBilling(user, trx))
+      ) {
+        throw new Error('Permission denied: Cannot update client billing settings. Please contact your administrator if you need additional access.');
+      }
+
       // Preserve partial property updates and only synchronize website copies
       // when url or properties.website was explicitly provided.
       Object.assign(updateObject, mergeClientWebsiteUpdate(
@@ -355,26 +399,24 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       // keys that exist on the stored row are real columns; anything else would
       // fail the UPDATE (alga-2026-0002617).
       const clientColumns = new Set(Object.keys(currentClient));
+      const unchangedBillingColumns = new Set<string>(
+        CLIENT_BILLING_COLUMNS.filter((field) => !changedBillingFields.includes(field)),
+      );
       Object.entries(permittedUpdateData).forEach(([key, value]) => {
         // Exclude properties, url, tax_region, account_manager_id, logoUrl (computed field), location fields, and partition keys (tenant, client_id)
         const excludedFields = ['properties', 'url', 'tax_region', 'account_manager_id', 'logoUrl', 'logoWideUrl', 'tenant', 'client_id', 'phone', 'email', 'address', 'location_email', 'location_phone', 'location_phone_extension', 'location_country_code', 'location_address', 'address_line1', 'address_line2', 'city', 'state_province', 'postal_code', 'country_name'];
-        if (!excludedFields.includes(key) && clientColumns.has(key)) {
+        if (!excludedFields.includes(key) && clientColumns.has(key) && !unchangedBillingColumns.has(key)) {
+          if (key === 'default_currency_code') {
+            // clients.default_currency_code is NOT NULL; ignore blank/null values and normalize non-empty codes.
+            if (typeof value === 'string' && value.trim().length > 0) {
+              updateObject[key] = normalizeBillingCurrencyCode(value);
+            }
+            return;
+          }
           // Always include the field in the update, setting null for undefined/empty values
           updateObject[key] = (value === undefined || value === '') ? null : value;
         }
       });
-
-      // Explicitly set fields to null if they're not in updateData but should be cleared.
-      // Absence only means "cleared" for a subject who was shown these columns: a subject without billing
-      // permission reads the client without them (clientBillingProjection), so saving that row back must
-      // leave them untouched.
-      const billingColumnsWereVisible = !isClientPortalUpdate && await canReadClientBilling(user, trx);
-      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_contact_id')) {
-        updateObject.billing_contact_id = null;
-      }
-      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_email')) {
-        updateObject.billing_email = null;
-      }
 
       if (permittedUpdateData.hasOwnProperty('account_manager_id')) {
           updateObject.account_manager_id = permittedUpdateData.account_manager_id === '' ? null : permittedUpdateData.account_manager_id;
@@ -398,6 +440,30 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
 
+      // A changed layout needs the client in the caller's scope and a layout the tenant can use.
+      if (changedBillingFields.includes('invoice_template_id')) {
+        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        if (!(await scope.permits('client', clientId))) {
+          throw new Error('Client not found');
+        }
+        if (updateObject.invoice_template_id) {
+          await assertAssignableInvoiceTemplate(trx, tenant, updateObject.invoice_template_id);
+        }
+      }
+
+      const previousCurrencyCode = normalizeBillingCurrencyCode(currentClient.default_currency_code);
+      const nextCurrencyCode = typeof updateObject.default_currency_code === 'string'
+        ? updateObject.default_currency_code
+        : previousCurrencyCode;
+      if (nextCurrencyCode !== previousCurrencyCode) {
+        await syncSystemManagedDefaultContractCurrency(trx, {
+          tenant,
+          clientId,
+          targetCurrencyCode: nextCurrencyCode,
+          onBlocked: 'throw',
+        });
+      }
+
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
         .where({ client_id: clientId })
         .update(updateObject)
@@ -405,6 +471,18 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
 
       if (!updatedClient) {
         throw new Error('Client update completed without returning the updated record.');
+      }
+
+      if (invoiceCopyRecipients !== undefined) {
+        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        if (!(await scope.permits('client', clientId))) {
+          throw new InvoiceCopyRecipientError('client_not_found', 'Client not found.');
+        }
+        await replaceInvoiceCopyRecipients(trx, tenant, {
+          clientId,
+          rows: invoiceCopyRecipients,
+          actorUserId: user.user_id,
+        });
       }
 
       return {
@@ -548,13 +626,14 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
 
     console.log('Updated client data:', updatedClientWithLogo);
     // Client-portal updates return the portal user's own client unchanged; MSP callers get the billing projection.
-    return isClientPortalUpdate ? updatedClientWithLogo : projectClientForSubject(user, updatedClientWithLogo, db);
+    return isClientPortalUpdate ? updatedClientWithLogo : await projectClientForSubject(user, updatedClientWithLogo, db);
   } catch (error) {
     console.error('Error updating client:', error);
     if (error instanceof ClientStructuralError) {
       return actionError(error.message);
     }
-    const expected = updateClientExpectedErrorFrom(error, permittedUpdateData.client_name);
+    const expected = (error instanceof InvoiceCopyRecipientError ? copyRecipientErrorFrom(error) : null)
+      ?? updateClientExpectedErrorFrom(error, permittedUpdateData.client_name);
     if (expected) return expected;
     throw error;
   }
@@ -565,6 +644,11 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
     await assertMspPermission(user, 'client', 'create', 'Permission denied: Cannot create clients');
 
     const { knex } = await createTenantKnex();
+
+    // Client creation with an invoice layout requires billing:update. Checked before the layout lookup.
+    if (client.invoice_template_id && !await canWriteClientBilling(user, knex)) {
+      throw new Error('Permission denied: Cannot set a client invoice layout without billing:update');
+    }
 
     // Ensure website field is synchronized between properties.website and url
     const clientData = { ...client };
@@ -1154,7 +1238,7 @@ export const validateClientDeletion = withAuth(async (
     return {
       canDelete: false,
       code: 'IS_DEFAULT',
-      message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+      message: 'Cannot delete the default client. Please set another client as default in General settings first.',
       dependencies: [],
       alternatives: []
     };
@@ -1186,11 +1270,11 @@ function tailorClientDeleteAlternatives(
       return [
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: alt.warning
         },
-        { ...alt, label: 'Client & Contacts' }
+        { ...alt, label: 'Client & contacts' }
       ];
     }
     return [alt];
@@ -1250,13 +1334,13 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         success: false,
         canDelete: false,
         code: 'IS_DEFAULT',
-        message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+        message: 'Cannot delete the default client. Please set another client as default in General settings first.',
         dependencies: [],
         alternatives: []
       };
     }
 
-    const result = await deleteEntityWithValidation('client', clientId, db, tenant, async (trx, tenantId) => {
+    const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await deleteEntityTags(trx, clientId, 'client');
 
       // A knowledge base article restricted to this client loses the client, not the
@@ -1324,6 +1408,8 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         .where({ client_id: clientId })
         .delete();
 
+      await removeInvoiceCopyRecipientsForClient(trx, tenantId, clientId);
+
       const deletedBillingProfiles = await tenantScopedTable(trx, 'client_billing_profiles', tenantId)
         .where({ client_id: clientId })
         .delete();
@@ -1384,6 +1470,12 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       if (!deleted || deleted === 0) {
         throw new Error('Client record not found or could not be deleted');
       }
+    };
+    const result = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // Billing writers lock billing, then reference the client. Deletion locks
+      // the client row, so it must take the billing lock first or they deadlock.
+      await lockTenantBilling(trx, tenant);
+      return deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
     });
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {
@@ -1668,11 +1760,15 @@ export const getAllClientIds = withAuth(async (user, { tenant }, params: {
   }
 });
 
+/**
+ * Which of these names already belong to a client the caller may see, ignoring case as the import does. The CSV
+ * import preview asks in batches and needs nothing else of the records.
+ */
 export const checkExistingClients = withAuth(async (
   user,
   { tenant },
   clientNames: string[]
-): Promise<IClient[] | ClientUpdateActionError> => {
+): Promise<string[] | ClientUpdateActionError> => {
   try {
     await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
   } catch (error) {
@@ -1681,511 +1777,15 @@ export const checkExistingClients = withAuth(async (
     throw error;
   }
 
-  const { knex: db } = await createTenantKnex();
-
-  const existingClients = await withTransaction(db, async (trx: Knex.Transaction) => {
-    return await tenantScopedTable(trx, 'clients', tenant)
-      .select('*')
-      .whereIn('client_name', clientNames)
-  });
-
-  return projectClientsForSubject(user, existingClients);
-});
-
-/**
- * Resolve client names (exact, case-sensitive match) to ids. Used by the contacts CSV import so it
- * never needs the whole client list. Returns `{ client_id, client_name }` only.
- */
-export const findClientsByNames = withAuth(async (
-  user,
-  { tenant },
-  names: string[]
-): Promise<Array<{ client_id: string; client_name: string }>> => {
-  await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
-
-  const distinctNames = Array.from(new Set((names ?? []).filter((name) => typeof name === 'string' && name.length > 0)));
-  if (distinctNames.length === 0) return [];
+  const names = Array.from(new Set((clientNames ?? []).map((name) => String(name ?? '').trim().toLowerCase()).filter(Boolean)));
+  if (names.length === 0) return [];
 
   const { knex: db } = await createTenantKnex();
-  return await withTransaction(db, async (trx: Knex.Transaction) => {
-    return await tenantScopedTable(trx, 'clients', tenant)
-      .select('client_id', 'client_name')
-      .whereIn('client_name', distinctNames);
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'clients');
+    return narrowing.apply(tenantScopedTable(trx, 'clients', tenant).whereRaw('lower(clients.client_name) = ANY(?)', [names]))
+      .pluck('clients.client_name');
   });
-});
-
-export interface ImportClientResult {
-  success: boolean;
-  message: string;
-  warnings?: string[];
-  client?: IClient;
-  originalData: Record<string, any>;
-  skipped?: boolean;
-}
-
-function clientImportFailureResults(
-  clientsData: Array<Record<string, any>> | null | undefined,
-  message: string
-): ImportClientResult[] {
-  const rows = clientsData && clientsData.length > 0 ? clientsData : [{}];
-  return rows.map((originalData) => ({
-    success: false,
-    message,
-    originalData,
-  }));
-}
-
-/**
- * CSV import writes clients directly (not through createClient/updateClient), so it reports its own
- * lifecycle events. Publishing waits for the row's transaction to commit.
- */
-function queueImportedClientEvents(
-  trx: Knex.Transaction,
-  tenant: string,
-  userId: string,
-  change: { created: true; after: IClient } | { created: false; before: IClient; after: IClient; updatedFieldKeys: string[] },
-): void {
-  const occurredAt = new Date().toISOString();
-  const actor = maybeUserActor({ user_id: userId });
-  const clientId = change.after.client_id;
-  const ctx = { tenantId: tenant, occurredAt, actor };
-
-  // `in` narrows the union regardless of strictNullChecks (the ee tsconfig is non-strict).
-  if (!('before' in change)) {
-    registerAfterCommit(trx, () => publishWorkflowEvent({
-      eventType: 'CLIENT_CREATED',
-      payload: buildClientCreatedPayload({
-        clientId,
-        clientName: change.after.client_name,
-        createdByUserId: userId,
-        createdAt: occurredAt,
-        status: change.after.is_inactive ? 'inactive' : 'active',
-      }),
-      ctx,
-      idempotencyKey: `client_created:${clientId}`,
-    }), `CLIENT_CREATED client=${clientId}`);
-    return;
-  }
-
-  if (!change.before.is_inactive && change.after.is_inactive) {
-    registerAfterCommit(trx, () => publishWorkflowEvent({
-      eventType: 'CLIENT_ARCHIVED',
-      payload: buildClientArchivedPayload({ clientId, archivedByUserId: userId, archivedAt: occurredAt }),
-      ctx,
-      idempotencyKey: `client_archived:${clientId}:${occurredAt}`,
-    }), `CLIENT_ARCHIVED client=${clientId}`);
-  }
-
-  const updatedPayload = buildClientUpdatedPayload({
-    clientId,
-    before: change.before as any,
-    after: change.after as any,
-    updatedFieldKeys: change.updatedFieldKeys,
-    updatedAt: occurredAt,
-  });
-  if (((updatedPayload as any).updatedFields ?? []).length) {
-    registerAfterCommit(trx, () => publishWorkflowEvent({
-      eventType: 'CLIENT_UPDATED',
-      payload: updatedPayload,
-      ctx,
-      idempotencyKey: `client_updated:${clientId}:${occurredAt}`,
-    }), `CLIENT_UPDATED client=${clientId}`);
-  }
-}
-
-export const importClientsFromCSV = withAuth(async (
-  user,
-  { tenant },
-  clientsData: Array<Record<string, any>>,
-  updateExisting: boolean = false
-): Promise<ImportClientResult[]> => {
-  if (!await hasMspPermission(user, 'client', 'create')) {
-    return clientImportFailureResults(clientsData, 'Permission denied: Cannot create clients');
-  }
-
-  if (updateExisting && !await hasMspPermission(user, 'client', 'update')) {
-    return clientImportFailureResults(clientsData, 'Permission denied: Cannot update clients');
-  }
-
-  const results: ImportClientResult[] = [];
-  const { knex: db } = await createTenantKnex();
-
-  // Resolve the tenant's configured default currency once for the whole import so new
-  // clients adopt it instead of inserting null (which downstream resolves to 'USD').
-  const tenantDefaultBillingSettings = await tenantScopedTable(db, 'default_billing_settings', tenant)
-    .select('default_currency_code')
-    .first();
-  const tenantDefaultCurrencyCode = tenantDefaultBillingSettings?.default_currency_code || 'USD';
-
-  const terms = clientsData.some(row => String(row.payment_terms ?? '').trim())
-    ? await listPaymentTerms(db, tenant) : [];
-
-  type ImportCountry = { code: string; name: string };
-  const countries = await tenantScopedTable(db, 'countries', tenant)
-    .where({ is_active: true })
-    .select('code', 'name') as ImportCountry[];
-  const countriesByCode = new Map<string, ImportCountry>(
-    countries.map((country) => [country.code.toUpperCase(), country]),
-  );
-  const countriesByName = new Map<string, ImportCountry>(
-    countries.map((country) => [country.name.trim().toLowerCase(), country]),
-  );
-
-  // A row that names no country adopts the tenant's own country, and only then US.
-  const tenantDefaultCountry = await resolveTenantDefaultCountry(db, tenant);
-  const fallbackCountry = (tenantDefaultCountry
-    ? countriesByCode.get(tenantDefaultCountry.code.toUpperCase())
-    : undefined)
-    ?? countriesByCode.get('US');
-
-  const resolveRowCountry = (row: Record<string, any>): ImportCountry => {
-    const rawCode = String(row.country_code ?? '').trim();
-    const rawName = String(row.country ?? '').trim();
-    const country = (rawCode ? countriesByCode.get(rawCode.toUpperCase()) : undefined)
-      ?? (rawName ? countriesByName.get(rawName.toLowerCase()) : undefined)
-      ?? (!rawCode && !rawName ? fallbackCountry : undefined);
-
-    if (!country) {
-      throw new Error(`Unknown country: ${rawCode || rawName}`);
-    }
-
-    return country;
-  };
-
-  const parseCsvBoolean = parseClientCsvBoolean;
-
-  const hasLocationData = (row: Record<string, any>): boolean =>
-    Boolean(row.email || row.phone_number || row.address_line1 || row.city || row.location_name);
-
-  const locationFieldsFromRow = (
-    row: Record<string, any>,
-    country: { code: string; name: string },
-  ) => ({
-    location_name: row.location_name || 'Main Office',
-    address_line1: row.address_line1 || '',
-    address_line2: row.address_line2 || '',
-    city: row.city || '',
-    state_province: row.state_province || '',
-    postal_code: row.postal_code || '',
-    country_code: country.code,
-    country_name: country.name,
-    phone: row.phone_number || '',
-    phone_extension: row.phone_extension || '',
-    email: row.email || ''
-  });
-
-  // Each row gets its own transaction: a failed row rolls back alone instead of
-  // aborting a shared transaction and taking every later row down with it.
-  // LEVERAGE: pattern csv-import-row-isolation — tickets importer solves the same problem with savepoints (ticketImportActions safeInsert); contacts/phase-tasks/xero importers still share one abortable transaction
-  for (const clientData of clientsData) {
-    try {
-      if (!clientData.client_name) {
-        throw new Error('Client name is required');
-      }
-
-      const rowCountry = resolveRowCountry(clientData);
-      const normalizedPhone = normalizePhone(clientData.phone_number, {
-        defaultCountry: rowCountry.code,
-        extension: clientData.phone_extension,
-      });
-      if (normalizedPhone.error) {
-        throw new Error(
-          normalizedPhone.error === 'extensionInvalid'
-            ? 'Please enter a valid phone extension'
-            : 'Please enter a valid phone number',
-        );
-      }
-      clientData.phone_number = normalizedPhone.value;
-      clientData.phone_extension = normalizedPhone.extension;
-
-      // Same structural authority as the server actions and the REST API, applied
-      // per row so one bad row cannot take the import down with it.
-      const rowStructural = parseSubmittedFields(clientCoreFieldsSchema, {
-        client_name: clientData.client_name,
-        url: clientData.website || clientData.url,
-        email: clientData.email,
-        phone_no: clientData.phone_number
-      });
-      if (!rowStructural.success) {
-        throw new Error(rowStructural.error ?? 'Invalid client data');
-      }
-
-      // Store the normalized values, not the raw CSV cells.
-      const normalizedRow = rowStructural.data ?? {};
-      clientData.client_name = normalizedRow.client_name ?? clientData.client_name;
-      if (normalizedRow.url !== undefined) {
-        clientData.url = normalizedRow.url;
-        clientData.website = normalizedRow.url;
-      }
-      if (normalizedRow.email !== undefined) {
-        clientData.email = normalizedRow.email;
-      }
-      if (normalizedRow.phone_no !== undefined) {
-        clientData.phone_number = normalizedRow.phone_no;
-      }
-
-      // Bulk migration is how tenure actually arrives, so a date the source
-      // exported in another shape fails this row by itself rather than landing
-      // in the column as garbage or vanishing silently.
-      const clientSince = toClientSinceDate(clientData.client_since);
-      if (clientSince === undefined) {
-        throw new Error(CLIENT_SINCE_FORMAT_MESSAGE);
-      }
-
-      let savedClient: IClient | undefined;
-      let created = false;
-      let skipped = false;
-      const rawTerm = String(clientData.payment_terms ?? '').trim();
-      const key = rawTerm.toLowerCase();
-      let termId = terms.find(term => term.id === key)?.id
-        ?? terms.find(term => term.name.toLowerCase() === key)?.id;
-
-      await withTransaction(db, async (trx: Knex.Transaction) => {
-        const existingClient = await tenantScopedTable(trx, 'clients', tenant)
-          .where({ client_name: clientData.client_name })
-          .first();
-
-        if (existingClient && !updateExisting) {
-          skipped = true;
-          return;
-        }
-
-        // The catalog may have changed since the batch started. Lock the active
-        // assignment for this row, ignoring a term archived in the meantime.
-        if (termId) {
-          try {
-            await assertPaymentTermAssignment(trx, tenant, termId);
-          } catch (error) {
-            if (!(error instanceof InvalidPaymentTermError)) throw error;
-            termId = undefined;
-          }
-        }
-
-        if (existingClient) {
-          // Map CSV fields onto real clients columns only — location data lives
-          // in client_locations, and tenant must never be part of the SET list.
-          const updateData: Record<string, any> = {
-            updated_at: new Date().toISOString()
-          };
-          if (termId) updateData.payment_terms = termId;
-          if (clientData.website !== undefined || clientData.url !== undefined) {
-            updateData.url = clientData.website || clientData.url || '';
-          }
-          if (clientData.client_type !== undefined) {
-            updateData.client_type = normalizeClientType(clientData.client_type);
-          }
-          if (clientData.is_inactive !== undefined) {
-            updateData.is_inactive = parseCsvBoolean(clientData.is_inactive);
-          }
-          if (clientData.is_tax_exempt !== undefined) {
-            updateData.is_tax_exempt = parseCsvBoolean(clientData.is_tax_exempt);
-          }
-          if (clientData.auto_invoice !== undefined) {
-            updateData.auto_invoice = parseCsvBoolean(clientData.auto_invoice);
-          }
-          if (clientData.notes !== undefined) {
-            updateData.notes = clientData.notes || '';
-          }
-          if (clientData.credit_limit !== undefined && clientData.credit_limit !== null && clientData.credit_limit !== '') {
-            updateData.credit_limit = Number(clientData.credit_limit);
-          }
-          if (clientData.account_manager_id !== undefined) {
-            updateData.account_manager_id = clientData.account_manager_id === '' ? null : clientData.account_manager_id;
-          }
-          // Mapped-but-empty clears the date back to the created_at fallback;
-          // an unmapped column leaves whatever is already stored alone.
-          if (clientData.client_since !== undefined) {
-            updateData.client_since = clientSince;
-          }
-
-          // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
-          await assertClientPatchKeepsSeatArrangement(trx, tenant, existingClient.client_id, updateData);
-          [savedClient] = await tenantScopedTable(trx, 'clients', tenant)
-            .where({ client_id: existingClient.client_id })
-            .update(updateData)
-            .returning('*');
-          queueImportedClientEvents(trx, tenant, user.user_id, {
-            created: false,
-            before: existingClient as IClient,
-            after: savedClient as IClient,
-            updatedFieldKeys: Object.keys(updateData),
-          });
-
-          if (hasLocationData(clientData)) {
-            const defaultLocation = await tenantScopedTable(trx, 'client_locations', tenant)
-              .where({ client_id: existingClient.client_id, is_default: true })
-              .first();
-
-            if (defaultLocation) {
-              const [updatedLocation] = await tenantScopedTable(trx, 'client_locations', tenant)
-                .where({ location_id: defaultLocation.location_id })
-                .update({
-                  ...locationFieldsFromRow(clientData, rowCountry),
-                  updated_at: new Date().toISOString()
-                })
-                .returning('*');
-              queueClientLocationUpdated(trx, tenant, defaultLocation, updatedLocation, { actorUserId: user.user_id });
-            } else {
-              const [insertedLocation] = await tenantScopedTable(trx, 'client_locations', tenant).insert({
-                location_id: trx.raw('gen_random_uuid()'),
-                client_id: existingClient.client_id,
-                tenant: tenant,
-                ...locationFieldsFromRow(clientData, rowCountry),
-                is_default: true,
-                is_billing_address: true,
-                is_shipping_address: true,
-                is_active: true,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-              }).returning('*');
-              queueClientLocationCreated(trx, tenant, insertedLocation, { actorUserId: user.user_id });
-            }
-          }
-        } else {
-          created = true;
-
-          // Create new client with synchronized website fields
-          const properties = clientData.properties ? { ...clientData.properties } : {};
-          const url = clientData.url || '';
-
-          // Sync website and url fields
-          if (properties.website && !url) {
-            // If only properties.website exists, use it for url
-            clientData.url = properties.website;
-          } else if (url && !properties.website) {
-            // If only url exists, use it for properties.website
-            properties.website = url;
-          }
-
-          const clientToCreate = {
-            client_name: clientData.client_name,
-            url: clientData.website || clientData.url || '',
-            is_inactive: parseCsvBoolean(clientData.is_inactive),
-            is_tax_exempt: clientData.is_tax_exempt || false,
-            client_type: normalizeClientType(clientData.client_type),
-            tenant: tenant,
-            properties: properties,
-            account_manager_id: clientData.account_manager_id === '' ? null : clientData.account_manager_id,
-            payment_terms: termId ?? '',
-            billing_cycle: clientData.billing_cycle || 'monthly',
-            credit_limit: clientData.credit_limit || 0,
-            preferred_payment_method: clientData.preferred_payment_method || '',
-            auto_invoice: clientData.auto_invoice || false,
-            invoice_delivery_method: clientData.invoice_delivery_method || '',
-            region_code: clientData.region_code || null,
-            default_currency_code: clientData.default_currency_code || undefined,
-            tax_id_number: clientData.tax_id_number || '',
-            tax_exemption_certificate: clientData.tax_exemption_certificate || '',
-            notes: clientData.notes || '',
-            client_since: clientSince,
-          };
-
-          // Imported rows get the same defaults as a hand-created client; the
-          // batch's currency lookup is passed through so it is not repeated per row.
-          savedClient = await createClientWithDefaults(trx, tenant, clientToCreate as CreateClientWithDefaultsData, {
-            defaultCurrencyCode: tenantDefaultCurrencyCode,
-          });
-          queueImportedClientEvents(trx, tenant, user.user_id, { created: true, after: savedClient as IClient });
-
-          if (hasLocationData(clientData)) {
-            const [insertedLocation] = await tenantScopedTable(trx, 'client_locations', tenant).insert({
-              location_id: trx.raw('gen_random_uuid()'),
-              client_id: savedClient!.client_id,
-              tenant: tenant,
-              ...locationFieldsFromRow(clientData, rowCountry),
-              is_default: true,
-              is_billing_address: true,
-              is_shipping_address: true,
-              is_active: true,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString()
-            }).returning('*');
-            queueClientLocationCreated(trx, tenant, insertedLocation, { actorUserId: user.user_id });
-          }
-        }
-      });
-
-      if (skipped) {
-        results.push({
-          success: false,
-          skipped: true,
-          message: `Client with name ${clientData.client_name} already exists`,
-          originalData: clientData
-        });
-        continue;
-      }
-
-      // Imported clients announce themselves exactly as hand-created ones do,
-      // after the row commits so a subscriber cannot read a rolled-back client.
-      if (created && savedClient) {
-        const createdAt = savedClient.created_at ?? new Date().toISOString();
-        await publishWorkflowEvent({
-          eventType: 'CLIENT_CREATED',
-          payload: buildClientCreatedPayload({
-            clientId: savedClient.client_id,
-            clientName: savedClient.client_name,
-            createdByUserId: user.user_id,
-            createdAt,
-            status: (savedClient as any)?.properties?.status ?? (savedClient.is_inactive ? 'inactive' : 'active'),
-          }),
-          ctx: {
-            tenantId: tenant,
-            occurredAt: createdAt,
-            actor: maybeUserActor(user),
-          },
-          idempotencyKey: `client_created:${savedClient.client_id}`,
-        });
-      }
-
-      // Tags run after the row commits: createTag opens its own connection, so
-      // creating them inside the transaction would leak tags for rolled-back rows.
-      if (savedClient && clientData.tags) {
-        try {
-          const tagTexts = clientData.tags.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag);
-          const existingTags = created ? [] : await findTagsByEntityId(savedClient.client_id, 'client');
-          const existingTagTexts = new Set(existingTags.map((tag): string => tag.tag_text.toLowerCase()));
-          for (const tagText of tagTexts) {
-            if (existingTagTexts.has(tagText.toLowerCase())) {
-              continue;
-            }
-            await createTag({
-              tag_text: tagText,
-              tagged_id: savedClient.client_id,
-              tagged_type: 'client',
-              created_by: user.user_id
-            });
-          }
-        } catch (tagError) {
-          console.error('Failed to create tags during CSV import:', tagError);
-          // Don't fail the client import if tag creation fails
-        }
-      }
-
-      const warning = rawTerm && !termId ? await localizeActionError({
-        actionError: `Ignored unknown payment term “${rawTerm}”.`,
-        messageKey: 'msp/clients:errors.billingProfile.ignoredPaymentTerm',
-        messageParams: { value: rawTerm },
-      }) : undefined;
-      results.push({
-        success: true,
-        message: created ? 'Client created' : 'Client updated',
-        ...(warning && { warnings: [warning.actionError] }),
-        client: savedClient,
-        originalData: clientData
-      });
-    } catch (error) {
-      console.error('Error processing client:', clientData, error);
-      results.push({
-        success: false,
-        message: error instanceof InvalidPaymentTermError
-          ? await clientActionMessageFrom(error, error.message)
-          : error instanceof Error ? error.message : 'Unknown error occurred',
-        originalData: clientData
-      });
-    }
-  }
-
-  return results;
 });
 
 // Paths that render a client logo somewhere; refreshed after every logo change.

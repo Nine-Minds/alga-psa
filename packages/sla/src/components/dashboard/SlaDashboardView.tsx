@@ -1,5 +1,8 @@
 'use client';
 
+import { buildSlaCsv } from '../../lib/SlaDashboardViewCsv';
+export { buildSlaCsv } from '../../lib/SlaDashboardViewCsv';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -8,7 +11,6 @@ import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintableDocument } from '@alga-psa/ui/components/PrintableDocument';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { inclusiveDayCount } from '@alga-psa/reporting/actions/reportRange';
 import { formatLocalYMD } from '@alga-psa/ui/components/DateRangePicker';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
@@ -83,6 +85,7 @@ export function SlaDashboardView({
   const hosted = hostedRange !== undefined;
   const hostedFrom = hostedRange?.from;
   const hostedTo = hostedRange?.to;
+  const timeZone = hostedRange?.timeZone;
   const [loading, setLoading] = useState(true);
   const [noAccess, setNoAccess] = useState<string | null>(null);
   const [data, setData] = useState<SlaDashboardData | null>(null);
@@ -105,16 +108,17 @@ export function SlaDashboardView({
       ? { from: hostedFrom, to: hostedTo }
       : lastDaysWindow(parseInt(range.replace('d', ''), 10));
     const days = Math.max(1, inclusiveDayCount(window.from, window.to));
-    const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to };
+    const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to, timeZone };
 
+    const asOf = new Date().toISOString();
     setLoading(true);
     try {
       const results = await Promise.all([
-        getSlaOverview(filters),
+        getSlaOverview(filters, asOf),
         getSlaTrend(filters, days),
         getBreachRateByPriority(filters),
         getRecentBreaches(filters, 10),
-        getTicketsAtRisk(10),
+        getTicketsAtRisk(10, filters, asOf),
       ]);
       // The reporting actions *return* their refusal (a thrown message would not survive the server-action
       // boundary), so the catalogued sentence is in the resolved value, not in a caught error.
@@ -140,7 +144,7 @@ export function SlaDashboardView({
     } finally {
       setLoading(false);
     }
-  }, [hostedFrom, hostedTo, range, onData, t]);
+  }, [hostedFrom, hostedTo, timeZone, range, onData, t]);
 
   useEffect(() => {
     void fetchData();
@@ -178,7 +182,7 @@ export function SlaDashboardView({
 
   if (loading && !data) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('reportsPage.loading.slaDashboard', { defaultValue: 'Loading SLA dashboard…' })}
@@ -189,9 +193,9 @@ export function SlaDashboardView({
   }
 
   return (
-    <div className="space-y-6 pt-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+    <div className="space-y-block">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex items-center gap-toolbar">
           {hosted ? null : (
             <>
               <Calendar className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
@@ -208,10 +212,8 @@ export function SlaDashboardView({
         <Button
           id="refresh-sla-dashboard"
           variant="outline"
-          size="sm"
           onClick={() => void fetchData()}
           disabled={loading}
-          className="gap-1"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           {t('reportsPage.actions.refresh', { defaultValue: 'Refresh' })}
@@ -220,19 +222,22 @@ export function SlaDashboardView({
 
       <SlaMetricsCards data={data?.overview ?? null} loading={loading} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-block">
         <SlaTrendChart data={data?.trend ?? []} loading={loading} />
         <SlaComplianceGauge
           overallRate={data?.overview?.compliance?.overallRate ?? 0}
           responseRate={data?.overview?.compliance?.responseRate ?? 0}
           resolutionRate={data?.overview?.compliance?.resolutionRate ?? 0}
+          overallHref={data?.overview?.links?.tracked}
+          responseHref={data?.overview?.links?.responseMeasured}
+          resolutionHref={data?.overview?.links?.resolutionMeasured}
           loading={loading}
         />
       </div>
 
       <SlaBreachChart data={data?.breachByPriority ?? []} loading={loading} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-block">
         <SlaTicketsAtRisk data={data?.atRisk ?? []} loading={loading} />
         <SlaBreachesTable data={data?.recentBreaches ?? []} loading={loading} />
       </div>
@@ -241,79 +246,13 @@ export function SlaDashboardView({
           without a print region the Print button beside this report would hide the whole document. */}
       <PrintableDocument
         id="sla-dashboard-print-region"
-        title={t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA Attainment' })}
+        title={t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA attainment' })}
         subtitle={windowLabel}
         document={exportDocument}
         emptyMessage={t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' })}
       />
     </div>
   );
-}
-
-/** The dashboard's figures as CSV: headline compliance, breaches by priority, at-risk and recent breaches. */
-export function buildSlaCsv(
-  data: SlaDashboardData,
-  /** The window, for the filename: a preset when this view owns the range, the bounds when a host does. */
-  range: string,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): CsvDocument {
-  const compliance = data.overview?.compliance;
-  return {
-    filename: csvFilename(['sla-attainment', range]),
-    sections: [
-      {
-        title: t('reportsPage.reportCatalog.sla.title', { defaultValue: 'SLA Attainment' }),
-        headers: [
-          t('reportsPage.table.metric', { defaultValue: 'Metric' }),
-          t('reportsPage.table.value', { defaultValue: 'Value' }),
-        ],
-        rows: [
-          [t('reportsPage.metrics.slaOverallRate', { defaultValue: 'Overall compliance %' }), compliance?.overallRate ?? 0],
-          [t('reportsPage.metrics.slaResponseRate', { defaultValue: 'Response compliance %' }), compliance?.responseRate ?? 0],
-          [t('reportsPage.metrics.slaResolutionRate', { defaultValue: 'Resolution compliance %' }), compliance?.resolutionRate ?? 0],
-          [t('reportsPage.metrics.slaTrackedTickets', { defaultValue: 'Tracked tickets' }), compliance?.totalTickets ?? 0],
-        ],
-      },
-      {
-        title: t('reportsPage.sections.slaBreachByPriority', { defaultValue: 'Breach rate by priority' }),
-        headers: [
-          t('reportsPage.table.label', { defaultValue: 'Label' }),
-          t('reportsPage.table.total', { defaultValue: 'Total' }),
-          t('reportsPage.table.breached', { defaultValue: 'Breached' }),
-          t('reportsPage.table.breachRate', { defaultValue: 'Breach rate %' }),
-        ],
-        rows: data.breachByPriority.map((row) => [row.dimensionName, row.totalTickets, row.breachedCount, row.breachRate]),
-      },
-      {
-        title: t('reportsPage.sections.slaTrend', { defaultValue: 'Compliance trend' }),
-        headers: [
-          t('reportsPage.table.date', { defaultValue: 'Date' }),
-          t('reportsPage.table.complianceRate', { defaultValue: 'Compliance %' }),
-        ],
-        rows: data.trend.map((point) => [point.date, point.complianceRate]),
-      },
-      {
-        title: t('reportsPage.sections.slaTicketsAtRisk', { defaultValue: 'Tickets at risk' }),
-        headers: [
-          t('reportsPage.table.ticket', { defaultValue: 'Ticket' }),
-          t('reportsPage.table.title', { defaultValue: 'Title' }),
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.dueAt', { defaultValue: 'Due at' }),
-        ],
-        rows: data.atRisk.map((row) => [row.ticketNumber, row.ticketTitle, row.companyName, row.dueAt]),
-      },
-      {
-        title: t('reportsPage.sections.slaRecentBreaches', { defaultValue: 'Recent breaches' }),
-        headers: [
-          t('reportsPage.table.ticket', { defaultValue: 'Ticket' }),
-          t('reportsPage.table.title', { defaultValue: 'Title' }),
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.breachedAt', { defaultValue: 'Breached at' }),
-        ],
-        rows: data.recentBreaches.map((row) => [row.ticketNumber, row.ticketTitle, row.companyName, row.breachedAt]),
-      },
-    ],
-  };
 }
 
 export default SlaDashboardView;

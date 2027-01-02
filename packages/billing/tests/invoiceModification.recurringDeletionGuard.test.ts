@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const lockTenantBilling = vi.hoisted(() => vi.fn());
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling }));
+
 const state = {
   invoice: {
     invoice_id: 'invoice-1',
@@ -16,7 +19,9 @@ function createQueryBuilder(table: string) {
   builder.join = vi.fn(() => builder);
   builder.where = vi.fn(() => builder);
   builder.andWhere = vi.fn(() => builder);
+  builder.whereIn = vi.fn(() => builder);
   builder.whereNotNull = vi.fn(() => builder);
+  builder.select = vi.fn(() => builder);
   builder.forUpdate = vi.fn(() => builder);
   builder.first = vi.fn(async () => {
     if (table === 'invoices') {
@@ -53,8 +58,6 @@ vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return {
     ...actual,
-    // knex must be callable: hardDeleteInvoice queries
-    // tenant_external_entity_mappings directly before opening the transaction.
     createTenantKnex: vi.fn(async () => ({ knex: createMockTrx() })),
     withTransaction: vi.fn(async (_knex: any, callback: any) => callback(createMockTrx())),
   };
@@ -107,6 +110,18 @@ describe('hardDeleteInvoice recurring detail safeguards', () => {
     };
     state.hasCanonicalRecurringDetails = true;
     state.queriedTables = [];
+    lockTenantBilling.mockReset();
+  });
+
+  it('waits for the billing lock before locking rows even without recurring details', async () => {
+    const { deleteInvoiceWithKnex } = await import('../src/actions/invoiceModification.ts');
+    state.hasCanonicalRecurringDetails = false;
+    lockTenantBilling.mockRejectedValueOnce(new Error('billing lock timeout'));
+
+    await expect(deleteInvoiceWithKnex(createMockTrx(), 'tenant-1', 'invoice-1', 'user-1'))
+      .rejects.toThrow('billing lock timeout');
+    expect(lockTenantBilling).toHaveBeenCalledWith(expect.any(Function), 'tenant-1');
+    expect(state.queriedTables).toEqual([]);
   });
 
   it('T205: blocks hard deletion once canonical recurring detail periods exist on the invoice', async () => {

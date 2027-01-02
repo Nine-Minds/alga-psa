@@ -1,17 +1,60 @@
 {
+  "synthesis": {
+    "action": "Sintetizar",
+    "description": "Crie um rascunho privado com base em toda a conversa {{source}}. Escolha onde deseja revisar e editar o rascunho.",
+    "ticketDestination": "{{ticket}} · Visível para o cliente após o envio",
+    "generate": "Gerar rascunho",
+    "replaceAndGenerate": "Substituir rascunho e gerar",
+    "reading": "Verificando o rascunho de destino…",
+    "generating": "Sintetizando toda a conversa…",
+    "savedDraft": "Rascunho salvo atual",
+    "replaceMessage": "A geração substituirá este rascunho salvo.",
+    "replaceFiles": "A substituição do rascunho remove os arquivos selecionados.",
+    "replaceReply": "A substituição do rascunho remove a referência à mensagem respondida.",
+    "refused": "Não foi possível usar toda a conversa para este destino. Verifique o público do destino ou revise a origem.",
+    "unavailable": "A síntese está indisponível no momento. Verifique seu acesso e as configurações de IA do espaço de trabalho.",
+    "failed": "Não foi possível gerar ou abrir o rascunho. Verifique o rascunho de destino antes de tentar novamente.",
+    "discarded": "A conversa ou o acesso a ela mudou durante a geração. Revise a conversa e tente novamente.",
+    "conflict": "O rascunho de destino foi alterado. Revise a versão atual antes de gerar novamente.",
+    "editorBusy": "O editor de destino tem alterações pendentes. Feche esta janela, salve ou resolva as alterações e tente novamente.",
+    "draftSaved": "O resultado foi salvo, mas o rascunho ou o editor de destino mudou. Feche esta janela para continuar editando."
+  },
+  "sharing": {
+    "action": "Compartilhar",
+    "title": "Compartilhar mensagem",
+    "destination": "Destino",
+    "chooseDestination": "Escolha um destino",
+    "loadingFiles": "Verificando os arquivos disponíveis…",
+    "files": "Arquivos a incluir",
+    "filesFailed": "Não foi possível verificar os arquivos desta mensagem. Feche a caixa de diálogo e tente novamente.",
+    "prepare": "Preparar rascunho",
+    "prepareFailed": "Não foi possível preparar o rascunho. Verifique o destino e tente novamente.",
+    "draftChanged": "A mensagem ou o rascunho mudou. Revise sua escolha antes de continuar.",
+    "replaceSaved": "Substituir rascunho salvo",
+    "replaceSavedMessage": "Você já tem um rascunho salvo neste destino. Deseja substituí-lo pela mensagem compartilhada?",
+    "insert": "Inserir rascunho preparado",
+    "replaceEditorTitle": "Substituir o texto não salvo no editor?",
+    "replaceEditorMessage": "O rascunho preparado substituirá o texto neste editor.",
+    "replaceEditor": "Substituir texto do editor",
+    "insertedFiles_one": "{{count}} arquivo selecionado ficará disponível no histórico do ticket após a publicação.",
+    "insertedFiles_other": "{{count}} arquivos selecionados ficarão disponíveis no histórico do ticket após a publicação.",
+    "scheduledFiles": "Apenas a publicação do texto será agendada. O rascunho preparado e os arquivos selecionados permanecerão privados.",
+    "originTicket": "Compartilhado a partir do histórico do ticket",
+    "originNamed": "Compartilhado a partir de uma conversa",
+    "consumeFailed": "O texto foi publicado. Não foi possível confirmar que o rascunho preparado foi limpo.",
+    "consumeFailedFiles": "O texto foi publicado. Não foi possível confirmar a publicação dos arquivos selecionados.",
+    "consumeConflict": "O texto foi publicado. O rascunho salvo foi alterado e preservado.",
+    "consumeConflictFiles": "O texto foi publicado. Os arquivos selecionados não foram publicados e o rascunho alterado foi preservado.",
+    "retryConsumption": "Tentar limpar o rascunho novamente",
+    "retryFilePublication": "Tentar publicar os arquivos novamente"
+  },
   "importDialog": {
-    "errorCount_one": "Erro {{count}}:",
-    "errorCount_other": "Erros {{count}}:",
-    "warningCount_one": "Aviso {{count}}:",
-    "warningCount_other": "Avisos {{count}}:",
     "unmatchedPriorities_one": "Prioridade {{count}}",
     "unmatchedPriorities_other": "Prioridades {{count}}",
     "unmatchedStatuses_one": "Situação {{count}}",
     "unmatchedStatuses_other": "Status {{count}}",
     "unmatchedCategories_one": "Categoria {{count}}",
     "unmatchedCategories_other": "Categorias de {{count}}",
-    "skippedCount_one": "O ticket {{count}} foi ignorado.",
-    "skippedCount_other": "Os tickets {{count}} foram ignorados.",
     "importTickets_one": "Importar ticket {{count}}",
     "importTickets_other": "Importar tickets {{count}}",
     "unmatchedClients_one": "Cliente {{count}}",
@@ -30,20 +73,12 @@
     "ticketCount_other": "(tickets {{count}})",
     "skipDropped_one": "Ignorar (ticket {{count}} descartado)",
     "skipDropped_other": "Pular (tickets {{count}} descartados)",
-    "createdSuccess_one": "Ticket {{count}} criado com sucesso.",
-    "createdSuccess_other": "Tickets {{count}} criados com sucesso.",
     "rowLimitExceeded": "Limite de linhas excedido:",
     "rowLimitDescription": "Seu CSV possui linhas {{original}}, mas somente as primeiras linhas {{kept}} serão importadas. Divida seu arquivo em lotes menores para as linhas restantes.",
-    "createdSuccess_few": "Tickets {{count}} criados com sucesso.",
-    "createdSuccess_many": "Tickets {{count}} criados com sucesso.",
-    "errorCount_few": "Erros {{count}}:",
-    "errorCount_many": "Erros {{count}}:",
     "importTickets_few": "Importar tickets {{count}}",
     "importTickets_many": "Importar tickets {{count}}",
     "skipDropped_few": "Pular (tickets {{count}} descartados)",
     "skipDropped_many": "Pular (tickets {{count}} descartados)",
-    "skippedCount_few": "Os tickets {{count}} foram ignorados.",
-    "skippedCount_many": "Os tickets {{count}} foram ignorados.",
     "ticketCount_few": "(tickets {{count}})",
     "ticketCount_many": "(tickets {{count}})",
     "unmatchedAgents_few": "Agentes {{count}}",
@@ -64,15 +99,13 @@
     "unmatchedTeams_many": "Equipes {{count}}",
     "unmatchedValuesIntro_few": "Os valores {{count}} do seu CSV não puderam ser correspondidos automaticamente.",
     "unmatchedValuesIntro_many": "Os valores {{count}} do seu CSV não puderam ser correspondidos automaticamente.",
-    "warningCount_few": "Avisos {{count}}:",
-    "warningCount_many": "Avisos {{count}}:",
     "title": "Importar tickets",
     "errors": {
       "readCsv": "Erro ao ler o arquivo CSV",
       "selectDefaultBoard": "Selecione um quadro padrão",
       "requiredFieldNotMapped": "O campo obrigatório \"{{field}}\" não está mapeado",
       "processCsv": "Erro ao processar os dados do CSV",
-      "importTickets": "Erro ao importar tickets"
+      "rowTooLarge": "Esta linha é longa demais para ser importada. Encurte a descrição."
     },
     "unnamedBoard": "Quadro sem nome",
     "boardOptionDefault": "{{board}} (padrão)",
@@ -172,29 +205,23 @@
         "selectFormat": "Selecione um formato...",
         "formats": {
           "skip": "Ignorar estas datas",
-          "mdySlash": "Mês/Dia/Ano (EUA)",
-          "dmySlash": "Dia/Mês/Ano (internacional)",
-          "mdySlashShort": "Mês/Dia/Ano (ano com 2 dígitos, EUA)",
-          "dmySlashShort": "Dia/Mês/Ano (ano com 2 dígitos, internacional)",
-          "mdyDash": "Mês-Dia-Ano (EUA)",
-          "dmyDash": "Dia-Mês-Ano (internacional)",
-          "ymdDot": "Ano.Mês.Dia",
-          "dmyDot": "Dia.Mês.Ano"
+          "mdySlash": "Mês/dia/ano (EUA)",
+          "dmySlash": "Dia/mês/ano (internacional)",
+          "mdySlashShort": "Mês/dia/ano (ano com 2 dígitos, EUA)",
+          "dmySlashShort": "Dia/mês/ano (ano com 2 dígitos, internacional)",
+          "mdyDash": "Mês-dia-ano (EUA)",
+          "dmyDash": "Dia-mês-ano (internacional)",
+          "ymdDot": "Ano.mês.dia",
+          "dmyDot": "Dia.mês.ano"
         }
-      }
+      },
+      "createNotPermitted": "Sem permissão para criar",
+      "tooManyNewNames": "Um arquivo pode criar no máximo {{max}} novos status, {{max}} novas prioridades e {{max}} novas categorias. Associe alguns deles a valores existentes ou verifique se as colunas certas estão associadas."
     },
-    "importing": {
-      "title": "Importando tickets...",
-      "help": "Isso pode levar algum tempo em importações grandes."
-    },
-    "complete": {
-      "heading": "Importação concluída",
-      "ticketNumbers": "Números dos tickets:",
-      "andMore": "... e mais {{count}}",
-      "failedHeading": "Falha na importação",
-      "noneCreated": "Nenhum ticket foi criado.",
-      "allSkipped_one": "{{count}} ticket foi ignorado devido a erros.",
-      "allSkipped_other": "Todos os {{count}} tickets foram ignorados devido a erros."
+    "rowCreated": "Ticket {{number}} criado",
+    "repeatedFile": {
+      "title": "Este parece ser o último arquivo que você importou",
+      "help": "Ele tem o mesmo nome e o mesmo número de tickets. Entendo que todos os tickets serão criados novamente."
     }
   },
   "title": "Tickets de suporte",
@@ -207,25 +234,23 @@
       "internalHelper": "Ignora também os e-mails e as notificações no aplicativo deles"
     }
   },
-  "backToTickets": "Voltar para Tickets",
   "createNew": "Criar novo ticket",
-  "createButton": "Criar ticket de suporte",
+  "createButton": "Novo ticket de suporte",
   "viewAll": "Ver todos os tickets",
   "myTickets": "Meus tickets",
-  "resetFilters": "Reiniciar",
   "filters": {
     "allStatuses": "Todos os status",
     "allClients": "Todos os clientes",
     "unknownClient": "Cliente desconhecido",
+    "unknownContactGroup": "Grupo desconhecido",
+    "sharedWithMyGroups": "Compartilhados com meus grupos",
     "allOpen": "Todos os tickets abertos",
     "allClosed": "Todos os tickets fechados",
     "allPriorities": "Todas as prioridades",
     "search": "Pesquisar tickets e comentários...",
-    "button": "Filtros",
     "unassigned": "Não atribuído",
     "me": "Eu",
     "category": "Filtrar por categoria",
-    "removeFilterChip": "Remover filtro: {{label}}",
     "assignee": "Responsável",
     "allAssignees": "Todos os responsáveis",
     "responseState": "Estado de resposta",
@@ -260,16 +285,16 @@
     "matchMode": "Correspondência",
     "excludingLabel": "Excluindo {{label}}",
     "droppedFromLink": "Alguns filtros deste link não são válidos e foram ignorados.",
+    "invalidReportLink": "Este link do relatório é inválido. Abra o relatório para obter um novo link.",
     "clearFilters": "Limpar filtros",
     "location": "Localização",
-    "requesterLocation": "Localização do solicitante",
-    "selectStatus": "Selecione o status"
+    "requesterLocation": "Localização do solicitante"
   },
   "create": {
     "title": "Criar ticket de suporte",
     "titlePlaceholder": "Título do ticket",
     "descriptionPlaceholder": "Descreva seu problema...",
-    "priorityPlaceholder": "Selecione Prioridade",
+    "priorityPlaceholder": "Selecione prioridade",
     "boardPlaceholder": "Selecione o quadro",
     "noBoardsAvailable": "Nenhum quadro de tickets está disponível para sua conta. Entre em contato com seu administrador.",
     "submit": "Criar ticket",
@@ -321,6 +346,7 @@
     "requester": "Solicitante",
     "client": "Cliente",
     "contact": "Contato",
+    "contactGroup": "Grupo de contatos",
     "dueDate": "Data de vencimento",
     "resolution": "Resolução",
     "timeSpent": "Tempo gasto",
@@ -328,8 +354,8 @@
     "internalNotes": "Notas internas",
     "board": "Quadro",
     "team": "Equipe",
-    "assignedTeam": "Equipe Designada",
-    "additionalAgents": "Agentes Adicionais",
+    "assignedTeam": "Equipe designada",
+    "additionalAgents": "Agentes adicionais",
     "createdBy": "Criado por",
     "lastActivity": "Última atividade",
     "location": "Localização",
@@ -362,6 +388,7 @@
     "tags": "Etiquetas",
     "sla": "SLA",
     "updated": "Atualizado",
+    "sharedWith": "Compartilhado com",
     "updatedAtBy": "Atualizado {{time}} por {{name}}",
     "byName": "por {{name}}",
     "openInNewTab": "Abrir em nova aba",
@@ -387,7 +414,6 @@
     "uploadFile": "Carregar arquivo",
     "changeStatus": "Alterar status",
     "confirmStatusChange": "Tem certeza de que deseja alterar o status deste ticket?",
-    "save": "Salvar",
     "cancel": "Cancelar",
     "delete": "Excluir",
     "confirm": "Confirmar",
@@ -407,8 +433,8 @@
     "rowActions": "Ações",
     "openMenu": "Abrir menu",
     "moreActions": "Mais ações",
-    "createTemplate": "Criar modelo a partir do ticket",
-    "createWorkflowFromTicket": "Criar fluxo de trabalho a partir do ticket",
+    "createTemplate": "Novo modelo a partir do ticket",
+    "createWorkflowFromTicket": "Novo fluxo de trabalho a partir do ticket",
     "printWorkTag": "Imprimir etiqueta de trabalho",
     "retry": "Tentar novamente",
     "duplicateMultiple": "Duplicar várias vezes…",
@@ -485,10 +511,13 @@
     "removeAgentFailed": "Falha ao remover agente",
     "saveCommentFailed": "Falha ao salvar as alterações nos comentários",
     "updateDescriptionFailed": "Falha ao atualizar a descrição",
+    "updateDescriptionAuthRequired": "Você deve estar logado para atualizar a descrição",
     "prepareTimeEntryFailed": "Ocorreu um erro ao preparar a entrada de tempo. Por favor, tente novamente.",
     "updateContactFailed": "Falha ao atualizar contato",
     "updateClientFailed": "Falha ao atualizar o cliente",
     "updateLocationFailed": "Falha ao atualizar o local",
+    "contactGroupUpdated": "Grupo de contatos atualizado",
+    "updateContactGroupFailed": "Falha ao atualizar o grupo de contatos",
     "deleteCommentFailed": "Falha ao excluir o comentário",
     "pastedImagesDeleted_one": "Imagem colada {{count}} excluída.",
     "pastedImagesDeleted_other": "Imagens coladas {{count}} excluídas.",
@@ -545,7 +574,6 @@
     "typeComment": "Digite seu comentário aqui...",
     "submit": "Enviar",
     "cancel": "Cancelar",
-    "save": "Salvar",
     "edit": "Editar",
     "delete": "Excluir",
     "reply": "Responder",
@@ -596,6 +624,7 @@
     "ccBcc": "Cc/Cco",
     "cc": "Cc",
     "bcc": "Cco",
+    "sentTo": "Enviado para",
     "ccBccInvalid": "Corrija os endereços destacados antes de enviar.",
     "ccBccTooMany": "No máximo {{max}} destinatários Cc e Cco podem ser copiados em um comentário.",
     "ccBccNotSentOnInternal": "Cc e Cco não são enviados com uma nota interna. Desative Interna para usá-los.",
@@ -619,8 +648,7 @@
         "audienceUnresolved": "Escolha quem pode ver este comentário antes de publicá-lo.",
         "unknownOutcome": "Não foi possível confirmar que o comentário foi publicado. Verifique a conversa antes de enviá-lo novamente."
       },
-      "unavailable": "Este ticket não está disponível.",
-      "back": "Voltar aos tickets dos clientes"
+      "unavailable": "Este ticket não está disponível."
     },
     "opener": {
       "openedBy": "Aberto por e-mail de {{sender}}",
@@ -628,7 +656,20 @@
       "attachments_other": "{{count}} anexos",
       "show": "Mostrar e-mail original",
       "hide": "Ocultar e-mail original"
-    }
+    },
+    "timeLog": {
+      "logTime": "Registrar tempo",
+      "remove": "Não registrar tempo",
+      "fromStopwatch": "Do cronômetro. A publicação o interrompe.",
+      "fromTicketView": "Tempo neste ticket. Ajuste se necessário.",
+      "chip": "Tempo registrado com este comentário",
+      "unavailableScheduled": "Não é possível registrar tempo com um comentário agendado"
+    },
+    "publishTimeRequired": "Escolha um horário de publicação",
+    "publishTimeInPast": "Escolha um horário de publicação futuro",
+    "publishTimeInvalid": "Escolha um horário de publicação válido",
+    "publishesTimeZone": "Publicação: {{timeZone}}",
+    "deletedPlaceholder": "[excluído]"
   },
   "responseState": {
     "awaitingYourResponse": "Aguardando sua resposta",
@@ -636,8 +677,8 @@
     "awaitingYourResponseTooltip": "O suporte está aguardando sua resposta",
     "awaitingSupportResponseTooltip": "Sua resposta foi recebida. O suporte responderá em breve.",
     "label": "Estado de resposta",
-    "awaitingClient": "Aguardando Cliente",
-    "awaitingInternal": "Aguardando Interno",
+    "awaitingClient": "Aguardando cliente",
+    "awaitingInternal": "Aguardando interno",
     "clear": "Limpar",
     "setResponseState": "Definir estado de resposta",
     "notSet": "Não definido",
@@ -649,7 +690,7 @@
   },
   "origin": {
     "internal": "Criado internamente",
-    "clientPortal": "Criado via Portal do Cliente",
+    "clientPortal": "Criado via portal do cliente",
     "inboundEmail": "Criado via e-mail de entrada",
     "api": "Criado via API",
     "import": "Criado via importação",
@@ -657,7 +698,7 @@
     "recurring": "Criado por agendamento recorrente"
   },
   "responseSource": {
-    "clientPortal": "Recebido via Portal do Cliente",
+    "clientPortal": "Recebido via portal do cliente",
     "inboundEmail": "Recebido via e-mail de entrada"
   },
   "originalEmail": {
@@ -681,12 +722,25 @@
     "downloadToPlay": "Baixar para reproduzir",
     "delete": "Excluir",
     "previewUnavailable": "Visualização indisponível",
-    "newDocument": "Novo Documento",
+    "newDocument": "Novo documento",
     "uploadFile": "Carregar arquivo"
   },
   "dashboard": {
+    "stats": {
+      "title": "Estatísticas dos tickets",
+      "open": "Abertos",
+      "unassigned": "Não atribuídos",
+      "slaAtRisk": "SLA em risco",
+      "slaBreached": "SLA violado",
+      "awaitingCustomer": "Aguardando cliente",
+      "clear": "Limpar filtro «{{filter}}»",
+      "loading": "Carregando contagens de tickets…",
+      "unavailable": "As contagens de tickets não estão disponíveis nesta vista.",
+      "reports": "Relatórios",
+      "reportFilter": "Filtro de relatório aplicado"
+    },
     "title": "Painel de tickets",
-    "addTicket": "Adicionar ticket",
+    "addTicket": "Novo ticket",
     "shareTooltip": "Imprimir, importar e exportar",
     "exportCsv": "Exportar CSV",
     "bundledToggle": "Empacotado",
@@ -733,8 +787,8 @@
       "breached": "Violado",
       "paused": "Pausado",
       "bundled": "Empacotado",
-      "activeBoards": "Quadros Ativos",
-      "inactiveBoards": "Quadros Inativos",
+      "activeBoards": "Quadros ativos",
+      "inactiveBoards": "Quadros inativos",
       "allBoards": "Todos os quadros"
     },
     "selection": {
@@ -751,13 +805,6 @@
       "pageSelected_many": "Todos os tickets {{count}} nesta página estão selecionados.",
       "selectAllMatching_few": "Selecione todos os tickets {{count}} que correspondem aos seus filtros",
       "selectAllMatching_many": "Selecione todos os tickets {{count}} que correspondem aos seus filtros"
-    },
-    "spacing": {
-      "compact": "Compactar",
-      "spacious": "Espaçoso",
-      "decrease": "Diminuir o espaçamento da lista de tickets",
-      "increase": "Aumentar o espaçamento da lista de tickets",
-      "reset": "Redefinir o espaçamento da lista de tickets"
     },
     "print": {
       "action": "Imprimir",
@@ -820,16 +867,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Exibição",
-      "columns": "Colunas",
-      "density": "Densidade",
-      "saveBoardDefault": "Salvar como visualização padrão deste quadro",
-      "saveTenantDefault": "Salvar como visualização padrão para todos",
-      "resetToTenant": "Redefinir para o padrão do locatário",
-      "unsavedChanges": "Esta visualização difere do padrão salvo",
       "saved": "Visualização padrão salva",
       "saveFailed": "Falha ao salvar a visualização padrão",
-      "reset": "Redefinir para o padrão do locatário",
+      "reset": "Este quadro agora usa o padrão para todos",
       "resetFailed": "Falha ao redefinir a visualização"
     },
     "allMatchingSelected_few": "Todos os tickets {{count}} que correspondem aos seus filtros são selecionados.",
@@ -872,7 +912,7 @@
     },
     "moveDialogTitle": "Mover tickets selecionados",
     "moveDialogDescription": "Selecione um quadro de destino e status e confirme a movimentação dos tickets selecionados.",
-    "destinationBoard": "Quadro de Destino",
+    "destinationBoard": "Quadro de destino",
     "destinationStatus": "Status do destino",
     "selectDestinationBoard": "Selecione o quadro de destino...",
     "selectDestinationStatus": "Selecione o status do destino...",
@@ -915,7 +955,7 @@
     "move": {
       "dialogTitle": "Mover tickets selecionados",
       "description": "Selecione um quadro de destino e status e confirme a movimentação dos tickets selecionados.",
-      "destinationBoard": "Quadro de Destino",
+      "destinationBoard": "Quadro de destino",
       "destinationStatus": "Status do destino",
       "selectDestinationBoard": "Selecione o quadro de destino...",
       "selectDestinationStatus": "Selecione o status do destino...",
@@ -975,10 +1015,13 @@
       "selectMasterTicket": "Selecione o ticket mestre...",
       "syncUpdates": "Sincronizar atualizações do mestre para os filhos (respostas públicas + alterações no fluxo de trabalho)",
       "syncUpdatesHelp": "Os tickets filhos mantêm seu status atual ao serem agrupados. Com a sincronização ativada, fechar ou reabrir o mestre fecha ou reabre todos os filhos, as alterações de status, responsável e prioridade no mestre se aplicam a eles e seus campos de fluxo de trabalho ficam bloqueados. Sem a sincronização, os filhos gerenciam por conta própria status, responsável e prioridade. As notas internas permanecem no mestre.",
-      "childrenDescription": "Os tickets filhos mantêm seu status atual. Os campos de fluxo de trabalho ficam bloqueados somente no modo Sync Updates. As respostas recebidas dos filhos são exibidas abaixo como somente leitura.",
+      "childrenDescription": "Os tickets filhos mantêm seu status atual. Os campos de fluxo de trabalho ficam bloqueados somente no modo \"Sincronizar atualizações\". As respostas recebidas dos filhos são exibidas abaixo como somente leitura.",
       "checkingMasters": "Verificando pacotes existentes...",
       "existingMasterSuffix": "(mestre existente)",
-      "existingMasterLocked": "Um ticket selecionado já é um pacote master. Ele será usado como mestre; os outros serão adicionados como filhos.",
+      "existingMasterChangeable": "Um dos tickets selecionados já é o principal de um pacote. Escolher outro ticket como principal torna esse ticket o principal, move as configurações do pacote (modo, reabrir na resposta de um filho) para ele e faz do principal atual um filho.",
+      "changeMasterSummary": "{{newMaster}} passará a ser o principal do pacote e {{oldMaster}} passará a ser um filho. As configurações do pacote passam para {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} e {{newMaster}} devem estar ambos abertos ou ambos fechados para que {{newMaster}} possa se tornar o principal. Reabra ou feche um deles primeiro.",
+      "syncUpdatesKeptHelp": "O modo do pacote existente é mantido e passa para o novo principal.",
       "multipleExistingMasters": "Vários tickets selecionados já são pacotes master ({{count}}). Desempacote todos, exceto um, antes de agrupar.",
       "propagationSummary": "{{masters}} ticket(s) selecionado(s) são mestres de pacote em modo de sincronização; esta alteração fechará/reabrirá {{children}} ticket(s) filho(s).",
       "masterSummary": "{{children}} ticket(s) filho(s)",
@@ -1129,25 +1172,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ticket de adição rápida",
+    "dialogTitle": "Novo ticket",
     "dialogLabel": "Caixa de diálogo de adição rápida de tickets",
     "formLabel": "Formulário de ticket de adição rápida",
-    "requiredFieldsTitle": "Por favor preencha os campos obrigatórios:",
     "descriptionLabel": "Descrição",
-    "clientPlaceholder": "Selecione Cliente *",
+    "clientPlaceholder": "Selecione o cliente",
     "noContactsForSelectedClient": "Nenhum contato para o cliente selecionado",
     "noLocationsForSelectedClient": "Nenhum local para o cliente selecionado",
     "locationNone": "Nenhum",
     "selectLocation": "Selecione o local",
-    "selectBoard": "Selecione o quadro *",
     "assignedTo": "Atribuído a",
     "assignToPlaceholder": "Atribuir a",
-    "additionalAgents": "Agentes Adicionais",
+    "additionalAgents": "Agentes adicionais",
     "additionalAgentsPlaceholder": "Agentes adicionais...",
     "selectCategory": "Selecione a categoria",
     "selectItilCategory": "Selecione a categoria ITIL",
-    "selectStatus": "Selecione Estado *",
-    "selectPriority": "Selecione Prioridade *",
+    "selectPriority": "Selecione prioridade",
     "dueDate": "Data de vencimento",
     "selectDate": "Selecione a data",
     "timePlaceholder": "Tempo",
@@ -1156,8 +1196,7 @@
     "teamAssignmentFailed": "Ticket criado, mas falha na atribuição da equipe",
     "tagCreationFailed_one": "Não foi possível criar a tag {{count}}",
     "tagCreationFailed_other": "Não foi possível criar tags {{count}}",
-    "requiredFieldsHeading": "Por favor preencha os campos obrigatórios:",
-    "titlePlaceholder": "Título do ticket *",
+    "titlePlaceholder": "Título do ticket",
     "descriptionPlaceholder": "Descrição",
     "noContactsForClient": "Nenhum contato para o cliente selecionado",
     "selectContact": "Selecione o contato",
@@ -1165,20 +1204,20 @@
     "defaultSuffix": "(Padrão)",
     "noLocationsForClient": "Nenhum local para o cliente selecionado",
     "unnamedLocation": "Localização sem nome",
-    "boardPlaceholder": "Selecione o quadro *",
+    "boardPlaceholder": "Selecione o quadro",
     "assignTo": "Atribuir a",
     "addTeamMembers": "Adicionar membros da equipe",
-    "statusPlaceholder": "Selecione Estado *",
+    "statusPlaceholder": "Selecione estado",
     "priorityCalculated": "Prioridade (calculada)",
-    "showPriorityMatrix": "Mostrar Matriz de Prioridades ITIL",
-    "submit": "Adicionar ticket",
-    "submitting": "Adicionando...",
-    "createAndView": "Criar + visualizar ticket",
+    "showPriorityMatrix": "Mostrar matriz de prioridades ITIL",
+    "saveAndOpen": "Salvar e abrir",
     "openingTicket": "Abrindo ticket…",
     "continueEditing": "Continuar editando",
     "clipboardDraftMessage": "Esta descrição de adição rápida inclui imagens coladas que ainda não foram anexadas a um ticket salvo. Continuar editando ou excluir as imagens preparadas e fechar?",
     "clipboardUploadSessionRequired": "A sessão do usuário é necessária para o upload da imagem da área de transferência.",
     "clipboardUploadFailed": "Falha no upload da imagem da área de transferência.",
+    "clipboardImageTooLarge": "A imagem da área de transferência excede o limite de upload de {{limit}} MB.",
+    "clipboardNotAnImage": "Da área de transferência, somente imagens podem ser anexadas aos comentários do ticket.",
     "clipboardUploadPartialFailure": "Ticket criado, mas não foi possível anexar imagens coladas à descrição.",
     "teamAssignmentPartialFailure": "Ticket criado, mas falha na atribuição da equipe",
     "tagCreatePartialFailure_one": "Não foi possível criar a tag {{count}}",
@@ -1224,59 +1263,59 @@
   },
   "itil": {
     "calculatedPriority": "Prioridade (calculada)",
-    "selectImpactUrgency": "Selecione Impacto e Urgência para calcular a prioridade",
-    "matrixTitle": "Matriz de Prioridades ITIL (Impacto × Urgência)",
+    "selectImpactUrgency": "Selecione impacto e urgência para calcular a prioridade",
+    "matrixTitle": "Matriz de prioridades ITIL (impacto × urgência)",
     "impactHelp": "Quantos usuários/funções de negócios são afetados?",
     "urgencyHelp": "Com que rapidez isso precisa ser resolvido?",
     "impactOptions": {
       "one": "1 - Alto (função comercial crítica afetada)",
-      "two": "2 - Médio-Alto (Função importante afetada)",
+      "two": "2 - Médio-alto (função importante afetada)",
       "three": "3 - Médio (função menor afetada)",
-      "four": "4 - Médio-Baixo (Impacto mínimo)",
+      "four": "4 - Médio-baixo (impacto mínimo)",
       "five": "5 - Baixo (sem impacto nos negócios)"
     },
     "urgencyOptions": {
       "one": "1 - Alto (o trabalho não pode continuar)",
-      "two": "2 - Médio-Alto (Trabalho gravemente prejudicado)",
+      "two": "2 - Médio-alto (trabalho gravemente prejudicado)",
       "three": "3 - Médio (O trabalho continua com limitações)",
-      "four": "4 - Médio-Baixo (pequeno inconveniente)",
+      "four": "4 - Médio-baixo (pequeno inconveniente)",
       "five": "5 - Baixo (O trabalho continua normalmente)"
     },
     "matrixColumns": {
-      "one": "Alta Urgência (1)",
-      "two": "Urgência Média-Alta (2)",
-      "three": "Urgência Média (3)",
-      "four": "Urgência Média-Baixa (4)",
-      "five": "Baixa Urgência (5)"
+      "one": "Alta urgência (1)",
+      "two": "Urgência média-alta (2)",
+      "three": "Urgência média (3)",
+      "four": "Urgência média-baixa (4)",
+      "five": "Baixa urgência (5)"
     },
     "matrixRows": {
-      "one": "Alto Impacto (1)",
-      "two": "Impacto Médio-Alto (2)",
-      "three": "Impacto Médio (3)",
-      "four": "Impacto Médio-Baixo (4)",
-      "five": "Baixo Impacto (5)"
+      "one": "Alto impacto (1)",
+      "two": "Impacto médio-alto (2)",
+      "three": "Impacto médio (3)",
+      "four": "Impacto médio-baixo (4)",
+      "five": "Baixo impacto (5)"
     },
     "impact": "Impacto",
     "urgency": "Urgência",
-    "selectImpact": "Selecione Impacto",
-    "selectUrgency": "Selecione Urgência",
-    "calculatePrompt": "Selecione Impacto e Urgência para calcular a prioridade",
+    "selectImpact": "Selecione impacto",
+    "selectUrgency": "Selecione urgência",
+    "calculatePrompt": "Selecione impacto e urgência para calcular a prioridade",
     "explainer": {
       "impact": "Impacto: Quantos usuários/funções de negócios são afetados?",
       "urgency": "Urgência: Com que rapidez isso precisa ser resolvido?"
     },
     "impactLevels": {
       "1": "1 - Alto (função comercial crítica afetada)",
-      "2": "2 - Médio-Alto (Função importante afetada)",
+      "2": "2 - Médio-alto (função importante afetada)",
       "3": "3 - Médio (função menor afetada)",
-      "4": "4 - Médio-Baixo (Impacto mínimo)",
+      "4": "4 - Médio-baixo (impacto mínimo)",
       "5": "5 - Baixo (sem impacto nos negócios)"
     },
     "urgencyLevels": {
       "1": "1 - Alto (o trabalho não pode continuar)",
-      "2": "2 - Médio-Alto (Trabalho gravemente prejudicado)",
+      "2": "2 - Médio-alto (trabalho gravemente prejudicado)",
       "3": "3 - Médio (O trabalho continua com limitações)",
-      "4": "4 - Médio-Baixo (pequeno inconveniente)",
+      "4": "4 - Médio-baixo (pequeno inconveniente)",
       "5": "5 - Baixo (O trabalho continua normalmente)"
     },
     "priorityLevels": {
@@ -1287,17 +1326,17 @@
       "5": "Planejamento (5)"
     },
     "impactAxis": {
-      "1": "Alto Impacto (1)",
-      "2": "Impacto Médio-Alto (2)",
-      "3": "Impacto Médio (3)",
-      "4": "Impacto Médio-Baixo (4)",
-      "5": "Baixo Impacto (5)"
+      "1": "Alto impacto (1)",
+      "2": "Impacto médio-alto (2)",
+      "3": "Impacto médio (3)",
+      "4": "Impacto médio-baixo (4)",
+      "5": "Baixo impacto (5)"
     },
     "urgencyAxis": {
       "1": "Alto\nUrgência (1)",
       "2": "Médio-alto\nUrgência (2)",
       "3": "Médio\nUrgência (3)",
-      "4": "Médio-Baixo\nUrgência (4)",
+      "4": "Médio-baixo\nUrgência (4)",
       "5": "Baixo\nUrgência (5)"
     },
     "notAssessed": "Não avaliado",
@@ -1306,8 +1345,6 @@
   "info": {
     "saveTitle": "Salvar título",
     "editTitle": "Editar título",
-    "saveChanges": "Salvar alterações",
-    "saving": "Salvando...",
     "unsavedChanges": "Você tem alterações não salvas. Clique em “Salvar alterações” para aplicá-las.",
     "saveSuccess": "Alterações salvas com sucesso!",
     "discardChangesTitle": "Descartar alterações",
@@ -1317,12 +1354,12 @@
     "statusRequiresSelection": "Selecione um status para o novo quadro antes de salvar.",
     "notAssigned": "Não atribuído",
     "clientItGroup": "TI do cliente",
-    "additionalAgentsTooltip": "Agentes Adicionais:",
+    "additionalAgentsTooltip": "Agentes adicionais:",
     "loading": "Carregando...",
     "tagsCannotBeManaged": "As tags não podem ser gerenciadas",
     "viewEmailNotificationLogs": "Ver registros de notificação por e-mail",
     "changesSaved": "Alterações salvas com sucesso!",
-    "additionalAgents": "Agentes Adicionais:",
+    "additionalAgents": "Agentes adicionais:",
     "board": "Quadro",
     "itilCategory": "Categoria ITIL",
     "loadingBoardConfig": "Carregando...",
@@ -1372,6 +1409,7 @@
     "changeContactTitle": "Alterar o contato do ticket?",
     "removeContactTitle": "Remover o contato do ticket?",
     "changeContactPrompt": "O contato, o responsável e os observadores são avisados desta atualização, a menos que você desative as notificações deles.",
+    "changeContactPromptWithGroup": "O contato, o grupo de contatos, o responsável e os observadores são avisados desta atualização, a menos que você desative as notificações deles.",
     "changeContact": "Alterar contato",
     "removeContact": "Remover contato"
   },
@@ -1397,11 +1435,11 @@
     "appointmentFallback": "Encontro",
     "lead": "Liderar",
     "unknown": "Desconhecido",
-    "primaryAgent": "Agente Primário",
+    "primaryAgent": "Agente primário",
     "unknownAgent": "Agente desconhecido",
     "noPrimaryAgentAssigned": "Nenhum agente principal atribuído",
     "selectAdditionalAgents": "Selecione agentes adicionais...",
-    "assignedTeamFallback": "Equipe Designada",
+    "assignedTeamFallback": "Equipe designada",
     "switchTeamAssignment": "Trocar atribuição de equipe",
     "removeTeamAssignment": "Remover atribuição da equipe",
     "removeAllTeamMembers": "Remover todos os membros da equipe",
@@ -1415,11 +1453,11 @@
     "clientPhone": "Telefone do cliente",
     "contactEmail": "E-mail de contato",
     "clientEmail": "E-mail do cliente",
-    "assignedTeam": "Equipe Designada",
+    "assignedTeam": "Equipe designada",
     "teamLead": "Liderar",
     "team": "Equipe",
     "noTeamAssigned": "Nenhuma equipe atribuída",
-    "additionalAgents": "Agentes Adicionais",
+    "additionalAgents": "Agentes adicionais",
     "scheduled": "Programado: {{time}}",
     "removeTeamMode": {
       "removeAll": "Remover todos os membros da equipe",
@@ -1427,7 +1465,7 @@
       "selective": "Selecione membros individuais para manter/remover"
     },
     "noTeamMembersOnTicket": "Nenhum membro da equipe encontrado neste ticket.",
-    "unnamedUser": "Usuário Sem Nome",
+    "unnamedUser": "Usuário sem nome",
     "billingProfile": "Perfil de faturamento",
     "billingProfileUnassigned": "Usar o perfil padrão",
     "billingProfileHint": "Só é usado quando nenhum contrato atribui este trabalho a um perfil."
@@ -1435,9 +1473,10 @@
   "settings": {
     "categories": {
       "title": "Categorias",
+      "sectionDescription": "Organize os tickets de um quadro por assunto. Cada categoria pertence a um quadro e pode ter subcategorias.",
       "allBoards": "Todos os quadros",
-      "filterByBoard": "Filtrar por quadro",
       "addCategory": "Adicionar categoria",
+      "newCategory": "Nova categoria",
       "importStandardCategories": "Importar de categorias padrão",
       "copyToBoard": "Copiar categorias para outro quadro",
       "copyTitle": "Copiar categorias para outro quadro",
@@ -1447,11 +1486,10 @@
       "copySuccess": "{{created}} categorias copiadas; {{skipped}} existentes ignoradas.",
       "copyFailed": "Falha ao copiar categorias",
       "editCategory": "Editar categoria",
-      "categoryName": "Nome da categoria *",
+      "categoryName": "Nome da categoria",
       "enterCategoryName": "Digite o nome da categoria",
       "selectBoard": "Selecione um quadro",
       "displayOrder": "Ordem de exibição",
-      "enterDisplayOrder": "Insira a ordem de exibição",
       "displayOrderHelp": "Controla a ordem em que as categorias aparecem nos menus suspensos em toda a plataforma. Os números mais baixos aparecem primeiro.",
       "boardChangeWarning": "Alterar o quadro desta categoria pai também atualizará todas as suas subcategorias para o mesmo quadro.",
       "importTitle": "Importar categorias padrão",
@@ -1501,11 +1539,10 @@
       "noBoard": "Sem quadro",
       "loadingBoards": "Carregando quadros…",
       "boardRequiredHelp": "Obrigatório para categorias de nível superior",
-      "parentCategoryOptional": "Categoria pai (opcional)",
+      "parentCategory": "Categoria pai",
       "selectParentCategory": "Selecione a categoria pai",
       "parentHelpWithBoard": "Selecione um pai para criar uma subcategoria ou deixe em branco para o nível superior",
       "parentHelpWithoutBoard": "Selecione um quadro primeiro ou escolha uma categoria pai para herdar seu quadro",
-      "creating": "Criando...",
       "copySourceLabel": "Selecionar quadro de origem",
       "copyTargetLabel": "Selecionar quadro de destino",
       "copyEmpty": "Não há categorias neste quadro.",
@@ -1536,7 +1573,6 @@
       "displayInSeparateColumn": "Exibir em coluna separada",
       "saveSuccess": "Configurações de exibição de tickets salvas",
       "saveFailed": "Falha ao salvar as configurações de exibição",
-      "saving": "Salvando…",
       "preferencesTitle": "Preferências de exibição de tickets",
       "preferencesDescription": "Configure como seu painel de tickets exibe colunas e carimbos de data/hora para sua equipe.",
       "columnsTitle": "Colunas da lista de tickets",
@@ -1583,7 +1619,7 @@
       "isClosed": "Está fechado",
       "board": "Quadro",
       "contact": "Contato",
-      "assignedTeam": "Equipe Designada",
+      "assignedTeam": "Equipe designada",
       "enteredBy": "Inserido por",
       "updatedBy": "Atualizado por",
       "closedBy": "Fechado por",
@@ -1662,9 +1698,12 @@
     "availableByLocation": "Estoque livre por local",
     "freeOfOnHand": "{{free}} livres de {{onHand}}",
     "stockHeld": "Apenas {{free}} disponíveis. {{held}} em estoque estão em bloqueio firme para pedidos de venda ou projetos e não podem ser usados aqui.",
+    "stockHeldRedacted": "Não há estoque livre suficiente disponível. O estoque está em bloqueio firme para pedidos de venda ou projetos e não pode ser usado aqui.",
     "stockInsufficient": "Apenas {{onHand}} em estoque, {{requested}} solicitados.",
+    "stockInsufficientRedacted": "Não há estoque suficiente disponível.",
     "reservedStockTitle": "O estoque está reservado para um pedido de venda ou projeto",
     "reservedStockMessage": "Apenas {{free}} deste produto estão livres. {{reserved}} em estoque estão reservados para pedidos de venda ou projetos e você solicitou {{requested}}. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
+    "reservedStockMessageRedacted": "Não há estoque livre suficiente disponível porque o estoque está reservado para pedidos de venda ou projetos. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
     "reservedStockConfirm": "Adicionar mesmo assim"
   },
   "watchList": {
@@ -1730,7 +1769,7 @@
     "placeholder": "Selecione categorias...",
     "searchPlaceholder": "Pesquisar categorias...",
     "noCategory": "Nenhuma categoria",
-    "addNew": "Adicionar nova categoria",
+    "addNew": "Nova categoria",
     "itilBadge": "ITIL",
     "categoriesCount_one": "Categoria {{count}}",
     "categoriesCount_other": "Categorias de {{count}}",
@@ -1757,8 +1796,7 @@
   "navigation": {
     "previousTicket": "Ticket anterior",
     "nextTicket": "Próximo ticket",
-    "backTo": "Voltar para",
-    "tickets": "Tickets"
+    "backTo": "Voltar para"
   },
   "debug": {
     "commentMetadata": "Metadados de comentários",
@@ -1777,16 +1815,17 @@
     "selectBoardForImport": "Selecione um quadro para as categorias importadas",
     "importParentCategoriesRequired": "Não é possível importar subcategorias sem suas categorias principais. Selecione também: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Selecione um cliente",
-      "boardRequired": "Selecione um quadro",
-      "statusRequired": "Selecione um status",
-      "priorityRequired": "Selecione uma prioridade",
-      "impactRequired": "Selecione um impacto",
-      "urgencyRequired": "Selecione uma urgência"
+      "clientRequired": "Selecione um cliente.",
+      "boardRequired": "Selecione um quadro.",
+      "statusRequired": "Selecione um status.",
+      "priorityRequired": "Selecione uma prioridade.",
+      "impactRequired": "Selecione um impacto.",
+      "urgencyRequired": "Selecione uma urgência.",
+      "titleRequired": "Insira um título."
     },
     "category": {
-      "nameRequired": "O nome da categoria é obrigatório",
-      "boardRequiredForTopLevel": "O quadro é obrigatório para categorias de nível superior"
+      "nameRequired": "Insira um nome para a categoria.",
+      "boardRequiredForTopLevel": "Selecione um quadro ou uma categoria pai."
     },
     "materials": {
       "productRequired": "Selecione um produto",
@@ -1849,6 +1888,7 @@
       "ticketResourceNotFound": "Recurso do ticket não encontrado. Atualize a página e tente novamente.",
       "agentAlreadyAssigned": "Este usuário já está atribuído como agente adicional.",
       "teamNotFound": "Equipe não encontrada. Ela pode ter sido excluída. Atualize a página e tente novamente.",
+      "contactGroupUnavailable": "Este grupo de contatos não está disponível para o cliente do ticket. Escolha outro grupo.",
       "teamLeadNotFound": "A equipe selecionada não tem líder. Escolha outra equipe ou defina um líder primeiro.",
       "commentNotFound": "Comentário não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "boardNotFound": "Quadro não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
@@ -1871,7 +1911,8 @@
       "closedMasterChoiceNotAllowed": "Essa opção não é permitida para este ticket principal. Escolha uma destas: {{choices}}.",
       "choiceOnOpenMaster": "Essa opção só se aplica quando o ticket principal do pacote está fechado.",
       "closeRuleFailed": "Este ticket ainda não pode ser fechado: {{reason}}",
-      "reopenUnavailable": "Não é possível reabrir o ticket principal porque nenhum status de ticket aberto está configurado."
+      "reopenUnavailable": "Não é possível reabrir o ticket principal porque nenhum status de ticket aberto está configurado.",
+      "masterClosedStateMismatch": "O principal atual do pacote e o ticket escolhido como novo principal devem estar ambos abertos ou ambos fechados. Reabra ou feche um deles primeiro."
     },
     "ticket": {
       "validationDetails": "Corrija os dados do ticket: {{details}}",
@@ -1947,16 +1988,28 @@
     },
     "import": {
       "saveRowFailed": "Não foi possível salvar esta linha de importação. Verifique os campos obrigatórios e as referências mapeadas.",
-      "teamLeadMissingRow": "Linha {{row}}: a equipa \"{{team}}\" não tem um responsável",
-      "rowCreateFailed": "Linha {{row}}: não foi possível criar o ticket \"{{title}}\": {{reason}}",
       "invalidValue": "Um dos valores de ticket importados é inválido. Atualize os dados de referência e tente novamente.",
       "conflict": "Um registro de importação de tickets conflita com um registro existente. Revise clientes, contatos, status, prioridades, categorias ou tags duplicados.",
       "referenceMissing": "Um cliente, contato, quadro, status, prioridade, categoria, equipe ou usuário referenciado não foi encontrado. Atualize os dados de referência e tente novamente.",
-      "missingValue": "Falta um valor de importação obrigatório.",
       "missingValueNamed": "Falta um valor de importação obrigatório: {{field}}.",
       "invalidForField": "Um dos valores importados é inválido para este campo.",
-      "boardFieldRow": "Linha {{row}}: não é possível importar \"{{title}}\" — {{reason}}",
-      "noBoardPriorityRow": "Linha {{row}}: não é possível importar \"{{title}}\" — nenhuma prioridade corresponde ao quadro de destino"
+      "titleMissing": "O título é obrigatório",
+      "clientMissing": "O cliente é obrigatório",
+      "clientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
+      "clientInactive": "O cliente {{name}} está inativo. Reative-o ou associe estas linhas a outro cliente.",
+      "clientMerged": "O cliente {{name}} foi mesclado em {{target}}, por isso o ticket foi registrado em {{target}}.",
+      "contactCleared": "O contato pertence a outro cliente, por isso o ticket foi importado sem ele.",
+      "statusNotOnBoard": "O status selecionado não pertence ao quadro desta importação",
+      "noStatuses": "O quadro desta importação não tem status de ticket. Adicione primeiro um ao quadro.",
+      "noClosedStatus": "Este ticket está fechado, mas o quadro desta importação não tem um status fechado. Adicione um ao quadro ou escolha outro quadro.",
+      "noBoardPriority": "Nenhuma prioridade corresponde ao quadro desta importação",
+      "teamLeadMissing": "A equipe \"{{team}}\" não tem um responsável",
+      "nameNotConfirmed": "\"{{name}}\" não existe e a sua criação não foi confirmada",
+      "createNotPermitted": "Você não tem permissão para criar \"{{name}}\". A linha não foi importada.",
+      "priorityOnItilBoard": "A prioridade \"{{name}}\" não pode ser criada em um quadro que usa prioridades ITIL",
+      "categoryOnItilBoard": "A categoria \"{{name}}\" não pode ser criada em um quadro que usa as categorias ITIL padrão",
+      "closedBeforeEntered": "A data de fechamento é anterior à data de criação.",
+      "dateInFuture": "A data de criação ou a data de fechamento está no futuro."
     },
     "checklist": {
       "invalidReference": "O item da lista de verificação, o modelo ou a regra selecionados são inválidos. Atualize a página e tente novamente.",
@@ -2038,11 +2091,15 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Os tickets filhos mantêm seu status atual ao serem agrupados. No modo Sync Updates, fechar ou reabrir o mestre fecha ou reabre todos os filhos, as alterações de status, responsável e prioridade no mestre se aplicam a eles e seus campos de fluxo de trabalho ficam bloqueados. No modo Link Only, os filhos gerenciam por conta própria status, responsável e prioridade. As notas internas permanecem no mestre.",
+      "childrenDescription": "Os tickets filhos mantêm seu status atual ao serem agrupados. No modo \"Sincronizar atualizações\", fechar ou reabrir o mestre fecha ou reabre todos os filhos, as alterações de status, responsável e prioridade no mestre se aplicam a eles e seus campos de fluxo de trabalho ficam bloqueados. No modo \"Somente vincular\", os filhos gerenciam por conta própria status, responsável e prioridade. As notas internas permanecem no mestre.",
       "title": "Pacote",
       "masterBanner": "Este ticket é o mestre de um pacote ({{count}} filhos). Modo: {{mode}}.",
       "childLockedNotice": "Os campos de fluxo de trabalho estão bloqueados; trabalhe a partir do ticket mestre.",
       "childLinkedNotice": "Ele está vinculado ao mestre e é gerenciado de forma independente.",
+      "makeMaster": "Tornar principal",
+      "promoteConfirmTitle": "Alterar o principal do pacote?",
+      "promoteConfirmMessage": "Tornar {{newMaster}} o principal deste pacote? As configurações do pacote (modo, reabrir na resposta de um filho) passam para {{newMaster}} e o principal atual {{oldMaster}} passa a ser um filho.",
+      "promoteConfirmLabel": "Tornar principal",
       "multipleClients": "Vários clientes",
       "mode": "Modo: {{mode}}",
       "unbundle": "Desagrupar",
@@ -2079,19 +2136,26 @@
       "reopenMasterLabel": "Adicionar e reabrir o ticket principal",
       "reopenMasterHelp": "Reabre apenas o ticket principal. Os tickets filhos já fechados neste pacote permanecem fechados; as notificações de reabertura e o SLA se aplicam ao ticket principal.",
       "closedMasterGating": "As regras de fechamento do quadro não permitem tickets filhos abertos sob um ticket principal fechado, portanto manter o ticket principal fechado não é uma opção.",
-      "modeSwitchDialogIntro": "O ticket principal está fechado. Escolha o que deve acontecer com os tickets filhos abertos quando o pacote mudar para Sync Updates.",
-      "modeSwitchConfirm": "Mudar para Sync Updates",
+      "modeSwitchDialogIntro": "O ticket principal está fechado. Escolha o que deve acontecer com os tickets filhos abertos quando o pacote mudar para \"Sincronizar atualizações\".",
+      "modeSwitchConfirm": "Mudar para \"Sincronizar atualizações\"",
       "keepClosedSwitchLabel": "Mudar e manter o ticket principal fechado",
       "keepClosedSwitchHelp": "Os tickets filhos abertos permanecem abertos com o próprio cronômetro de SLA. O pacote será exibido como inconsistente até que sejam resolvidos.",
       "applyResolutionSwitchLabel": "Mudar e aplicar a resolução do ticket principal aos tickets filhos abertos",
       "applyResolutionSwitchHelp": "Fecha cada ticket filho aberto com o status {{status}} e publica nele a resolução do ticket principal como comentário público.",
       "applyResolutionSwitchHelpNoComment": "Fecha cada ticket filho aberto com o status {{status}}. O ticket principal não tem um comentário de resolução público para publicar.",
-      "reopenMasterSwitchLabel": "Mudar e reabrir o ticket principal"
+      "reopenMasterSwitchLabel": "Mudar e reabrir o ticket principal",
+      "modes": {
+        "sync_updates": "Sincronizar atualizações",
+        "link_only": "Somente vincular"
+      },
+      "childBanner": "Este ticket está agrupado em {{ticket}}."
     },
     "autoClose": "Será fechado automaticamente em {{date}}, a menos que haja nova atividade.",
     "autoCloseWarned": "O cliente foi avisado.",
     "duplicatedFrom": "Duplicado de #{{number}}",
-    "fromTemplate": "A partir do modelo: {{name}}"
+    "fromTemplate": "A partir do modelo: {{name}}",
+    "checklistProgress_one": "{{done}} de {{count}} item obrigatório da lista de verificação concluído",
+    "checklistProgress_other": "{{done}} de {{count}} itens obrigatórios da lista de verificação concluídos"
   },
   "invalidTicketData": "Dados de ticket inválidos",
   "timeEntries": {
@@ -2122,7 +2186,8 @@
       "hr": "horas",
       "hrs": "horas",
       "min": "min"
-    }
+    },
+    "fromComment": "Do comentário"
   },
   "liveUpdates": {
     "editing": {
@@ -2167,7 +2232,7 @@
   },
   "checklist": {
     "addFailed": "Falha ao adicionar item da lista de verificação",
-    "addItem": "Adicionar",
+    "addItem": "Adicionar item",
     "addItemPlaceholder": "Adicione um item da lista de verificação",
     "applyTemplate": "Aplicar modelo",
     "applyTemplateFailed": "Falha ao aplicar o modelo de lista de verificação",
@@ -2399,7 +2464,7 @@
       "documents": "Documentos",
       "addOrManageDocuments": "Adicionar ou gerenciar documentos",
       "clientVisible": "Visível ao cliente",
-      "addDocument": "Adicionar um documento",
+      "addDocument": "Adicionar documento",
       "timeLoggedPerDay": "Tempo registrado por dia: {{details}}",
       "team": "Equipe",
       "billable": "Faturável",
@@ -2408,7 +2473,6 @@
       "selectOrChangeContact": "Selecionar ou alterar contato",
       "clearContact": "Limpar contato",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "addContact": "Adicionar contato",
       "setClientToAddContact": "Defina um cliente primeiro para adicionar um contato",
       "logInteraction": "Registrar chamada ou e-mail",
@@ -2441,7 +2505,7 @@
     },
     "timeline": {
       "subtitle": "Respostas, tempo e alterações do sistema em um só lugar",
-      "fieldCleared": "limpou {{field}}",
+      "fieldCleared": "{{actor}} limpou {{field}}",
       "field": {
         "title": "título",
         "status": "status",
@@ -2454,11 +2518,17 @@
         "client": "cliente",
         "contact_name": "contato",
         "contact": "contato",
+        "contact_group": "grupo de contatos",
         "due_date": "data de vencimento",
         "response_state": "estado de resposta",
         "closed_at": "data de fechamento",
         "closed_by": "fechado por",
-        "url": "URL"
+        "url": "URL",
+        "location": "localização",
+        "itil_impact": "impacto ITIL",
+        "itil_urgency": "urgência ITIL",
+        "description": "descrição",
+        "master_ticket": "ticket principal do pacote"
       },
       "event": {
         "created": "criado",
@@ -2486,7 +2556,12 @@
         "close_rules_overridden": "regras de fechamento substituídas",
         "close_rules_bypassed": "regras de fechamento ignoradas",
         "auto_close_warning_sent": "aviso de fechamento automático enviado",
-        "bundle_child_added": "ticket filho adicionado ao pacote"
+        "bundle_child_added": "ticket filho adicionado ao pacote",
+        "watcher_added": "observador adicionado",
+        "watcher_paused": "observador pausado",
+        "watcher_resumed": "observador retomado",
+        "watcher_removed": "observador removido",
+        "bundle_membership_changed": "associação ao pacote alterada"
       },
       "filterEverything": "Tudo",
       "filterReplies": "Respostas",
@@ -2504,7 +2579,7 @@
       "someone": "Alguém",
       "ticketUpdated": "Ticket atualizado",
       "fieldChanged": "{{actor}} alterou {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} definido como {{to}}",
+      "fieldSet": "{{actor}} definiu {{field}} como {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} alterou o status do mestre do pacote (tickets filhos não atualizados)",
       "bundleStatusClosed": "{{actor}} fechou o mestre do pacote e {{count}} ticket(s) filho(s)",
@@ -2533,7 +2608,19 @@
       "showAllActivity": "Mostrar toda a atividade",
       "collapseActivity": "Recolher atividade anterior",
       "replyingToComment": "Respondendo a {{name}}",
-      "createdFromTemplate": "{{actor}} criou este ticket a partir do modelo \"{{name}}\""
+      "createdFromTemplate": "{{actor}} criou este ticket a partir do modelo \"{{name}}\"",
+      "watcherAdded": "{{actor}} adicionou {{watcher}} à lista de observação",
+      "watcherPaused": "{{actor}} pausou {{watcher}} na lista de observação",
+      "watcherResumed": "{{actor}} retomou {{watcher}} na lista de observação",
+      "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação",
+      "watcherFallback": "um observador",
+      "descriptionEdited": "{{actor}} editou a descrição",
+      "fieldChangedPlain": "{{actor}} alterou {{field}}",
+      "bundleJoined": "{{actor}} adicionou este ticket ao pacote sob {{master}}",
+      "bundleLeft": "{{actor}} removeu este ticket do pacote (estava sob {{master}})",
+      "bundlePromoted": "{{actor}} tornou este ticket o principal do pacote (estava sob {{master}})",
+      "bundleMasterChanged": "{{actor}} alterou o ticket principal do pacote de {{from}} para {{to}}",
+      "bundleMasterFallback": "outro ticket"
     },
     "board": {
       "conversation": "Conversa",
@@ -2558,7 +2645,6 @@
       "edit": "Editar",
       "remove": "Remover",
       "cancel": "Cancelar",
-      "save": "Salvar",
       "menu": "Ações do link",
       "openRecord": "Abrir registro externo"
     },
@@ -2589,6 +2675,8 @@
       "externalIdPlaceholder": "ex.: 42 ou 1234567890",
       "realm": "Domínio",
       "sourceSystem": "Sistema de origem",
+      "workspace": "Espaço de trabalho",
+      "organization": "Organização",
       "url": "URL",
       "urlOptional": "Substituição opcional",
       "urlRequired": "https://...",
@@ -2608,6 +2696,9 @@
     "errors": {
       "ticketNotFound": "Ticket não encontrado",
       "commentNotFound": "Comentário não encontrado neste ticket",
+      "projectNotFound": "Projeto não encontrado",
+      "taskNotFound": "Tarefa não encontrada",
+      "taskCommentNotFound": "Comentário não encontrado nesta tarefa",
       "linkNotFound": "Link externo não encontrado",
       "systemNotFound": "Sistema externo desconhecido",
       "externalIdRequired": "O ID externo é obrigatório",
@@ -2616,6 +2707,7 @@
       "invalidEntityType": "Tipo de entidade inválido",
       "originExists": "Esta entidade já tem um link de origem",
       "duplicateExternalLink": "Esse registro externo já está vinculado",
+      "ambiguousExternalLink": "Esse registro externo existe em mais de um site; especifique o domínio",
       "systemInUse": "Este sistema externo está em uso por links existentes",
       "systemInUseCount": "Este sistema externo está em uso por {{count}} link(s)",
       "invalidSystemKey": "As chaves de sistemas personalizados devem corresponder a custom:<slug> usando letras minúsculas, dígitos ou sublinhados",
@@ -2655,14 +2747,15 @@
     "notConfigured": "A pesquisa inteligente não está configurada neste servidor",
     "failedCount": "Não foi possível pontuar {{count}} tickets",
     "unscored": "Não pontuados",
-    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA"
+    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA",
+    "failed": "Falha na pesquisa inteligente",
+    "endedEarly": "A pesquisa terminou antes que tudo fosse pontuado",
+    "interrupted": "A conexão foi encerrada antes do fim da pesquisa"
   },
   "recurring": {
     "actions": {
       "done": "Concluir",
       "cancel": "Cancelar",
-      "saving": "Salvando…",
-      "save": "Salvar",
       "pause": "Pausar",
       "resume": "Retomar",
       "archive": "Arquivar"
@@ -2784,7 +2877,6 @@
     "editor": {
       "created": "Ticket recorrente criado. Adicione os clientes para os quais ele deve ser executado.",
       "saved": "Ticket recorrente salvo",
-      "back": "Tickets recorrentes",
       "newTitle": "Novo ticket recorrente",
       "archivedNotice": "Este ticket recorrente está arquivado e não pode mais ser alterado.",
       "clientsAfterSave": "Salve primeiro o ticket recorrente e depois adicione os clientes para os quais ele deve ser executado.",
@@ -2832,6 +2924,7 @@
         "clients": "Clientes"
       },
       "new": "Novo ticket recorrente",
+      "add": "Adicionar ticket recorrente",
       "hasFailure": "A última execução falhou. Abra para ver o motivo.",
       "title": "Tickets recorrentes",
       "empty": "Nenhum ticket recorrente aqui ainda.",
@@ -3041,7 +3134,7 @@
     "list": {
       "title": "Modelos de tickets",
       "new": "Novo modelo",
-      "empty": "Ainda não há modelos de tickets. Abra um ticket e escolha \"Criar modelo a partir do ticket\", ou crie um de raiz.",
+      "empty": "Ainda não há modelos de tickets. Abra um ticket e escolha \"Novo modelo a partir do ticket\", ou crie um de raiz.",
       "showInactive": "Mostrar inativos",
       "deleted": "Modelo eliminado",
       "deleteTitle": "Eliminar modelo",
@@ -3056,8 +3149,7 @@
         "schedules": "Agendamentos"
       },
       "deleteBlocked": "Usado por {{count}} agendamento(s) recorrente(s). Aponte-os para outro modelo ou arquive-os primeiro.",
-      "allClients": "Todos os clientes",
-      "clientFilter": "Todos os clientes"
+      "allClients": "Todos os clientes"
     },
     "status": {
       "active": "Ativo",
@@ -3110,12 +3202,9 @@
       "add": "Adicionar campo"
     },
     "editor": {
-      "back": "Modelos de tickets",
       "newTitle": "Novo modelo de ticket",
       "created": "Modelo criado",
       "saved": "Modelo guardado",
-      "saving": "A guardar…",
-      "save": "Guardar",
       "fromTicket": "Preenchido a partir do ticket #{{number}}. Nada é guardado até clicar em Guardar.",
       "inlineImages": "A descrição contém imagens que pertencem ao ticket de origem. Podem deixar de ser apresentadas se esse ticket for eliminado. Remova-as ou carregue-as novamente se o modelo deve sobreviver ao ticket.",
       "viewOnly": "Pode ver este modelo, mas não o alterar.",
@@ -3230,7 +3319,6 @@
       "new": "Nova resposta pronta",
       "showInactive": "Mostrar inativas",
       "searchPlaceholder": "Pesquisar por nome, categoria ou texto…",
-      "searchLabel": "Pesquisar respostas prontas",
       "allCategories": "Todas as categorias",
       "noResults": "Nenhuma resposta pronta corresponde aos filtros.",
       "empty": "Ainda não há respostas prontas. Crie uma para a reutilizar nas respostas aos tickets.",
@@ -3261,10 +3349,7 @@
     },
     "loading": "A carregar…",
     "editor": {
-      "back": "Respostas prontas",
       "newTitle": "Nova resposta pronta",
-      "save": "Guardar",
-      "saving": "A guardar…",
       "saved": "Resposta pronta guardada",
       "created": "Resposta pronta criada",
       "viewOnly": "Pode ver esta resposta pronta, mas não a pode alterar."
@@ -3307,20 +3392,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 chamado atualizado",
-    "updatedMany": "{{count}} chamados atualizados",
-    "newOne": "1 novo chamado",
-    "newMany": "{{count}} novos chamados",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 novo chamado e 1 chamado atualizado",
-        "manyUpdated": "1 novo chamado e {{updatedCount}} chamados atualizados"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} novos chamados e 1 chamado atualizado",
-        "manyUpdated": "{{newCount}} novos chamados e {{updatedCount}} chamados atualizados"
-      }
-    },
+    "newCount_one": "{{count}} novo chamado",
+    "newCount_few": "{{count}} novos chamados",
+    "newCount_many": "{{count}} novos chamados",
+    "newCount_other": "{{count}} novos chamados",
+    "updatedCount_one": "{{count}} chamado atualizado",
+    "updatedCount_few": "{{count}} chamados atualizados",
+    "updatedCount_many": "{{count}} chamados atualizados",
+    "updatedCount_other": "{{count}} chamados atualizados",
+    "refresh": "Atualizar lista",
+    "focusNew_one": "Mostrando {{count}} novo chamado",
+    "focusNew_few": "Mostrando {{count}} novos chamados",
+    "focusNew_many": "Mostrando {{count}} novos chamados",
+    "focusNew_other": "Mostrando {{count}} novos chamados",
+    "focusUpdated_one": "Mostrando {{count}} chamado atualizado",
+    "focusUpdated_few": "Mostrando {{count}} chamados atualizados",
+    "focusUpdated_many": "Mostrando {{count}} chamados atualizados",
+    "focusUpdated_other": "Mostrando {{count}} chamados atualizados",
+    "focusNewCapped_one": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusNewCapped_few": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusNewCapped_many": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusNewCapped_other": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusUpdatedCapped_one": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "focusUpdatedCapped_few": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "focusUpdatedCapped_many": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "focusUpdatedCapped_other": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "showAll": "Mostrar todos os chamados",
     "updatedBadge": "Atualizado",
     "boardActivity": "Nova atividade neste quadro"
   },
@@ -3441,12 +3538,19 @@
       "subcategory": "subcategoria",
       "client": "cliente",
       "contact": "contato",
+      "location": "localização",
+      "billingProfile": "perfil de faturamento",
+      "contactGroup": "grupo de contatos",
       "dueDate": "data de vencimento",
       "responseState": "estado de resposta",
       "closedAt": "data de fechamento",
       "closedBy": "fechado por",
       "title": "título",
-      "url": "URL"
+      "url": "URL",
+      "itilImpact": "impacto ITIL",
+      "itilUrgency": "urgência ITIL",
+      "description": "descrição",
+      "bundleMaster": "ticket principal do pacote"
     },
     "externalSystemFallback": "um sistema externo",
     "annotation": {
@@ -3495,7 +3599,27 @@
       "externalLinkAdded": "{{actor}} vinculou {{reference}}",
       "externalLinkUpdated": "{{actor}} atualizou o link de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculou {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} editou a descrição",
+      "watcherFallback": "um observador",
+      "watcherAdded": "{{actor}} adicionou {{watcher}} à lista de observação",
+      "watcherPaused": "{{actor}} pausou {{watcher}} na lista de observação",
+      "watcherResumed": "{{actor}} retomou {{watcher}} na lista de observação",
+      "watcherRemoved": "{{actor}} removeu {{watcher}} da lista de observação",
+      "bundleJoined": "{{actor}} adicionou este ticket ao pacote sob {{master}}",
+      "bundleLeft": "{{actor}} removeu este ticket do pacote (estava sob {{master}})",
+      "bundlePromoted": "{{actor}} tornou este ticket o principal do pacote (estava sob {{master}})",
+      "bundleMasterChanged": "{{actor}} alterou o ticket principal do pacote de {{from}} para {{to}}",
+      "bundleMasterFallback": "outro ticket",
+      "contactGroupNotified_one": "Grupo de contatos {{group}} notificado: {{count}} membro",
+      "contactGroupNotified_few": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotified_many": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotified_other": "Grupo de contatos {{group}} notificado: {{count}} membros",
+      "contactGroupNotifiedPartly_one": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membro",
+      "contactGroupNotifiedPartly_few": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedPartly_many": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedPartly_other": "Grupo de contatos {{group}} notificado: {{notified}} de {{count}} membros",
+      "contactGroupNotifiedNobody": "Ninguém do grupo de contatos {{group}} foi notificado: nenhum membro ativo tem um endereço de e-mail"
     },
     "comment": {
       "added": "Comentário adicionado",
@@ -3530,7 +3654,9 @@
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado para",
         "bundleReopened": "Pacote reaberto",
-        "bundleStatusPropagated": "Status do pacote propagado"
+        "bundleStatusPropagated": "Status do pacote propagado",
+        "bundleMembershipChanged": "Associação ao pacote alterada",
+        "contactGroupNotified": "Grupo de contatos notificado"
       },
       "sources": {
         "all": "Todas as origens",
@@ -3551,13 +3677,13 @@
       "entries": {
         "all": "Todos os registros",
         "activity": "Apenas atividades",
-        "comments": "Apenas comentários"
+        "comments": "Apenas comentários",
+        "sla": "Apenas SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origem",
-      "actorType": "Autor",
-      "reset": "Redefinir filtros"
+      "actorType": "Autor"
     },
     "columns": {
       "when": "Quando",
@@ -3580,13 +3706,16 @@
     "boardFieldAdjusted": {
       "none": "nenhum",
       "unknownValue": "um valor que já não existe"
-    }
+    },
+    "fieldCleared": "limpou {{field}}",
+    "fieldChangedPlain": "alterou {{field}}"
   },
   "bundle": {
     "toggleChildren": "Mostrar/ocultar tickets filhos do pacote",
     "bundledTo": "Agrupado → {{ticketNumber}}",
     "master": "Principal",
-    "openChildrenShort": "abertos"
+    "openChildrenShort": "abertos",
+    "masterCount": "Pacote · {{childCount}}"
   },
   "statusChange": {
     "title": "Atualizar status do ticket",
@@ -3640,7 +3769,6 @@
   },
   "chargeEdit": {
     "title": "Editar cobrança do ticket",
-    "save": "Salvar alterações",
     "edit": "Editar cobrança",
     "errors": {
       "save": "Não foi possível salvar esta cobrança. Tente novamente.",
@@ -3675,6 +3803,192 @@
       "unavailable": "O link do anexo é inválido, expirou ou não está mais disponível.",
       "codeEmailSubject": "Seu código para baixar o anexo",
       "codeEmailBody": "Seu código para baixar o anexo é {{code}}. Ele expira em dez minutos. Se você não o solicitou, ignore este email."
+    }
+  },
+  "contactGroup": {
+    "none": "Nenhum",
+    "sharedWithGroup": "Compartilhado com {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} membro)",
+    "optionWithCount_few": "{{name}} ({{count}} membros)",
+    "optionWithCount_many": "{{name}} ({{count}} membros)",
+    "optionWithCount_other": "{{name}} ({{count}} membros)",
+    "nobodyNotified": "Ninguém será notificado",
+    "portalBlocked_one": "{{count}} membro não pode abrir este ticket no portal",
+    "portalBlocked_few": "{{count}} membros não podem abrir este ticket no portal",
+    "portalBlocked_many": "{{count}} membros não podem abrir este ticket no portal",
+    "portalBlocked_other": "{{count}} membros não podem abrir este ticket no portal"
+  },
+  "assetTypes": {
+    "workstation": "Estação de trabalho",
+    "server": "Servidor",
+    "networkDevice": "Dispositivo de rede",
+    "mobileDevice": "Dispositivo móvel",
+    "printer": "Impressora",
+    "unknown": "Outro"
+  },
+  "navigator": {
+    "unread_one": "{{count}} não lida",
+    "unread_other": "{{count}} não lidas",
+    "draft": "Rascunho",
+    "done": "Concluída",
+    "follow": "Seguir",
+    "unfollow": "Deixar de seguir",
+    "markDone": "Marcar como concluída",
+    "reopen": "Reabrir",
+    "attentionFailed": "Não foi possível atualizar a conversa. Tente novamente.",
+    "openEmailWarning_one": "{{count}} conversa por e-mail neste ticket continua aberta.",
+    "openEmailWarning_other": "{{count}} conversas por e-mail neste ticket continuam abertas.",
+    "unread_many": "{{count}} não lidas",
+    "openEmailWarning_many": "{{count}} conversas por e-mail neste ticket continuam abertas.",
+    "label": "Conversas",
+    "ticket": "Ticket",
+    "newConversation": "Nova conversa",
+    "name": "Nome",
+    "audience": "Público",
+    "privateAudience": "Sua organização",
+    "sharedAudience": "Sua organização e a equipe de TI do cliente",
+    "kind": {
+      "internal": "Interna",
+      "email": "E-mail",
+      "other": "Outro tipo"
+    },
+    "create": "Criar",
+    "creating": "Criando…",
+    "invalidName": "Insira um nome de 1 a {{max}} caracteres.",
+    "createFailed": "Não foi possível criar a conversa. Tente novamente.",
+    "loading": "Carregando conversas…",
+    "listFailed": "Não foi possível carregar as conversas.",
+    "retry": "Tentar novamente",
+    "audiencesFailed": "Não foi possível carregar os públicos disponíveis.",
+    "loadingMessages": "Carregando mensagens…",
+    "noMessages": "Ainda não há mensagens.",
+    "allActivity": "Toda a atividade",
+    "reply": "Responder",
+    "messagesFailed": "Não foi possível carregar as mensagens.",
+    "readFailed": "Esta conversa está indisponível.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Perguntar à IA",
+      "audience": "A pergunta e a resposta ficarão visíveis para {{audience}}.",
+      "sources": "Conversas de origem",
+      "sourceCreated": "Criada em {{date}}",
+      "sourceOccurrence": "Fonte {{number}}",
+      "noSources": "Não há conversas disponíveis como fonte.",
+      "question": "Pergunta",
+      "tooLong": "Encurte a pergunta.",
+      "pending": "Gerando uma resposta…",
+      "running": "A resposta ainda está sendo gerada.",
+      "unconfirmed": "Não foi possível confirmar a solicitação. Verifique o status da resposta.",
+      "refused": "Não foi possível responder à pergunta com as conversas selecionadas.",
+      "conflict": "A solicitação entra em conflito com outra anterior. Tente novamente.",
+      "failed": "A IA não conseguiu gerar uma resposta. Tente novamente.",
+      "discarded": "Não foi possível publicar a resposta. Tente novamente com as conversas atuais.",
+      "succeeded": "A pergunta e a resposta foram publicadas.",
+      "check": "Verificar status da resposta"
+    },
+    "composer": {
+      "loading": "Carregando seu rascunho…",
+      "loadFailed": "Não foi possível carregar seu rascunho. O texto salvo não foi alterado.",
+      "placeholder": "Escreva uma mensagem…",
+      "post": "Publicar",
+      "posting": "Publicando…",
+      "attach": "Anexar arquivos",
+      "uploading": "Enviando…",
+      "files": "Arquivos anexados",
+      "removeFile": "Remover",
+      "removeFileNamed": "Remover o arquivo {{name}}",
+      "unnamedFile": "Arquivo anexado",
+      "fileGone": "Este arquivo não está mais disponível. Remova-o para publicar.",
+      "replyingTo": "Respondendo a {{name}}",
+      "replyTargetMissing": "Respondendo a uma mensagem que não está mais disponível.",
+      "removeReply": "Remover resposta",
+      "discard": "Descartar rascunho",
+      "discardTitle": "Descartar este rascunho?",
+      "discardMessage": "O texto não enviado e os arquivos anexados serão removidos deste rascunho.",
+      "conflict": "Este rascunho foi salvo, publicado ou descartado em outro lugar. Seu texto continua aqui e não foi salvo.",
+      "keepMine": "Manter meu texto",
+      "useSaved": "Usar a versão salva",
+      "clearMine": "Limpar meu texto",
+      "saveFailed": "Não foi possível salvar seu rascunho. Mantenha esta página aberta e tente novamente.",
+      "retrySave": "Tentar salvar novamente",
+      "keptNewText": "Sua mensagem foi publicada. O que você digitou durante o envio continua aqui.",
+      "keptAllText": "Sua mensagem foi publicada. Você digitou durante o envio, então o editor ainda contém tudo, inclusive o que foi publicado."
+    },
+    "errors": {
+      "parentMissing": "A mensagem que você está respondendo não está mais disponível. Remova a resposta para publicar.",
+      "mentionRefused": "Alguém que você mencionou não pode ler esta conversa. Remova essa menção para publicar.",
+      "forbidden": "Você não tem mais permissão para escrever nesta conversa.",
+      "unavailable": "Esta conversa está indisponível. Seu texto foi mantido.",
+      "invalidMessage": "Não foi possível aceitar esta mensagem. Verifique o texto e tente novamente.",
+      "fileGone": "Um arquivo anexado não está mais disponível. Remova-o e tente novamente.",
+      "fileDamaged": "Não foi possível ler corretamente um arquivo anexado. Remova-o e anexe novamente.",
+      "fileRefused": "Não foi possível anexar esse arquivo. Verifique o tipo, o nome e o tamanho.",
+      "tooManyFiles": "Uma mensagem pode ter no máximo 20 arquivos.",
+      "fileTooLarge": "Esse arquivo é grande demais para ser anexado.",
+      "uploadFailed": "Falha no envio do arquivo. Tente anexá-lo novamente.",
+      "general": "Não deu certo. Seu texto foi mantido; tente novamente."
+    },
+    "messages": {
+      "aiAuthor": "IA",
+      "unknownAuthor": "Usuário desconhecido",
+      "filesMissing": "Não foi salvo: {{names}}. Peça ao remetente para enviar novamente.",
+      "filesRefused": {
+        "title": "Arquivos não aceitos:",
+        "tooLarge": "{{name}}: o arquivo é muito grande.",
+        "tooMany": "{{name}}: a resposta tinha arquivos demais.",
+        "type": "{{name}}: este tipo de arquivo não é permitido.",
+        "security": "{{name}}: não foi possível manter por motivos de segurança.",
+        "invalid": "{{name}}: o nome ou o tipo do arquivo não é válido."
+      },
+      "unnamedFile": "Arquivo sem nome",
+      "reply": "Responder",
+      "replyingTo": "Respondendo a {{name}}",
+      "replyParentUnavailable": "Respondendo a uma mensagem que não está mais disponível.",
+      "replyAttachmentOnly": "Anexo",
+      "edit": "Editar",
+      "delete": "Excluir",
+      "editFailed": "Não foi possível salvar a alteração. Se você mencionou alguém, verifique se essa pessoa pode ler esta conversa.",
+      "deleteFailed": "Não foi possível excluir a mensagem.",
+      "reactFailed": "Não foi possível atualizar a reação.",
+      "deleteTitle": "Excluir esta mensagem?",
+      "deleteMessage": "A mensagem e seus arquivos serão removidos."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de resposta",
+      "resolution": "SLA de resolução",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultado",
+      "at": "Concluído",
+      "dueAt": "Prazo"
+    },
+    "value": {
+      "none": "Não definido",
+      "met": "Cumprido",
+      "breached": "Violado"
+    },
+    "actor": {
+      "engine": "Monitoramento de SLA",
+      "unknownUser": "Um usuário"
+    },
+    "correction": {
+      "title": "{{actor}} corrigiu o {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: alerta de violação enviado",
+      "warning": "{{phase}}: aviso enviado em {{percent}}%",
+      "generic": "{{phase}}: alerta enviado"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrado como cumprido",
+      "breached": "{{phase}}: registrado como violado",
+      "recorded": "{{phase}}: resultado registrado"
     }
   }
 }

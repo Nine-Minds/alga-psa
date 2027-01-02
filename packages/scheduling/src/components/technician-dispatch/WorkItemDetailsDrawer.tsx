@@ -1,12 +1,13 @@
 'use client'
 
 import React from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { IProjectTask } from '@alga-psa/types';
 import { IScheduleEntry } from '@alga-psa/types';
 import { getWorkItemById } from '@alga-psa/scheduling/actions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
-import { getScheduleEntries } from '@alga-psa/scheduling/actions';
+import { getScheduleEntryById } from '@alga-psa/scheduling/actions';
 import { getSchedulingInteractionById } from '../../actions/clientInteractionLookupActions';
 import { toast } from 'react-hot-toast';
 import {
@@ -23,6 +24,7 @@ import { getSchedulingTicketById } from '../../actions/ticketLookupActions';
 import { getSchedulingProjectTaskById } from '../../actions/projectTaskLookupActions';
 import { SchedulingProjectTaskDetails } from '../shared/SchedulingProjectTaskDetails';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface WorkItemDetailsDrawerProps {
     workItem: IExtendedWorkItem;
@@ -133,14 +135,18 @@ export function WorkItemDetailsDrawer({
                         return null;
                     }
 
-                    // Get schedule entry data to get assigned users
-                    const start = new Date(adHocData.scheduled_start || new Date());
-                    const end = new Date(adHocData.scheduled_end || new Date());
-                    const scheduleResult = await getScheduleEntries(start, end);
-                    const scheduleEntry = scheduleResult.success ? 
-                        scheduleResult.entries.find((e: IScheduleEntry) => e.entry_id === adHocData.work_item_id) : null;
-
-                    console.log('Schedule entry:', scheduleEntry);
+                    // Resolve by the selected stored identity. The action
+                    // applies tenant, permission, and calendar visibility checks.
+                    const scheduleEntry = await getScheduleEntryById(adHocData.work_item_id);
+                    if (isReturnedActionError(scheduleEntry)) {
+                        toast.error(getErrorMessage(scheduleEntry));
+                        return null;
+                    }
+                    if (!scheduleEntry) {
+                        toast.error(t('details.toasts.failedToLoadAdHocEntryData', { defaultValue: 'Failed to load ad-hoc entry data' }));
+                        return null;
+                    }
+                    const canEditScheduleEntry = scheduleEntry.access !== 'busy' && scheduleEntry.can_edit === true;
                     
                     return (
                         <div className="h-full">
@@ -149,25 +155,14 @@ export function WorkItemDetailsDrawer({
                                 canAssignMultipleAgents={true}
                                 users={users}
                                 currentUserId={currentUser.user_id}
-                                event={{
-                                    entry_id: adHocData.work_item_id,
-                                    work_item_id: adHocData.work_item_id,
-                                    work_item_type: adHocData.type,
-                                    title: adHocData.name,
-                                    notes: adHocData.description,
-                                    scheduled_start: new Date(adHocData.scheduled_start || new Date()),
-                                    scheduled_end: new Date(adHocData.scheduled_end || new Date()),
-                                    status: 'SCHEDULED',
-                                    assigned_user_ids: scheduleEntry?.assigned_user_ids || [],
-                                    created_at: new Date(),
-                                    updated_at: new Date()
-                                }}
+                                event={scheduleEntry}
                                 onClose={onClose}
                                 onSave={onScheduleUpdate}
                                 isInDrawer={true}
-                                canModifySchedule={true}
+                                canModifySchedule={canEditScheduleEntry}
                                 focusedTechnicianId={currentUser.user_id}
-                                canAssignOthers={true}
+                                canAssignOthers={canEditScheduleEntry}
+                                viewOnly={!canEditScheduleEntry}
                             />
                             )}
                         </div>
@@ -189,9 +184,9 @@ export function WorkItemDetailsDrawer({
                         ?? (stepData.entity_id ? `/msp/opportunities/${stepData.entity_id}` : null);
 
                     return (
-                        <div className="h-full p-4">
-                            <h2 className="text-2xl font-bold mb-4">{stepData.name}</h2>
-                            <div className="space-y-3 text-sm">
+                        <div className="h-full">
+                            <DrawerHeader title={stepData.name} />
+                            <div className="space-y-block text-sm">
                                 {stepData.description && (
                                     <div>
                                         <div className="font-semibold text-gray-700">
@@ -228,7 +223,7 @@ export function WorkItemDetailsDrawer({
                             {opportunityUrl && (
                                 <a
                                     href={opportunityUrl}
-                                    className="inline-block mt-4 text-[rgb(var(--color-primary-600))] hover:underline"
+                                    className="inline-block mt-block text-[rgb(var(--color-primary-600))] hover:underline"
                                 >
                                     {t('details.actions.openOpportunity', { defaultValue: 'Open opportunity' })}
                                 </a>
@@ -262,20 +257,6 @@ export function WorkItemDetailsDrawer({
                     }
 
                     const appointmentRequest = result.data as any;
-
-                    // Format date and time safely
-                    const formatDateValue = (date: any) => {
-                        if (!date) {
-                            return t('details.messages.notAvailable', { defaultValue: 'N/A' });
-                        }
-                        if (date instanceof Date) {
-                            return formatLocaleDate(date);
-                        }
-                        if (typeof date === 'string') {
-                            return formatLocaleDate(new Date(date));
-                        }
-                        return String(date);
-                    };
 
                     const formatTime = (time: any) => {
                         if (!time) {
@@ -311,12 +292,12 @@ export function WorkItemDetailsDrawer({
                     };
 
                     return (
-                        <div className="h-full p-4">
-                            <h2 className="text-2xl font-bold mb-4">
-                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment Request Details' })}
-                            </h2>
-                            <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div className="h-full">
+                            <DrawerHeader
+                                title={t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
+                            />
+                            <div className="space-y-block">
+                                <div className="grid grid-cols-2 gap-block text-sm">
                                     <div>
                                         <div className="font-semibold text-gray-700">
                                             {t('details.fields.service', { defaultValue: 'Service' })}
@@ -327,7 +308,7 @@ export function WorkItemDetailsDrawer({
                                         <div className="font-semibold text-gray-700">
                                             {t('details.fields.status', { defaultValue: 'Status' })}
                                         </div>
-                                        <div className="capitalize">{String(appointmentRequest.status || t('details.messages.notAvailable', { defaultValue: 'N/A' }))}</div>
+                                        <div className="first-letter:uppercase">{String(appointmentRequest.status || t('details.messages.notAvailable', { defaultValue: 'N/A' }))}</div>
                                     </div>
                                     {appointmentRequest.is_authenticated ? (
                                         <>
@@ -376,13 +357,15 @@ export function WorkItemDetailsDrawer({
                                     )}
                                     <div>
                                         <div className="font-semibold text-gray-700">
-                                            {t('details.fields.requestedDate', { defaultValue: 'Requested Date' })}
+                                            {t('details.fields.requestedDate', { defaultValue: 'Requested date' })}
                                         </div>
-                                        <div>{formatDateValue(appointmentRequest.requested_date)}</div>
+                                        <div>{appointmentRequest.requested_date
+                                            ? formatLocaleDate(appointmentRequest.requested_date)
+                                            : t('details.messages.notAvailable', { defaultValue: 'N/A' })}</div>
                                     </div>
                                     <div>
                                         <div className="font-semibold text-gray-700">
-                                            {t('details.fields.requestedTime', { defaultValue: 'Requested Time' })}
+                                            {t('details.fields.requestedTime', { defaultValue: 'Requested time' })}
                                         </div>
                                         <div>{formatTime(appointmentRequest.requested_time)}</div>
                                     </div>
@@ -398,7 +381,7 @@ export function WorkItemDetailsDrawer({
                                     {appointmentRequest.preferred_technician_first_name && (
                                         <div>
                                             <div className="font-semibold text-gray-700">
-                                                {t('details.fields.preferredTechnician', { defaultValue: 'Preferred Technician' })}
+                                                {t('details.fields.preferredTechnician', { defaultValue: 'Preferred technician' })}
                                             </div>
                                             <div>{appointmentRequest.preferred_technician_first_name} {appointmentRequest.preferred_technician_last_name}</div>
                                         </div>
@@ -406,26 +389,26 @@ export function WorkItemDetailsDrawer({
                                 </div>
                                 {appointmentRequest.description && (
                                     <div>
-                                        <div className="font-semibold text-gray-700 mb-1">
+                                        <div className="font-semibold text-gray-700 mb-fact">
                                             {t('details.fields.description', { defaultValue: 'Description' })}
                                         </div>
-                                        <div className="text-sm bg-gray-50 p-3 rounded border">{String(appointmentRequest.description)}</div>
+                                        <div className="text-sm bg-gray-50 p-tile rounded border">{String(appointmentRequest.description)}</div>
                                     </div>
                                 )}
                                 {appointmentRequest.declined_reason && (
                                     <div>
-                                        <div className="font-semibold text-gray-700 mb-1">
-                                            {t('details.fields.declineReason', { defaultValue: 'Decline Reason' })}
+                                        <div className="font-semibold text-gray-700 mb-fact">
+                                            {t('details.fields.declineReason', { defaultValue: 'Decline reason' })}
                                         </div>
-                                        <div className="text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
+                                        <div className="text-sm bg-red-50 dark:bg-red-900/20 p-tile rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
                                     </div>
                                 )}
                                 {appointmentRequest.approved_by_user_id && (
-                                    <div className="border-t pt-4">
-                                        <div className="font-semibold text-gray-700 mb-2">
-                                            {t('details.sections.approvalInformation', { defaultValue: 'Approval Information' })}
+                                    <div className="border-t pt-block">
+                                        <div className="font-semibold text-gray-700 mb-head">
+                                            {t('details.sections.approvalInformation', { defaultValue: 'Approval information' })}
                                         </div>
-                                        <div className="text-sm space-y-1">
+                                        <div className="text-sm space-y-fact">
                                             <div>
                                                 <span className="text-gray-600">
                                                     {t('details.fields.approvedBy', { defaultValue: 'Approved by:' })}
@@ -460,7 +443,7 @@ export function WorkItemDetailsDrawer({
             return (
                 <div className="h-full">
                     <div className="flex flex-col items-center justify-center h-full text-red-500">
-                        <div className="text-lg mb-2">
+                        <div className="text-lg mb-head">
                             {t('details.errors.loadingContent', { defaultValue: 'Error loading content' })}
                         </div>
                         <div className="text-sm">
@@ -486,7 +469,7 @@ export function WorkItemDetailsDrawer({
         <div className="min-w-auto h-full bg-white">
             {isLoading ? (
                 <div className="flex items-center justify-center h-full">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+                    <Spinner size="sm" />
                 </div>
             ) : content}
         </div>

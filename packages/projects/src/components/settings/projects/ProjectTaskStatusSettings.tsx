@@ -18,6 +18,7 @@ import {
 } from '@alga-psa/projects/actions/projectTaskStatusActions';
 import { getProjectMetadata } from '@alga-psa/projects/actions/projectActions';
 import type { IProjectPhase, IProjectStatusMapping, IStatus } from '@alga-psa/types';
+import type { ProjectStatusChanges } from '../../../lib/projectStatusMutations';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -30,6 +31,7 @@ import {
   StatusColumnsEditor,
   type DeleteStatusColumnRequest,
 } from '../../status-columns';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectTaskStatusSettingsProps {
   projectId: string;
@@ -45,6 +47,7 @@ interface ProjectTaskStatusSettingsProps {
  */
 export interface ProjectTaskStatusSettingsHandle {
   hasPendingChanges: () => boolean;
+  getPendingChanges: () => ProjectStatusChanges | undefined;
   /** Writes the staged edits. Returns false when something failed (already toasted). */
   commitPendingChanges: () => Promise<boolean>;
 }
@@ -57,8 +60,8 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function mappingName(mapping: IProjectStatusMapping): string {
-  return mapping.custom_name || mapping.status_name || mapping.name || 'Unnamed Status';
+function mappingName(mapping: IProjectStatusMapping, unnamed: string): string {
+  return mapping.custom_name || mapping.status_name || mapping.name || unnamed;
 }
 
 function omitKey<T>(source: Record<string, T>, key: string): Record<string, T> {
@@ -72,6 +75,7 @@ export const ProjectTaskStatusSettings = forwardRef<
   ProjectTaskStatusSettingsProps
 >(function ProjectTaskStatusSettings({ projectId, initialPhaseId, onPendingChangesChange }, ref) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const unnamedStatus = t('settings.statuses.unnamed', 'Unnamed status');
   const [defaultStatuses, setDefaultStatuses] = useState<IProjectStatusMapping[]>([]);
   const [phaseStatuses, setPhaseStatuses] = useState<IProjectStatusMapping[]>([]);
   const [phases, setPhases] = useState<IProjectPhase[]>([]);
@@ -179,10 +183,10 @@ export const ProjectTaskStatusSettings = forwardRef<
   const items = useMemo(
     () => statuses.map((status) => ({
       id: status.project_status_mapping_id,
-      name: mappingName(status),
+      name: mappingName(status, unnamedStatus),
       isClosed: Boolean(status.is_closed),
     })),
-    [statuses]
+    [statuses, unnamedStatus]
   );
 
   const usedStatusIds = useMemo(
@@ -241,6 +245,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return false;
       }
+      invalidateReferenceList('projectsWithPhases');
       return true;
     } catch (error) {
       console.error('Failed to reorder statuses:', error);
@@ -284,6 +289,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       toast.success(t('settings.statuses.removed_success', 'Status removed successfully'));
       setDeleteRequest(null);
       await loadStatuses({ silent: true });
@@ -304,6 +310,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         toast.error(getErrorMessage(result));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       toast.success(t('settings.statuses.added_success', 'Status added successfully'));
       await loadStatuses({ silent: true });
     } catch (error) {
@@ -391,11 +398,18 @@ export const ProjectTaskStatusSettings = forwardRef<
 
   useImperativeHandle(ref, () => ({
     hasPendingChanges: () => hasPendingChanges,
+    getPendingChanges: () => hasPendingChanges ? {
+      phaseScopes: Object.entries(pendingScopeModes).map(([phaseId, mode]) => ({ phaseId, mode })),
+      orders: Object.entries(pendingOrders).map(([key, mappingIds]) => ({
+        phaseId: key === DEFAULT_SCOPE ? null : key,
+        mappingIds,
+      })),
+    } : undefined,
     commitPendingChanges,
-  }), [commitPendingChanges, hasPendingChanges]);
+  }), [commitPendingChanges, hasPendingChanges, pendingOrders, pendingScopeModes]);
 
   if (loading) {
-    return <div className="p-4 text-sm text-gray-500">{t('common:status.loading')}</div>;
+    return <div className="p-tile text-sm text-gray-500">{t('common:status.loading')}</div>;
   }
 
   const scopeOptions = [
@@ -407,7 +421,7 @@ export const ProjectTaskStatusSettings = forwardRef<
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
           {t('settings.statuses.project.title')}
@@ -420,15 +434,15 @@ export const ProjectTaskStatusSettings = forwardRef<
       {pendingSummaries.length > 0 && (
         <div
           id="project-status-pending-banner"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-inset text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
         >
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div className="space-y-1">
+          <div className="flex items-start gap-toolbar">
+            <AlertTriangle className="mt-title h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="space-y-fact">
               <p className="font-medium">
                 {t('settings.statuses.pending_title', 'Unsaved status column changes')}
               </p>
-              <ul className="list-disc space-y-0.5 pl-4">
+              <ul className="list-disc space-y-title pl-indent">
                 {pendingSummaries.map((summary) => (
                   <li key={summary}>{summary}</li>
                 ))}
@@ -440,9 +454,9 @@ export const ProjectTaskStatusSettings = forwardRef<
       )}
 
       {phases.length > 0 && (
-        <div className="space-y-2 rounded-lg border bg-gray-50 dark:bg-[rgb(var(--color-border-50))] p-3">
+        <div className="space-y-field rounded-lg border bg-gray-50 dark:bg-[rgb(var(--color-border-50))] p-inset">
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
+            <label className="mb-label block text-xs font-medium text-gray-500 dark:text-gray-400">
               {t('settings.statuses.scope_label')}
             </label>
             <CustomSelect
@@ -455,8 +469,8 @@ export const ProjectTaskStatusSettings = forwardRef<
           </div>
 
           {selectedPhaseId && (
-            <div className="space-y-2">
-              <div className="flex gap-2">
+            <div className="space-y-head">
+              <div className="flex gap-toolbar">
                 <Button
                   variant={isUsingProjectDefaults ? 'default' : 'outline'}
                   size="sm"
@@ -518,7 +532,7 @@ export const ProjectTaskStatusSettings = forwardRef<
         onRequestDelete={(item) => void initiateDelete(item.id, item.name)}
         canDelete={() => statuses.length > 1}
         emptyState={(
-          <div className="rounded-lg border-2 border-dashed p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          <div className="rounded-lg border-2 border-dashed p-tile text-center text-sm text-gray-500 dark:text-gray-400">
             <p className="font-medium">{t('settings.statuses.none_selected')}</p>
             <p>{t('settings.statuses.selector_none_selected_hint')}</p>
           </div>
@@ -543,7 +557,7 @@ export const ProjectTaskStatusSettings = forwardRef<
           .filter((status) => status.project_status_mapping_id !== deleteRequest?.id)
           .map((status) => ({
             id: status.project_status_mapping_id,
-            name: mappingName(status),
+            name: mappingName(status, unnamedStatus),
             isClosed: Boolean(status.is_closed),
           }))}
         isDeleting={isMutating}
@@ -560,7 +574,7 @@ export const ProjectTaskStatusSettings = forwardRef<
           title={t('settings.statuses.fork_title', 'Use custom status columns for this phase?')}
           message={`${t(
             'settings.statuses.fork_message',
-            'This phase will stop inheriting the project default columns. Status columns you add to Project Defaults later will not appear here until you switch the phase back.'
+            'This phase will stop inheriting the project default columns. Status columns you add to project defaults later will not appear here until you switch the phase back.'
           )} ${t('settings.statuses.pending_apply_hint', 'Nothing changes until you save.')}`}
           confirmLabel={t('settings.statuses.fork_confirm', 'Use custom statuses')}
           cancelLabel={t('common:actions.cancel')}

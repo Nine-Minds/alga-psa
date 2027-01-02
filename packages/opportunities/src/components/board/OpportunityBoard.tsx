@@ -79,7 +79,7 @@ export function OpportunityBoard({
       <div
         key={column}
         id={`opportunity-board-column-${column}`}
-        className={`flex w-60 flex-none flex-col rounded-xl border p-2.5 transition-colors ${
+        className={`flex w-60 flex-none flex-col rounded-xl border p-inset transition-colors ${
           dropTarget === column && droppable
             ? 'border-[rgb(var(--color-primary-400))] bg-[rgb(var(--color-primary-50))]'
             : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]'
@@ -93,7 +93,7 @@ export function OpportunityBoard({
         onDragLeave={() => setDropTarget((cur) => (cur === column ? null : cur))}
         onDrop={() => handleDrop(column)}
       >
-        <div className="mb-2 px-1">
+        <div className="mb-head px-fact">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
               {label}
@@ -102,13 +102,13 @@ export function OpportunityBoard({
           </div>
           <ColumnSubtotal id={`opportunity-board-subtotal-${column}`} items={columnItems} />
         </div>
-        <div className="min-h-16 flex-1 overflow-y-auto">{children}</div>
+        <div className="min-h-16 flex-1 space-y-board-card overflow-y-auto">{children}</div>
       </div>
     );
   };
 
   return (
-    <div id="opportunities-board" className="flex gap-3 overflow-x-auto pb-2">
+    <div id="opportunities-board" className="flex gap-block overflow-x-auto pb-head">
       {OPEN_COLUMNS.map((stage) => {
         const label = OPPORTUNITY_STAGE_LABELS[stage];
         const columnItems = byStage.get(stage) ?? [];
@@ -164,7 +164,7 @@ function ColumnSubtotal({ id, items }: { id: string; items: IOpportunityListItem
   if (totals.length === 0) return null;
 
   return (
-    <div id={id} className="mt-0.5 space-y-0.5">
+    <div id={id} className="mt-title space-y-title">
       {totals.map(([currency, total]) => (
         <p key={currency} className="text-[11px] tabular-nums text-[rgb(var(--color-text-500))]">
           {formatCurrencyFromMinorUnits(total.mrr, undefined, currency)}

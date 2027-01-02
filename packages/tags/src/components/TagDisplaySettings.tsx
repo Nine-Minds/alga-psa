@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import type { ITag, TagDisplayAudience, TagDisplayEntityType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { findAllTagsByType } from '../actions/tagActions';
@@ -91,25 +92,19 @@ export function TagDisplaySettings(): React.JSX.Element {
   }
 
   return (
-    <div id="tag-display-settings" className="space-y-8">
-      <p className="text-sm text-[rgb(var(--color-text-600))]">
-        {t(
-          'tagDisplay.description',
-          'Choose which tags show as badges next to contacts and clients, and in what order. A list with no tags shows no badges for that audience.',
-        )}
-      </p>
+    <div id="tag-display-settings" className="space-y-field [&>:first-child]:border-t-0 [&>:first-child]:pt-0">
       {ENTITY_TYPES.map((type) => (
-        <section key={type} className="space-y-4">
-          <h3 className="text-base font-semibold">
-            {type === 'contact' ? t('tagDisplay.contacts', 'Contacts') : t('tagDisplay.clients', 'Clients')}
-          </h3>
+        <SettingsPart
+          key={type}
+          title={type === 'contact' ? t('tagDisplay.contacts', 'Contacts') : t('tagDisplay.clients', 'Clients')}
+        >
           {AUDIENCES.map((audience) => {
             const key = keyOf(type, audience);
             const selected = rules[key] ?? [];
             const available = definitions[type].filter((d) => !selected.includes(d.tag_id as string));
             const textById = new Map(definitions[type].map((d) => [d.tag_id as string, d.tag_text]));
             return (
-              <div key={key} id={`tag-display-${type}-${audience}`} className="rounded-md border border-[rgb(var(--color-border-200))] p-4 space-y-3">
+              <div key={key} id={`tag-display-${type}-${audience}`} className="space-y-label">
                 <div>
                   <h4 className="text-sm font-medium">
                     {audience === 'internal' ? t('tagDisplay.audienceInternal', 'Internal users') : t('tagDisplay.audienceClient', 'Client portal')}
@@ -126,14 +121,14 @@ export function TagDisplaySettings(): React.JSX.Element {
                 {selected.length === 0 ? (
                   <p className="text-sm text-[rgb(var(--color-text-500))]">{t('tagDisplay.noneSelected', 'No tags shown.')}</p>
                 ) : (
-                  <ol className="space-y-1">
+                  <ol className="space-y-fact">
                     {selected.map((tagId, index) => (
-                      <li key={tagId} className="flex items-center gap-2 text-sm">
+                      <li key={tagId} className="flex items-center gap-toolbar text-sm">
                         <span className="min-w-0 flex-1 truncate">{textById.get(tagId) ?? tagId}</span>
                         <Button
                           id={`tag-display-${type}-${audience}-up-${index}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           aria-label={t('tagDisplay.moveUp', 'Move up')}
                           disabled={index === 0 || saving === key}
                           onClick={() => void save(type, audience, move(selected, index, -1))}
@@ -143,7 +138,7 @@ export function TagDisplaySettings(): React.JSX.Element {
                         <Button
                           id={`tag-display-${type}-${audience}-down-${index}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           aria-label={t('tagDisplay.moveDown', 'Move down')}
                           disabled={index === selected.length - 1 || saving === key}
                           onClick={() => void save(type, audience, move(selected, index, 1))}
@@ -153,7 +148,7 @@ export function TagDisplaySettings(): React.JSX.Element {
                         <Button
                           id={`tag-display-${type}-${audience}-remove-${index}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           aria-label={t('tagDisplay.remove', 'Remove')}
                           disabled={saving === key}
                           onClick={() => void save(type, audience, selected.filter((id) => id !== tagId))}
@@ -164,20 +159,18 @@ export function TagDisplaySettings(): React.JSX.Element {
                     ))}
                   </ol>
                 )}
-                <div className="max-w-xs">
-                  <CustomSelect
-                    id={`tag-display-${type}-${audience}-add`}
-                    options={available.map((d) => ({ value: d.tag_id as string, label: d.tag_text }))}
-                    value=""
-                    placeholder={t('tagDisplay.addTag', 'Add a tag…')}
-                    disabled={available.length === 0 || saving === key}
-                    onValueChange={(tagId) => tagId && void save(type, audience, [...selected, tagId])}
-                  />
-                </div>
+                <CustomSelect
+                  id={`tag-display-${type}-${audience}-add`}
+                  options={available.map((d) => ({ value: d.tag_id as string, label: d.tag_text }))}
+                  value=""
+                  placeholder={t('tagDisplay.addTag', 'Add a tag…')}
+                  disabled={available.length === 0 || saving === key}
+                  onValueChange={(tagId) => tagId && void save(type, audience, [...selected, tagId])}
+                />
               </div>
             );
           })}
-        </section>
+        </SettingsPart>
       ))}
     </div>
   );

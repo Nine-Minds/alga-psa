@@ -13,13 +13,14 @@ import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { SettingsField, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
-  AlertCircle,
-  RefreshCw,
   CreditCard,
 } from 'lucide-react';
 import {
@@ -108,41 +109,37 @@ const PaymentLinkExpirationSelector: React.FC<PaymentLinkExpirationSelectorProps
   };
 
   return (
-    <div className="space-y-3">
+    <div>
       <CustomSelect
         options={selectOptions}
         value={isCustom ? 'custom' : value.toString()}
         onValueChange={handleSelectChange}
         placeholder={t('payment.expiration.selectPlaceholder')}
         disabled={disabled}
-        className="w-full max-w-xs"
       />
 
       {showCustomInput && (
-        <div className="flex items-center gap-2 pl-2">
-          <Input
-            type="number"
+        <div className="mt-label flex items-center gap-toolbar">
+          <NumericInput
+            disabled={disabled}
+            maxDecimals={0}
             min={PAYMENT_LINK_EXPIRATION_MIN_HOURS}
             max={PAYMENT_LINK_EXPIRATION_MAX_HOURS}
             value={customHours}
-            onChange={(e) => {
-              const parsed = parseInt(e.target.value, 10);
-              const hours = Number.isNaN(parsed)
-                ? 168
-                : Math.min(PAYMENT_LINK_EXPIRATION_MAX_HOURS, Math.max(PAYMENT_LINK_EXPIRATION_MIN_HOURS, parsed));
-              handleCustomHoursChange(hours);
-            }}
-            className="w-24"
-            disabled={disabled}
+            onChange={(hours) => handleCustomHoursChange(
+                hours === undefined
+                  ? 168
+                  : Math.min(PAYMENT_LINK_EXPIRATION_MAX_HOURS, Math.max(PAYMENT_LINK_EXPIRATION_MIN_HOURS, hours))
+              )}
           />
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-muted-foreground">
             {t('payment.expiration.hoursUnit', { formatted: formatHours(customHours) })}
           </span>
         </div>
       )}
 
       {!showCustomInput && currentOption && (
-        <p className="text-sm text-gray-500 pl-2">
+        <p className="mt-help text-sm text-muted-foreground">
           {t('payment.expiration.willExpireAfter', { duration: formatHours(value) })}
         </p>
       )}
@@ -231,123 +228,85 @@ export const PaymentSettingsConfig: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-      </div>
-    );
+    return <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('payments.loading')} />;
   }
 
   // If Stripe is not connected, show a message
   if (!config?.is_enabled) {
     return (
-      <div className="text-center py-8">
-        <div className="flex justify-center mb-4">
-          <div className="p-3 bg-warning/15 rounded-full">
-            <AlertCircle className="h-8 w-8 text-amber-600" />
-          </div>
-        </div>
-        <h3 className="text-lg font-medium text-gray-900 mb-2">{t('payment.notConnected.title')}</h3>
-        <p className="text-gray-500 mb-4 max-w-md mx-auto">
-          {t('payment.notConnected.description')}
-        </p>
-        <Link href="/msp/settings?tab=Integrations&category=payments">
-          <Button id="go-to-integrations">
-            <CreditCard className="h-4 w-4 mr-2" />
-            {t('payment.notConnected.connectButton')}
-          </Button>
-        </Link>
-      </div>
+      <EmptyState
+        icon={<CreditCard className="h-6 w-6" />}
+        title={t('payment.notConnected.title')}
+        description={t('payment.notConnected.description')}
+        action={(
+          <Link href="/msp/settings?tab=Integrations&category=payments">
+            <Button id="go-to-integrations">
+              <CreditCard className="h-4 w-4" />
+              {t('payment.notConnected.connectButton')}
+            </Button>
+          </Link>
+        )}
+      />
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Payment Links in Emails */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-0.5">
-          <Label>{t('payment.settings.paymentLinksInEmails.label')}</Label>
-          <p className="text-sm text-gray-500">
-            {t('payment.settings.paymentLinksInEmails.description')}
-          </p>
-        </div>
-        <Switch
-          checked={localSettings?.paymentLinksInEmails ?? false}
-          onCheckedChange={(checked) =>
-            handleLocalSettingsChange({ paymentLinksInEmails: checked })
-          }
-          disabled={savingSettings}
-        />
-      </div>
+    <div className="space-y-field">
+      <SettingsSwitchField
+        id="payment-links-in-emails"
+        checked={localSettings?.paymentLinksInEmails ?? false}
+        onCheckedChange={(checked) => handleLocalSettingsChange({ paymentLinksInEmails: checked })}
+        disabled={savingSettings}
+        label={t('payment.settings.paymentLinksInEmails.label')}
+        help={t('payment.settings.paymentLinksInEmails.description')}
+      />
 
-      {/* Payment Confirmations */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-0.5">
-          <Label>{t('payment.settings.paymentConfirmations.label')}</Label>
-          <p className="text-sm text-gray-500">
-            {t('payment.settings.paymentConfirmations.description')}
-          </p>
-        </div>
-        <Switch
-          checked={localSettings?.sendPaymentConfirmations ?? false}
-          onCheckedChange={(checked) =>
-            handleLocalSettingsChange({ sendPaymentConfirmations: checked })
-          }
-          disabled={savingSettings}
-        />
-      </div>
+      <SettingsSwitchField
+        id="payment-confirmation-emails"
+        checked={localSettings?.sendPaymentConfirmations ?? false}
+        onCheckedChange={(checked) => handleLocalSettingsChange({ sendPaymentConfirmations: checked })}
+        disabled={savingSettings}
+        label={t('payment.settings.paymentConfirmations.label')}
+        help={t('payment.settings.paymentConfirmations.description')}
+      />
 
-      <div className="flex items-center justify-between">
-        <div className="space-y-0.5"><Label>{t('payment.settings.autopay.label', { defaultValue: 'Allow auto-pay' })}</Label><p className="text-sm text-muted-foreground">{t('payment.settings.autopay.description', { defaultValue: 'Allow billing profiles to authorize automatic card payments.' })}</p></div>
-        <Switch id="autopay-enabled" checked={localSettings?.autopayEnabled ?? false} onCheckedChange={(checked) => handleLocalSettingsChange({ autopayEnabled: checked })} disabled={savingSettings} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="autopay-charge-timing">{t('payment.settings.autopay.chargeTiming', { defaultValue: 'Charge timing' })}</Label>
+      <SettingsSwitchField
+        id="autopay-enabled"
+        checked={localSettings?.autopayEnabled ?? false}
+        onCheckedChange={(checked) => handleLocalSettingsChange({ autopayEnabled: checked })}
+        disabled={savingSettings}
+        label={t('payment.settings.autopay.label', { defaultValue: 'Allow auto-pay' })}
+        help={t('payment.settings.autopay.description', { defaultValue: 'Allow billing profiles to authorize automatic card payments.' })}
+      />
+      <SettingsField label={t('payment.settings.autopay.chargeTiming', { defaultValue: 'Charge timing' })} htmlFor="autopay-charge-timing">
         <CustomSelect id="autopay-charge-timing" value={localSettings?.autopayChargeTiming ?? 'on_finalize'} onValueChange={(value) => handleLocalSettingsChange({ autopayChargeTiming: value as 'on_finalize' | 'on_due_date' })} options={[{ value: 'on_finalize', label: t('payment.settings.autopay.onFinalize', { defaultValue: 'When invoice is finalized' }) }, { value: 'on_due_date', label: t('payment.settings.autopay.onDueDate', { defaultValue: 'On due date' }) }]} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="autopay-retry-days">{t('payment.settings.autopay.retryDays', { defaultValue: 'Retry intervals (days)' })}</Label>
+      </SettingsField>
+      <SettingsField label={t('payment.settings.autopay.retryDays', { defaultValue: 'Retry intervals (days)' })} htmlFor="autopay-retry-days">
         <Input id="autopay-retry-days" value={(localSettings?.autopayRetryDays ?? [3, 5, 7]).join(', ')} onChange={(event) => handleLocalSettingsChange({ autopayRetryDays: event.target.value.split(',').map((day) => Number(day.trim())).filter((day) => Number.isInteger(day) && day > 0) })} disabled={savingSettings} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="autopay-consent-text">{t('payment.settings.autopay.consentText', { defaultValue: 'Auto-pay consent text' })}</Label>
+      </SettingsField>
+      <SettingsField label={t('payment.settings.autopay.consentText', { defaultValue: 'Auto-pay consent text' })} htmlFor="autopay-consent-text">
         <Input id="autopay-consent-text" value={localSettings?.autopayConsentText ?? ''} onChange={(event) => handleLocalSettingsChange({ autopayConsentText: event.target.value })} disabled={savingSettings} />
-      </div>
+      </SettingsField>
 
-      {/* Payment Link Expiration */}
-      <div className="space-y-2">
-        <Label>{t('payment.settings.paymentLinkExpiration.label')}</Label>
-        <p className="text-sm text-gray-500">
-          {t('payment.settings.paymentLinkExpiration.description')}
-        </p>
+      <SettingsField
+        label={t('payment.settings.paymentLinkExpiration.label')}
+        help={t('payment.settings.paymentLinkExpiration.description')}
+      >
         <PaymentLinkExpirationSelector
           value={localSettings?.paymentLinkExpirationHours ?? 168}
-          onChange={(hours) =>
-            handleLocalSettingsChange({
-              paymentLinkExpirationHours: hours,
-            })
-          }
+          onChange={(hours) => handleLocalSettingsChange({ paymentLinkExpirationHours: hours })}
           disabled={savingSettings}
         />
-      </div>
+      </SettingsField>
 
-      {/* Save Button */}
-      <div className="flex justify-end pt-4">
-        <Button
-          id="save-payment-settings"
-          onClick={handleSaveSettings}
-          disabled={!hasChanges || savingSettings}
-        >
-          {savingSettings ? (
-            <>
-              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-              {t('payment.settings.actions.saving')}
-            </>
-          ) : (
-            t('payment.settings.actions.save')
-          )}
-        </Button>
-      </div>
+      <FormActions
+        id="payment-settings"
+        saveId="save-payment-settings"
+        mode="edit"
+        isSaving={savingSettings}
+        saveDisabled={!hasChanges}
+        onSave={handleSaveSettings}
+      />
     </div>
   );
 };

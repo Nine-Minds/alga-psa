@@ -8,6 +8,7 @@
 import React from 'react';
 import { ShieldIcon, CheckCircleIcon, XCircleIcon, AlertTriangleIcon, InfoIcon } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 export interface ExtensionPermissionsProps {
   permissions: string[];
@@ -21,12 +22,12 @@ type PermissionCategory = 'storage' | 'ui' | 'data' | 'api' | 'system' | 'other'
 const CATEGORY_ORDER: PermissionCategory[] = ['storage', 'ui', 'data', 'api', 'system', 'other'];
 
 const CATEGORY_HEADING_FALLBACKS: Record<PermissionCategory, string> = {
-  storage: 'Storage Permissions',
-  ui: 'UI Permissions',
-  data: 'Data Permissions',
-  api: 'API Permissions',
-  system: 'System Permissions',
-  other: 'Other Permissions',
+  storage: 'Storage permissions',
+  ui: 'UI permissions',
+  data: 'Data permissions',
+  api: 'API permissions',
+  system: 'System permissions',
+  other: 'Other permissions',
 };
 
 // Categorize permissions for display
@@ -127,13 +128,13 @@ const getSeverityColor = (severity: 'low' | 'medium' | 'high') => {
 const getSeverityIcon = (severity: 'low' | 'medium' | 'high') => {
   switch (severity) {
     case 'low':
-      return <CheckCircleIcon className="h-3.5 w-3.5 mr-1" />;
+      return <CheckCircleIcon className="h-3.5 w-3.5 mr-toolbar" />;
     case 'medium':
-      return <AlertTriangleIcon className="h-3.5 w-3.5 mr-1" />;
+      return <AlertTriangleIcon className="h-3.5 w-3.5 mr-toolbar" />;
     case 'high':
-      return <XCircleIcon className="h-3.5 w-3.5 mr-1" />;
+      return <XCircleIcon className="h-3.5 w-3.5 mr-toolbar" />;
     default:
-      return <InfoIcon className="h-3.5 w-3.5 mr-1" />;
+      return <InfoIcon className="h-3.5 w-3.5 mr-toolbar" />;
   }
 };
 
@@ -154,13 +155,13 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
   // If compact mode, just show pills
   if (compact) {
     return (
-      <ul className="flex flex-wrap gap-1.5">
+      <ul className="flex flex-wrap gap-toolbar">
         {permissions.map((permission) => {
           const severity = getPermissionSeverity(permission);
           return (
             <li
               key={permission}
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getSeverityColor(severity)}`}
+              className={`inline-flex items-center px-inset-x py-title rounded-full text-xs font-medium ${getSeverityColor(severity)}`}
               title={permission}
             >
               {getSeverityIcon(severity)}
@@ -174,24 +175,24 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
   
   // Full display mode
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       {categorizedPermissions.map(([category, categoryPermissions]) => (
         <div key={category}>
-          <h4 className="text-sm font-medium text-gray-700 mb-2">
+          <h4 className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t(`permissions.categoryHeadings.${category}`, {
               defaultValue: CATEGORY_HEADING_FALLBACKS[category],
             })}
           </h4>
-          <ul className="space-y-2">
+          <ul className="space-y-fact">
             {categoryPermissions.map((permission) => {
               const severity = getPermissionSeverity(permission);
               return (
                 <li key={permission} className="flex items-start">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium ${getSeverityColor(severity)}`}>
+                  <Badge className={`border-transparent ${getSeverityColor(severity)}`}>
                     {getSeverityIcon(severity)}
                     {permission}
-                  </span>
-                  <span className="ml-2 text-xs text-gray-500">
+                  </Badge>
+                  <span className="ml-toolbar text-xs text-muted-foreground">
                     {severity === 'low' &&
                       t('permissions.access.low', { defaultValue: 'Read-only access' })}
                     {severity === 'medium' &&
@@ -206,30 +207,30 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
         </div>
       ))}
       
-      <div className="text-xs text-gray-500 mt-2">
+      <div className="text-xs text-muted-foreground">
         <p>
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-success/15 text-success mr-1">
-            <CheckCircleIcon className="h-3 w-3 mr-0.5" />{' '}
+          <Badge className="bg-success/15 text-success mr-toolbar border-transparent">
+            <CheckCircleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.low', { defaultValue: 'Low' })}
-          </span>{' '}
+          </Badge>{' '}
           {t('permissions.legend.low', {
             defaultValue: 'Read-only permissions allow the extension to view data but not modify it.',
           })}
         </p>
-        <p className="mt-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-warning/15 text-warning-foreground mr-1">
-            <AlertTriangleIcon className="h-3 w-3 mr-0.5" />{' '}
+        <p className="mt-fact">
+          <Badge className="bg-warning/15 text-warning-foreground mr-toolbar border-transparent">
+            <AlertTriangleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.medium', { defaultValue: 'Medium' })}
-          </span>{' '}
+          </Badge>{' '}
           {t('permissions.legend.medium', {
             defaultValue: 'Modification permissions allow the extension to update existing data.',
           })}
         </p>
-        <p className="mt-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-destructive/15 text-destructive mr-1">
-            <XCircleIcon className="h-3 w-3 mr-0.5" />{' '}
+        <p className="mt-fact">
+          <Badge className="bg-destructive/15 text-destructive mr-toolbar border-transparent">
+            <XCircleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.high', { defaultValue: 'High' })}
-          </span>{' '}
+          </Badge>{' '}
           {t('permissions.legend.high', {
             defaultValue:
               'Advanced permissions allow the extension to create, delete, or execute operations.',

@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -9,7 +12,11 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { addTaxRateAsync, getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
 import { ITaxRegion } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+
+const isReturnedActionError = (value: unknown) =>
+    isActionMessageError(value) || isActionPermissionError(value);
 
 interface TaxRateCreateFormProps {
     onSuccess: () => Promise<void>; // Callback on successful creation
@@ -149,13 +156,17 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
         try {
             const percentageValue = parseFloat(percentage); // Already validated
             
-            await addTaxRateAsync({
+            const result = await addTaxRateAsync({
                 region_code: regionCode,
                 tax_percentage: percentageValue,
                 description: description.trim() || undefined,
                 start_date: startDate,
                 end_date: endDate || null
             });
+            if (isReturnedActionError(result)) {
+                onError(new Error(getErrorMessage(result)));
+                return;
+            }
             await onSuccess(); // Call parent success handler
         } catch (error) {
             onError(error instanceof Error ? error : new Error(t('taxRateCreateForm.unknownError', { defaultValue: 'An unknown error occurred' })));
@@ -165,12 +176,12 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
     };
 
     return (
-        <form onSubmit={handleSubmit} className="px-4 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-field" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                     <AlertDescription>
-                        <p className="font-medium mb-2">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
-                        <ul className="list-disc list-inside space-y-1">
+                        <p className="font-medium mb-head">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
+                        <ul className="list-disc list-inside space-y-fact">
                             {validationErrors.map((err, index) => (
                                 <li key={index}>{err}</li>
                             ))}
@@ -182,13 +193,13 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <p className="text-red-600 text-sm">{errorTaxRegions}</p>
             )}
             <div>
-                <Label htmlFor="tax-rate-region">{t('taxRateCreateForm.regionLabel', { defaultValue: 'Tax Region *' })}</Label>
+                <Label htmlFor="tax-rate-region">{t('taxRateCreateForm.regionLabel', { defaultValue: 'Tax region *' })}</Label>
                 <CustomSelect
                     id="tax-rate-region"
                     value={regionCode}
                     onValueChange={handleRegionCodeChange}
                     options={taxRegions.map(r => ({ value: r.region_code, label: r.region_name }))}
-                    placeholder={isLoadingTaxRegions ? t('taxRateCreateForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('taxRateCreateForm.selectRegion', { defaultValue: 'Select Tax Region *' })}
+                    placeholder={isLoadingTaxRegions ? t('taxRateCreateForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('taxRateCreateForm.selectRegion', { defaultValue: 'Select tax region *' })}
                     disabled={isSubmitting || isLoadingTaxRegions}
                     required={true}
                     className={hasAttemptedSubmit && !regionCode ? 'ring-1 ring-red-500' : ''}
@@ -196,34 +207,34 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
             </div>
             <div>
                 <Label htmlFor="tax-rate-percentage">{t('taxRateCreateForm.percentageLabel', { defaultValue: 'Percentage (%) *' })}</Label>
-                <Input
+                <NumericInput
                     id="tax-rate-percentage"
-                    type="number"
-                    step="0.01" // Allow decimals
-                    value={percentage}
-                    onChange={(e) => handlePercentageChange(e.target.value)}
-                    placeholder={t('taxRateCreateForm.percentagePlaceholder', { defaultValue: 'e.g., 8.25 *' })}
                     disabled={isSubmitting}
                     required
                     className={hasAttemptedSubmit && (!percentage.trim() || parseFloat(percentage) <= 0 || parseFloat(percentage) > 100) ? 'border-red-500' : ''}
+                  maxDecimals={4}
+                  min={0}
+                  max={100}
+                  value={textToNumber(percentage)}
+                  onChange={(value) => handlePercentageChange(numberToText(value))}
                 />
             </div>
             <div>
-                <Label htmlFor="tax-rate-description">{t('taxRateCreateForm.descriptionLabel', { defaultValue: 'Description (Optional)' })}</Label>
+                <Label htmlFor="tax-rate-description">{t('taxRateCreateForm.descriptionLabel', { defaultValue: 'Description (optional)' })}</Label>
                 <Input
                     id="tax-rate-description"
                     value={description}
                     onChange={(e) => handleDescriptionChange(e.target.value)}
-                    placeholder={t('taxRateCreateForm.descriptionPlaceholder', { defaultValue: 'e.g., California State Tax' })}
+                    placeholder={t('taxRateCreateForm.descriptionPlaceholder', { defaultValue: 'e.g., California state tax' })}
                     disabled={isSubmitting}
                 />
             </div>
             <div>
-                <Label htmlFor="tax-rate-start-date">{t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start Date *' })}</Label>
+                <Label htmlFor="tax-rate-start-date">{t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}</Label>
                 <DatePicker
                     id="tax-rate-start-date"
-                    label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start Date *' })}
-                    placeholder={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start Date *' })}
+                    label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
+                    required
                     clearable
                     value={dateFromString(startDate)}
                     onChange={(date) => {
@@ -235,11 +246,10 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 />
             </div>
             <div>
-                <Label htmlFor="tax-rate-end-date">{t('taxRateCreateForm.endDateLabel', { defaultValue: 'End Date (Optional)' })}</Label>
+                <Label htmlFor="tax-rate-end-date">{t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}</Label>
                 <DatePicker
                     id="tax-rate-end-date"
-                    label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End Date (Optional)' })}
-                    placeholder={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End Date (Optional)' })}
+                    label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate)}
@@ -247,8 +257,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     disabled={isSubmitting}
                 />
             </div>
-            {/* Footer using standard div */}
-            <div className="flex justify-end gap-2 pt-4">
+            <DrawerFooter>
                 {/* Cancel delegates closing to the parent, which owns the Drawer open state */}
                 <Button id="cancel-create-tax-rate-button" type="button" variant="ghost" onClick={() => {
                     setHasAttemptedSubmit(false);
@@ -261,9 +270,9 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     disabled={isSubmitting}
                     className={!regionCode || !percentage.trim() || !startDate ? 'opacity-50' : ''}
                 >
-                    {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create Tax Rate' })}
+                    {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create tax rate' })}
                 </Button>
-            </div>
+            </DrawerFooter>
         </form>
     );
 };

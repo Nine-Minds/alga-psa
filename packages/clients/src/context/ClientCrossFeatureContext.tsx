@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
+import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
+import type { ClientCadenceChangePreview } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
-import type { ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
+import type { ClientQuickViewContactOption, ClientLocationContact, ClientLocationMutation, IClient, IClientLocation, ClientLocationView, IClientWithLocation, ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ClientSoftwareSummaryParams, ClientSoftwareSummaryResponse } from '@alga-psa/types';
 
@@ -37,10 +39,19 @@ export interface ClientAuditsRenderProps {
   clientId: string;
 }
 
+export interface ClientServiceSummaryRenderProps {
+  clientId: string;
+  clientName: string;
+}
+
 export interface LocationEquipmentRenderProps {
   locationId: string;
   locationName?: string | null;
   clientId: string;
+}
+
+export interface QuickViewLocationEquipmentRenderProps extends LocationEquipmentRenderProps {
+  sourceProjectId?: string;
 }
 
 export interface HourBlocksSectionRenderProps {
@@ -178,6 +189,8 @@ export interface ClientCoManagedIntegrationProps {
   relationshipId?: string | null;
   /** Opens a registered client tab in place without a server navigation. */
   onOpenTab?: (tabId: string) => void;
+  /** Optional server-seeded seat-trial recovery eligibility (skips mount-time client probe when provided). */
+  initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
   /** Render the client body with the current feature slots (or none). */
   children: (slots: ClientCoManagedSlots | null) => ReactNode;
 }
@@ -185,6 +198,34 @@ export interface ClientCoManagedIntegrationProps {
 export type RenderClientCoManagedIntegration = (props: ClientCoManagedIntegrationProps) => ReactNode;
 
 export interface ClientCrossFeatureCallbacks {
+  /** Read this client's tags under the drawer's client and source-project policies. */
+  loadClientQuickViewTags?: (clientId: string, sourceProjectId?: string) => Promise<ITag[] | ActionMessageError | ActionPermissionError>;
+  /** Server boundary for client quick-view reads; checks client and optional source-project access and masks fields. */
+  loadClientQuickView?: (clientId: string, sourceProjectId?: string) => Promise<IClientWithLocation | null>;
+  /** Minimal, scoped contact options for the quick-view default-contact picker. */
+  loadClientQuickViewContacts?: (clientId: string, sourceProjectId?: string) => Promise<ClientQuickViewContactOption[]>;
+  /** Server boundary for partial quick-view updates; preserves hidden fields and returns a masked row. */
+  updateClientQuickView?: (
+    clientId: string,
+    patch: Partial<Omit<IClient, 'account_manager_full_name'>>,
+    sourceProjectId?: string,
+  ) => Promise<IClientWithLocation | IClient | ActionMessageError | ActionPermissionError | null>;
+  /** Authorization and field-mask boundary for locations shown inside a quick view. */
+  loadClientQuickViewLocations?: (clientId: string, sourceProjectId?: string) => Promise<ClientLocationView[] | null>;
+  loadClientQuickViewLocationContacts?: (clientId: string, sourceProjectId?: string) => Promise<Record<string, ClientLocationContact[]>>;
+  /** Partial location update that preserves fields hidden from this quick view. */
+  updateClientQuickViewLocation?: (
+    clientId: string,
+    locationId: string,
+    patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>,
+    sourceProjectId?: string,
+  ) => Promise<void | ActionMessageError | ActionPermissionError>;
+  mutateClientQuickViewLocation?: (
+    clientId: string, mutation: ClientLocationMutation, sourceProjectId?: string,
+  ) => Promise<void | ActionMessageError | ActionPermissionError>;
+  previewClientCadenceChange?: (
+    input: PreviewClientCadenceChangeInput
+  ) => Promise<ClientCadenceChangePreview | ActionMessageError | ActionPermissionError>;
   renderQuickAddTicket: (props: QuickAddTicketRenderProps) => ReactNode;
   getTicketFormOptions: () => Promise<TicketFormOptions>;
   renderSurveySummaryCard: (props: SurveySummaryRenderProps) => ReactNode;
@@ -199,6 +240,7 @@ export interface ClientCrossFeatureCallbacks {
    * Owned by `@alga-psa/assets`, which `@alga-psa/clients` must not depend on.
    * Absent in AlgaDesk, quick view, and the client portal.
    */
+  renderQuickViewLocationEquipment?: (props: QuickViewLocationEquipmentRenderProps) => ReactNode;
   renderLocationEquipment?: (props: LocationEquipmentRenderProps) => ReactNode;
   /**
    * asset:read probe for the Audits tab. The tab is gated on the real
@@ -207,6 +249,20 @@ export interface ClientCrossFeatureCallbacks {
    * "Site audits" link, which keys off the tab existing, hides with it.
    */
   hasClientAuditsAccess?: () => Promise<boolean>;
+  /**
+   * Optional: the client service summary report, pre-filtered to this client.
+   * Owned by the reporting package via the composition layer. Absent in
+   * AlgaDesk and in the quick view.
+   */
+  renderClientServiceSummary?: (props: ClientServiceSummaryRenderProps) => ReactNode;
+  /**
+   * Access probe for the Service summary tab: internal user, reports:read,
+   * the tenant's tier, and this client being inside the viewer's client scope.
+   * Asking the server (rather than inferring it from the renderer being
+   * supplied) keeps a portfolio-restricted user from opening a tab onto a
+   * refusal for a client they may not read.
+   */
+  hasClientServiceSummaryAccess?: (clientId: string) => Promise<boolean>;
   /**
    * Optional: client-level software inventory (aggregate across the client's assets).
    * Owned by the assets package, which the clients package must not depend on.
@@ -248,6 +304,11 @@ export interface ClientCrossFeatureCallbacks {
    * ordinary client renders with no feature slots.
    */
   renderClientCoManagedIntegration?: RenderClientCoManagedIntegration;
+  /**
+   * Optional: Enterprise marketplace attributed subscriptions & shared-pool
+   * allocations panel (`marketplace-subscriptions` flag, Pro/EE only). Absent in CE/AlgaDesk.
+   */
+  renderClientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }
 
 const ClientCrossFeatureContext = createContext<ClientCrossFeatureCallbacks | null>(null);

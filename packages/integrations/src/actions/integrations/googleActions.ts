@@ -156,13 +156,13 @@ export const saveGoogleIntegrationSettings = withAuth(async (
     if (!projectId) return { success: false, error: 'Google Cloud project ID is required' };
 
     const gmailClientId = normalizeGoogleClientId(input.gmailClientId ?? '');
-    if (!gmailClientId) return { success: false, error: 'Google OAuth Client ID for staff sign-in and Gmail is required' };
+    if (!gmailClientId) return { success: false, error: 'Google OAuth client ID for staff sign-in and Gmail is required' };
     if (!isLikelyGoogleClientId(gmailClientId)) {
-      return { success: false, error: 'Google OAuth Client ID for staff sign-in and Gmail does not look valid' };
+      return { success: false, error: 'Google OAuth client ID for staff sign-in and Gmail does not look valid' };
     }
 
     const gmailClientSecret = input.gmailClientSecret?.trim();
-    if (!gmailClientSecret) return { success: false, error: 'Google OAuth Client Secret for staff sign-in and Gmail is required' };
+    if (!gmailClientSecret) return { success: false, error: 'Google OAuth client secret for staff sign-in and Gmail is required' };
 
     const serviceAccountKeyJson = input.serviceAccountKeyJson?.trim();
     if (!serviceAccountKeyJson) {
@@ -192,11 +192,11 @@ export const saveGoogleIntegrationSettings = withAuth(async (
       const calendarClientId = normalizeGoogleClientId(input.calendarClientId ?? '');
       const calendarClientSecret = input.calendarClientSecret?.trim();
 
-      if (!calendarClientId) return { success: false, error: 'Calendar OAuth Client ID is required' };
+      if (!calendarClientId) return { success: false, error: 'Calendar OAuth client ID is required' };
       if (!isLikelyGoogleClientId(calendarClientId)) {
-        return { success: false, error: 'Calendar OAuth Client ID does not look valid' };
+        return { success: false, error: 'Calendar OAuth client ID does not look valid' };
       }
-      if (!calendarClientSecret) return { success: false, error: 'Calendar OAuth Client Secret is required' };
+      if (!calendarClientSecret) return { success: false, error: 'Calendar OAuth client secret is required' };
 
       await secretProvider.setTenantSecret(tenant, GOOGLE_CALENDAR_CLIENT_ID_SECRET, calendarClientId);
       await secretProvider.setTenantSecret(tenant, GOOGLE_CALENDAR_CLIENT_SECRET_SECRET, calendarClientSecret);

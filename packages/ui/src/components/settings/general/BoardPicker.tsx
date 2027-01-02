@@ -12,6 +12,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { Button } from '@alga-psa/ui/components/Button';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useTranslation } from '../../../lib/i18n/client';
+import { FormFieldBoundary, useFormFieldButton } from '../../FormFieldContext';
 
 interface BoardPickerProps {
   id?: string;
@@ -38,7 +39,8 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
   "data-automation-type": dataAutomationType = 'picker'
 }) => {
   const { t } = useTranslation('common');
-  const resolvedPlaceholder = placeholder ?? t('pickers.selectBoard', { defaultValue: 'Select Board' });
+  const field = useFormFieldButton(id);
+  const resolvedPlaceholder = placeholder ?? t('pickers.selectBoard', { defaultValue: 'Select board' });
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const dropdownRef = useRef<HTMLButtonElement>(null);
@@ -163,14 +165,14 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
   }, [isOpen]);
 
   const opts = useMemo(() => [
-    { value: 'active', label: t('pickers.activeBoards', { defaultValue: 'Active Boards' }) },
-    { value: 'inactive', label: t('pickers.inactiveBoards', { defaultValue: 'Inactive Boards' }) },
-    { value: 'all', label: t('pickers.allBoards', { defaultValue: 'All Boards' }) },
+    { value: 'active', label: t('pickers.activeBoards', { defaultValue: 'Active boards' }) },
+    { value: 'inactive', label: t('pickers.inactiveBoards', { defaultValue: 'Inactive boards' }) },
+    { value: 'all', label: t('pickers.allBoards', { defaultValue: 'All boards' }) },
   ], [t]);
 
   return (
-    <ReflectionContainer id={`${id}-board`} data-automation-type={dataAutomationType} label={t('pickers.boardPicker', { defaultValue: 'Board Picker' })}>
-      <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+    <ReflectionContainer id={`${id}-board`} data-automation-type={dataAutomationType} label={t('pickers.boardPicker', { defaultValue: 'Board picker' })}>
+      <Popover.Root open={isOpen} onOpenChange={setIsOpen} modal={modal}>
         <Popover.Trigger asChild>
           <Button
             variant="outline"
@@ -188,6 +190,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
             aria-expanded={isOpen}
             aria-controls={`${id}-boards-listbox`}
             {...withDataAutomationId({ id })}
+            {...field.aria}
             data-automation-type={dataAutomationType}
           >
             <span className={`flex-1 text-left ${!selectedBoardId ? 'text-gray-400' : ''}`}>
@@ -218,6 +221,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
               // Calling it manually here causes conflicts with the trigger's own toggle logic.
             }}
           >
+            <FormFieldBoundary>
             <div className="p-3 space-y-3">
               <div className="w-full">
                 <CustomSelect
@@ -225,7 +229,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                   onValueChange={(value) => onFilterStateChange(value as 'active' | 'inactive' | 'all')}
                   options={opts}
                   placeholder={t('pickers.filterByStatus', { defaultValue: 'Filter by status' })}
-                  label={t('pickers.statusFilter', { defaultValue: 'Status Filter' })}
+                  label={t('pickers.statusFilter', { defaultValue: 'Status filter' })}
                   modal={modal}
                 />
               </div>
@@ -238,7 +242,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
                   }}
-                  label={t('pickers.searchBoardsLabel', { defaultValue: 'Search Boards' })}
+                  label={t('pickers.searchBoardsLabel', { defaultValue: 'Search boards' })}
                 />
               </div>
             </div>
@@ -267,11 +271,12 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                     type="button"
                   >
                     {board.board_name || ''}
-                    {board.is_inactive && <span className="ml-2 text-gray-500">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
+                    {board.is_inactive && <span className="text-gray-500">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
                   </Button>
                 ))
               )}
             </div>
+            </FormFieldBoundary>
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>

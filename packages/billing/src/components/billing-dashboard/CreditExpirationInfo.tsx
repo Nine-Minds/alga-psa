@@ -86,9 +86,9 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
   }
 
   return (
-    <Card className="mt-4">
+    <Card className="mt-block">
       <CardHeader>
-        <CardTitle>{t('expiration.appliedCredits', { defaultValue: 'Applied Credits' })}</CardTitle>
+        <CardTitle>{t('expiration.appliedCredits', { defaultValue: 'Applied credits' })}</CardTitle>
         <CardDescription>
           {t('expiration.creditsAppliedToInvoice', {
             amount: money(creditApplied, currencyCode),
@@ -98,7 +98,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="animate-pulse space-y-2">
+          <div className="animate-pulse space-y-head">
             <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
             <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
           </div>
@@ -109,16 +109,16 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
             {t('expiration.noDetails', { defaultValue: 'No credit details available' })}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {creditDetails.map((credit) => (
-              <div key={credit.credit_id} className="border p-3 rounded-md">
-                <div className="flex justify-between mb-1">
+              <div key={credit.credit_id} className="border p-tile rounded-md">
+                <div className="flex justify-between mb-fact">
                   <span className="font-medium">
-                    {t('expiration.creditAmount', { defaultValue: 'Credit Amount:' })}
+                    {t('expiration.creditAmount', { defaultValue: 'Credit amount:' })}
                   </span>
                   <span>{money(credit.amount, credit.currency_code || currencyCode)}</span>
                 </div>
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-fact">
                   <span className="font-medium">
                     {t('expiration.created', { defaultValue: 'Created:' })}
                   </span>
@@ -132,7 +132,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
                     {credit.expiration_date
                       ? (
                         <>
-                          <span className="mr-2">
+                          <span className="mr-toolbar">
                             {new Date(credit.expiration_date).toLocaleDateString()}
                           </span>
                           <CreditExpirationBadge
@@ -148,7 +148,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
                 </div>
               </div>
             ))}
-            <div className="mt-2 text-sm text-muted-foreground">
+            <div className="mt-head text-sm text-muted-foreground">
               {t('expiration.creditOrderNote', {
                 defaultValue: 'Credits are applied in order of expiration date (oldest first)',
               })}

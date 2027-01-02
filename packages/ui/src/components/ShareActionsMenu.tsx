@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Share2, type LucideIcon } from 'lucide-react';
+import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { Button, type ButtonProps } from './Button';
 import {
   DropdownMenu,
@@ -21,55 +21,50 @@ export type ShareAction = {
   disabled?: boolean;
   /** Render a separator above this item. */
   separator?: boolean;
+  /** Close the menu after selecting this action. Defaults to false. */
+  closeOnSelect?: boolean;
 };
 
 type ShareActionsMenuProps = {
   id: string;
   actions: ShareAction[];
-  /** Tooltip text and accessible label for the icon-only trigger. */
+  /** Tooltip text and default accessible name for the icon-only trigger. */
   tooltip?: string;
+  'aria-label'?: string;
   triggerVariant?: ButtonProps['variant'];
-  triggerSize?: ButtonProps['size'];
+  triggerSize?: 'icon' | 'icon-xs';
   triggerClassName?: string;
   /** Disable the trigger entirely (e.g. when no rows loaded). */
   disabled?: boolean;
   align?: 'start' | 'center' | 'end';
 };
 
-const SIZE_SQUARE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
-  default: 'w-10 px-0',
-  sm: 'w-9 px-0',
-  xs: 'w-7 px-0',
-  lg: 'w-11 px-0',
-  icon: '',
-};
-
 export function ShareActionsMenu({
   id,
   actions,
   tooltip,
+  'aria-label': ariaLabel,
   triggerVariant = 'outline',
-  triggerSize = 'default',
+  triggerSize = 'icon',
   triggerClassName,
   disabled = false,
   align = 'end',
 }: ShareActionsMenuProps) {
   const { t } = useTranslation('common');
-  const tooltipText = tooltip ?? t('actions.share', { defaultValue: 'Share' });
-  const sizeClass = SIZE_SQUARE_CLASSES[triggerSize ?? 'default'] ?? '';
+  const tooltipText = tooltip ?? t('actions.moreActions', { defaultValue: 'More actions' });
+  const accessibleName = ariaLabel ?? tooltipText;
 
   const trigger = (
-    <DropdownMenuTrigger asChild>
+    <DropdownMenuTrigger asChild disabled={disabled}>
       <Button
         id={id}
         variant={triggerVariant}
         size={triggerSize}
-        disabled={disabled}
-        className={[sizeClass, triggerClassName].filter(Boolean).join(' ')}
-        label={tooltipText}
-        aria-label={tooltipText}
+        className={triggerClassName}
+        label={accessibleName}
+        aria-label={accessibleName}
       >
-        <Share2 className="h-4 w-4" />
+        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
       </Button>
     </DropdownMenuTrigger>
   );
@@ -87,7 +82,7 @@ export function ShareActionsMenu({
                 id={action.id}
                 disabled={action.disabled}
                 onSelect={(event) => {
-                  event.preventDefault();
+                  if (!action.closeOnSelect) event.preventDefault();
                   if (action.disabled) return;
                   action.onSelect();
                 }}

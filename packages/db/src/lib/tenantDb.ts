@@ -297,14 +297,13 @@ export function tenantDb(conn: Knex | Knex.Transaction, tenantInput: string | nu
     }
 
     const parentAlias = parentAliasFor(parsed);
-    const parentQuery = table(`${scope.parentTable} as ${parentAlias}`)
-      .select(conn.raw('1'))
-      .whereRaw('?? = ??', [
-        `${parentAlias}.${scope.parentColumn}`,
-        `${parsed.rootAlias}.${scope.childColumn}`,
-      ]);
-
-    return guardWrites(conn<Row, Row[]>(tableExpression).whereExists(parentQuery), conn, tenant, parsed.tableName, parsed.rootAlias);
+    // Citus can materialize the tenant's parent IDs independently. A correlated
+    // EXISTS between local composite_tax_mappings and distributed tax_rates fails.
+    const parentIds = table(`${scope.parentTable} as ${parentAlias}`)
+      .select(`${parentAlias}.${scope.parentColumn}`);
+    const children = conn<Row, Row[]>(tableExpression)
+      .whereIn(`${parsed.rootAlias}.${scope.childColumn}`, parentIds);
+    return guardWrites(children, conn, tenant, parsed.tableName, parsed.rootAlias);
   }
 
   async function insertParentScoped<Row extends object = DynamicTenantRow>(

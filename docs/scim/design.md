@@ -92,6 +92,8 @@ Alga remains authoritative for email, username, profile fields, licenses, roles,
 
 While upstream SCIM state remains inactive, ordinary User Management blocks manual reactivation. Administrators must restore the user upstream or explicitly unlink SCIM management. Unlinking does not change effective active state.
 
+A tenant always keeps one active internal user holding the built-in MSP Admin role (identified by `system_role_key`, not by name). Every SCIM deactivation (PATCH, PUT, DELETE, POST with `active=false`, and manual resolution of an inactive identity) checks this under the per-tenant role floor lock. A refused SCIM request returns 409 without a `scimType`, with the detail "A tenant must keep at least one active MSP Admin user." It rolls back entirely, so the user stays active and keeps their sessions, and it is recorded as a `rejected` operation with detail code `last_msp_admin`. The directory receives the same 409 on each retry until another active MSP Admin exists. Lock order is role floor, SCIM row, seat, user row.
+
 Repeated PUT, PATCH, POST, and DELETE operations are idempotent. Concurrency controls prevent stale operations from reassigning identities or overriding a newer authoritative state.
 
 ## Immediate Session Enforcement

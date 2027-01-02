@@ -11,7 +11,7 @@ import { useInvoiceDesignerStore } from '../state/designerStore';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
 import { buildDocumentExpressionPathOptions, describeBindingOption } from '../fields/documentBindingCatalog';
-import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
+import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { getNodeName } from '../utils/nodeProps';
 
 interface PaletteProps {
@@ -102,7 +102,7 @@ const CompactPaletteRow: React.FC<CompactPaletteRowProps> = ({
     <div
       ref={setNodeRef}
       className={clsx(
-        'group w-full cursor-grab active:cursor-grabbing rounded border px-2 py-1.5 transition-colors',
+        'group w-full cursor-grab active:cursor-grabbing rounded border p-inset transition-colors',
         isDragging
           ? 'opacity-60 border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))]'
           : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] hover:bg-blue-50/40 dark:hover:bg-blue-900/20 hover:border-blue-200 dark:hover:border-blue-700 focus-within:bg-blue-50/40 dark:focus-within:bg-blue-900/20 focus-within:border-blue-300 dark:focus-within:border-blue-700'
@@ -112,8 +112,8 @@ const CompactPaletteRow: React.FC<CompactPaletteRowProps> = ({
       {...attributes}
       title={description}
     >
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="min-w-0 flex flex-1 items-center gap-1.5">
+      <div className="flex items-center justify-between gap-toolbar">
+        <div className="min-w-0 flex flex-1 items-center gap-toolbar">
           <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded bg-slate-100 dark:bg-slate-700 text-[9px] font-semibold text-slate-600 dark:text-slate-300">
             {icon}
           </span>
@@ -151,14 +151,14 @@ const TemplateVariableRow: React.FC<TemplateVariableRowProps> = ({ option, onIns
   const { t } = useTranslation('msp/invoicing');
   const token = `{{${option.path}}}`;
   const automationKey = option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const translatedLabel = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: option.label });
+  const translatedLabel = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: designerLabelFallback(option.label) });
   const translatedDescription = t(designerFieldTranslationKey(option.path, 'description'), { defaultValue: option.description, path: option.path });
   return (
     <button
       id={`designer-template-variable-${automationKey}`}
       type="button"
       className={clsx(
-        'w-full rounded border px-2 py-1.5 text-left transition-colors',
+        'w-full rounded border px-inset-x py-list-row text-left transition-colors',
         'border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))]',
         'hover:bg-blue-50/40 dark:hover:bg-blue-900/20 hover:border-blue-200 dark:hover:border-blue-700',
         'focus:outline-none focus:ring-2 focus:ring-blue-500/40'
@@ -167,13 +167,13 @@ const TemplateVariableRow: React.FC<TemplateVariableRowProps> = ({ option, onIns
       title={translatedDescription}
       data-automation-id={`designer-template-variable-${automationKey}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-toolbar">
         <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">{translatedLabel}</span>
-        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+        <span className="shrink-0 rounded bg-slate-100 px-fact py-title text-[10px] font-code text-slate-600 dark:bg-slate-700 dark:text-slate-300">
           {token}
         </span>
       </div>
-      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{translatedDescription}</p>
+      <p className="mt-fact text-[10px] text-slate-500 dark:text-slate-400">{translatedDescription}</p>
     </button>
   );
 };
@@ -259,7 +259,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
     return Object.entries(templateVariableGroups).reduce<Record<string, TemplateVariableOption[]>>(
       (acc, [category, variables]) => {
         const filtered = variables.filter((option) => {
-          const label = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: option.label });
+          const label = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: designerLabelFallback(option.label) });
           const description = t(designerFieldTranslationKey(option.path, 'description'), { defaultValue: option.description, path: option.path });
           const haystack = `${label} ${option.path} ${description}`.toLowerCase();
           return haystack.includes(normalizedQuery);
@@ -275,11 +275,11 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
 
   return (
     <div className="flex flex-col h-full min-h-0 border-r border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))]">
-      <div className="border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2">
-        <div className="flex gap-3">
+      <div className="border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset">
+        <div className="flex gap-toolbar">
           <button
             className={clsx(
-              'pb-1 text-[11px] font-semibold tracking-wide border-b-2 transition-colors',
+              'pb-line text-[11px] font-semibold tracking-wide border-b-2 transition-colors',
               activeTab === 'blocks' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
             )}
             onClick={() => setActiveTab('blocks')}
@@ -288,7 +288,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           </button>
           <button
             className={clsx(
-              'pb-1 text-[11px] font-semibold tracking-wide border-b-2 transition-colors',
+              'pb-line text-[11px] font-semibold tracking-wide border-b-2 transition-colors',
               activeTab === 'presets' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
             )}
             onClick={() => setActiveTab('presets')}
@@ -297,7 +297,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           </button>
           <button
             className={clsx(
-              'pb-1 text-[11px] font-semibold tracking-wide border-b-2 transition-colors',
+              'pb-line text-[11px] font-semibold tracking-wide border-b-2 transition-colors',
               activeTab === 'fields' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
             )}
             onClick={() => setActiveTab('fields')}
@@ -309,7 +309,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           type="text"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          className="mt-2 h-7 w-full rounded border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-blue-400"
+          className="mt-head h-control w-full rounded border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-control-x text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-blue-400"
           placeholder={
             activeTab === 'blocks'
               ? t('designer.palette.search.blocks', { defaultValue: 'Search blocks...' })
@@ -326,14 +326,14 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           and the + buttons stay on screen. */}
       <div className="flex-1 min-h-[7rem] overflow-y-auto" data-automation-id="designer-palette-list-pane">
         {activeTab === 'blocks' ? (
-          <div className="px-2 py-2 space-y-2">
+          <div className="px-inset-x py-list-row space-y-head">
             <div
-              className="rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] px-2 py-1.5 space-y-1.5"
+              className="rounded border border-slate-200 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-fact"
               data-automation-id="designer-palette-insert-target"
             >
               <p className="text-[11px] text-slate-600 dark:text-slate-300" aria-live="polite">{insertTargetDescription}</p>
               {selectedIsContainer && (
-                <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label={t('designer.palette.insertTarget.label', { defaultValue: 'Where new blocks go' })}>
+                <div className="grid grid-cols-2 gap-toolbar" role="radiogroup" aria-label={t('designer.palette.insertTarget.label', { defaultValue: 'Where new blocks go' })}>
                   {(['inside', 'after'] as const).map((placement) => (
                     <button
                       key={placement}
@@ -342,7 +342,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
                       aria-checked={insertPlacement === placement}
                       id={`designer-insert-placement-${placement}`}
                       className={clsx(
-                        'h-7 rounded border text-[11px] transition-colors',
+                        'h-control rounded border text-[11px] transition-colors',
                         insertPlacement === placement
                           ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                           : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -364,7 +364,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
             </div>
             {Object.entries(filteredPaletteGroups).map(([category, components]) => (
               <section key={category}>
-                <h4 className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h4 className="px-fact pb-fact text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   {t(`designer.palette.categories.${category.toLowerCase()}`, { defaultValue: category })}
                 </h4>
                 {components.map((component) => {
@@ -387,17 +387,17 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
               </section>
             ))}
             {Object.keys(filteredPaletteGroups).length === 0 && (
-              <p className="px-1 text-xs text-slate-500">{t('designer.palette.noBlocksMatch', { defaultValue: 'No blocks match this search.' })}</p>
+              <p className="px-fact text-xs text-slate-500">{t('designer.palette.noBlocksMatch', { defaultValue: 'No blocks match this search.' })}</p>
             )}
           </div>
         ) : activeTab === 'presets' ? (
-          <div className="px-2 py-2">
-            <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-900/20 p-2 shadow-[inset_3px_0_0_0_rgb(59,130,246)]">
-              <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                {t('designer.palette.presets.sectionTitle', { defaultValue: 'Macro Templates' })}
+          <div className="px-inset-x py-list-row">
+            <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-900/20 p-inset shadow-[inset_3px_0_0_0_rgb(59,130,246)]">
+              <p className="mb-title px-fact text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
+                {t('designer.palette.presets.sectionTitle', { defaultValue: 'Macro templates' })}
               </p>
-              <p className="mb-2 px-1 text-[11px] text-blue-700/80 dark:text-blue-400/80">{t('designer.palette.presets.sectionDescription', { defaultValue: 'Preset bundles for common invoice sections.' })}</p>
-              <div className="space-y-1">
+              <p className="mb-head px-fact text-[11px] text-blue-700/80 dark:text-blue-400/80">{t('designer.palette.presets.sectionDescription', { defaultValue: 'Preset bundles for common invoice sections.' })}</p>
+              <div className="space-y-fact">
                 {filteredPresets.map((preset) => {
                   const translatedLabel = t(`designer.presets.${preset.id}.label`, { defaultValue: preset.label });
                   return (
@@ -415,22 +415,22 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
                   );
                 })}
                 {filteredPresets.length === 0 && (
-                  <p className="px-1 text-xs text-blue-700/80">{t('designer.palette.noPresetsMatch', { defaultValue: 'No presets match this search.' })}</p>
+                  <p className="px-fact text-xs text-blue-700/80">{t('designer.palette.noPresetsMatch', { defaultValue: 'No presets match this search.' })}</p>
                 )}
               </div>
             </div>
           </div>
         ) : activeTab === 'fields' ? (
-          <div className="px-2 py-2 space-y-2">
-            <p className="px-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="px-inset-x py-list-row space-y-head">
+            <p className="px-fact text-[11px] text-slate-500 dark:text-slate-400">
               {t('designer.palette.fields.insertHint', { defaultValue: 'Click a field to insert into the focused text input.' })}
             </p>
             {Object.entries(filteredTemplateVariableGroups).map(([category, variables]) => (
               <section key={category}>
-                <h4 className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: category })}
+                <h4 className="px-fact pb-fact text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
                 </h4>
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   {variables.map((option) => (
                     <TemplateVariableRow
                       key={option.path}
@@ -442,7 +442,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
               </section>
             ))}
             {Object.keys(filteredTemplateVariableGroups).length === 0 && (
-              <p className="px-1 text-xs text-slate-500">{t('designer.palette.noFieldsMatch', { defaultValue: 'No fields match this search.' })}</p>
+              <p className="px-fact text-xs text-slate-500">{t('designer.palette.noFieldsMatch', { defaultValue: 'No fields match this search.' })}</p>
             )}
           </div>
         ) : null}
@@ -461,7 +461,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           type="button"
           id="designer-outline-toggle"
           aria-expanded={outlineOpen}
-          className="flex shrink-0 items-center justify-between px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="flex shrink-0 items-center justify-between px-inset-x py-list-row text-[11px] font-semibold tracking-wide text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
           onClick={() => setOutlineOpen((open) => !open)}
         >
           <span>{t('designer.palette.tabs.outline', { defaultValue: 'OUTLINE' })}</span>

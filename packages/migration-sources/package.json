@@ -11,6 +11,10 @@
     "./framework": {
       "types": "./src/framework.ts",
       "import": "./src/framework.ts"
+    },
+    "./transport": {
+      "types": "./src/transport.ts",
+      "import": "./src/transport.ts"
     }
   },
   "scripts": {
@@ -20,7 +24,7 @@
   "dependencies": {
     "@alga-psa/core": "*",
     "@alga-psa/migration-connectors": "*",
-    "tedious": "^19.2.2",
+    "tedious": "^20.4.1",
     "undici": ">=7.30.1 <8"
   },
   "devDependencies": {

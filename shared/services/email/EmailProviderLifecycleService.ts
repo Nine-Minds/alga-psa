@@ -13,8 +13,10 @@ import {
 import { persistIngressPointer } from './inboundEmailProducer';
 import { enqueueUnifiedInboundEmailQueueJob } from './unifiedInboundEmailQueue';
 import { refreshImapAccessToken } from './imapOauthToken';
-import { assertImapOauthCredentialIssuerBound, assertSafeImapHost } from './imapOutboundTarget';
+import { assertImapOauthCredentialIssuerBound } from './imapOutboundTarget';
 import { recordAuthFailure, recordAutoPause } from './inboundEmailMetrics';
+import { validateOutboundHost, createPinnedImapTransportOptions } from '../net/outboundAddressPolicy';
+import { getImapCredentialSecret } from './imapCredentialSecrets';
 
 export type InboundPauseReason = 'manual' | 'tenant_cancelled' | 'auth_failure';
 
@@ -720,10 +722,8 @@ export class EmailProviderLifecycleService {
       throw new Error('IMAP provider config not found');
     }
 
-    const imapTarget = await assertSafeImapHost(imapConfig.host, Number(imapConfig.port));
-    if (imapConfig.auth_type === 'oauth2') {
-      assertImapOauthCredentialIssuerBound(imapConfig);
-    }
+    const imapDestination = await validateOutboundHost(imapConfig.host, Number(imapConfig.port));
+    if (imapConfig.auth_type === 'oauth2') assertImapOauthCredentialIssuerBound(imapConfig);
 
     const knex = await getAdminConnection();
     let accessToken = typeof imapConfig.access_token === 'string' && imapConfig.access_token.trim()
@@ -744,7 +744,13 @@ export class EmailProviderLifecycleService {
     } else {
       const { getSecretProviderInstance } = await import('@alga-psa/core/secrets');
       const secretProvider = await getSecretProviderInstance();
-      auth.pass = await secretProvider.getTenantSecret(tenant, `imap_password_${providerId}`);
+      auth.pass = await getImapCredentialSecret(
+        secretProvider,
+        tenant,
+        providerId,
+        'password',
+        imapConfig.credential_generation
+      );
     }
 
     if (!auth.pass && !auth.accessToken) {
@@ -752,23 +758,18 @@ export class EmailProviderLifecycleService {
     }
 
     const { ImapFlow } = await import('imapflow');
-    const client = new ImapFlow({
+    const client = new ImapFlow(createPinnedImapTransportOptions({
       host: imapConfig.host,
       port: Number(imapConfig.port),
       secure: Boolean(imapConfig.secure),
       auth,
-      tls: {
-        lookup: imapTarget.lookup as any,
-        ...(imapConfig.secure || imapConfig.allow_starttls
-          ? { rejectUnauthorized: (process.env.IMAP_TLS_REJECT_UNAUTHORIZED || 'true') !== 'false' }
-          : {}),
-      },
       disableAutoIdle: true,
       logger: false,
       connectionTimeout: IMAP_VALIDATION_CONNECTION_TIMEOUT_MS,
       greetingTimeout: IMAP_VALIDATION_CONNECTION_TIMEOUT_MS,
       socketTimeout: IMAP_VALIDATION_SOCKET_TIMEOUT_MS,
-    });
+      tls: imapConfig.secure || imapConfig.allow_starttls ? { rejectUnauthorized: (process.env.IMAP_TLS_REJECT_UNAUTHORIZED || 'true') !== 'false' } : undefined,
+    }, imapDestination));
 
     try {
       await client.connect();

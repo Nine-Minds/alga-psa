@@ -7,7 +7,9 @@ import {
   entityIdSchema,
   ticketRecurrenceSchema,
   updatedFieldsSchema,
+  externalLinkEventFields,
   uuidSchema,
+  writeOriginField,
 } from './commonEventPayloadSchemas';
 
 /**
@@ -17,6 +19,8 @@ import {
  * - Payloads follow PRD conventions: tenantId + occurredAt required; actor fields optional.
  * - These are intentionally higher-level and stable; they can be expanded/versioned as needed.
  */
+
+const TicketDomainEventPayloadSchema = BaseDomainEventPayloadSchema.extend(writeOriginField);
 
 const ticketIdSchema = entityIdSchema('Ticket ID', 'ticket');
 const userIdSchema = entityIdSchema('User ID', 'user');
@@ -46,7 +50,7 @@ export const ticketRequesterFieldsSchema = {
   requesterName: z.string().optional().describe('Best display label for who the ticket is from: contact name, else sender email, else client name'),
 };
 
-export const ticketCreatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketCreatedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   ...ticketRequesterFieldsSchema,
   createdByUserId: userIdSchema.optional().describe('User who created the ticket'),
@@ -66,21 +70,16 @@ export const ticketCreatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
 
 export type TicketCreatedEventPayload = z.infer<typeof ticketCreatedEventPayloadSchema>;
 
-export const ticketExternalLinkEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketExternalLinkEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
-  linkId: uuidSchema('Link ID'),
   entityType: z.enum(['ticket', 'comment']),
-  entityId: z.string().min(1),
-  system: z.string().min(1),
-  externalId: z.string().min(1),
-  externalParentId: z.string().nullable().optional(),
-  relationship: z.enum(['origin', 'mirror', 'reference']),
+  ...externalLinkEventFields,
   userId: userIdSchema.optional(),
 }).describe('Payload for ticket external link events (ADDED/UPDATED/REMOVED)');
 
 export type TicketExternalLinkEventPayload = z.infer<typeof ticketExternalLinkEventPayloadSchema>;
 
-export const ticketAssignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketAssignedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   assignedToUserId: userIdSchema.optional().describe('Deprecated: user assigned to the ticket'),
   assignedByUserId: userIdSchema.optional().describe('User who performed the assignment'),
@@ -96,7 +95,7 @@ export const ticketAssignedEventPayloadSchema = BaseDomainEventPayloadSchema.ext
 
 export type TicketAssignedEventPayload = z.infer<typeof ticketAssignedEventPayloadSchema>;
 
-export const ticketClosedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketClosedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   closedByUserId: userIdSchema.optional().describe('User who closed the ticket'),
   closedAt: z.string().optional().describe('Closed timestamp (ISO 8601)'),
@@ -111,7 +110,7 @@ export const ticketClosedEventPayloadSchema = BaseDomainEventPayloadSchema.exten
 
 export type TicketClosedEventPayload = z.infer<typeof ticketClosedEventPayloadSchema>;
 
-export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketUpdatedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   updatedByUserId: userIdSchema.optional().describe('User who updated the ticket'),
   updatedFields: updatedFieldsSchema,
@@ -123,11 +122,17 @@ export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
     .describe(
       'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers preserve the explicit suppression even if comment-email settings change',
     ),
+  contactGroupOnly: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when the update changed nothing but the contact group the ticket is shared with. Nobody is notified of such an update. `changes` does not list every changed field, so this cannot be derived from it',
+    ),
 }).describe('Payload for TICKET_UPDATED');
 
 export type TicketUpdatedEventPayload = z.infer<typeof ticketUpdatedEventPayloadSchema>;
 
-export const ticketResponseStateChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketResponseStateChangedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   previousResponseState: z.string().nullable().optional().describe('Previous response state (null on first transition)'),
   newResponseState: z.string().nullable().optional().describe('New response state (null when cleared)'),
@@ -137,7 +142,7 @@ export type TicketResponseStateChangedEventPayload = z.infer<
   typeof ticketResponseStateChangedEventPayloadSchema
 >;
 
-export const ticketStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketStatusChangedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ...notificationSuppressionPayloadFields,
   ticketId: ticketIdSchema,
   previousStatusId: statusIdSchema('Previous status ID'),
@@ -148,7 +153,7 @@ export const ticketStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchem
 
 export type TicketStatusChangedEventPayload = z.infer<typeof ticketStatusChangedEventPayloadSchema>;
 
-export const ticketPriorityChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketPriorityChangedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   previousPriorityId: priorityIdSchema('Previous priority ID'),
   newPriorityId: priorityIdSchema('New priority ID'),
@@ -158,7 +163,7 @@ export const ticketPriorityChangedEventPayloadSchema = BaseDomainEventPayloadSch
 
 export type TicketPriorityChangedEventPayload = z.infer<typeof ticketPriorityChangedEventPayloadSchema>;
 
-export const ticketUnassignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketUnassignedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   previousAssigneeId: assigneeIdSchema('Previous assignee ID'),
   previousAssigneeType: assigneeTypeSchema.describe('Previous assignee type'),
@@ -170,7 +175,7 @@ export const ticketUnassignedEventPayloadSchema = BaseDomainEventPayloadSchema.e
 
 export type TicketUnassignedEventPayload = z.infer<typeof ticketUnassignedEventPayloadSchema>;
 
-export const ticketReopenedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketReopenedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   previousStatusId: statusIdSchema('Previous status ID'),
   newStatusId: statusIdSchema('New status ID'),
@@ -180,7 +185,7 @@ export const ticketReopenedEventPayloadSchema = BaseDomainEventPayloadSchema.ext
 
 export type TicketReopenedEventPayload = z.infer<typeof ticketReopenedEventPayloadSchema>;
 
-export const ticketMergedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketMergedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   sourceTicketId: ticketIdSchema.describe('Source ticket ID'),
   targetTicketId: ticketIdSchema.describe('Target ticket ID'),
   mergedAt: z.string().datetime().optional(),
@@ -189,7 +194,7 @@ export const ticketMergedEventPayloadSchema = BaseDomainEventPayloadSchema.exten
 
 export type TicketMergedEventPayload = z.infer<typeof ticketMergedEventPayloadSchema>;
 
-export const ticketSplitEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketSplitEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   originalTicketId: ticketIdSchema.describe('Original ticket ID'),
   newTicketIds: z.array(ticketIdSchema).min(1).describe('New ticket IDs'),
   splitAt: z.string().datetime().optional(),
@@ -198,7 +203,7 @@ export const ticketSplitEventPayloadSchema = BaseDomainEventPayloadSchema.extend
 
 export type TicketSplitEventPayload = z.infer<typeof ticketSplitEventPayloadSchema>;
 
-export const ticketTagsChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketTagsChangedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   addedTagIds: z.array(z.string().guid()).optional(),
   removedTagIds: z.array(z.string().guid()).optional(),
@@ -207,7 +212,7 @@ export const ticketTagsChangedEventPayloadSchema = BaseDomainEventPayloadSchema.
 
 export type TicketTagsChangedEventPayload = z.infer<typeof ticketTagsChangedEventPayloadSchema>;
 
-export const ticketQueueChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketQueueChangedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   previousBoardId: entityIdSchema('Previous board ID', 'board').optional(),
   newBoardId: entityIdSchema('New board ID', 'board').optional(),
@@ -216,7 +221,7 @@ export const ticketQueueChangedEventPayloadSchema = BaseDomainEventPayloadSchema
 
 export type TicketQueueChangedEventPayload = z.infer<typeof ticketQueueChangedEventPayloadSchema>;
 
-export const ticketEscalatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketEscalatedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   fromQueueId: z.string().guid().optional(),
   toQueueId: z.string().guid().optional(),
@@ -250,14 +255,14 @@ const ticketMessageAddedCommonShape = {
  * validates. The union carries the requirement structurally, so the JSON Schema
  * says it too.
  */
-const ticketMessageAddedLocalSchema = BaseDomainEventPayloadSchema.extend({
+const ticketMessageAddedLocalSchema = TicketDomainEventPayloadSchema.extend({
   ...ticketMessageAddedCommonShape,
   authorType: z.enum(['user', 'contact']),
   authorId: z.string().guid().describe('Owner-local author ID (user/contact)'),
   authorReference: z.undefined().optional().describe('A local message has no collaboration author'),
 });
 
-const ticketMessageAddedCollaboratorSchema = BaseDomainEventPayloadSchema.extend({
+const ticketMessageAddedCollaboratorSchema = TicketDomainEventPayloadSchema.extend({
   ...ticketMessageAddedCommonShape,
   authorType: z.literal('collaborator'),
   authorId: z.undefined().optional().describe('A foreign message has no owner-local author'),
@@ -279,7 +284,7 @@ export const ticketMessageAddedEventPayloadSchema = z.discriminatedUnion('author
 
 export type TicketMessageAddedEventPayload = z.infer<typeof ticketMessageAddedEventPayloadSchema>;
 
-export const ticketCustomerRepliedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketCustomerRepliedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   messageId: messageIdSchema,
   contactId: contactIdSchema,
@@ -290,7 +295,7 @@ export const ticketCustomerRepliedEventPayloadSchema = BaseDomainEventPayloadSch
 
 export type TicketCustomerRepliedEventPayload = z.infer<typeof ticketCustomerRepliedEventPayloadSchema>;
 
-export const ticketInternalNoteAddedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketInternalNoteAddedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   noteId: noteIdSchema,
   audience: z.enum(['shared_it', 'organization_private']).optional(),
@@ -303,7 +308,7 @@ export type TicketInternalNoteAddedEventPayload = z.infer<
   typeof ticketInternalNoteAddedEventPayloadSchema
 >;
 
-export const ticketTimeEntryAddedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketTimeEntryAddedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   timeEntryId: timeEntryIdSchema,
   minutes: z.number().int().positive(),
@@ -315,7 +320,7 @@ export type TicketTimeEntryAddedEventPayload = z.infer<typeof ticketTimeEntryAdd
 
 const slaStageSchema = z.enum(['response', 'resolution', 'custom']).describe('SLA stage');
 
-export const ticketSlaStageEnteredEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketSlaStageEnteredEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   slaPolicyId: z.string().guid(),
   stage: slaStageSchema,
@@ -325,7 +330,7 @@ export const ticketSlaStageEnteredEventPayloadSchema = BaseDomainEventPayloadSch
 
 export type TicketSlaStageEnteredEventPayload = z.infer<typeof ticketSlaStageEnteredEventPayloadSchema>;
 
-export const ticketSlaStageMetEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketSlaStageMetEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   slaPolicyId: z.string().guid(),
   stage: slaStageSchema,
@@ -335,7 +340,7 @@ export const ticketSlaStageMetEventPayloadSchema = BaseDomainEventPayloadSchema.
 
 export type TicketSlaStageMetEventPayload = z.infer<typeof ticketSlaStageMetEventPayloadSchema>;
 
-export const ticketSlaStageBreachedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketSlaStageBreachedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   slaPolicyId: z.string().guid(),
   stage: slaStageSchema,
@@ -348,7 +353,7 @@ export type TicketSlaStageBreachedEventPayload = z.infer<
   typeof ticketSlaStageBreachedEventPayloadSchema
 >;
 
-export const ticketApprovalRequestedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketApprovalRequestedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   approvalRequestId: z.string().guid(),
   approvalType: z.string().min(1),
@@ -359,7 +364,7 @@ export const ticketApprovalRequestedEventPayloadSchema = BaseDomainEventPayloadS
 
 export type TicketApprovalRequestedEventPayload = z.infer<typeof ticketApprovalRequestedEventPayloadSchema>;
 
-export const ticketApprovalGrantedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketApprovalGrantedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   approvalRequestId: z.string().guid(),
   approvedByUserId: userIdSchema.optional(),
@@ -369,7 +374,7 @@ export const ticketApprovalGrantedEventPayloadSchema = BaseDomainEventPayloadSch
 
 export type TicketApprovalGrantedEventPayload = z.infer<typeof ticketApprovalGrantedEventPayloadSchema>;
 
-export const ticketApprovalRejectedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketApprovalRejectedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   approvalRequestId: z.string().guid(),
   rejectedByUserId: userIdSchema.optional(),
@@ -383,7 +388,7 @@ export type TicketApprovalRejectedEventPayload = z.infer<typeof ticketApprovalRe
 // Legacy ticket events (still used in harness fixtures)
 // ---------------------------------------------------------------------------
 
-export const ticketCommentAddedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketCommentAddedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   commentId: z.string().guid().optional(),
   visibility: z.enum(['public', 'internal']).optional(),
@@ -394,7 +399,20 @@ export const ticketCommentAddedEventPayloadSchema = BaseDomainEventPayloadSchema
 
 export type TicketCommentAddedEventPayload = z.infer<typeof ticketCommentAddedEventPayloadSchema>;
 
-export const ticketAdditionalAgentAssignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketConversationMessageAddedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
+  ticketId: ticketIdSchema,
+  conversationId: uuidSchema('Conversation ID'),
+  messageId: messageIdSchema,
+  threadId: uuidSchema('Thread ID'),
+  kind: z.enum(['internal', 'email']).describe('Conversation kind'),
+  audience: z.enum(['organization_private', 'shared_it']).describe('Conversation audience'),
+  direction: z.enum(['internal', 'inbound', 'outbound']).describe('Message direction'),
+  authorType: z.enum(['internal', 'client', 'contact', 'system', 'unknown', 'ai']).describe('Comment author type'),
+}).strict().describe('A message was published in a named ticket conversation');
+
+export type TicketConversationMessageAddedEventPayload = z.infer<typeof ticketConversationMessageAddedEventPayloadSchema>;
+
+export const ticketAdditionalAgentAssignedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   primaryAgentId: userIdSchema,
   additionalAgentId: userIdSchema,
@@ -404,7 +422,7 @@ export const ticketAdditionalAgentAssignedEventPayloadSchema = BaseDomainEventPa
 
 export type TicketAdditionalAgentAssignedEventPayload = z.infer<typeof ticketAdditionalAgentAssignedEventPayloadSchema>;
 
-export const ticketAutoCloseWarningEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketAutoCloseWarningEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: z.string().describe('Ticket ID'),
   ticketNumber: z.string().describe('Ticket number'),
   title: z.string().describe('Ticket title'),
@@ -416,7 +434,7 @@ export const ticketAutoCloseWarningEventPayloadSchema = BaseDomainEventPayloadSc
 
 export type TicketAutoCloseWarningEventPayload = z.infer<typeof ticketAutoCloseWarningEventPayloadSchema>;
 
-export const ticketSlaThresholdReachedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const ticketSlaThresholdReachedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
   phase: z.enum(['response', 'resolution']).describe('SLA phase'),
   thresholdPercent: z.number().int().min(0).max(100).describe('Threshold percentage reached (e.g., 50, 75, 90, 100)'),

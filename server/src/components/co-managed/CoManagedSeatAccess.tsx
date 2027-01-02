@@ -50,10 +50,10 @@ export default function CoManagedSeatAccess({ panel, idPrefix, onChanged }: {
   };
 
   return (
-    <div id={`${idPrefix}-access`} className="space-y-6">
+    <div id={`${idPrefix}-access`} className="space-y-block">
       {message && <Alert variant={message.tone === 'error' ? 'destructive' : 'default'}><AlertDescription role="status">{message.text}</AlertDescription></Alert>}
       {!options ? <p role="status">{t('coManaged.loading')}</p> : <>
-        <section className="space-y-2">
+        <section className="space-y-field">
           <h4 className="font-semibold">{t('coManaged.seat.boards.title', { defaultValue: 'Board scope' })}</h4>
           <p className="text-sm text-muted-foreground">{t('coManaged.seat.boards.hint', { defaultValue: 'Technicians work tickets of this client on the boards ticked here. With none ticked they see no tickets.' })}</p>
           <CoManagedSeatBoardPicker idPrefix={idPrefix} boards={options.boards} value={scope} onChange={setScope} disabled={busy !== null} />
@@ -63,12 +63,12 @@ export default function CoManagedSeatAccess({ panel, idPrefix, onChanged }: {
             {t('coManaged.seat.boards.save', { defaultValue: 'Save board scope' })}
           </Button>
         </section>
-        <section className="space-y-2">
+        <section className="space-y-head">
           <h4 className="font-semibold">{t('coManaged.seat.projects.title', { defaultValue: 'Shared projects' })}</h4>
           <p className="text-sm text-muted-foreground">{t('coManaged.seat.projects.hint', { defaultValue: 'Projects of this client that its technicians can open.' })}</p>
           {options.projects.length === 0
             ? <p className="text-sm text-muted-foreground">{t('coManaged.seat.projects.none', { defaultValue: 'This client has no projects to share.' })}</p>
-            : <ul id={`${idPrefix}-projects`} className="space-y-2">{options.projects.map((project) => (
+            : <ul id={`${idPrefix}-projects`} className="space-y-board-card">{options.projects.map((project) => (
               <li key={project.projectId}>
                 <Checkbox id={`${idPrefix}-project-${project.projectId}`} label={project.name} disabled={busy !== null}
                   checked={projects.includes(project.projectId)}
@@ -80,7 +80,7 @@ export default function CoManagedSeatAccess({ panel, idPrefix, onChanged }: {
             {t('coManaged.seat.projects.save', { defaultValue: 'Save shared projects' })}
           </Button>
         </section>
-        <section className="space-y-2">
+        <section className="space-y-field">
           <h4 className="font-semibold">{t('coManaged.seat.handoff.title', { defaultValue: 'Handoff defaults' })}</h4>
           <CustomSelect id={`${idPrefix}-handoff-assignee`}
             label={t('coManaged.seat.handoff.assignee', { defaultValue: 'Assign tickets handed to you to' })}

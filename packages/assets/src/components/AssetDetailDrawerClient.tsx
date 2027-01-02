@@ -7,7 +7,7 @@ import useSWR from 'swr';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCpuSummary } from '../lib/extensionDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { useClientDrawer } from '@alga-psa/ui';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
@@ -46,6 +46,7 @@ import { AssetTimeline } from './AssetTimeline';
 import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from './shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getAssetCheckouts } from '../actions/assetCheckoutActions';
@@ -69,13 +70,11 @@ interface AssetDetailDrawerClientProps {
   onClose: () => void;
   onTabChange: (tab: AssetDrawerTab) => void;
   defaultBoardId?: string;
+  /** Adds the list's state to the link to the record, so Back from there shows the same list. */
+  recordHref?: (href: string) => string;
 }
 
 type TranslationFn = (key: string, options?: Record<string, unknown>) => string;
-
-function formatTitleCase(value: string) {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, match => match.toUpperCase());
-}
 
 const TAB_ORDER: AssetDrawerTab[] = [
   ASSET_DRAWER_TABS.OVERVIEW,
@@ -106,6 +105,7 @@ export function AssetDetailDrawerClient({
   onClose,
   onTabChange,
   defaultBoardId,
+  recordHref,
 }: AssetDetailDrawerClientProps) {
   const { t } = useTranslation('msp/assets');
   const router = useRouter();
@@ -122,10 +122,12 @@ export function AssetDetailDrawerClient({
     [ASSET_DRAWER_TABS.DOCUMENTS]: t('assetDetailDrawer.tabs.documents', { defaultValue: 'Documents' }),
   } satisfies Record<AssetDrawerTab, string>), [t]);
 
+  const typeLabel = useAssetTypeLabel([asset?.asset_type]);
+
   // F021: a custom status reads as its registry label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const translateStatus = useCallback(
-    (status: string) => assetStatusLabel(t, status, assetStatuses) || formatTitleCase(status),
+    (status: string) => assetStatusLabel(t, status, assetStatuses),
     [assetStatuses, t]
   );
 
@@ -144,7 +146,7 @@ export function AssetDetailDrawerClient({
   const registerDrawer = useRegisterUIComponent<ContainerComponent>({
     id: 'asset-detail-drawer',
     type: 'container',
-    label: t('assetDetailDrawer.label', { defaultValue: 'Asset Detail Drawer' }),
+    label: t('assetDetailDrawer.label', { defaultValue: 'Asset detail drawer' }),
   });
 
   useEffect(() => {
@@ -177,7 +179,7 @@ export function AssetDetailDrawerClient({
       <Badge
         id="asset-drawer-status"
         variant={statusVariant}
-        className="px-2 py-1 text-xs font-semibold"
+        className="text-xs font-semibold"
       >
         {translateStatus(asset.status)}
       </Badge>
@@ -203,9 +205,11 @@ export function AssetDetailDrawerClient({
       case ASSET_DRAWER_TABS.OVERVIEW:
         return renderOverviewTab({
           asset,
+          typeLabel: typeLabel(asset.asset_type),
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
+          recordHref,
           statusBadge,
           statusLabel: translateStatus(asset.status),
           onClose,
@@ -244,12 +248,14 @@ export function AssetDetailDrawerClient({
     history,
     maintenanceHistory,
     maintenanceReport,
+    recordHref,
     router,
     shouldShowSkeleton,
     statusBadge,
     tickets,
     t,
     translateStatus,
+    typeLabel,
     visibleAssetId,
   ]);
 
@@ -259,27 +265,20 @@ export function AssetDetailDrawerClient({
   // most obviously when opened on top of the 900px client drawer.
   return (
     <Drawer id="asset-detail-drawer" isOpen={isOpen} onClose={onClose} width="min(900px, 92vw)">
-      <div className="w-full space-y-4">
-        <header className="flex items-center justify-between">
-          <div className="space-y-1">
-            <h1 className="text-xl font-semibold text-gray-900">
-              {t('assetDetailDrawer.header.title', { defaultValue: 'Asset details' })}
-            </h1>
-            <p className="text-sm text-gray-500">
-              {t('assetDetailDrawer.header.subtitle', {
-                defaultValue: 'Stay in context while reviewing lifecycle and configuration'
-              })}
-            </p>
-          </div>
-        </header>
-
+      <div className="w-full space-y-block">
+        <DrawerHeader title={t('assetDetailDrawer.header.title', { defaultValue: 'Asset details' })} />
+        <p className="text-sm text-gray-500">
+          {t('assetDetailDrawer.header.subtitle', {
+            defaultValue: 'Stay in context while reviewing lifecycle and configuration'
+          })}
+        </p>
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : (
-          <Tabs value={desiredTab} onValueChange={handleTabChange} className="space-y-4">
-            <TabsList className="w-full gap-2 border-b border-gray-200 text-sm font-medium text-gray-500">
+          <Tabs value={desiredTab} onValueChange={handleTabChange} className="space-y-block">
+            <TabsList className="w-full gap-fact border-b border-gray-200 text-sm font-medium text-gray-500">
               {TAB_ORDER.map(tab => (
                 <TabsTrigger key={tab} value={tab} className="text-sm">
                   {tabLabels[tab]}
@@ -300,9 +299,11 @@ export function AssetDetailDrawerClient({
 
 type OverviewTabProps = {
   asset: Asset;
+  typeLabel: string;
   maintenanceReport: AssetMaintenanceReport | null;
   history: AssetHistory[];
   router: ReturnType<typeof useRouter>;
+  recordHref?: (href: string) => string;
   statusBadge: ReactNode;
   statusLabel: string;
   onClose: () => void;
@@ -312,12 +313,12 @@ type OverviewTabProps = {
   hasTemplateLinks: boolean;
 };
 
-function renderOverviewTab({ asset, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
+function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, router, recordHref, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
+    <div className="space-y-field">
+      <div className="flex flex-col gap-field md:flex-row md:items-start md:justify-between">
+        <div className="space-y-fact">
+          <div className="flex items-center gap-toolbar">
             <h2 className="text-2xl font-semibold text-gray-900">{asset.name}</h2>
             {statusBadge}
           </div>
@@ -325,7 +326,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             {t('assetDetailDrawer.overview.assetTag', {
               defaultValue: 'Asset tag {{tag}} • {{type}}',
               tag: asset.asset_tag,
-              type: formatTitleCase(asset.asset_type)
+              type: typeLabel
             })}
           </p>
           {asset.client?.client_name && (
@@ -346,8 +347,8 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             )
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button id="asset-drawer-open-record" variant="default" size="sm" className="gap-2" onClick={() => router.push(`/msp/assets/${asset.asset_id}`)}>
+        <div className="flex flex-wrap gap-toolbar">
+          <Button id="asset-drawer-open-record" variant="default" size="sm" onClick={() => router.push(recordHref ? recordHref(`/msp/assets/${asset.asset_id}`) : `/msp/assets/${asset.asset_id}`)}>
             <FileText className="h-4 w-4" />
             {t('assetDetailDrawer.actions.openAssetRecord', { defaultValue: 'Open asset record' })}
           </Button>
@@ -365,12 +366,12 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
       </div>
 
       {maintenanceReport ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" {...withDataAutomationId({ id: 'asset-drawer-overview-metrics' })}>
-          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active Schedules' })} value={maintenanceReport.active_schedules} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-block" {...withDataAutomationId({ id: 'asset-drawer-overview-metrics' })}>
+          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active schedules' })} value={maintenanceReport.active_schedules} />
           <MetricCard
             id="metric-maintenance-upcoming"
             icon={<Clock3 className="h-4 w-4 text-amber-500" />}
-            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming Maintenance' })}
+            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming maintenance' })}
             value={maintenanceReport.upcoming_maintenances}
             helper={maintenanceReport.next_maintenance
               ? t('assetDetailDrawer.overview.nextOn', {
@@ -383,7 +384,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             id="metric-maintenance-completed"
             icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />}
             label={t('assetDetailDrawer.overview.completedMaintenance', {
-              defaultValue: 'Completed Maintenance'
+              defaultValue: 'Completed maintenance'
             })}
             value={maintenanceReport.completed_maintenances}
             helper={t('assetDetailDrawer.overview.compliance', {
@@ -394,14 +395,14 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
           <MetricCard
             id="metric-maintenance-last"
             icon={<Layers className="h-4 w-4 text-violet-500" />}
-            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last Maintenance' })}
+            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last maintenance' })}
             value={maintenanceReport.last_maintenance
               ? formatRelative(maintenanceReport.last_maintenance, t)
               : t('assetDetailDrawer.overview.noHistory', { defaultValue: 'No history' })}
           />
         </div>
       ) : (
-        <div className="flex items-center gap-3 rounded-lg border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+        <div className="flex items-center gap-toolbar rounded-lg border border-dashed border-gray-200 p-tile text-sm text-gray-500">
           <Clock3 className="h-4 w-4 text-gray-400" />
           {t('assetDetailDrawer.overview.maintenanceDataPending', {
             defaultValue: 'Maintenance data will appear once schedules are configured.'
@@ -409,7 +410,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
         </div>
       )}
 
-      <Card className="space-y-4 p-4" {...withDataAutomationId({ id: 'asset-drawer-overview-info' })}>
+      <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-overview-info' })}>
         <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.overview.assetSummary', { defaultValue: 'Asset summary' })} />
         <InfoGrid asset={asset} onClientClick={onClientClick} statusLabel={statusLabel} t={t} />
       </Card>
@@ -452,20 +453,20 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total Schedules' })} value={maintenanceReport.total_schedules} />
+    <div className="space-y-block">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-block">
+        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total schedules' })} value={maintenanceReport.total_schedules} />
         <MetricCard id="metric-schedules-active" icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />} label={t('assetDetailDrawer.maintenance.active', { defaultValue: 'Active' })} value={maintenanceReport.active_schedules} />
-        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance Rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
+        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
       </div>
 
       {maintenanceHistory && maintenanceHistory.length > 0 ? (
-        <Card className="space-y-4 p-4" {...withDataAutomationId({ id: 'asset-drawer-maintenance-history' })}>
+        <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-maintenance-history' })}>
           <SectionTitle icon={<Clock3 className="h-4 w-4" />} title={t('assetDetailDrawer.maintenance.history', { defaultValue: 'Maintenance history' })} />
-          <ul className="space-y-4">
+          <ul className="space-y-block">
             {maintenanceHistory.map(entry => (
-              <li key={entry.history_id} className="flex items-start gap-3">
-                <div className="mt-1 h-2 w-2 rounded-full bg-primary-500" />
+              <li key={entry.history_id} className="flex items-start gap-toolbar">
+                <div className="mt-fact h-2 w-2 rounded-full bg-primary-500" />
                 <div>
                   <p className="text-sm font-medium text-gray-900">{formatDate(entry.performed_at)}</p>
                   <p className="text-xs text-gray-500">
@@ -474,14 +475,14 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
                       name: entry.performed_by || t('assetDetailDrawer.maintenance.system', { defaultValue: 'system' })
                     })}
                   </p>
-                  {entry.notes && <p className="mt-1 text-sm text-gray-600">{entry.notes}</p>}
+                  {entry.notes && <p className="mt-fact text-sm text-gray-600">{entry.notes}</p>}
                 </div>
               </li>
             ))}
           </ul>
         </Card>
       ) : (
-        <div className="flex items-center gap-3 rounded-lg border border-dashed border-gray-200 p-4 text-sm text-gray-500">
+        <div className="flex items-center gap-toolbar rounded-lg border border-dashed border-gray-200 p-tile text-sm text-gray-500">
           <Clock3 className="h-4 w-4 text-gray-400" />
           {t('assetDetailDrawer.maintenance.noLogs', {
             defaultValue: 'Maintenance logs will appear here after the first service entry.'
@@ -502,13 +503,13 @@ function renderTicketsTab({ tickets, t }: TicketsTabProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-block">
       {tickets.map(ticket => (
-        <Card key={`${ticket.ticket_id}-${ticket.linked_at}`} className="p-4" {...withDataAutomationId({ id: `asset-linked-ticket-${ticket.ticket_id}` })}>
-          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-            <div className="space-y-1 flex-1 min-w-0">
+        <Card key={`${ticket.ticket_id}-${ticket.linked_at}`} className="p-card" {...withDataAutomationId({ id: `asset-linked-ticket-${ticket.ticket_id}` })}>
+          <div className="flex flex-col gap-block md:flex-row md:items-start md:justify-between">
+            <div className="space-y-fact flex-1 min-w-0">
               <p className="text-sm font-semibold text-gray-900">{ticket.title}</p>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <Badge id={`ticket-status-${ticket.ticket_id}`} variant="outline" className="text-xs">
                   {ticket.status_name}
                 </Badge>
@@ -534,7 +535,7 @@ function renderTicketsTab({ tickets, t }: TicketsTabProps) {
                   </span>
                 )}
                 {ticket.assigned_to_name && (
-                  <span className="ml-2">
+                  <span className="ml-toolbar">
                     {t('assetDetailDrawer.tickets.assignee', {
                       defaultValue: 'Assignee: {{name}}',
                       name: ticket.assigned_to_name
@@ -543,7 +544,7 @@ function renderTicketsTab({ tickets, t }: TicketsTabProps) {
                 )}
               </div>
             </div>
-            <Button id={`asset-ticket-open-${ticket.ticket_id}`} variant="ghost" size="sm" className="gap-2 self-start flex-shrink-0 whitespace-nowrap" onClick={() => window.open(`/msp/tickets/${ticket.ticket_id}`, '_blank', 'noopener,noreferrer')}>
+            <Button id={`asset-ticket-open-${ticket.ticket_id}`} variant="ghost" size="sm" className="self-start flex-shrink-0 whitespace-nowrap" onClick={() => window.open(`/msp/tickets/${ticket.ticket_id}`, '_blank', 'noopener,noreferrer')}>
               <LinkIcon className="h-4 w-4" />
               {t('assetDetailDrawer.tickets.openTicket', { defaultValue: 'Open ticket' })}
             </Button>
@@ -558,10 +559,10 @@ type ConfigurationTabProps = { asset: Asset; t: TranslationFn };
 
 function renderConfigurationTab({ asset, t }: ConfigurationTabProps) {
   return (
-    <div className="space-y-6">
-      <Card className="space-y-3 p-4" {...withDataAutomationId({ id: 'asset-drawer-configuration-basics' })}>
+    <div className="space-y-block">
+      <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-configuration-basics' })}>
         <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.configuration.coreAttributes', { defaultValue: 'Core attributes' })} />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-700">
           <ConfigurationRow label={t('assetDetailDrawer.configuration.serialNumber', { defaultValue: 'Serial number' })} value={asset.serial_number || t('assetDetailDrawer.configuration.notProvided', { defaultValue: 'Not provided' })} />
           <ConfigurationRow label={t('assetDetailDrawer.configuration.location', { defaultValue: 'Location' })} value={asset.location || t('assetDetailDrawer.configuration.notProvided', { defaultValue: 'Not provided' })} />
           {/* Calendar days, not instants: formatDate would show the previous
@@ -602,7 +603,7 @@ function renderDocumentsTab({ asset, documents }: DocumentsTabProps) {
 
 function renderEmptyState(message: string) {
   return (
-    <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-500">
+    <div className="rounded-lg border border-dashed border-gray-200 p-empty text-center text-sm text-gray-500">
       {message}
     </div>
   );
@@ -611,7 +612,7 @@ function renderEmptyState(message: string) {
 function renderTabSkeleton(tab: AssetDrawerTab) {
   const rows = Array.from({ length: tab === ASSET_DRAWER_TABS.DOCUMENTS ? 6 : 4 });
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {rows.map((_, index) => (
         <div key={`${tab}-skeleton-${index}`} className="h-16 rounded-lg skeleton-fill animate-pulse" />
       ))}
@@ -626,8 +627,8 @@ type SectionTitleProps = {
 
 function SectionTitle({ icon, title }: SectionTitleProps) {
   return (
-    <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-      <span className="rounded-md bg-gray-100 p-1 text-gray-600">{icon}</span>
+    <div className="flex items-center gap-toolbar text-sm font-semibold text-gray-900">
+      <span className="rounded-md bg-gray-100 p-fact text-gray-600">{icon}</span>
       {title}
     </div>
   );
@@ -643,9 +644,9 @@ type MetricCardProps = {
 
 function MetricCard({ id, icon, label, value, helper }: MetricCardProps) {
   return (
-    <Card className="p-4" {...withDataAutomationId({ id })}>
-      <div className="flex items-center gap-3">
-        <div className="rounded-lg bg-gray-100 p-2 text-gray-600">{icon}</div>
+    <Card className="p-card" {...withDataAutomationId({ id })}>
+      <div className="flex items-center gap-block">
+        <div className="rounded-lg bg-gray-100 p-toolbar text-gray-600">{icon}</div>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
           <p className="text-lg font-semibold text-gray-900">{value}</p>
@@ -672,9 +673,9 @@ function InfoGrid({
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-600">
       {onClientClick ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-fact">
           <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
             {t('assetDetailDrawer.info.client', { defaultValue: 'Client' })}
           </span>
@@ -719,14 +720,14 @@ function InfoGrid({
         <InfoRow
           label={t('assetDetailDrawer.info.importedFrom', { defaultValue: 'Imported from' })}
           value={(
-            <span id="asset-drawer-import-source" className="flex flex-col gap-0.5">
+            <span id="asset-drawer-import-source" className="flex flex-col gap-title">
               {asset.import_sources.map((source) => {
                 const systemLabel = source.source_system_label
                   || formatImportSourceSystem(source.source_system, source.namespace);
                 return (
-                  <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-1.5">
+                  <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-toolbar">
                     {systemLabel ? <span>{systemLabel}</span> : null}
-                    <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
+                    <span className="font-identifier text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
                   </span>
                 );
               })}
@@ -781,7 +782,7 @@ function DrawerHolderRow({ asset, t }: { asset: Asset; t: TranslationFn }) {
 
 function InfoRow({ label, value }: InfoRowProps) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-fact">
       <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</span>
       <span className="text-sm text-gray-900">{value}</span>
     </div>
@@ -803,9 +804,9 @@ function renderTypeSpecificConfiguration(asset: Asset, t: TranslationFn) {
     case 'workstation':
       if (asset.workstation && isWorkstationAssetGuard(asset.workstation)) {
         return (
-          <Card className="space-y-3 p-4" {...withDataAutomationId({ id: 'asset-drawer-config-workstation' })}>
+          <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-config-workstation' })}>
             <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.typeDetails.workstation', { defaultValue: 'Workstation details' })} />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-700">
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.operatingSystem', { defaultValue: 'Operating system' })} value={`${asset.workstation.os_type} ${asset.workstation.os_version}`} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.cpu', { defaultValue: 'CPU' })} value={formatCpuSummary(asset.workstation.cpu_model, asset.workstation.cpu_cores) ?? notProvided} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.ram', { defaultValue: 'RAM' })} value={asset.workstation.ram_gb != null ? `${asset.workstation.ram_gb} GB` : notProvided} />
@@ -820,9 +821,9 @@ function renderTypeSpecificConfiguration(asset: Asset, t: TranslationFn) {
     case 'network_device':
       if (asset.network_device && isNetworkDeviceAssetGuard(asset.network_device)) {
         return (
-          <Card className="space-y-3 p-4" {...withDataAutomationId({ id: 'asset-drawer-config-network' })}>
+          <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-config-network' })}>
             <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.typeDetails.networkDevice', { defaultValue: 'Network device details' })} />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-700">
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.deviceType', { defaultValue: 'Device type' })} value={asset.network_device.device_type} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.managementIp', { defaultValue: 'Management IP' })} value={asset.network_device.management_ip || t('assetDetailDrawer.typeDetails.notProvided', { defaultValue: 'Not provided' })} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.portCount', { defaultValue: 'Port count' })} value={asset.network_device.port_count ?? notProvided} />
@@ -837,9 +838,9 @@ function renderTypeSpecificConfiguration(asset: Asset, t: TranslationFn) {
     case 'server':
       if (asset.server && isServerAssetGuard(asset.server)) {
         return (
-          <Card className="space-y-3 p-4" {...withDataAutomationId({ id: 'asset-drawer-config-server' })}>
+          <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-config-server' })}>
             <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.typeDetails.server', { defaultValue: 'Server details' })} />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-700">
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.operatingSystem', { defaultValue: 'Operating system' })} value={`${asset.server.os_type} ${asset.server.os_version}`} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.cpu', { defaultValue: 'CPU' })} value={formatCpuSummary(asset.server.cpu_model, asset.server.cpu_cores) ?? notProvided} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.ram', { defaultValue: 'RAM' })} value={asset.server.ram_gb != null ? `${asset.server.ram_gb} GB` : notProvided} />
@@ -854,9 +855,9 @@ function renderTypeSpecificConfiguration(asset: Asset, t: TranslationFn) {
     case 'mobile_device':
       if (asset.mobile_device && isMobileDeviceAssetGuard(asset.mobile_device)) {
         return (
-          <Card className="space-y-3 p-4" {...withDataAutomationId({ id: 'asset-drawer-config-mobile' })}>
+          <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-config-mobile' })}>
             <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.typeDetails.mobileDevice', { defaultValue: 'Mobile device details' })} />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-700">
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.os', { defaultValue: 'OS' })} value={`${asset.mobile_device.os_type} ${asset.mobile_device.os_version}`} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.model', { defaultValue: 'Model' })} value={asset.mobile_device.model} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.imei', { defaultValue: 'IMEI' })} value={asset.mobile_device.imei || t('assetDetailDrawer.typeDetails.notProvided', { defaultValue: 'Not provided' })} />
@@ -871,9 +872,9 @@ function renderTypeSpecificConfiguration(asset: Asset, t: TranslationFn) {
     case 'printer':
       if (asset.printer && isPrinterAssetGuard(asset.printer)) {
         return (
-          <Card className="space-y-3 p-4" {...withDataAutomationId({ id: 'asset-drawer-config-printer' })}>
+          <Card className="space-y-block p-card" {...withDataAutomationId({ id: 'asset-drawer-config-printer' })}>
             <SectionTitle icon={<Settings2 className="h-4 w-4" />} title={t('assetDetailDrawer.typeDetails.printer', { defaultValue: 'Printer details' })} />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-block text-sm text-gray-700">
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.model', { defaultValue: 'Model' })} value={asset.printer.model} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.networkPrinter', { defaultValue: 'Network printer' })} value={asset.printer.is_network_printer ? t('common.yes', { defaultValue: 'Yes' }) : t('common.no', { defaultValue: 'No' })} />
               <ConfigurationRow label={t('assetDetailDrawer.typeDetails.ipAddress', { defaultValue: 'IP address' })} value={asset.printer.ip_address || t('assetDetailDrawer.typeDetails.notProvided', { defaultValue: 'Not provided' })} />

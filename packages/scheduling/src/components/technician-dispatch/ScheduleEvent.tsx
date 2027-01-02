@@ -206,7 +206,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
               <Button
                 id={`view-details-${event.entry_id}`}
                 variant="icon"
-                size="icon"
+                size="icon-bare"
                 className={`${compactClasses.button} details-button`}
                 onClick={(e) => {
                   if (!isResizing) {
@@ -217,7 +217,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
                     }
                   }
                 }}
-                title={t('events.actions.viewDetails', { defaultValue: 'View Details' })}
+                title={t('events.actions.viewDetails', { defaultValue: 'View details' })}
                 onMouseDown={(e) => e.stopPropagation()}
               >
                 <ExternalLink className={`${compactClasses.button} pointer-events-none`} />
@@ -226,7 +226,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
               <Button
                 id={`delete-entry-${event.entry_id}`}
                 variant="icon"
-                size="icon"
+                size="icon-bare"
                 className={`${compactClasses.button} delete-button`}
                 onClick={handleDeleteClick}
                 title={t('events.actions.deleteScheduleEntry', { defaultValue: 'Delete schedule entry' })}
@@ -254,7 +254,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
                   <Button
                     id={`more-options-${event.entry_id}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     className={`${compactClasses.button} dropdown-trigger`}
                     onMouseDown={(e) => {
                       e.stopPropagation();
@@ -292,7 +292,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
                     }}
                   >
                     <ExternalLink className="w-4 h-4 mr-2" />
-                    {t('events.actions.viewDetails', { defaultValue: 'View Details' })}
+                    {t('events.actions.viewDetails', { defaultValue: 'View details' })}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={(e) => {

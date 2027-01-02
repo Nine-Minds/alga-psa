@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast'; // Import toast
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
-import { MoreVertical, Plus, XCircle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -26,9 +25,17 @@ import {
   useFormatContractLineType,
 } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 const ContractLinesOverview: React.FC = () => {
   const { t } = useTranslation('msp/contract-lines');
@@ -41,19 +48,6 @@ const ContractLinesOverview: React.FC = () => {
     { id: string; name: string; is_standard: boolean }[]
   >([]); // Added state for service types
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState<string>('all');
-  const router = useRouter();
-
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   useEffect(() => {
     fetchContractLines();
@@ -115,53 +109,59 @@ const ContractLinesOverview: React.FC = () => {
     }
   };
 
-  // Filter contract line presets based on search term and contract line type
-  const filteredContractLines = useMemo(() => {
-    return contractLines.filter(preset => {
-      // Search filter
-      const matchesSearch = preset.preset_name?.toLowerCase().includes(searchTerm.toLowerCase());
-
-      // Type filter
-      const matchesType = filterType === 'all' || preset.contract_line_type === filterType;
-
-      return matchesSearch && matchesType;
-    });
-  }, [contractLines, searchTerm, filterType]);
-
-  // Contract line type filter options
-  const typeFilterOptions = [
-    { value: 'all', label: t('overview.filters.type.allTypes', { defaultValue: 'All types' }) },
-    ...CONTRACT_LINE_TYPE_VALUES.map((value) => ({
-      value,
-      label: formatContractLineType(value),
-    })),
-  ];
+  const list = useListController({
+    id: 'contract-lines',
+    search: { placeholder: t('overview.filters.searchPlaceholder', { defaultValue: 'Search contract line presets' }) },
+    filters: [
+      selectFilter({
+        key: 'type',
+        name: t('overview.columns.contractLineType', { defaultValue: 'Contract line type' }),
+        options: [
+          { value: 'all', label: t('overview.filters.type.allTypes', { defaultValue: 'All types' }) },
+          ...CONTRACT_LINE_TYPE_VALUES.map((value) => ({ value, label: formatContractLineType(value) })),
+        ],
+        all: 'all',
+      }),
+    ],
+    rows: contractLines,
+    match: (preset, { search, values: { type } }) => preset.preset_id !== undefined
+      && preset.preset_name?.toLowerCase().includes(search.toLowerCase())
+      && (type === 'all' || preset.contract_line_type === type),
+    address: { prefix: 'lines.' },
+  });
 
   const contractLineColumns: ColumnDefinition<IContractLinePreset>[] = [
     {
-      title: t('overview.columns.contractLineName', { defaultValue: 'Contract Line Name' }),
+      title: t('overview.columns.contractLineName', { defaultValue: 'Contract line name' }),
       dataIndex: 'preset_name',
+      kind: 'name',
     },
     {
-      title: t('overview.columns.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      title: t('overview.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      kind: 'text',
+      keep: 2,
       render: (value) => formatBillingFrequency(value),
     },
     {
-      title: t('overview.columns.contractLineType', { defaultValue: 'Contract Line Type' }),
+      title: t('overview.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
+      kind: 'text',
+      keep: 1,
       render: (value) => formatContractLineType(value),
     },
     {
       title: t('overview.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'preset_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id="contract-line-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -176,7 +176,7 @@ const ContractLinesOverview: React.FC = () => {
               onClick={(e) => {
                 e.stopPropagation();
                 if (record.preset_id) {
-                  router.push(`/msp/billing?tab=contract-lines&presetId=${record.preset_id}`);
+                  list.openRecord(`/msp/billing?tab=contract-lines&presetId=${record.preset_id}`);
                 }
               }}
             >
@@ -202,114 +202,59 @@ const ContractLinesOverview: React.FC = () => {
 
   const handleContractLineClick = (preset: IContractLinePreset) => {
     if (preset.preset_id) {
-      router.push(`/msp/billing?tab=contract-lines&presetId=${preset.preset_id}`);
+      list.openRecord(`/msp/billing?tab=contract-lines&presetId=${preset.preset_id}`);
     }
   };
 
   return (
-    <Card size="2">
-      <Box p="4">
-        <div className="flex justify-between items-center mb-4">
-          <Heading as="h3" size="4">
-            {t('overview.heading', { defaultValue: 'Contract Line Presets' })}
-          </Heading>
-          <ContractLineDialog
-            onPlanAdded={(newPresetId) => {
-              if (newPresetId) {
-                // Refresh the contract lines list to show the new preset
-                fetchContractLines();
-              }
-            }}
-            editingPlan={editingPlan}
-            onClose={() => setEditingPlan(null)}
-            triggerButton={
-              <Button id='add-contract-line-button'>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('overview.actions.addContractLinePreset', { defaultValue: 'Add Contract Line Preset' })}
-              </Button>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <ContractLineDialog
+          onPlanAdded={(newPresetId) => {
+            if (newPresetId) {
+              // Refresh the contract lines list to show the new preset
+              fetchContractLines();
             }
-            allServiceTypes={allServiceTypes} // Pass the fetched service types
-          />
-        </div>
-
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {/* Filter section */}
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {/* Search bar */}
-          <div className="relative">
-            <SearchInput
-              id="contract-line-search"
-              placeholder={t('overview.filters.searchPlaceholder', {
-                defaultValue: 'Search contract line presets',
-              })}
-              className="py-2 w-64 h-9 text-sm"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onClear={() => setSearchTerm('')}
-            />
-          </div>
-
-          {/* Type filter */}
-          <div className="relative z-10">
-            <CustomSelect
-              id="contract-line-type-filter"
-              options={typeFilterOptions}
-              value={filterType}
-              onValueChange={(value) => setFilterType(value)}
-              placeholder={t('overview.filters.type.selectTypePlaceholder', {
-                defaultValue: 'Select type',
-              })}
-              customStyles={{
-                content: 'mt-1'
-              }}
-            />
-          </div>
-
-          {/* Clear filters button */}
-          {(searchTerm || filterType !== 'all') && (
-            <Button
-              id="clear-contract-line-filters-button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearchTerm('');
-                setFilterType('all');
-              }}
-              className="flex items-center gap-1 bg-card"
-            >
-              <XCircle className="h-4 w-4" />
-              <span>{t('common.actions.reset', { defaultValue: 'Reset' })}</span>
-            </Button>
+          }}
+          editingPlan={editingPlan}
+          onClose={() => setEditingPlan(null)}
+          triggerButton={
+            <CreateButton id='add-contract-line-button' label={t('overview.actions.addContractLinePreset', { defaultValue: 'New contract line preset' })} />
+          }
+          allServiceTypes={allServiceTypes} // Pass the fetched service types
+        />
+      </PageHeaderActions>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListFilterToolbar controller={list} />
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
-        </div>
 
-        {isLoading ? (
-          <LoadingIndicator
-            layout="stacked"
-            className="py-10 text-muted-foreground"
-            spinnerProps={{ size: 'md' }}
-            text={t('overview.loading', { defaultValue: 'Loading contract line presets' })}
-          />
-        ) : (
-          <DataTable id="contract-lines-overview-table"
-            data={filteredContractLines.filter(preset => preset.preset_id !== undefined)}
-            columns={contractLineColumns}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-            onRowClick={handleContractLineClick}
-            rowClassName={() => "cursor-pointer"}
-          />
-        )}
-      </Box>
-    </Card>
+          {isLoading ? (
+            <LoadingIndicator
+              layout="stacked"
+              className="text-muted-foreground"
+              spinnerProps={{ size: 'md' }}
+              text={t('overview.loading', { defaultValue: 'Loading contract line presets' })}
+            />
+          ) : (
+            <DataTable id="contract-lines-overview-table"
+              data={list.rows}
+              columns={contractLineColumns}
+              pagination={true}
+              {...list.paging}
+              onRowClick={handleContractLineClick}
+              rowClassName={() => "cursor-pointer"}
+            />
+          )}
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 };
 

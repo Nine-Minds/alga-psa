@@ -33,10 +33,10 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-block">
+      <div className="space-y-title">
         <h3 className="text-lg font-semibold">
-          {t('templates.wizard.review.title', 'Review Your Template')}
+          {t('templates.wizard.review.title', 'Review your template')}
         </h3>
         <p className="text-sm text-gray-600">
           {t('templates.wizard.review.description', 'Review your template details before creating. You can edit any section by going back.')}
@@ -44,14 +44,14 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
       </div>
 
       {/* Template Basics */}
-      <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-4">
-        <div className="flex items-center gap-2 mb-3">
+      <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-tile">
+        <div className="flex items-center gap-toolbar mb-head">
           <FileText className="w-5 h-5 text-purple-600" />
           <h4 className="font-semibold">
-            {t('templates.wizard.review.templateInformation', 'Template Information')}
+            {t('templates.wizard.review.templateInformation', 'Template information')}
           </h4>
         </div>
-        <dl className="space-y-2 text-sm">
+        <dl className="space-y-head text-sm">
           <div className="flex justify-between">
             <dt className="text-gray-600">{t('templates.wizard.review.name', 'Name:')}</dt>
             <dd className="font-medium">{data.template_name}</dd>
@@ -75,16 +75,16 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
 
       {/* Status Columns */}
       {data.status_mappings.length > 0 && (
-        <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-4">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-tile">
+        <div className="flex items-center gap-toolbar mb-head">
           <Circle className="w-5 h-5 text-blue-600" />
           <h4 className="font-semibold">
-            {t('templates.wizard.review.statusColumns', 'Status Columns ({{count}})', {
+            {t('templates.wizard.review.statusColumns', 'Status columns ({{count}})', {
               count: data.status_mappings.length,
             })}
           </h4>
         </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-toolbar">
             {data.status_mappings
               .sort((a, b) => a.display_order - b.display_order)
               .map((mapping, index) => {
@@ -105,7 +105,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                 return (
                   <div
                     key={mapping.temp_id}
-                    className="flex items-center gap-2 px-3 py-2 rounded-full text-sm border-2"
+                    className="flex items-center gap-toolbar p-inset rounded-full text-sm border-2"
                     style={{
                       backgroundColor: addTransparency(statusColor, 0.15),
                       borderColor: statusColor
@@ -125,25 +125,25 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
       )}
 
       {/* Tasks Summary */}
-      <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-4">
-        <div className="flex items-center gap-2 mb-3">
+      <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-tile">
+        <div className="flex items-center gap-toolbar mb-head">
           <CheckSquare className="w-5 h-5 text-orange-600" />
-          <h4 className="font-semibold">{t('templates.wizard.review.tasksSummary', 'Tasks Summary')}</h4>
+          <h4 className="font-semibold">{t('templates.wizard.review.tasksSummary', 'Tasks summary')}</h4>
         </div>
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <div className="p-3 bg-orange-500/10 rounded-lg">
+        <div className="grid grid-cols-3 gap-block text-center">
+          <div className="p-tile bg-orange-500/10 rounded-lg">
             <div className="text-2xl font-bold text-orange-600">{totalTasks}</div>
             <div className="text-xs text-[rgb(var(--color-text-600))]">
-              {t('templates.wizard.review.totalTasks', 'Total Tasks')}
+              {t('templates.wizard.review.totalTasks', 'Total tasks')}
             </div>
           </div>
-          <div className="p-3 bg-blue-500/10 rounded-lg">
+          <div className="p-tile bg-blue-500/10 rounded-lg">
             <div className="text-2xl font-bold text-blue-600">{totalChecklistItems}</div>
             <div className="text-xs text-[rgb(var(--color-text-600))]">
-              {t('templates.wizard.review.checklistItems', 'Checklist Items')}
+              {t('templates.wizard.review.checklistItems', 'Checklist items')}
             </div>
           </div>
-          <div className="p-3 bg-green-500/10 rounded-lg">
+          <div className="p-tile bg-green-500/10 rounded-lg">
             <div className="text-2xl font-bold text-green-600">
               {totalEstimatedHours.toFixed(1)}h
             </div>
@@ -156,11 +156,11 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
 
       {/* Task Details by Phase and Status */}
       {data.phases.length > 0 && data.tasks.length > 0 && (
-        <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-4">
-          <h4 className="font-semibold mb-3">
-            {t('templates.wizard.review.taskDetailsByPhase', 'Task Details by Phase')}
+        <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-tile">
+          <h4 className="font-semibold mb-head">
+            {t('templates.wizard.review.taskDetailsByPhase', 'Task details by phase')}
           </h4>
-          <div className="space-y-6">
+          <div className="space-y-block">
             {data.phases
               .sort((a, b) => a.order_number - b.order_number)
               .map((phase) => {
@@ -175,13 +175,13 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
 
                 return (
                   <div key={phase.temp_id}>
-                    <h5 className="text-sm font-semibold text-gray-700 mb-3 pb-2 border-b">
+                    <h5 className="text-sm font-semibold text-gray-700 mb-head pb-line border-b">
                       {phase.phase_name}
                     </h5>
 
                     {effectiveStatusMappings.length === 0 ? (
                       // Fallback: show tasks as a simple list if no status columns
-                      <ul className="space-y-1 pl-4">
+                      <ul className="space-y-fact pl-indent">
                         {phaseTasks
                           .sort((a, b) => a.order_number - b.order_number)
                           .map((task, index) => {
@@ -189,17 +189,17 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                               (c) => c.task_temp_id === task.temp_id
                             );
                             return (
-                              <li key={task.temp_id} className="text-sm flex items-start gap-2">
+                              <li key={task.temp_id} className="text-sm flex items-start gap-toolbar">
                                 <span className="text-gray-400">{index + 1}.</span>
                                 <div className="flex-1">
                                   <span className="font-medium">{task.task_name}</span>
                                   {task.estimated_hours && (
-                                    <span className="text-gray-500 ml-2">
+                                    <span className="text-gray-500 ml-toolbar">
                                       ({Number(task.estimated_hours) / 60}h)
                                     </span>
                                   )}
                                   {taskChecklists.length > 0 && (
-                                    <span className="text-gray-500 ml-2">
+                                    <span className="text-gray-500 ml-toolbar">
                                       [{taskChecklists.length} {t('common:pagination.itemsLabel', 'items')}]
                                     </span>
                                   )}
@@ -210,7 +210,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                       </ul>
                     ) : (
                       // Show tasks organized by status columns
-                      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${effectiveStatusMappings.length}, minmax(0, 1fr))` }}>
+                      <div className="grid gap-block" style={{ gridTemplateColumns: `repeat(${effectiveStatusMappings.length}, minmax(0, 1fr))` }}>
                         {effectiveStatusMappings
                           .map((statusMapping, statusIndex) => {
                             // Filter tasks for this status column
@@ -239,13 +239,13 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                               <div key={statusMapping.temp_id} className="border rounded-lg overflow-hidden">
                                 {/* Status column header */}
                                 <div
-                                  className="px-3 py-2 text-xs font-semibold flex items-center justify-between"
+                                  className="px-tile-x py-list-row text-xs font-semibold flex items-center justify-between"
                                   style={{
                                     backgroundColor: addTransparency(statusColor, 0.15),
                                     borderBottom: `2px solid ${statusColor}`
                                   }}
                                 >
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-toolbar">
                                     <Circle
                                       className="w-3 h-3"
                                       fill={statusColor}
@@ -257,7 +257,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                 </div>
 
                                 {/* Tasks in this status */}
-                                <div className="p-2 space-y-2 bg-[rgb(var(--color-border-50))] min-h-[60px]">
+                                <div className="p-inset space-y-board-card bg-[rgb(var(--color-border-50))] min-h-14">
                                   {statusTasks
                                     .sort((a, b) => a.order_number - b.order_number)
                                     .map((task) => {
@@ -267,18 +267,18 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                       return (
                                         <div
                                           key={task.temp_id}
-                                          className="bg-[rgb(var(--color-card))] p-2 rounded border border-[rgb(var(--color-border-200))] text-xs"
+                                          className="bg-[rgb(var(--color-card))] p-inset rounded border border-[rgb(var(--color-border-200))] text-xs"
                                         >
-                                          <div className="font-medium text-gray-900 mb-1">
+                                          <div className="font-medium text-gray-900 mb-fact">
                                             {task.task_name}
                                           </div>
                                           {(task.estimated_hours || taskChecklists.length > 0) && (
-                                            <div className="flex gap-2 text-gray-500">
+                                            <div className="flex gap-toolbar text-gray-500">
                                               {task.estimated_hours && (
                                                 <span>{Number(task.estimated_hours) / 60}h</span>
                                               )}
                                               {taskChecklists.length > 0 && (
-                                                <span>{taskChecklists.length} items</span>
+                                                <span>{t('templates.wizard.review.itemCount', '{{count}} items', { count: taskChecklists.length })}</span>
                                               )}
                                             </div>
                                           )}
@@ -298,13 +298,13 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
         </div>
       )}
 
-      <div className="bg-success/10 border border-success/30 rounded-lg p-4">
-        <h4 className="font-medium text-[rgb(var(--color-text-900))] mb-2">
-          {t('templates.wizard.review.readyToCreate', 'Ready to Create')}
+      <div className="bg-success/10 border border-success/30 rounded-lg p-tile">
+        <h4 className="font-medium text-[rgb(var(--color-text-900))] mb-head">
+          {t('templates.wizard.review.readyToCreate', 'Ready to create')}
         </h4>
         <p className="text-sm text-[rgb(var(--color-text-700))]">
           {t('templates.wizard.review.readyDescription', `Once you create this template, you'll be able to use it to quickly start new projects with this structure. Click "{{action}}" to finish.`, {
-            action: t('templates.wizard.create', 'Create Template'),
+            action: t('templates.wizard.create', 'Create template'),
           })}
         </p>
       </div>

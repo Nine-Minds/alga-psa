@@ -19,11 +19,13 @@ import {
 } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import {
   getEntraConfirmedMappings,
   runEntraClientAccessDiagnostics,
@@ -44,6 +46,8 @@ interface EntraDiagnosticsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate?: (tab: string) => void;
+  /** Destinations supported by the host surface. The console supports all tabs. */
+  navigationDestinations?: readonly string[];
 }
 
 const CONFIRM_THRESHOLD = 20;
@@ -114,9 +118,11 @@ export function EntraDiagnosticsDialog({
   isOpen,
   onClose,
   onNavigate,
+  navigationDestinations,
 }: EntraDiagnosticsDialogProps) {
   const { t } = useTranslation('msp/admin');
   const { t: tCommon } = useTranslation('common');
+  const { t: tIntegrations } = useTranslation('msp/integrations');
   const [report, setReport] = React.useState<EntraDiagnosticsReport | null>(null);
   const [readiness, setReadiness] = React.useState<EntraDiagnosticsReadiness | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -155,6 +161,10 @@ export function EntraDiagnosticsDialog({
     },
     [t]
   );
+
+  const canShowAction = (action: DiagnosticsRecommendation['action']) =>
+    action && (action.kind !== 'navigate'
+      || (onNavigate && (!navigationDestinations || navigationDestinations.includes(action.payload))));
 
   const stepTitle = React.useCallback(
     (step: EntraDiagnosticsStep) =>
@@ -288,7 +298,9 @@ export function EntraDiagnosticsDialog({
         } while (continuation);
       } catch (e: any) {
         if (runTokenRef.current === token) {
-          setClientError(e?.message || 'Client diagnostics failed');
+          setClientError(e?.message || t('integrations.entra.diagnostics.errors.clientFailed', {
+            defaultValue: 'Client diagnostics failed',
+          }));
           setClientResults([...accumulated]);
         }
       } finally {
@@ -391,7 +403,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'clientName',
-      width: '150px',
+      kind: 'name',
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
         record.clientName ||
@@ -400,7 +412,8 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.tenant', { defaultValue: 'Tenant' }),
       dataIndex: 'entraTenantDisplayName',
-      width: '160px',
+      kind: 'text',
+      keep: 3,
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
         record.entraTenantDisplayName ||
@@ -409,10 +422,11 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'overallStatus',
-      width: '92px',
+      keep: 1,
+      kind: 'status',
       render: (value, record) => (
-        <span className="flex flex-col gap-1">
-          <Badge variant={statusVariant(value as any)}>{String(value)}</Badge>
+        <span className="flex flex-col gap-fact">
+          <Badge variant={statusVariant(value as any)}>{t(`integrations.entra.diagnostics.statuses.${value}`, { defaultValue: String(value) })}</Badge>
           {!record.isComplete && <Badge variant="warning">{t('integrations.entra.diagnostics.clients.partial')}</Badge>}
         </span>
       ),
@@ -420,14 +434,16 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.remedy', { defaultValue: 'Remedy' }),
       dataIndex: 'remedy',
-      width: '230px',
+      keep: 2,
+      kind: 'longText',
       cellClassName: 'whitespace-normal',
       render: (value) => <span className="text-sm text-muted-foreground">{value || ''}</span>,
     },
     {
       title: t('integrations.entra.diagnostics.clients.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'clientId',
-      width: '80px',
+      keep: 'always',
+      kind: 'actions',
       render: (_value, record) => (
         <Button id={`entra-diag-expand-${record.clientId}`} variant="ghost" size="sm"
           aria-expanded={expandedClients.has(record.clientId)}
@@ -444,8 +460,8 @@ export function EntraDiagnosticsDialog({
   ];
 
   const footer = (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex w-full flex-wrap items-center justify-between gap-toolbar">
+      <div className="flex flex-wrap items-center gap-toolbar">
           <Checkbox
             id="entra-diag-export-identifiers"
             checked={includeIdentifiersExport}
@@ -454,13 +470,13 @@ export function EntraDiagnosticsDialog({
             defaultValue: 'Include identifiers in export',
           })} />
         <Button id="entra-diag-copy-bundle" type="button" size="sm" variant="outline" onClick={copySupportBundle}>
-          <Copy className="mr-2 h-4 w-4" />
+          <Copy className="h-4 w-4" />
           {copied
             ? t('integrations.entra.diagnostics.actions.copied', { defaultValue: 'Copied' })
             : t('integrations.entra.diagnostics.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
         </Button>
         <Button id="entra-diag-download-json" type="button" size="sm" variant="outline" onClick={downloadJson}>
-          <Download className="mr-2 h-4 w-4" />
+          <Download className="h-4 w-4" />
           {t('integrations.entra.diagnostics.actions.downloadJson', { defaultValue: 'Download JSON' })}
         </Button>
       </div>
@@ -490,11 +506,11 @@ export function EntraDiagnosticsDialog({
         </DialogHeader>
 
         {readiness && !readiness.ok && (
-          <div className="mb-3 rounded border border-destructive/40 bg-destructive/10 p-3" id="entra-diag-readiness">
+          <div className="mb-block rounded border border-destructive/40 bg-destructive/10 p-tile" id="entra-diag-readiness">
             <div className="text-sm font-medium">
               {t('integrations.entra.diagnostics.labels.readiness', { defaultValue: 'Access readiness' })}
             </div>
-            <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+            <ul className="mt-fact space-y-title text-xs text-muted-foreground">
               {readiness.checks.map((check) => (
                 <li key={check.key}>
                   {check.ok ? '✓' : '✗'}{' '}
@@ -507,19 +523,19 @@ export function EntraDiagnosticsDialog({
         )}
 
         {loading && (
-          <div className="py-6 text-center text-sm text-muted-foreground" id="entra-diag-loading">
+          <div className="py-empty text-center text-sm text-muted-foreground" id="entra-diag-loading">
             {t('integrations.entra.diagnostics.states.running', { defaultValue: 'Running diagnostics...' })}
           </div>
         )}
         {error && (
-          <div className="rounded border border-destructive/40 bg-destructive/10 p-3 text-sm" role="alert">
+          <div className="rounded border border-destructive/40 bg-destructive/10 p-tile text-sm" role="alert">
             {error}
           </div>
         )}
 
         {report && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
+          <div className="space-y-field">
+            <div className="flex items-center gap-toolbar">
               <span className="text-sm font-medium">
                 {t('integrations.entra.diagnostics.labels.overall', { defaultValue: 'Overall' })}:
               </span>
@@ -533,10 +549,18 @@ export function EntraDiagnosticsDialog({
               )}
             </div>
 
-            <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-field text-sm sm:grid-cols-4">
               {[
-                ['connectionType', report.summary.connectionType ?? '—'],
-                ['status', report.summary.connectionStatus ?? '—'],
+                ['connectionType', report.summary.connectionType
+                  ? tIntegrations(`integrations.entra.settings.connection.types.${report.summary.connectionType}`, {
+                      defaultValue: report.summary.connectionType,
+                    })
+                  : '—'],
+                ['status', report.summary.connectionStatus
+                  ? t(`integrations.entra.diagnostics.connectionStatuses.${report.summary.connectionStatus}`, {
+                      defaultValue: report.summary.connectionStatus,
+                    })
+                  : '—'],
                 ['mappedClients', report.summary.mappedClientCount ?? '—'],
                 ['managedTenants', report.summary.managedTenantCount ?? '—'],
               ].map(([key, value]) => (
@@ -550,26 +574,26 @@ export function EntraDiagnosticsDialog({
             </dl>
 
             {report.recommendations.length > 0 && (
-              <div className="rounded border p-3" id="entra-diag-recommendations">
-                <div className="mb-2 text-sm font-medium">
+              <div className="rounded border p-tile" id="entra-diag-recommendations">
+                <div className="mb-head text-sm font-medium">
                   {t('integrations.entra.diagnostics.labels.recommendations', { defaultValue: 'Recommendations' })}
                 </div>
-                <ul className="space-y-2">
+                <ul className="space-y-toolbar">
                   {report.recommendations.map((rec) => (
                     <li
                       key={`${rec.code}-${rec.action?.payload ?? ''}-${JSON.stringify(rec.params ?? {})}`}
-                      className="flex items-start justify-between gap-2 text-sm"
+                      className="flex items-start justify-between gap-toolbar text-sm"
                     >
                       <span>
                         <Badge
                           size="sm"
                           variant={rec.severity === 'fail' ? 'error' : rec.severity === 'warn' ? 'warning' : 'secondary'}
                         >
-                          {rec.severity}
+                          {t(`integrations.entra.diagnostics.statuses.${rec.severity}`, { defaultValue: rec.severity })}
                         </Badge>{' '}
                         {remedyText(rec)}
                       </span>
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <Button
                           id={`entra-diag-rec-${rec.code}`}
                           type="button"
@@ -581,7 +605,6 @@ export function EntraDiagnosticsDialog({
                               window.open(rec.action!.payload, '_blank', 'noopener,noreferrer');
                             else onNavigate?.(rec.action!.payload);
                           }}
-                          className="gap-1"
                         >
                           {rec.action.kind === 'copy' ? (
                             <Copy className="h-3.5 w-3.5" />
@@ -601,9 +624,9 @@ export function EntraDiagnosticsDialog({
 
             <div className="divide-y rounded-md border">
               {report.steps.map((step) => (
-                <details key={step.id} className="p-3">
-                  <summary className="flex cursor-pointer select-none items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
+                <details key={step.id} className="p-tile">
+                  <summary className="flex cursor-pointer select-none items-center justify-between gap-toolbar">
+                    <span className="flex min-w-0 items-center gap-toolbar">
                       <StatusIcon status={step.status} />
                       <span className="truncate font-medium">{stepTitle(step)}</span>
                       <span className="text-xs text-muted-foreground">({step.durationMs}ms)</span>
@@ -614,7 +637,7 @@ export function EntraDiagnosticsDialog({
                       })}
                     </Badge>
                   </summary>
-                  <div className="mt-2 space-y-2 text-sm">
+                  <div className="mt-head space-y-head text-sm">
                     {step.blockedBy && (
                       <div className="text-xs text-muted-foreground">
                         {t('integrations.entra.diagnostics.labels.blockedBy', { defaultValue: 'Blocked by' })}:{' '}
@@ -630,12 +653,12 @@ export function EntraDiagnosticsDialog({
                       </div>
                     )}
                     {step.error && (
-                      <div className="rounded border border-destructive/30 bg-destructive/10 p-2">
+                      <div className="rounded border border-destructive/30 bg-destructive/10 p-inset">
                         <div className="font-medium">
                           {t('integrations.entra.diagnostics.labels.error', { defaultValue: 'Error' })}
                         </div>
                         <div>{step.error.message}</div>
-                        <div className="mt-1 space-x-2 text-xs text-muted-foreground">
+                        <div className="mt-fact space-x-toolbar text-xs text-muted-foreground">
                           {step.error.status ? <span>HTTP {step.error.status}</span> : null}
                           {step.error.code ? <span>code: {step.error.code}</span> : null}
                           {step.error.aadstsCode ? <span>{step.error.aadstsCode}</span> : null}
@@ -646,7 +669,7 @@ export function EntraDiagnosticsDialog({
                       </div>
                     )}
                     {step.id === 'expected_app_registration_values' && step.data ? (
-                      <div className="space-y-1 text-xs">
+                      <div className="space-y-fact text-xs">
                         {[
                           ['callbackUrl', (step.data as any).callbackUrl],
                           ['delegatedScopes', ((step.data as any).delegatedScopes ?? []).join(' ')],
@@ -654,13 +677,13 @@ export function EntraDiagnosticsDialog({
                           ['boundClientId', (step.data as any).boundClientId],
                         ].map(([key, value]) =>
                           value ? (
-                            <div key={String(key)} className="flex items-center gap-2">
+                            <div key={String(key)} className="flex items-center gap-toolbar">
                               <span className="font-medium">{String(key)}:</span>
-                              <code className="break-all">{String(value)}</code>
+                              <Code className="break-all">{String(value)}</Code>
                               <Button
                                 id={`entra-diag-copy-${key}`}
                                 type="button"
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
                                 onClick={() => void navigator.clipboard.writeText(String(value))}
                               >
@@ -671,16 +694,16 @@ export function EntraDiagnosticsDialog({
                         )}
                       </div>
                     ) : step.data ? (
-                      <pre className="overflow-auto rounded bg-muted p-2 text-xs">
+                      <CodeBlock>
                         {JSON.stringify(step.data, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     ) : null}
                   </div>
                 </details>
               ))}
             </div>
 
-            <div className="space-y-2 rounded border p-3" id="entra-diag-clients">
+            <Card className="space-y-head p-tile" id="entra-diag-clients">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">
                   {t('integrations.entra.diagnostics.clients.title', {
@@ -695,7 +718,7 @@ export function EntraDiagnosticsDialog({
                 </Badge>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <Button
                   id="entra-diag-select-all"
                   type="button"
@@ -729,7 +752,6 @@ export function EntraDiagnosticsDialog({
                   size="sm"
                   onClick={handleStartClients}
                   disabled={clientsRunning || selectedClients.length === 0}
-                  className="gap-1"
                 >
                   <Play className="h-3.5 w-3.5" />
                   {clientsRunning
@@ -749,21 +771,23 @@ export function EntraDiagnosticsDialog({
                   <span className="text-xs text-muted-foreground" id="entra-diag-client-run-window">
                     {clientRunStartedAt}
                     {clientRunCompletedAt ? ` → ${clientRunCompletedAt}` : ' …'}
-                    {!clientRunComplete && clientProgress ? ' (partial)' : ''}
+                    {!clientRunComplete && clientProgress
+                      ? ` ${t('integrations.entra.diagnostics.clients.partialRun', { defaultValue: '(partial)' })}`
+                      : ''}
                   </span>
                 )}
               </div>
 
               {mappings.length > 0 && (
                 <div
-                  className="max-h-40 overflow-auto rounded border p-2 text-sm"
+                  className="max-h-40 overflow-auto rounded border p-inset text-sm"
                   id="entra-diag-client-picker"
                 >
                   {mappings.map((mapping) => (
                     <Checkbox
                       key={mapping.clientId}
                       id={`entra-diag-client-${mapping.clientId}`}
-                      containerClassName="py-0.5"
+                      containerClassName="py-title"
                       checked={selectedClients.includes(mapping.clientId)}
                       onChange={(event) =>
                         setSelectedClients((prev) =>
@@ -792,7 +816,7 @@ export function EntraDiagnosticsDialog({
               )}
 
               {clientAggregate && (
-                <div className="flex flex-wrap gap-2 text-xs" id="entra-diag-client-aggregate">
+                <div className="flex flex-wrap gap-toolbar text-xs" id="entra-diag-client-aggregate">
                   {CATEGORY_ORDER.map((category) => (
                     <Badge key={category} variant={clientAggregate[category] > 0 ? 'secondary' : 'default-muted'}>
                       {t(`integrations.entra.diagnostics.clients.categories.${category}`, {
@@ -805,12 +829,12 @@ export function EntraDiagnosticsDialog({
               )}
 
               {clientRecommendations.length > 0 && (
-                <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground" id="entra-diag-client-recommendations">
+                <ul className="list-disc space-y-fact pl-indent text-xs text-muted-foreground" id="entra-diag-client-recommendations">
                   {clientRecommendations.map((rec, index) => (
                     <li key={`${rec.code}-${index}`}>
                       {remedyText(rec)}{' '}
-                      {rec.action && (
-                        <span className="inline-flex gap-1">
+                      {rec.action && canShowAction(rec.action) && (
+                        <span className="inline-flex gap-toolbar">
                         <Button id={`entra-diag-client-rec-${index}`} size="sm" variant="outline"
                           onClick={() => {
                             if (rec.action!.kind === 'copy') void navigator.clipboard.writeText(rec.action!.payload);
@@ -836,15 +860,14 @@ export function EntraDiagnosticsDialog({
                   data={clientResults}
                   columns={columns}
                   expandedRowRender={(record) => expandedClients.has(record.clientId) ? (
-                    <div className="space-y-2 p-2 text-xs">
+                    <div className="space-y-head p-inset text-xs">
                       <div className="text-muted-foreground">
-                        {t('integrations.entra.diagnostics.clients.details.completed', {
-                          defaultValue: 'Complete',
-                        })}
-                        : {record.isComplete ? 'yes' : 'no'}
+                        {record.isComplete
+                          ? t('integrations.entra.diagnostics.clients.details.completeYes', { defaultValue: 'Complete: yes' })
+                          : t('integrations.entra.diagnostics.clients.details.completeNo', { defaultValue: 'Complete: no' })}
                       </div>
                       {latestFailuresByClient.get(record.clientId) && (
-                        <div className="rounded bg-muted p-2">
+                        <div className="rounded bg-muted p-inset">
                           <div className="font-medium">
                             {t('integrations.entra.diagnostics.clients.details.latestSyncFailure', {
                               defaultValue: 'Latest sync failure',
@@ -857,18 +880,18 @@ export function EntraDiagnosticsDialog({
                         </div>
                       )}
                       {record.steps.map(step => (
-                        <details key={step.id} className="rounded border p-2">
-                          <summary className="cursor-pointer">{stepTitle(step)} <Badge variant={statusVariant(step.status)}>{step.status}</Badge></summary>
-                          {step.error?.message && <p className="my-2">{step.error.message}</p>}
-                          {step.recommendations?.map((rec, index) => <p key={index} className="my-2">{remedyText(rec)}</p>)}
-                          <pre className="overflow-auto rounded bg-muted p-2">{JSON.stringify({ data: step.data, http: step.http, error: step.error }, null, 2)}</pre>
+                        <details key={step.id} className="rounded border p-inset">
+                          <summary className="cursor-pointer">{stepTitle(step)} <Badge variant={statusVariant(step.status)}>{t(`integrations.entra.diagnostics.statuses.${step.status}`, { defaultValue: step.status })}</Badge></summary>
+                          {step.error?.message && <p className="my-head">{step.error.message}</p>}
+                          {step.recommendations?.map((rec, index) => <p key={index} className="my-head">{remedyText(rec)}</p>)}
+                          <CodeBlock>{JSON.stringify({ data: step.data, http: step.http, error: step.error }, null, 2)}</CodeBlock>
                         </details>
                       ))}
                     </div>
                   ) : null}
                 />
               )}
-            </div>
+            </Card>
           </div>
         )}
       </DialogContent>

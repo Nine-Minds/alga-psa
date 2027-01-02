@@ -7,11 +7,10 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { canEnableAiAssistant, getExperimentalFeatures, updateExperimentalFeatures } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -102,7 +101,7 @@ export default function ExperimentalFeaturesSettings(): React.JSX.Element {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator layout="stacked" text={t('experimentalFeatures.loading')} spinnerProps={{ size: 'md' }} />
       </div>
     );
@@ -110,7 +109,7 @@ export default function ExperimentalFeaturesSettings(): React.JSX.Element {
 
   if (loadError) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-field">
         <p className="text-accent-500">{loadError}</p>
         <Button id="retry-load-experimental-features" onClick={load}>
           {t('experimentalFeatures.actions.retry')}
@@ -120,48 +119,36 @@ export default function ExperimentalFeaturesSettings(): React.JSX.Element {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('experimentalFeatures.title')}</CardTitle>
-        <CardDescription>{t('experimentalFeatures.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Alert variant="warning">
-          <AlertTitle>{t('experimentalFeatures.alert.title')}</AlertTitle>
-          <AlertDescription>{t('experimentalFeatures.alert.description')}</AlertDescription>
-        </Alert>
-        {experimentalFeatureDefinitions.map((feature) => (
-          <div
-            key={feature.key}
-            className="flex items-start justify-between gap-6 rounded-md border border-gray-200 p-4"
-          >
-            <div className="min-w-0">
-              <div className="font-medium">{feature.name}</div>
-              <div className="text-sm text-gray-600">{feature.description}</div>
+    <SettingsSection
+      title={t('experimentalFeatures.alert.title')}
+      description={t('experimentalFeatures.alert.description')}
+    >
+      {experimentalFeatureDefinitions.map((feature) => (
+        <SettingsSwitchField
+          key={feature.key}
+          id={`experimental-feature-toggle-${feature.key}`}
+          checked={features[feature.key]}
+          disabled={feature.key === 'aiAssistant' && !aiAssistantAllowed}
+          onCheckedChange={(checked) => handleToggle(feature.key, checked)}
+          label={feature.name}
+          help={(
+            <>
+              {feature.description}
               {feature.key === 'aiAssistant' && !aiAssistantAllowed && (
-                <div className="text-xs text-gray-500">
-                  {t('experimentalFeatures.features.aiAssistant.restriction')}
-                </div>
+                <span className="block">{t('experimentalFeatures.features.aiAssistant.restriction')}</span>
               )}
-            </div>
-            <Switch
-              id={`experimental-feature-toggle-${feature.key}`}
-              checked={features[feature.key]}
-              disabled={feature.key === 'aiAssistant' && !aiAssistantAllowed}
-              onCheckedChange={(checked) => handleToggle(feature.key, checked)}
-            />
-          </div>
-        ))}
-        <div className="flex justify-end pt-2">
-          <Button
-            id="save-experimental-features"
-            onClick={handleSave}
-            disabled={!hasChanges || saving}
-          >
-            {saving ? t('experimentalFeatures.actions.saving') : t('experimentalFeatures.actions.save')}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+            </>
+          )}
+        />
+      ))}
+      <FormActions
+        id="experimental-features"
+        saveId="save-experimental-features"
+        mode="edit"
+        isSaving={saving}
+        saveDisabled={!hasChanges}
+        onSave={handleSave}
+      />
+    </SettingsSection>
   );
 }

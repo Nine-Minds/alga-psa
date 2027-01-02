@@ -7,7 +7,7 @@ import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { delegateRest } from '@alga-psa/scheduling/lib/timeSource';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { Knex } from 'knex';
-import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
+import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
 import {
   CreateTimeEntryData,
   UpdateTimeEntryData,
@@ -28,6 +28,9 @@ import { ConflictError, ForbiddenError, NotFoundError, NotImplementedError, Vali
 import { computeWorkDateFields, resolveUserTimeZone, truncateToMinute } from 'server/src/lib/utils/workDate';
 import { buildTimeEntryApprovedPayload, toWorkflowTimeEntryWorkItemType } from '@alga-psa/workflow-streams';
 import { buildTicketTimeEntryAddedWorkflowEvent } from './timeEntryWorkflowEvents';
+import { hasPermission } from '../../auth/rbac';
+import { assertCanActOnBehalf, assertCanApproveSubject } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import { runTimeSheetTransition, TimeSheetTransitionError, type TimeSheetLifecycleActor } from '@alga-psa/scheduling/lib/timeSheetApprovalTransition';
 import type { IUser } from '@alga-psa/types';
 import {
   StopwatchConflictError,
@@ -42,11 +45,13 @@ import { mapStopwatchError, publishLoggedSessionEvents } from './StopwatchApiSer
 import {
   getWorkItemBillingContext,
   deleteTimeEntryCore,
+  TimeEntryDeleteError,
   persistTimeEntry,
   assertTimeEntryCreateInScope,
   publishPersistedTimeEntryEvents,
   type PersistedTimeEntry,
 } from '@alga-psa/scheduling/lib/timeEntryWriteCore';
+import { APPROVAL_STATUS_MANAGED_MESSAGE, isAdmissibleSubmittedApprovalStatus } from '@alga-psa/scheduling/lib/timeEntryApprovalStatusInput';
 import { getEligibleContractLines } from '@alga-psa/scheduling/lib/contractLineDisambiguation';
 import { resolveDeterministicContractLineSelection } from '@alga-psa/scheduling/lib/contractLineDisambiguation.shared';
 import { saveTimeEntryParamsSchema, type SaveTimeEntryParams } from '@alga-psa/scheduling/actions/timeEntrySchemas';
@@ -113,6 +118,26 @@ async function resolveRestTimeEntryReadScope(
   };
 }
 
+// Predicates and totals can disclose hidden durations even if every returned row is projected.
+function assertTimeFiltersReadable(scope: FullTimeEntryReadScope, filters?: TimeEntryFilterData): void {
+  if (!filters) return;
+  if (((filters.duration_min !== undefined || filters.duration_max !== undefined) && scope.isFieldHidden('duration_hours'))
+    || ((filters.start_time_from || filters.start_time_to) && scope.isFieldHidden('start_time'))
+    || ((filters.end_time_from || filters.end_time_to) && scope.isFieldHidden('end_time'))
+    || (filters.is_billable !== undefined && scope.isFieldHidden('is_billable'))) {
+    throw new ForbiddenError('Permission denied: Cannot filter by restricted time fields');
+  }
+}
+
+// SQL equivalent of workedMinutes for duration filters and projections.
+// Nonbillable work still has an elapsed interval.
+const WORKED_MINUTES = `CASE
+  WHEN time_entries.end_time >= time_entries.start_time
+    THEN ROUND(EXTRACT(EPOCH FROM (time_entries.end_time - time_entries.start_time)) / 60.0)
+  ELSE GREATEST(time_entries.billable_duration, 0)
+END`;
+const DURATION_HOURS = `ROUND((${WORKED_MINUTES}) / 60.0, 2)::float8 AS duration_hours`;
+
 export class TimeEntryService extends BaseService<any> {
   constructor() {
     super({
@@ -175,6 +200,25 @@ export class TimeEntryService extends BaseService<any> {
     }
   }
 
+  /**
+   * A save may carry `approval_status` only when it changes nothing (new entry: DRAFT; existing entry: its current
+   * status, see timeEntryApprovalStatusInput); anything else is refused before a registered source can receive the
+   * write. Returns the write without the field: a status is never written from a save.
+   */
+  private admitApprovalStatus<T extends { approval_status?: unknown }>(
+    data: T,
+    current: string | null | undefined,
+  ): Omit<T, 'approval_status'> {
+    const { approval_status: submitted, ...write } = data;
+    if (!isAdmissibleSubmittedApprovalStatus(submitted, current)) {
+      throw new ValidationError('Validation failed', [{
+        path: ['approval_status'],
+        message: APPROVAL_STATUS_MANAGED_MESSAGE,
+      }]);
+    }
+    return write;
+  }
+
   protected applyFilters(query: Knex.QueryBuilder, filters: Record<string, any>, knex?: Knex, tenant?: string): Knex.QueryBuilder {
     if (!filters) return query;
 
@@ -231,10 +275,10 @@ export class TimeEntryService extends BaseService<any> {
       });
     }
     if (filters.duration_min !== undefined) {
-      query.where(`${this.tableName}.billable_duration`, '>=', filters.duration_min);
+      query.whereRaw(`(${WORKED_MINUTES}) >= ?`, [filters.duration_min]);
     }
     if (filters.duration_max !== undefined) {
-      query.where(`${this.tableName}.billable_duration`, '<=', filters.duration_max);
+      query.whereRaw(`(${WORKED_MINUTES}) <= ?`, [filters.duration_max]);
     }
     
     return query;
@@ -246,10 +290,9 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const { knex } = await this.getKnex();
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
-    const query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
-
-    // Extract filters from options
     const filters = options.filters as TimeEntryFilterData;
+    assertTimeFiltersReadable(readScope, filters);
+    const query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
     
     // Apply filters
     this.applyFilters(query, filters, knex, context.tenant);
@@ -265,7 +308,7 @@ export class TimeEntryService extends BaseService<any> {
         this.workDateProjection(knex),
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       );
 
@@ -315,7 +358,7 @@ export class TimeEntryService extends BaseService<any> {
         this.workDateProjection(knex),
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       )
       .first();
@@ -360,7 +403,8 @@ export class TimeEntryService extends BaseService<any> {
     };
   }
 
-  async create(data: CreateTimeEntryData, context: ServiceContext): Promise<any> {
+  async create(submitted: CreateTimeEntryData, context: ServiceContext): Promise<any> {
+    const data = this.admitApprovalStatus(submitted as CreateTimeEntryData & { approval_status?: unknown }, null) as CreateTimeEntryData;
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId, workItemType: data.work_item_type, workItemId: data.work_item_id }, 'entries', 'create', [data, context]);
     if (delegated.handled) return delegated.value;
@@ -513,13 +557,22 @@ export class TimeEntryService extends BaseService<any> {
     return this.getWithDetails(timeEntry.entry_id as string, context);
   }
 
-  async update(id: string, data: UpdateTimeEntryData, context: ServiceContext): Promise<any> {
+  async update(id: string, submitted: UpdateTimeEntryData, context: ServiceContext): Promise<any> {
+    // The status is compared with the stored row (the schema cannot know it) and never written.
+    const { approval_status: submittedApprovalStatus, ...data } = submitted as UpdateTimeEntryData & { approval_status?: unknown };
+    // A submitted status is refused before a time source sees the call or anything is written. The row is read here only
+    // when one was sent, and the native path below reuses it, so an ordinary update keeps its statement count.
+    let existing: any | null | undefined;
+    if (submittedApprovalStatus !== undefined) {
+      existing = await this.getById(id, context);
+      if (existing) this.admitApprovalStatus({ approval_status: submittedApprovalStatus }, existing.approval_status);
+    }
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'update', [id, data, context]);
     if (delegated.handled) return delegated.value;
     this.assertNativeWorkItemType((data as { work_item_type?: string }).work_item_type);
     const { knex } = await this.getKnex();
-    const existing = await this.getById(id, context);
+    existing ??= await this.getById(id, context);
     if (!existing) {
       return null;
     }
@@ -678,28 +731,22 @@ export class TimeEntryService extends BaseService<any> {
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'delete', [id, context]);
     if (delegated.handled) return delegated.value;
     const { knex } = await this.getKnex();
-    const existing = await this.getById(id, context);
-    if (!existing) {
+    // Read scope first: an entry outside the caller's scope does not exist for them. The
+    // authority and state checks are then repeated on the locked row inside the transaction.
+    if (!await this.getById(id, context)) {
       throw new NotFoundError('Time entry not found');
     }
-
-    // Check permissions (owner / managed delegation + kernel bundle rules, F020)
-    await this.assertCanMutateExistingEntry(knex, existing, 'delete', context);
-
-    // Check if entry is approved
-    if (existing.approval_status === 'APPROVED') {
-      throw new ConflictError('Cannot delete approved time entries');
-    }
-
     try {
       await knex.transaction(async (trx) => {
-        // Shared with the UI deleteTimeEntry action: locks parent sheet, enforces
-        // editable-sheet & invoiced invariants, reverses bucket draw and hour-block
-        // burn, deletes the row and recalculates project-task hours.
-        await deleteTimeEntryCore(trx, context.tenant, id);
+        await deleteTimeEntryCore(trx, context.tenant, id, {
+          // Owner / managed delegation + kernel bundle rules (F020), evaluated on the locked row.
+          guard: (entry) => this.assertCanMutateExistingEntry(knex, entry, 'delete', context),
+        });
       });
     } catch (error) {
-      throw mapStopwatchError(error);
+      if (!(error instanceof TimeEntryDeleteError)) throw error;
+      if (error.reason === 'not_found') throw new NotFoundError(error.message);
+      throw new ConflictError(error.message);
     }
 
     // Publish event
@@ -857,7 +904,7 @@ export class TimeEntryService extends BaseService<any> {
 
     let result;
     try {
-      result = await knex.transaction(async (trx) => {
+      result = await withTransaction(knex, async (trx) => {
         // Only an open (running or paused) session of the caller can be stopped.
         const session = await getSession(trx, context.tenant, context.userId, sessionId);
         if (!session || (session.status !== 'running' && session.status !== 'paused')) {
@@ -869,7 +916,8 @@ export class TimeEntryService extends BaseService<any> {
           this.assertServiceIdPresent(data.service_id ?? session.service_id);
         }
         return logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, {
-          end_time: data.end_time,
+          // Canonical UTC: the save path re-validates with a stricter ISO pattern than the request schema.
+          end_time: data.end_time ? new Date(data.end_time).toISOString() : undefined,
           notes: data.notes || undefined,
           service_id: data.service_id,
           is_billable: data.is_billable,
@@ -958,11 +1006,11 @@ export class TimeEntryService extends BaseService<any> {
       start_time_to: exportQuery.start_time_to
     };
     
-    this.applyFilters(query, filters, knex, context.tenant);
-
     // Only the entries the caller may read (full time_entry:read scope including client, owner, managed,
     // assigned, closed baseline, and API-key assignments). Free for a caller nothing narrows.
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
+    assertTimeFiltersReadable(readScope, filters);
+    this.applyFilters(query, filters, knex, context.tenant);
     readScope.apply(query);
     
     // Add joins for complete data
@@ -988,7 +1036,7 @@ export class TimeEntryService extends BaseService<any> {
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
         knex.raw(`CASE WHEN tickets.ticket_id IS NOT NULL THEN tickets.title ELSE project_tasks.task_name END as work_item_title`),
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       )
       .orderBy(`${this.tableName}.start_time`, 'desc');
@@ -1038,6 +1086,69 @@ export class TimeEntryService extends BaseService<any> {
   }
 
   // Approval operations
+
+  /**
+   * Review one entry through the shared row-locked time-sheet lifecycle engine, which locks the
+   * parent sheet, authorizes the actor against the entry's owner and validates sheet state.
+   */
+  private async reviewEntry(
+    knex: Knex,
+    entry: { entry_id: string; time_sheet_id?: string | null },
+    operation: 'approveEntries' | 'requestEntryChanges',
+    context: ServiceContext,
+  ): Promise<void> {
+    // LEVERAGE: pattern lifecycle-actor — session, REST sheet and REST entry actors repeat the subject-rule → delegation helper mapping; differ only in RBAC resource and denial error.
+    const actor: TimeSheetLifecycleActor = {
+      userId: context.userId,
+      viaPrincipalUserId: context.viaPrincipalUserId,
+      approvalPermission: { resource: 'time_entry', action: 'approve' },
+      hasPermission: async (permission, trx) =>
+        permission === 'approve' && !!context.user && hasApiContextPermission(context, 'time_entry', 'approve', trx),
+      assertSubject: async (rule, subjectUserId, trx, options) => {
+        try {
+          if (rule === 'approveSubject') {
+            await assertCanApproveSubject(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx, options);
+          } else {
+            await assertCanActOnBehalf(subjectFromServiceContext(context) as any, context.tenant, subjectUserId, trx);
+          }
+        } catch {
+          throw new ForbiddenError('Permission denied: Cannot act on this time entry');
+        }
+      },
+    };
+    try {
+      await runTimeSheetTransition({
+        knex,
+        tenant: context.tenant,
+        // An entry that belongs to no sheet is reviewed through the same engine (entry lock, permission and
+        // self-approval checks), just without a sheet to move.
+        timeSheetId: entry.time_sheet_id ?? null,
+        operation,
+        actor,
+        entryIds: [entry.entry_id],
+        // Kernel mutation authorization for time_entry:approve (managed + not_self_approver + client/closed/key rules).
+        authorizeEntry: async (trx, locked, { allowSelfApproval }) => {
+          const decision = await authorizeTimeEntryMutation(trx, {
+            tenant: context.tenant,
+            user: subjectFromServiceContext(context),
+            action: 'approve',
+            entryId: locked.entry_id,
+            ownerUserId: locked.user_id,
+            workItemType: locked.work_item_type,
+            workItemId: locked.work_item_id,
+            allowSelfApproval,
+          });
+          if (!decision.allowed) throw new ForbiddenError('Permission denied: Cannot act on this time entry');
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof TimeSheetTransitionError)) throw error;
+      if (error.reason === 'not_found') throw new NotFoundError(error.message);
+      if (error.reason === 'forbidden') throw new ForbiddenError(error.message);
+      throw new ConflictError(error.message);
+    }
+  }
+
   async approveTimeEntries(data: ApproveTimeEntriesData, context: ServiceContext): Promise<any> {
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'approveTimeEntries', [data, context]);
@@ -1048,84 +1159,24 @@ export class TimeEntryService extends BaseService<any> {
     // Human-work guard: approval requires a human approver. Checked before the per-entry
     // loop, whose catch would otherwise swallow the error into a per-entry failure.
     await assertHumanWorkOwner(knex, context.tenant, context.userId, 'approved_by');
-    const subjectUser = subjectFromServiceContext(context);
-    const requestCache = new RequestLocalAuthorizationCache();
 
     for (const entryId of data.entry_ids) {
       try {
-        const outcome = await knex.transaction(async (trx) => {
-          const entry = await tenantDb(trx, context.tenant).table('time_entries')
-            .where('entry_id', entryId)
-            .forUpdate()
-            .first();
-
-          if (!entry) {
-            return { ok: false as const, error: 'Time entry not found' };
-          }
-
-          // Operational (seat technician) time is never approved.
-          if (entry.billing_mode === 'operational') {
-            return { ok: false as const, error: 'Operational time entries are not part of approval' };
-          }
-
-          // Check if it's in a valid status for approval
-          if (!['SUBMITTED', 'CHANGES_REQUESTED'].includes(entry.approval_status)) {
-            return { ok: false as const, error: `Time entry is in ${entry.approval_status} status and cannot be approved` };
-          }
-
-          // Kernel mutation authorization for time_entry:approve (managed + not_self_approver + client/closed/key rules)
-          const decision = await authorizeTimeEntryMutation(trx, {
-            tenant: context.tenant,
-            user: subjectUser,
-            action: 'approve',
-            entryId,
-            ownerUserId: entry.user_id,
-            workItemType: entry.work_item_type,
-            workItemId: entry.work_item_id,
-            requestCache,
-          });
-          if (!decision.allowed) {
-            return { ok: false as const, error: 'Permission denied: Cannot approve this time entry' };
-          }
-
-          // Re-assert the authorized record predicate on the UPDATE itself.
-          const updateQuery = tenantDb(trx, context.tenant).table('time_entries')
-            .where({
-              entry_id: entryId,
-              user_id: entry.user_id,
-              approval_status: entry.approval_status,
-            })
-            .whereRaw(commercialTimeEntrySql('time_entries'));
-          if (entry.work_item_type !== undefined) {
-            updateQuery.where('work_item_type', entry.work_item_type);
-          }
-          if (entry.work_item_id === null || entry.work_item_id === undefined) {
-            updateQuery.whereNull('work_item_id');
-          } else {
-            updateQuery.where('work_item_id', entry.work_item_id);
-          }
-
-          const updatedCount = await updateQuery.update(withViaPrincipal(context, {
-            approval_status: 'APPROVED',
-            updated_at: new Date(),
-          }, 'updated_via_principal_id'));
-
-          if (!updatedCount) {
-            return { ok: false as const, error: 'Time entry could not be approved' };
-          }
-
-          return { ok: true as const, entry };
-        });
-
-        if (!outcome.ok) {
-          results.push({ success: false, error: outcome.error, entry_id: entryId });
+        // First check if the entry exists
+        const entry = await this.buildTenantScopedQuery(knex, context)
+          .where('entry_id', entryId)
+          .first();
+          
+        if (!entry) {
+          results.push({ success: false, error: 'Time entry not found', entry_id: entryId });
           continue;
         }
+        
+        await this.reviewEntry(knex, entry, 'approveEntries', context);
 
-        const entry = outcome.entry;
         results.push({ success: true, entry_id: entryId });
 
-        // Publish event after commit
+        // Publish event
         const timestamp = new Date().toISOString();
         const workItemType = toWorkflowTimeEntryWorkItemType(entry.work_item_type);
         if (workItemType && entry.user_id && entry.work_item_id && context.userId) {
@@ -1178,79 +1229,21 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const { knex } = await this.getKnex();
     const results: { success: boolean; error?: string; entry_id: string }[] = [];
-    const subjectUser = subjectFromServiceContext(context);
-    const requestCache = new RequestLocalAuthorizationCache();
-
+    
     for (const entryId of data.entry_ids) {
       try {
-        const outcome = await knex.transaction(async (trx) => {
-          const entry = await tenantDb(trx, context.tenant).table('time_entries')
-            .where('entry_id', entryId)
-            .forUpdate()
-            .first();
-
-          if (!entry) {
-            return { ok: false as const, error: 'Time entry not found' };
-          }
-
-          if (entry.billing_mode === 'operational') {
-            return { ok: false as const, error: 'Operational time entries are not part of approval' };
-          }
-
-          if (entry.approval_status !== 'SUBMITTED') {
-            return { ok: false as const, error: `Time entry is in ${entry.approval_status} status and cannot have changes requested` };
-          }
-
-          const decision = await authorizeTimeEntryMutation(trx, {
-            tenant: context.tenant,
-            user: subjectUser,
-            action: 'approve',
-            entryId,
-            ownerUserId: entry.user_id,
-            workItemType: entry.work_item_type,
-            workItemId: entry.work_item_id,
-            requestCache,
-          });
-          if (!decision.allowed) {
-            return { ok: false as const, error: 'Permission denied: Cannot request changes on this time entry' };
-          }
-
-          const updateQuery = tenantDb(trx, context.tenant).table('time_entries')
-            .where({
-              entry_id: entryId,
-              user_id: entry.user_id,
-              approval_status: 'SUBMITTED',
-            })
-            .whereRaw(commercialTimeEntrySql('time_entries'));
-          if (entry.work_item_type !== undefined) {
-            updateQuery.where('work_item_type', entry.work_item_type);
-          }
-          if (entry.work_item_id === null || entry.work_item_id === undefined) {
-            updateQuery.whereNull('work_item_id');
-          } else {
-            updateQuery.where('work_item_id', entry.work_item_id);
-          }
-
-          const updatedCount = await updateQuery.update(withViaPrincipal(context, {
-            approval_status: 'CHANGES_REQUESTED',
-            updated_at: new Date(),
-          }, 'updated_via_principal_id'));
-
-          if (!updatedCount) {
-            return { ok: false as const, error: 'Time entry could not be updated' };
-          }
-
-          return { ok: true as const };
-        });
-
-        if (!outcome.ok) {
-          results.push({ success: false, error: outcome.error, entry_id: entryId });
+        const entry = await this.buildTenantScopedQuery(knex, context)
+          .where('entry_id', entryId)
+          .first();
+        if (!entry) {
+          results.push({ success: false, error: 'Time entry not found', entry_id: entryId });
           continue;
         }
+        await this.reviewEntry(knex, entry, 'requestEntryChanges', context);
 
         results.push({ success: true, entry_id: entryId });
 
-        // Publish event after commit
+        // Publish event
         await publishEvent({
           eventType: 'TIME_ENTRY_CHANGES_REQUESTED',
           payload: {
@@ -1301,6 +1294,7 @@ export class TimeEntryService extends BaseService<any> {
       date_from: searchData.date_from,
       date_to: searchData.date_to
     };
+    assertTimeFiltersReadable(readScope, filters);
     
     this.applyFilters(query, filters, knex, context.tenant);
 
@@ -1403,6 +1397,7 @@ export class TimeEntryService extends BaseService<any> {
       query.where(`${this.tableName}.work_date`, '<=', searchData.date_to);
     }
     if (searchData.billable_only) {
+      assertTimeFiltersReadable(readScope, { is_billable: true });
       query.where(`${this.tableName}.billable_duration`, '>', 0);
     }
 
@@ -1430,7 +1425,6 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const stats = await this.getStatistics(context, filters);
     return {
-      total_hours: stats.total_billable_hours + stats.total_non_billable_hours,
       billable_hours: stats.total_billable_hours,
       non_billable_hours: stats.total_non_billable_hours,
       total_entries: stats.total_entries,
@@ -1441,6 +1435,9 @@ export class TimeEntryService extends BaseService<any> {
   async getStatistics(context: ServiceContext, filters?: TimeEntryFilterData): Promise<any> {
     const { knex } = await this.getKnex();
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
+    if (readScope.isFieldHidden('duration_hours')) {
+      throw new ForbiddenError('Permission denied: Cannot read time entry durations');
+    }
     let query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
 
     // Apply date filters if provided
@@ -1550,7 +1547,7 @@ export class TimeEntryService extends BaseService<any> {
       throw new ForbiddenError('Permission denied: Missing user context');
     }
     try {
-      return await knex.transaction(async (trx) => {
+      return await withTransaction(knex, async (trx) => {
         const persisted = await persistTimeEntry(trx, {
           tenant: context.tenant,
           actor: subjectFromServiceContext(context),
@@ -1849,9 +1846,10 @@ export class TimeEntryService extends BaseService<any> {
     const stats = await query
       .select([
         knex.raw('COUNT(*) as total_entries'),
-        knex.raw('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0 as total_billable_hours'),
-        knex.raw('SUM(CASE WHEN billable_duration = 0 THEN EXTRACT(EPOCH FROM (end_time - start_time)) / 3600 ELSE 0 END) as total_non_billable_hours'),
-        knex.raw('AVG(billable_duration) as average_entry_duration'),
+        knex.raw(`SUM(${WORKED_MINUTES}) / 60.0 as total_hours`),
+        knex.raw('SUM(GREATEST(billable_duration, 0)) / 60.0 as total_billable_hours'),
+        knex.raw(`SUM(GREATEST((${WORKED_MINUTES}) - GREATEST(billable_duration, 0), 0)) / 60.0 as total_non_billable_hours`),
+        knex.raw(`AVG(${WORKED_MINUTES}) as average_entry_duration`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('week', NOW()) THEN 1 END) as entries_this_week`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('month', NOW()) THEN 1 END) as entries_this_month`)
       ])
@@ -1859,13 +1857,16 @@ export class TimeEntryService extends BaseService<any> {
 
     const totalBillableHours = parseFloat(stats?.total_billable_hours || '0');
     const totalNonBillableHours = parseFloat(stats?.total_non_billable_hours || '0');
-    const totalHours = totalBillableHours + totalNonBillableHours;
+    const totalHours = parseFloat(stats?.total_hours || '0');
+    // Minimums and round-ups can bill more than the elapsed time, so elapsed hours cannot be the base.
+    const accountedHours = totalBillableHours + totalNonBillableHours;
 
     return {
       total_entries: parseInt(stats?.total_entries || '0'),
+      total_hours: totalHours,
       total_billable_hours: totalBillableHours,
       total_non_billable_hours: totalNonBillableHours,
-      billable_percentage: totalHours > 0 ? Math.round((totalBillableHours / totalHours) * 100) : 0,
+      billable_percentage: accountedHours > 0 ? Math.round((totalBillableHours / accountedHours) * 100) : 0,
       average_entry_duration: parseFloat(stats?.average_entry_duration || '0'),
       entries_this_week: parseInt(stats?.entries_this_week || '0'),
       entries_this_month: parseInt(stats?.entries_this_month || '0'),
@@ -1937,7 +1938,7 @@ export class TimeEntryService extends BaseService<any> {
       .select(
         'work_item_id',
         'work_item_type',
-        knex.raw('SUM(billable_duration) / 60.0 as total_hours'),
+        knex.raw(`SUM(${WORKED_MINUTES}) / 60.0 as total_hours`),
         knex.raw('COUNT(*) as entry_count')
       )
       .orderBy('total_hours', 'desc')

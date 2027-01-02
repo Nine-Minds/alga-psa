@@ -46,9 +46,9 @@ function AttachmentList({ tenant, userId, target }: { tenant: string; userId: st
     return () => { mounted.current = false; generation.current++; loading.current = false; queued.current = false; clearInterval(timer); };
   }, []);
   if (!error && !state?.attachments.length) return null;
-  return <section aria-labelledby={`${id}-title`} className="space-y-1">
+  return <section aria-labelledby={`${id}-title`} className="space-y-fact">
     <h4 id={`${id}-title`} className="text-sm font-medium">{t('coManaged.attachments.title')}</h4>
-    {error && <div className="flex items-center gap-2"><p role="status" className="text-sm">{t('coManaged.attachments.loadError')}</p>
+    {error && <div className="flex items-center gap-toolbar"><p role="status" className="text-sm">{t('coManaged.attachments.loadError')}</p>
       <Button id={`${id}-reload`} size="sm" variant="ghost" onClick={() => void refresh()}>{t('coManaged.ticket.reload')}</Button></div>}
     {state && <ul>{state.attachments.map(file => {
       const query = new URLSearchParams(destination.current);

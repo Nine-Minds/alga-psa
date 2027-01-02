@@ -144,6 +144,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/api/v1/tickets/search', '/api/v1/tickets/recurring/**', '/api/v1/tickets/templates/**',
           '/api/v1/tickets/by-external-link/**', '/api/v1/tickets/from-asset',
           '/api/v1/projects/export', '/api/v1/projects/search', '/api/v1/projects/stats', '/api/v1/projects/tasks',
+          '/api/v1/projects/by-external-link/**', '/api/v1/projects/tasks/by-external-link/**',
           '/api/v1/assets/export', '/api/v1/assets/search', '/api/v1/assets/stats', '/api/v1/assets/documents',
           '/api/v1/assets/maintenance', '/api/v1/assets/relationships',
           '/api/v1/contacts/export', '/api/v1/contacts/search', '/api/v1/contacts/stats',
@@ -157,6 +158,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/api/v1/tickets', '/api/v1/tickets/stats', '/api/v1/tickets/statuses', '/api/v1/tickets/priorities',
           '/api/v1/tickets/categories',
           '/api/v1/tickets/*', '/api/v1/tickets/*/comments', '/api/v1/tickets/*/checklist', '/api/v1/tickets/*/documents',
+          '/api/v1/tickets/*/conversations', '/api/v1/tickets/*/conversations/*',
           '/api/v1/tickets/*/time-entries', '/api/v1/tickets/*/assets', '/api/v1/tickets/*/bundle',
           '/api/v1/statuses', '/api/v1/priorities', '/api/v1/boards', '/api/v1/asset-statuses',
         ],
@@ -167,6 +169,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
         methods: ['POST'],
         paths: [
           '/api/v1/tickets', '/api/v1/tickets/*/comments', '/api/v1/tickets/*/comments/*/reactions',
+          '/api/v1/tickets/*/conversations', '/api/v1/tickets/*/conversations/*/messages',
           '/api/v1/tickets/*/checklist', '/api/v1/tickets/*/documents',
         ],
       },

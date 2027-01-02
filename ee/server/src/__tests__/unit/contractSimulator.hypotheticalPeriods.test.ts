@@ -352,6 +352,8 @@ describe('synthetic usage', () => {
     service_name: 'Managed devices',
     quantity: 1,
     custom_rate: 225,
+    // Billing reads a usage rate from the configuration only.
+    configuration_custom_rate: 225,
     default_rate: 250,
     tax_rate_id: null,
     item_kind: 'service',
@@ -636,6 +638,22 @@ describe('historical activity assumptions', () => {
     expect(assumptions['usage-line:usage-service'].flat).toBe(10);
   });
 
+  it.each(['average', 'replay'] as const)('assumes no activity for a removed line in %s mode', (mode) => {
+    const activity = (is_active: boolean) => Object.keys(aggregateActivityAssumptions({
+      scenario: { ...scenario, lines: scenario.lines.map((line) => ({ ...line, is_active })) },
+      periods,
+      mode,
+      timeRows: [{
+        contract_line_id: 'hourly-origin', service_id: 'shared-service', entry_date: '2026-05-15', billable_duration: 60,
+      }],
+      usageRows: [{
+        contract_line_id: 'usage-origin', service_id: 'usage-service', usage_date: '2026-05-15', quantity: 30,
+      }],
+    }));
+    expect(activity(true)).toEqual(['hourly-line:shared-service', 'usage-line:usage-service']);
+    expect(activity(false)).toEqual([]);
+  });
+
   it('populates replay overrides period by period', () => {
     const assumptions = aggregateActivityAssumptions({
       scenario,
@@ -662,6 +680,7 @@ describe('historical activity assumptions', () => {
     expect(assumptions['hourly-line:shared-service']).toEqual({
       flat: 0,
       overrides: { 0: 0, 1: 1, 2: 0 },
+      entries_per_period: 1,
     });
   });
 
@@ -716,6 +735,80 @@ describe('historical activity assumptions', () => {
     expect(assumptions['block-line:support']).toEqual({
       flat: 0,
       overrides: { 0: 0, 1: 14 },
+      entries_per_period: 1,
+    });
+  });
+
+  it('replays the entry count of the periods with work, not diluted by the empty first arrears invoice', () => {
+    const entry = { contract_line_id: 'hourly-origin', service_id: 'shared-service', billable_duration: 50 };
+    const input = {
+      scenario,
+      periods,
+      timeRows: [
+        { ...entry, entry_date: periods[0].start },
+        { ...entry, entry_date: periods[0].start },
+      ],
+      usageRows: [],
+    };
+    const key = 'hourly-line:shared-service';
+    expect(aggregateActivityAssumptions({ ...input, mode: 'replay' })[key].entries_per_period).toBe(2);
+    expect(aggregateActivityAssumptions({ ...input, mode: 'average' })[key].entries_per_period).toBe(1);
+  });
+
+  it('omits shape when zero-minute history or a usage service cannot establish it', () => {
+    const assumptions = aggregateActivityAssumptions({
+      scenario,
+      periods,
+      mode: 'average',
+      timeRows: [{ contract_line_id: 'hourly-origin', service_id: 'shared-service', entry_date: '2026-06-15' }],
+      usageRows: [{ service_id: 'usage-service', usage_date: '2026-06-15', quantity: 3 }],
+    });
+    expect(assumptions['hourly-line:shared-service']).toEqual({ flat: 0 });
+    expect(assumptions['usage-line:usage-service']).toEqual({ flat: 1 });
+    expect(assumptions['second-hourly-line:shared-service']).toBeUndefined();
+  });
+
+  it('prefills after-hours share from apportioned billable minutes and excludes explicit zeroes', () => {
+    const line = {
+      ...scenario.lines[0],
+      pools: [{
+        pool_id: 'support-pool',
+        pool_name: 'Support',
+        covers_all_services: true,
+        total_minutes: 600,
+        billing_period: 'monthly',
+        overage_rate: 15000,
+        allow_rollover: false,
+        after_hours_multiplier: 2,
+        business_hours_schedule_id: 'support-hours',
+        members: [],
+      }],
+    };
+    const row = {
+      contract_line_id: 'hourly-origin',
+      service_id: 'shared-service',
+      entry_date: '2026-06-15',
+    };
+    const assumptions = aggregateActivityAssumptions({
+      scenario: { ...scenario, lines: [line, scenario.lines[1]] },
+      periods: [{ start: '2026-06-01', endExclusive: '2026-07-01' }],
+      mode: 'average',
+      schedules: new Map([['support-hours', {
+        timezone: 'UTC',
+        is_24x7: false,
+        entries: [{ day_of_week: 1, start_time: '09:00', end_time: '17:00', is_enabled: true }],
+        holidays: [],
+      }]]),
+      timeRows: [
+        { ...row, start_time: '2026-06-15T16:00:00Z', end_time: '2026-06-15T18:00:00Z', billable_duration: 60 },
+        { ...row, start_time: '2026-06-15T10:00:00Z', end_time: '2026-06-15T11:00:00Z' },
+        { ...row, start_time: '2026-06-15T18:00:00Z', end_time: '2026-06-15T19:00:00Z', billable_duration: '0' },
+        { ...row, contract_line_id: 'second-hourly-origin', start_time: '2026-06-15T18:00:00Z', end_time: '2026-06-15T19:00:00Z', billable_duration: 0 },
+      ],
+      usageRows: [],
+    });
+    expect(assumptions).toEqual({
+      'hourly-line:shared-service': { flat: 2, entries_per_period: 2, after_hours_percent: 25 },
     });
   });
 

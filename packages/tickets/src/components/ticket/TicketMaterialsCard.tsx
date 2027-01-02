@@ -1,10 +1,13 @@
 'use client';
 
+import type { MaterialStockUnitChoice } from '@alga-psa/inventory/lib';
+
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Trash2, Package, Loader2, Pencil } from 'lucide-react';
@@ -22,10 +25,14 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { ContentCard } from '@alga-psa/ui/components';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import type { ITicketMaterial, IServicePrice, IStockUnit } from '@alga-psa/types';
+import type { ITicketMaterial, IServicePrice } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
+import {
+  hasStockConflictCounts,
+  isStockConflictResult,
+  type StockConflictResult,
+} from '@alga-psa/inventory/lib/stockConflict';
 import { useTicketDataSource, useTicketScreenReadOnly } from './TicketDataSourceContext';
 import type { ProductAvailability } from '@alga-psa/inventory/actions/availabilityActions';
 import TicketChargeEditDialog from './TicketChargeEditDialog';
@@ -107,7 +114,7 @@ export default function TicketMaterialsCard({
   const [description, setDescription] = useState<string>('');
   const [isLoadingPrices, setIsLoadingPrices] = useState(false);
   // Serialized stock unit picker (only shown when the product has in-stock units)
-  const [availableUnits, setAvailableUnits] = useState<IStockUnit[]>([]);
+  const [availableUnits, setAvailableUnits] = useState<MaterialStockUnitChoice[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F013), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
@@ -303,7 +310,6 @@ export default function TicketMaterialsCard({
     try {
       const result = await addTicketMaterial({
         ticket_id: ticketId,
-        client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
         rate: selectedPrice.rate,
@@ -317,17 +323,27 @@ export default function TicketMaterialsCard({
         if (conflict.overrideable) {
           setReservedConflict(conflict); // confirm → retry with the override
         } else if (conflict.reason === 'held') {
-          setAddError(t(
-            'materials.stockHeld',
-            'Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can\'t be used here.',
-            { free: Math.max(0, conflict.free), held: conflict.held },
-          ));
+          setAddError(hasStockConflictCounts(conflict)
+            ? t(
+                'materials.stockHeld',
+                'Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can\'t be used here.',
+                { free: Math.max(0, conflict.free), held: conflict.held },
+              )
+            : t(
+                'materials.stockHeldRedacted',
+                'Not enough free stock is available. Stock is on hard hold for sales orders or projects and can\'t be used here.',
+              ));
         } else {
-          setAddError(t(
-            'materials.stockInsufficient',
-            'Only {{onHand}} on hand, {{requested}} requested.',
-            { onHand: conflict.onHand, requested: conflict.requested },
-          ));
+          setAddError(hasStockConflictCounts(conflict)
+            ? t(
+                'materials.stockInsufficient',
+                'Only {{onHand}} on hand, {{requested}} requested.',
+                { onHand: conflict.onHand, requested: conflict.requested },
+              )
+            : t(
+                'materials.stockInsufficientRedacted',
+                'Not enough stock is available.',
+              ));
         }
         return;
       }
@@ -401,14 +417,14 @@ export default function TicketMaterialsCard({
         count={materials.length}
         addButton={clientId && !showAddForm && !readOnly ? {
           id: `${id}-add-btn`,
-          label: t('materials.addMaterial', 'Add Material'),
+          label: t('materials.addMaterial', 'Add material'),
           onClick: () => setShowAddForm(true),
         } : undefined}
       >
         {/* Add Form */}
         {showAddForm && clientId && !readOnly && (
-          <div className="mb-4 space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-            <div className="space-y-2">
+          <div className="mb-field space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-product-select`}>{t('materials.product', 'Product')}</Label>
               <AsyncSearchableSelect
                 id={`${id}-product-select`}
@@ -438,11 +454,11 @@ export default function TicketMaterialsCard({
 
             {/* Price/Currency selection */}
             {selectedProductId && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label htmlFor={`${id}-currency-select`}>{t('materials.price', 'Price')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-[rgb(var(--color-text-500))]">
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <Loader2 className="w-4 h-4 mr-toolbar animate-spin" />
                     {t('materials.loadingPrices', 'Loading prices...')}
                   </div>
                 ) : productPrices.length === 0 ? (
@@ -450,7 +466,7 @@ export default function TicketMaterialsCard({
                     {t('materials.noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                     {money(productPrices[0].rate, productPrices[0].currency_code)}
                   </div>
                 ) : (
@@ -466,9 +482,9 @@ export default function TicketMaterialsCard({
             )}
 
             {selectedProductId && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label>{t('materials.catalogUnitCost', 'Catalog unit cost')}</Label>
-                <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                   {selectedCatalogCost
                     ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                     : t('materials.costNotConfigured', 'Not configured')}
@@ -476,23 +492,23 @@ export default function TicketMaterialsCard({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-label">
                 <Label htmlFor={`${id}-quantity`}>{t('materials.quantity', 'Quantity')}</Label>
-                <Input
+                <NumericInput
                   {...withDataAutomationId({ id: `${id}-quantity` })}
                   id={`${id}-quantity`}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={serializedProduct ? 1 : undefined}
                   disabled={serializedProduct}
                   value={serializedProduct ? 1 : quantity}
-                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  onChange={(value) => setQuantity(value ?? 1)}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label>{t('materials.total', 'Total')}</Label>
-                <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                   {selectedPrice
                     ? money(selectedPrice.rate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -501,7 +517,7 @@ export default function TicketMaterialsCard({
             </div>
 
             {serializedProduct && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label>{t('materials.serialUnit', 'Serial / MAC (serialized product)')}</Label>
                 <CustomSelect
                   id={`${id}-unit-select`}
@@ -516,7 +532,7 @@ export default function TicketMaterialsCard({
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-description`}>
                 {t('materials.descriptionOptional', 'Description (optional)')}
               </Label>
@@ -530,7 +546,7 @@ export default function TicketMaterialsCard({
             </div>
 
             {availability?.track_stock && availability.locations.length > 0 && (
-              <div id={`${id}-availability`} className="text-xs text-[rgb(var(--color-text-500))] space-y-0.5">
+              <div id={`${id}-availability`} className="text-xs text-[rgb(var(--color-text-500))] space-y-title">
                 <div className="font-medium text-[rgb(var(--color-text-600))]">{t('materials.availableByLocation', 'Free stock by location')}</div>
                 {availability.locations.map((loc) => (
                   <div key={loc.location_id} className="flex justify-between">
@@ -549,7 +565,7 @@ export default function TicketMaterialsCard({
               </div>
             )}
 
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 {...withDataAutomationId({ id: `${id}-cancel-add-btn` })}
                 variant="outline"
@@ -576,11 +592,11 @@ export default function TicketMaterialsCard({
               >
                 {isAdding ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     {t('materials.adding', 'Adding...')}
                   </>
                 ) : (
-                  t('materials.addMaterial', 'Add Material')
+                  t('materials.addMaterial', 'Add material')
                 )}
               </Button>
             </div>
@@ -589,26 +605,25 @@ export default function TicketMaterialsCard({
 
         {/* Materials List */}
         {isLoading ? (
-          <div className="flex items-center justify-center py-8 text-[rgb(var(--color-text-500))]">
-            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+          <div className="flex items-center justify-center py-empty text-[rgb(var(--color-text-500))]">
+            <Loader2 className="w-5 h-5 mr-toolbar animate-spin" />
             {t('materials.loading', 'Loading materials...')}
           </div>
         ) : materials.length === 0 ? (
-          <div className="text-center py-8 text-[rgb(var(--color-text-500))]">
+          <div className="text-center py-empty text-[rgb(var(--color-text-500))]">
             {t('materials.empty', 'No materials added to this ticket.')}
           </div>
         ) : (
           <TicketChargeTable itemLabel={t('materials.product', 'Product')} money={money}
             rows={materials.map((material) => ({
               id: material.ticket_material_id,
-              name: `${material.service_name || t('materials.unknownProduct', 'Unknown Product')}${material.sku ? ` (${material.sku})` : ''}`,
+              name: `${material.service_name || t('materials.unknownProduct', 'Unknown product')}${material.sku ? ` (${material.sku})` : ''}`,
               description: material.description, quantity: material.quantity, rate: material.rate,
               currency: material.currency_code || currencyCode, billed: material.is_billed,
               actions: !material.is_billed && !readOnly ? <>
                         {updateTicketMaterial && (
                           <Button {...withDataAutomationId({ id: `ticket-material-${material.ticket_material_id}-edit-button` })}
-                            variant="ghost" size="sm"
-                            className="h-8 w-8 shrink-0 p-0" disabled={deletingId === material.ticket_material_id}
+                            variant="ghost" size="icon" disabled={deletingId === material.ticket_material_id}
                             data-material-id={material.ticket_material_id} aria-label={t('chargeEdit.edit')}
                             onClick={() => setEditingMaterial(material)}><Pencil className="h-4 w-4" /></Button>
                         )}
@@ -617,10 +632,10 @@ export default function TicketMaterialsCard({
                             data-material-id={material.ticket_material_id}
                             aria-label={t('common:actions.remove', 'Remove')}
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => handleDeleteMaterial(material.ticket_material_id)}
                             disabled={deletingId === material.ticket_material_id}
-                            className="h-8 w-8 shrink-0 p-0 text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
+                            className="text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
                           >
                             {deletingId === material.ticket_material_id ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -633,7 +648,7 @@ export default function TicketMaterialsCard({
         )}
 
         {!clientId && (
-          <div className="text-center py-4 text-[rgb(var(--badge-warning-text))] text-sm">
+          <div className="text-center py-empty text-[rgb(var(--badge-warning-text))] text-sm">
             {t(
               'materials.clientRequired',
               'A client must be assigned to this ticket before materials can be added.'
@@ -657,11 +672,18 @@ export default function TicketMaterialsCard({
         isOpen={reservedConflict !== null}
         onClose={() => setReservedConflict(null)}
         title={t('materials.reservedStockTitle', 'Stock is reserved for a sales order or project')}
-        message={reservedConflict ? t(
-          'materials.reservedStockMessage',
-          'Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
-          { free: Math.max(0, reservedConflict.free), reserved: reservedConflict.reserved, requested: reservedConflict.requested },
-        ) : ''}
+        message={reservedConflict
+          ? hasStockConflictCounts(reservedConflict)
+            ? t(
+                'materials.reservedStockMessage',
+                'Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
+                { free: Math.max(0, reservedConflict.free), reserved: reservedConflict.reserved, requested: reservedConflict.requested },
+              )
+            : t(
+                'materials.reservedStockMessageRedacted',
+                'Not enough free stock is available because stock is reserved for sales orders or projects. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
+              )
+          : ''}
         confirmLabel={t('materials.reservedStockConfirm', 'Add anyway')}
         cancelLabel={t('actions.cancel', 'Cancel')}
         isConfirming={isAdding}

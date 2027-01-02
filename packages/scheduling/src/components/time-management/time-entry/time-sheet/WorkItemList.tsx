@@ -1,7 +1,9 @@
 'use client'
 import React, { useMemo } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface MetaLinesProps {
   clientName?: string | null;
@@ -84,12 +86,12 @@ const MetaLines: React.FC<MetaLinesProps> = ({
   return (
     <>
       {clientName && (
-        <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+        <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
           {clientName}
         </div>
       )}
       {assignedDisplay !== null && (
-        <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+        <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
           {t('workItemList.meta.assignedTo', {
             defaultValue: 'Assigned to: {{value}}',
             value: assignedDisplay
@@ -97,9 +99,9 @@ const MetaLines: React.FC<MetaLinesProps> = ({
         </div>
       )}
       {dueDate !== undefined && (
-        <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+        <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
           {t('workItemList.meta.dueDate', {
-            defaultValue: 'Due Date: {{value}}',
+            defaultValue: 'Due date: {{value}}',
             value: dueDate
               ? formatDate(new Date(dueDate), { dateStyle: 'medium' })
               : t('common.fallbacks.noDueDate', { defaultValue: 'No due date' })
@@ -143,7 +145,7 @@ export function WorkItemList({
       const isBundledTicket = !!item.master_ticket_id;
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.ticket_number} - {item.title || item.name || t('common.fallbacks.untitled', { defaultValue: 'Untitled' })}
           </div>
           <MetaLines
@@ -154,21 +156,21 @@ export function WorkItemList({
             additionalUserIds={item.additional_user_ids}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-2 mt-1">
-            <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+          <div className="flex items-center gap-toolbar mt-fact">
+            <Badge className="chip-primary border-transparent">
               {t('common.types.ticket', { defaultValue: 'Ticket' })}
-            </span>
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
             {isBundledTicket && (
-              <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-primary border-transparent">
                 {item.master_ticket_number
                   ? t('workItemList.bundledUnder', { defaultValue: 'Bundled → {{number}}', number: item.master_ticket_number })
                   : t('workItemList.bundled', { defaultValue: 'Bundled' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -176,7 +178,7 @@ export function WorkItemList({
     } else if (item.type === 'project_task') {
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.task_name || item.name || t('common.fallbacks.untitled', { defaultValue: 'Untitled' })}
           </div>
           <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -190,14 +192,14 @@ export function WorkItemList({
             additionalUserIds={item.additional_user_ids}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-2 mt-1">
-            <span className="chip-secondary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-              {t('common.types.projectTask', { defaultValue: 'Project Task' })}
-            </span>
+          <div className="flex items-center gap-toolbar mt-fact">
+            <Badge className="chip-secondary border-transparent">
+              {t('common.types.projectTask', { defaultValue: 'Project task' })}
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -205,7 +207,7 @@ export function WorkItemList({
     } else if (item.type === 'ad_hoc') {
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.title || item.name}
           </div>
           {item.scheduled_start && item.scheduled_end && (
@@ -226,14 +228,14 @@ export function WorkItemList({
             assignedToName={item.assigned_to_name}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-2 mt-1">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[rgb(var(--color-text-500)/0.14)] text-[rgb(var(--color-text-800))]">
-              {t('common.types.adHocEntry', { defaultValue: 'Ad-hoc Entry' })}
-            </span>
+          <div className="flex items-center gap-toolbar mt-fact">
+            <Badge className="bg-[rgb(var(--color-text-500)/0.14)] text-[rgb(var(--color-text-800))] border-transparent">
+              {t('common.types.adHocEntry', { defaultValue: 'Ad-hoc entry' })}
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -241,7 +243,7 @@ export function WorkItemList({
     } else if (item.type === 'interaction') {
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.title || item.name}
           </div>
           <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -254,7 +256,7 @@ export function WorkItemList({
               : item.client_name}
           </div>
           {item.contact_name && (
-            <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+            <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
               {t('workItemList.meta.contact', {
                 defaultValue: 'Contact: {{value}}',
                 value: item.contact_name
@@ -265,14 +267,14 @@ export function WorkItemList({
             assignedToName={item.assigned_to_name}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-2 mt-1">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-300">
+          <div className="flex items-center gap-toolbar mt-fact">
+            <Badge className="bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-300 border-transparent">
               {t('common.types.interaction', { defaultValue: 'Interaction' })}
-            </span>
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -282,21 +284,21 @@ export function WorkItemList({
   };
 
   return (
-    <div className="flex-1 min-h-[200px] overflow-auto transition-all duration-300">
+    <div className="flex-1 min-h-48 overflow-auto transition-all duration-300">
       <div className="h-full overflow-y-auto">
         <div className="bg-white rounded-md border border-[rgb(var(--color-border-200))]">
           {pinnedItem || items.length > 0 ? (
             <div>
               {pinnedItem && (
-                <div className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))] px-4 py-3">
-                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-primary-700))]">
+                <div className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))] px-tile-x py-tile-y">
+                  <div className="mb-head text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-primary-700))]">
                     {t('workItemList.currentSelection', { defaultValue: 'Current work item' })}
                   </div>
                   <button
                     id="current-work-item-option"
                     type="button"
                     className={[
-                      'w-full rounded-md border px-4 py-3 text-left transition-colors duration-150',
+                      'w-full rounded-md border p-tile text-left transition-colors duration-150',
                       selectedWorkItemId === pinnedItem.work_item_id
                         ? 'border-[rgb(var(--color-primary-400))] bg-[rgb(var(--color-primary-100))]'
                         : 'border-[rgb(var(--color-border-200))] bg-white hover:bg-[rgb(var(--color-border-50))]',
@@ -324,7 +326,7 @@ export function WorkItemList({
                       }}
                     >
                       <div className={[
-                        'px-4 py-3',
+                        'px-tile-x py-tile-y',
                         isSelected ? 'border-l-4 border-[rgb(var(--color-primary-500))]' : '',
                       ].join(' ')}>
                         {renderItemContent(item)}
@@ -334,16 +336,16 @@ export function WorkItemList({
                 })}
               </ul>
               {items.length > 0 && (
-                <div className="px-6 py-4 border-t border-gray-100 bg-white">
+                <div className="px-tile-x py-tile-y border-t border-gray-100 bg-white">
                   <div className="flex items-center justify-between">
-                    <button
+                    <Button
                       onClick={() => onPageChange(currentPage - 1)}
                       disabled={currentPage === 1 || isSearching}
-                      className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      variant="outline"
                       id="previous-page-btn"
                     >
                       {t('workItemList.pagination.previous', { defaultValue: 'Previous' })}
-                    </button>
+                    </Button>
                     <span className="text-sm text-[rgb(var(--color-text-700))]">
                       {t('workItemList.pagination.pageInfo', {
                         defaultValue: 'Page {{current}} of {{total}} ({{records}} total records)',
@@ -352,20 +354,20 @@ export function WorkItemList({
                         records: total
                       })}
                     </span>
-                    <button
+                    <Button
                       onClick={() => onPageChange(currentPage + 1)}
                       disabled={!hasMore || isSearching || currentPage >= totalPages}
-                      className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      variant="outline"
                       id="next-page-btn"
                     >
                       {t('workItemList.pagination.next', { defaultValue: 'Next' })}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
             </div>
           ) : (
-            <div className="p-4 text-center text-[rgb(var(--color-text-500))]">
+            <div className="p-empty text-center text-[rgb(var(--color-text-500))]">
               {isSearching
                 ? t('workItemPicker.empty.searching', { defaultValue: 'Searching...' })
                 : t('workItemPicker.empty.noWorkItems', { defaultValue: 'No work items found' })}

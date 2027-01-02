@@ -26,7 +26,7 @@ describe('AMP migration ledger (integration)', () => {
     const rows = await knex('tenants').select('tenant').limit(2);
     tenant = rows[0].tenant;
     otherTenant = rows[1]?.tenant ?? tenant;
-  }, 300_000);
+  }, process.env.TEST_DB_BACKEND === 'citus' ? 300_000 : undefined);
 
   afterAll(async () => { await knex?.destroy(); });
 

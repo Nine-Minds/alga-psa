@@ -51,7 +51,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <nav>{children}</nav>,
+  default: ({ backTo }: { backTo: string }) => <nav>{backTo}</nav>,
 }));
 
 // The page reads two namespaces: its own copy, and `common` for the words an answer is read
@@ -67,12 +67,12 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
             common.catalog[key] ?? options.defaultValue ?? key
         : t,
   })),
-  formatDate: (date: Date) => date.toISOString(),
 }));
 
 vi.mock(
   'server/src/app/client-portal/request-services/my-requests/actions',
   () => ({
+    getMyServiceRequestLinkedTicketAction: async () => null,
     getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) =>
       getMyServiceRequestSubmissionDetailActionMock(...args),
   })
@@ -129,6 +129,19 @@ describe('/client-portal/request-services/my-requests/[submissionId]', () => {
     expect(screen.getByText('New Hire Onboarding')).toBeInTheDocument();
   });
 
+  it.each([
+    ['awaiting_payment', 'Waiting for payment', 'submittedBanner.awaitingPaymentBody'],
+    ['unpaid', 'Not paid', 'submittedBanner.unpaidBody'],
+  ])('explains an order that is %s', async (status, label, noteKey) => {
+    getMyServiceRequestSubmissionDetailActionMock.mockResolvedValue(buildDetail({ execution_status: status }));
+
+    await renderDetailPage();
+
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    expect(screen.getByText(t(noteKey))).toBeInTheDocument();
+    expect(screen.queryByText(t('myRequests.statuses.succeeded'))).not.toBeInTheDocument();
+  });
+
   it('renders a translated status badge, attachment names and no internal data', async () => {
     const namedId = '11111111-1111-4111-8111-111111111111';
     getMyServiceRequestSubmissionDetailActionMock.mockResolvedValue(
@@ -165,7 +178,8 @@ describe('/client-portal/request-services/my-requests/[submissionId]', () => {
 
     await renderDetailPage();
 
-    expect(screen.getByText(t('myRequests.statuses.failed'))).toBeInTheDocument();
+    // Beside the title and in the status section.
+    expect(screen.getAllByText(t('myRequests.statuses.failed'))).toHaveLength(2);
     expect(screen.getAllByText('report.pdf').length).toBeGreaterThan(0);
     expect(screen.getAllByText(t('submissionDetail.unnamedAttachment')).length).toBeGreaterThan(0);
     expect(

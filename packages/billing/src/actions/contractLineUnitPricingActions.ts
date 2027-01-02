@@ -1,9 +1,11 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { revalidatePath } from 'next/cache';
@@ -32,6 +34,7 @@ import {
   resolveRecurringUnitKind,
   type RecurringUnitKind,
 } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 type UnitPricingActionError = ActionMessageError | ActionPermissionError;
 type AuthUser = IUserWithRoles;
@@ -57,8 +60,8 @@ class DraftRecalculationError extends Error {
  *    fallback to one);
  *  - the target must be a catalog product or an explicitly unit-priced service
  *    on a Fixed line;
- *  - the effective boundary must not fall inside a period that is already
- *    billed or locked (finalizing);
+ *  - the effective boundary must not fall inside a period that is already on
+ *    an invoice;
  *  - replacing an existing pending boundary with an expected version performs a
  *    compare-and-set; a stale version is rejected and the superseded edit is
  *    preserved in append-only history.
@@ -147,18 +150,19 @@ async function scheduleRecurringUnitPricingRevisionImpl(
 
   try {
     const { knex } = await createTenantKnex();
-    const kind =
-      input.kind ??
-      (await detectRecurringUnitKind(knex, tenant, {
-        contract_line_id: input.contract_line_id,
-        service_id: input.service_id,
-        config_id: input.config_id,
-      }));
-    if (!kind) {
-      return actionError('The selected item is not a recurring product or unit-priced service on this contract line.');
-    }
-    const result = await knex.transaction(async (trx) => {
+    const result = await inCommitHookTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
+      const kind =
+        input.kind ??
+        (await detectRecurringUnitKind(trx, tenant, {
+          contract_line_id: input.contract_line_id,
+          service_id: input.service_id,
+          config_id: input.config_id,
+        }));
+      if (!kind) {
+        return actionError('The selected item is not a recurring product or unit-priced service on this contract line.');
+      }
       const scheduled = await scheduleRecurringUnitRevisionInTransaction({
         trx,
         tenant,
@@ -181,14 +185,16 @@ async function scheduleRecurringUnitPricingRevisionImpl(
       if (scheduled.ok === false) {
         return actionError(scheduled.error);
       }
-      if (scheduled.settledInvoiceId) {
+      for (const invoiceId of scheduled.settledInvoiceIds ?? []) {
         try {
           // Keep the revision, ledger, draft charge, discounts, tax and totals
           // in one transaction. A failure rolls them all back.
           const { BillingEngine } = await import('../lib/billing/billingEngine');
-          await new BillingEngine().recalculateInvoice(scheduled.settledInvoiceId, trx, tenant);
+          await new BillingEngine().recalculateInvoice(invoiceId, trx, tenant);
         } catch (error) {
-          console.error(`Failed to recalculate draft ${scheduled.settledInvoiceId} after a mid-period adjustment change:`, error);
+          console.error(`Failed to recalculate draft ${invoiceId} after a mid-period adjustment change:`, error);
+          // Tax configuration errors already say what to fix.
+          if (isTaxConfigurationError(error)) throw error;
           throw new DraftRecalculationError();
         }
       }
@@ -199,6 +205,10 @@ async function scheduleRecurringUnitPricingRevisionImpl(
     return result;
   } catch (error) {
     if (error instanceof DraftRecalculationError) return actionError(error.message);
+    if (isTaxConfigurationError(error)) {
+      const key = taxConfigurationMessageKey(error);
+      return actionError(error.message, key, key ? error.params : undefined);
+    }
     return toActionError(error);
   }
 }
@@ -246,6 +256,7 @@ async function resolveRecurringUnitMidPeriodImpl(
   }
   try {
     const { knex } = await createTenantKnex();
+    await assertContractLineClientScope(knex, tenant, user, input.contract_line_id);
     const kind = await detectRecurringUnitKind(knex, tenant, {
       contract_line_id: input.contract_line_id,
       service_id: input.service_id,
@@ -348,6 +359,8 @@ export interface EffectiveRecurringUnitPricingReadResult {
   coveredStart?: string;
   coveredEnd?: string | null;
   protectedLifecycle?: string | null;
+  /** Whether the covering period refuses quantity and price changes. */
+  periodProtected?: boolean;
   currencyCode?: string;
   baselineQuantity?: number;
   baselineUnitRateCents?: number | null;

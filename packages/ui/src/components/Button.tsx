@@ -12,7 +12,7 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { CommonActions } from '../ui-reflection/actionBuilders'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ring-offset-background relative',
+  'inline-flex items-center justify-center gap-toolbar rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ring-offset-background relative',
   {
     variants: {
       variant: {
@@ -29,12 +29,22 @@ const buttonVariants = cva(
         dashed: 'bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-text-900))] border-2 border-dashed border-[rgb(var(--color-primary-500)/0.45)] hover:bg-[rgb(var(--color-primary-500)/0.20)] hover:border-[rgb(var(--color-primary-500)/0.65)]',
         icon: 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]',
       },
+      // The step is a minimum: a label that wraps makes the button taller instead of being cut.
+      // `h-fit` and not `h-auto`, which a flex row would stretch to its tallest item.
+      // A collapsed CreateButton shows its plus alone, as wide as the step is tall.
       size: {
-        default: 'h-10 py-2 px-4',
-        icon: 'h-4 w-4 p-0',
-        xs: 'h-7 px-2 text-xs',
-        sm: 'h-9 px-3 rounded-md',
-        lg: 'h-11 px-8 rounded-md',
+        default: 'h-fit min-h-control py-1 px-control-x data-[create-collapsed]:w-control data-[create-collapsed]:px-0',
+        /** An icon alone: a square as tall as a control, the small square, or the bare 16px icon. */
+        icon: 'h-control w-control shrink-0 p-0',
+        'icon-xs': 'h-control-xs w-control-xs shrink-0 p-0',
+        'icon-bare': 'h-4 w-4 shrink-0 p-0',
+        /** A link inside a sentence, in the text size around it. */
+        inline: 'h-auto min-h-0 p-0 text-[length:inherit]',
+        /** A button that is a whole row: as tall as its content, text at the left. */
+        row: 'w-full h-fit justify-start text-left px-tile-x py-list-row',
+        xs: 'h-fit min-h-control-xs py-0.5 px-2 text-xs data-[create-collapsed]:w-control-xs data-[create-collapsed]:px-0',
+        sm: 'h-fit min-h-control-sm py-1 px-control-x-sm rounded-md data-[create-collapsed]:w-control-sm data-[create-collapsed]:px-0',
+        lg: 'h-fit min-h-control-lg py-1 px-[calc(var(--ui-space-control-x)*2)] rounded-md data-[create-collapsed]:w-control-lg data-[create-collapsed]:px-0',
       },
       tooltip: {
         true: 'group',

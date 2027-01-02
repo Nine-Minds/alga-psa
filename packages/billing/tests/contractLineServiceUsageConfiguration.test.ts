@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   baseCreate: vi.fn(),
+  lockTenantBilling: vi.fn(),
   usageCreate: vi.fn(),
 }));
+
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: mocks.lockTenantBilling }));
 
 vi.mock('../src/models/contractLineServiceConfiguration', () => ({
   default: class MockContractLineServiceConfiguration {
@@ -66,6 +69,8 @@ describe('ContractLineServiceConfigurationService usage configuration', () => {
       },
     );
 
+    expect(mocks.lockTenantBilling).toHaveBeenCalledWith(trx, 'tenant-1');
+    expect(mocks.lockTenantBilling).toHaveBeenCalledBefore(mocks.baseCreate);
     expect(mocks.usageCreate).toHaveBeenCalledWith({
       config_id: 'config-1',
       unit_of_measure: 'item',

@@ -17,8 +17,8 @@ export function ServiceRequestIconPicker({
 }: ServiceRequestIconPickerProps) {
   const { t } = useTranslation('msp/service-requests');
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="space-y-toolbar">
+      <div className="flex flex-wrap gap-toolbar">
         {SERVICE_REQUEST_ICON_OPTIONS.map((option) => {
           const selected = selectedIcon === option.value;
           const label = t(`icons.${option.value}`, { defaultValue: option.label });
@@ -28,7 +28,7 @@ export function ServiceRequestIconPicker({
                 type="button"
                 aria-pressed={selected}
                 aria-label={label}
-                className={`flex h-9 w-9 items-center justify-center rounded border transition-colors ${
+                className={`flex h-control w-control items-center justify-center rounded border transition-colors ${
                   selected
                     ? 'chip-primary border-[rgb(var(--color-primary-600))]'
                     : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-200))]'

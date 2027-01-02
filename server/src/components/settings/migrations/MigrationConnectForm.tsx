@@ -3,6 +3,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -55,7 +57,7 @@ const MigrationConnectForm = ({
   const set = (name: string, value: string | boolean) => onChange({ ...values, [name]: value });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <WhatYouNeed source={source} capabilities={capabilities} />
 
       {source.fields.map((field) => (
@@ -76,7 +78,7 @@ const MigrationConnectForm = ({
         is recoverable by design.
       */}
       <Alert id="amp-pull-credential-notice" data-testid="amp-pull-credential-notice">
-        <AlertDescription className="space-y-2 text-sm">
+        <AlertDescription className="space-y-head text-sm">
           <p>
             {t('importExport.migration.pull.connect.credentialNotice', {
               defaultValue: 'The credentials you enter are saved to this account\'s secret store, encrypted at rest, and are read only by the import that uses them. They are kept until you remove the connection, which you can do from Saved connections below.',
@@ -113,13 +115,13 @@ const WhatYouNeed = ({
   });
 
   return (
-    <div className="rounded-md border border-border bg-muted/40 p-4 text-sm" data-testid="amp-pull-what-you-need">
+    <div className="rounded-md border border-border bg-muted/40 p-tile text-sm" data-testid="amp-pull-what-you-need">
       <h4 className="font-semibold text-foreground">
         {t('importExport.migration.pull.connect.whatYouNeed', { defaultValue: 'What you need' })}
       </h4>
-      <p className="mt-1 text-muted-foreground">{permission}</p>
+      <p className="mt-title text-muted-foreground">{permission}</p>
       {source.needsOutboundAddresses && (
-        <div className="mt-3 space-y-1">
+        <div className="mt-block space-y-fact">
           {capabilities.outboundAddresses.length > 0 ? (
             <>
               <p className="text-muted-foreground">
@@ -127,7 +129,7 @@ const WhatYouNeed = ({
                   defaultValue: 'The source must accept connections from these addresses:',
                 })}
               </p>
-              <ul className="font-mono text-xs text-foreground" data-testid="amp-pull-outbound-addresses">
+              <ul className="font-identifier text-xs text-foreground" data-testid="amp-pull-outbound-addresses">
                 {capabilities.outboundAddresses.map((address) => <li key={address}>{address}</li>)}
               </ul>
               <p className="text-xs text-muted-foreground">
@@ -146,7 +148,7 @@ const WhatYouNeed = ({
         </div>
       )}
       {capabilities.allowPrivateAddresses && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-block text-xs text-muted-foreground">
           {t('importExport.migration.pull.connect.privateAllowed', {
             defaultValue: 'This installation is configured to reach source systems on private networks as well as public ones.',
           })}
@@ -198,14 +200,26 @@ const ConnectionField = ({
         />
       );
     }
+    if (field.kind === 'port') {
+      return (
+        <NumericInput
+          id={id}
+          autoComplete="off"
+          maxDecimals={0}
+          value={typeof value === 'boolean' ? undefined : textToNumber(value)}
+          disabled={disabled}
+          onChange={(port) => onChange(numberToText(port))}
+        />
+      );
+    }
     return (
       <Input
         id={id}
         // A secret is write-only: typed once, never rendered back, and never
         // put in a value a page restore could bring with it.
-        type={field.kind === 'secret' ? 'password' : field.kind === 'port' ? 'number' : 'text'}
+        type={field.kind === 'secret' ? 'password' : 'text'}
         autoComplete={field.kind === 'secret' ? 'new-password' : 'off'}
-        value={typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''}
+        value={typeof value === 'string' ? value : ''}
         maxLength={field.maxLength}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
@@ -214,12 +228,12 @@ const ConnectionField = ({
   }, [disabled, field, id, label, onChange, t, value]);
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-fact">
       {field.kind !== 'toggle' && (
         <Label htmlFor={id}>
           {label}
           {!field.required && (
-            <span className="ml-1 text-xs font-normal text-muted-foreground">
+            <span className="ml-toolbar text-xs font-normal text-muted-foreground">
               {t('importExport.migration.pull.connect.optional', { defaultValue: '(optional)' })}
             </span>
           )}

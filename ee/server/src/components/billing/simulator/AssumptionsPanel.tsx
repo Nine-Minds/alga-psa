@@ -1,14 +1,21 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { Button } from "@alga-psa/ui/components/Button";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
 import { cn } from "@alga-psa/ui/lib/utils";
-import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import type { ContractScenario, ScenarioAssumption } from "@alga-psa/types";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+
+import { hasAfterHoursRule, scenarioPoolForService } from "../../../lib/billing/simulator/scenarioPools";
+import {
+  isValidActivityShapeValue,
+  type ActivityShapeField,
+} from "../../../lib/billing/simulator/activityShape";
 
 interface AssumptionRow {
   key: string;
@@ -17,6 +24,8 @@ interface AssumptionRow {
   serviceId: string;
   serviceName: string;
   unit: string;
+  timeBased: boolean;
+  hasAfterHours: boolean;
   billingTiming: "advance" | "arrears";
 }
 
@@ -24,6 +33,7 @@ interface AssumptionsPanelProps {
   scenario: ContractScenario;
   periodCount: number;
   periodLabels: string[];
+  onShapeChange?: (key: string, field: ActivityShapeField, value: number | undefined) => void;
   onFlatChange: (assumptionKey: string, value: number) => void;
   onOverrideChange: (
     assumptionKey: string,
@@ -35,6 +45,8 @@ interface AssumptionsPanelProps {
   isPrefilling: boolean;
   prefillError: string | null;
   prefillFeedback: AssumptionPrefillFeedback | null;
+  /** Changes when the scenario is replaced, so rejected text in a shape field doesn't outlive it. */
+  scenarioEpoch?: number;
 }
 
 export interface AssumptionPrefillFeedback {
@@ -51,19 +63,73 @@ export interface AssumptionPrefillFeedback {
   >;
 }
 
+function ActivityShapeInput({ id, row, field, label, value, scenarioEpoch, onChange }: {
+  id: string;
+  row: AssumptionRow;
+  field: ActivityShapeField;
+  label: string;
+  value: number | undefined;
+  scenarioEpoch: number | undefined;
+  onChange: NonNullable<AssumptionsPanelProps["onShapeChange"]>;
+}) {
+  const { t } = useTranslation("msp/contracts");
+  // A refused number stays in the field, not in the scenario, and blocks the run.
+  const [rejected, setRejected] = useState<number | null>(null);
+  useEffect(() => setRejected(null), [value, scenarioEpoch]);
+  const error = rejected !== null
+    ? field === "entries_per_period"
+      ? t("contractSimulator.assumptions.invalidEntries", { defaultValue: "Enter a positive whole number." })
+      : t("contractSimulator.assumptions.invalidAfterHours", { defaultValue: "Enter a percentage from 0 to 100." })
+    : undefined;
+
+  // No min, max or whole-number mode: the shared field would clamp or cut the
+  // typed number, and a wrong shape has to be refused, not changed.
+  return (
+    <NumericInput
+      id={id}
+      data-activity-shape
+      size="sm"
+      containerClassName="min-w-0 basis-36"
+      label={label}
+      maxDecimals={6}
+      error={error}
+      aria-label={`${label} — ${row.serviceName}, ${row.lineName}`}
+      placeholder="—"
+      value={rejected ?? value}
+      onChange={(next) => {
+        if (next !== undefined && !isValidActivityShapeValue(field, next)) {
+          setRejected(next);
+        } else {
+          setRejected(null);
+          onChange(row.key, field, next);
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && rejected !== null) {
+          event.stopPropagation();
+          setRejected(null);
+        }
+      }}
+    />
+  );
+}
+
 const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
   scenario,
   periodCount,
   periodLabels,
   onFlatChange,
+  onShapeChange,
   onOverrideChange,
   onUseRecentAverages,
   onReplay,
   isPrefilling,
   prefillError,
   prefillFeedback,
+  scenarioEpoch,
 }) => {
   const { t } = useTranslation("msp/contracts");
+  const { formatNumber } = useFormatters();
   const [openRows, setOpenRows] = useState<Set<string>>(new Set());
   const [replayStart, setReplayStart] = useState("");
   const [replayEnd, setReplayEnd] = useState("");
@@ -76,6 +142,8 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
   const rows = useMemo<AssumptionRow[]>(() => {
     const derived = new Map<string, AssumptionRow>();
     for (const line of scenario.lines) {
+      // An inactive line is not billed, so its services need no assumption.
+      if (line.is_active === false) continue;
       for (const service of line.services) {
         if (service.item_kind === "product") continue;
         const configurationType = service.configuration.configuration_type;
@@ -91,6 +159,8 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
             configurationType === "Usage"
               ? service.configuration.unit_of_measure
               : hoursUnit,
+          timeBased: line.contract_line_type !== "Usage" && configurationType !== "Usage",
+          hasAfterHours: hasAfterHoursRule(scenarioPoolForService(line, service.service_id)),
           billingTiming: resolveEffectiveBillingTiming(
             line.contract_line_type,
             line.billing_timing,
@@ -131,8 +201,8 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
 
   return (
     <section className="overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-      <div className="border-b border-[rgb(var(--color-border-200))] px-4 py-3">
-        <div className="flex items-center gap-2">
+      <div className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-tile-y">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
           <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t("contractSimulator.assumptions.title", {
               defaultValue: "Assumed activity",
@@ -142,7 +212,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
             id="use-recent-averages-button"
             variant="outline"
             size="sm"
-            className="ml-auto"
+            className="whitespace-normal text-left"
             disabled={isPrefilling || scenario.client_binding.kind !== "client"}
             onClick={onUseRecentAverages}
           >
@@ -151,18 +221,25 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
             })}
           </Button>
         </div>
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+        <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
           {t("contractSimulator.assumptions.subtitle", {
             defaultValue:
               "Enter expected work or usage by service period. For arrears, each invoice uses the previous service period.",
           })}
         </p>
+        {onShapeChange && rows.some((row) => row.timeBased) && (
+          <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
+            {t("contractSimulator.assumptions.shapeHint", {
+              defaultValue: "Shape applies to every period. Blank fields use one entry and the pool’s regular burn rate.",
+            })}
+          </p>
+        )}
       </div>
 
       {isPrefilling && (
         <div
           role="status"
-          className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-4 py-3 text-xs text-[rgb(var(--color-text-600))]"
+          className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-tile-x py-tile-y text-xs text-[rgb(var(--color-text-600))]"
         >
           {t("contractSimulator.assumptions.loadingHistory", {
             defaultValue: "Loading historical activity…",
@@ -173,7 +250,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
       {prefillError && (
         <div
           role="alert"
-          className="border-b border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+          className="border-b border-red-200 bg-red-50 px-tile-x py-tile-y text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
         >
           {prefillError}
         </div>
@@ -182,7 +259,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
       {prefillFeedback && !isPrefilling && (
         <div
           role="status"
-          className="border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+          className="border-b border-emerald-200 bg-emerald-50 px-tile-x py-tile-y text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
         >
           {changedCount === 0 && !prefillFeedback.requiresProjectionUpdate ? (
             <p className="font-medium">
@@ -217,7 +294,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                         changed: changedCount,
                       })}
               </p>
-              <p className="mt-1">
+              <p className="mt-fact">
                 {t("contractSimulator.assumptions.prefillNextStep", {
                   defaultValue:
                     "Updated values are highlighted. Update the simulation to recalculate invoices.",
@@ -229,101 +306,106 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
       )}
 
       {rows.length === 0 ? (
-        <div className="px-4 py-6 text-center text-xs text-[rgb(var(--color-text-400))]">
+        <div className="p-empty text-center text-xs text-[rgb(var(--color-text-400))]">
           {t("contractSimulator.assumptions.empty", {
             defaultValue: "Fixed-only scenario — nothing to assume.",
           })}
         </div>
       ) : (
-        <div className="p-2">
+        <div className="p-inset">
           {rows.map((row) => {
             const assumption = scenario.assumptions[row.key];
             const flat = assumption?.flat ?? 0;
             const overrides = assumption?.overrides ?? {};
             const open = openRows.has(row.key);
             const prefillChange = prefillFeedback?.changed[row.key];
+            const rowId = `${row.lineKey}-${row.serviceId}`;
             return (
               <div
                 key={row.key}
                 className={cn(
-                  "border-b border-[rgb(var(--color-border-200))] px-1 py-2.5 last:border-b-0",
+                  "border-b border-[rgb(var(--color-border-200))] px-fact py-list-row last:border-b-0",
                   prefillChange && "bg-emerald-50/70 dark:bg-emerald-500/10",
                 )}
               >
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-toolbar">
                   <label
                     htmlFor={`assumption-flat-${row.lineKey}-${row.serviceId}`}
                     className="min-w-0 flex-1 text-xs text-[rgb(var(--color-text-700))]"
                   >
-                    <span className="block font-medium text-[rgb(var(--color-text-800))]">
-                      {t("contractSimulator.assumptions.rowLabel", {
-                        defaultValue:
-                          "{{service}} — assumed {{unit}} per service period",
-                        unit: row.unit,
-                        service: row.serviceName,
-                      })}
+                    <span className="block break-words font-medium text-[rgb(var(--color-text-800))]">
+                      {row.serviceName}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-[rgb(var(--color-text-400))]">
+                    <span className="mt-title block break-words text-[11px] text-[rgb(var(--color-text-500))]">
                       {row.lineName}
-                      {` · ${
-                        row.billingTiming === "arrears"
-                          ? t("contractSimulator.assumptions.arrearsHint", {
-                              defaultValue:
-                                "Each invoice bills the previous service period.",
-                            })
-                          : t("contractSimulator.assumptions.advanceHint", {
-                              defaultValue:
-                                "Each invoice bills its current service period.",
-                            })
-                      }`}
+                      {row.billingTiming === "arrears"
+                        ? ` · ${t("contractSimulator.assumptions.arrearsTiming", { defaultValue: "In arrears" })}`
+                        : ` · ${t("contractSimulator.assumptions.advanceTiming", { defaultValue: "In advance" })}`}
                     </span>
                   </label>
-                  <div className="flex items-center overflow-hidden rounded-md border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] focus-within:border-[rgb(var(--color-primary-500))]">
-                    <input
-                      id={`assumption-flat-${row.lineKey}-${row.serviceId}`}
-                      aria-label={t(
-                        "contractSimulator.assumptions.inputLabel",
-                        {
-                          defaultValue:
-                            "Assumed {{unit}} per service period — {{service}}",
-                          unit: row.unit,
-                          service: row.serviceName,
-                        },
-                      )}
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={flat}
-                      onChange={(event) =>
-                        onFlatChange(
-                          row.key,
-                          Number.parseFloat(event.target.value) || 0,
-                        )
-                      }
-                      className="w-[88px] border-0 bg-transparent px-2 py-1.5 text-right font-mono text-sm text-[rgb(var(--color-text-900))] outline-none"
-                    />
-                    <span className="border-l border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-2 py-1.5 text-xs text-[rgb(var(--color-text-500))]">
-                      {row.unit}
-                    </span>
-                  </div>
+                  <NumericInput
+                    id={`assumption-flat-${row.lineKey}-${row.serviceId}`}
+                    aria-label={t(
+                      "contractSimulator.assumptions.inputLabel",
+                      {
+                        defaultValue:
+                          "Assumed {{unit}} per service period — {{service}}",
+                        unit: row.unit,
+                        service: row.serviceName,
+                      },
+                    )}
+                    size="sm"
+                    containerClassName="w-[88px]"
+                    unit={row.unit}
+                    maxDecimals={6}
+                    min={0}
+                    value={flat || undefined}
+                    onChange={(value) => onFlatChange(row.key, value ?? 0)}
+                  />
                 </div>
                 {flat === 0 && (
-                  <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  <p className="mt-help text-[11px] text-amber-700 dark:text-amber-300">
                     {t("contractSimulator.assumptions.zeroActivity", {
                       defaultValue:
                         "This service contributes nothing until assumed activity is greater than zero.",
                     })}
                   </p>
                 )}
+                {row.timeBased && onShapeChange && (
+                  <div className="mt-help flex flex-wrap items-start gap-field">
+                    <ActivityShapeInput
+                      id={`assumption-entries-${rowId}`}
+                      row={row}
+                      field="entries_per_period"
+                      label={t("contractSimulator.assumptions.entriesPerPeriod", { defaultValue: "Entries per period" })}
+                      value={assumption?.entries_per_period}
+                      scenarioEpoch={scenarioEpoch}
+                      onChange={onShapeChange}
+                    />
+                    {row.hasAfterHours && (
+                      <ActivityShapeInput
+                        id={`assumption-after-hours-${rowId}`}
+                        row={row}
+                        field="after_hours_percent"
+                        label={t("contractSimulator.assumptions.afterHoursPercent", { defaultValue: "After-hours %" })}
+                        value={assumption?.after_hours_percent}
+                        scenarioEpoch={scenarioEpoch}
+                        onChange={onShapeChange}
+                      />
+                    )}
+                  </div>
+                )}
                 {prefillChange && (
-                  <p className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                    {t("contractSimulator.assumptions.prefillChange", {
-                      defaultValue:
-                        "Loaded value: {{before}} → {{after}} {{unit}} per service period",
-                      before: prefillChange.before.flat,
-                      after: prefillChange.after.flat,
-                      unit: row.unit,
-                    })}
+                  <p className="mt-fact text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    {prefillChange.before.flat !== prefillChange.after.flat
+                      ? t("contractSimulator.assumptions.prefillChange", {
+                          defaultValue:
+                            "Loaded value: {{before}} → {{after}} {{unit}} per service period",
+                          before: formatNumber(prefillChange.before.flat, { maximumFractionDigits: 2 }),
+                          after: formatNumber(prefillChange.after.flat, { maximumFractionDigits: 2 }),
+                          unit: row.unit,
+                        })
+                      : t("contractSimulator.assumptions.historyLoaded", { defaultValue: "Historical activity loaded" })}
                     {Object.keys(prefillChange.after.overrides ?? {}).length >
                       0 &&
                       ` · ${t(
@@ -338,11 +420,14 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   </p>
                 )}
 
-                <button
+                <Button
                   id={`vary-by-period-${row.lineKey}-${row.serviceId}`}
-                  type="button"
                   onClick={() => toggleRow(row.key)}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
+                  aria-expanded={open}
+                  aria-controls={open ? `assumption-overrides-${rowId}` : undefined}
+                  variant="ghost"
+                  size="xs"
+                  className="mt-fact"
                 >
                   <ChevronRight
                     className={cn(
@@ -353,17 +438,17 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   {t("contractSimulator.assumptions.varyByPeriod", {
                     defaultValue: "Set activity for each invoice",
                   })}
-                </button>
+                </Button>
 
                 {open && (
-                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <div id={`assumption-overrides-${rowId}`} className="mt-head grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-fact">
                     {Array.from({ length: periodCount }, (_, periodIndex) => {
                       const override = overrides[periodIndex];
                       const hasOverride = override !== undefined;
                       return (
                         <label
                           key={periodIndex}
-                          className="flex flex-col gap-0.5"
+                          className="flex flex-col gap-title"
                         >
                           <span className="text-[10px] text-[rgb(var(--color-text-400))]">
                             {t(
@@ -374,51 +459,25 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                               },
                             )}
                           </span>
-                          <span
-                            className={cn(
-                              "flex overflow-hidden rounded border focus-within:border-[rgb(var(--color-primary-500))]",
-                              hasOverride
-                                ? "border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-400)/0.15)]"
-                                : "border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]",
+                          <NumericInput
+                            id={`assumption-override-${row.lineKey}-${row.serviceId}-${periodIndex}`}
+                            aria-label={t(
+                              "contractSimulator.assumptions.overrideInputLabel",
+                              {
+                                defaultValue:
+                                  "{{period}} invoice — {{unit}} from its service period — {{service}}",
+                                period: periodLabels[periodIndex],
+                                unit: row.unit,
+                                service: row.serviceName,
+                              },
                             )}
-                          >
-                            <input
-                              id={`assumption-override-${row.lineKey}-${row.serviceId}-${periodIndex}`}
-                              aria-label={t(
-                                "contractSimulator.assumptions.overrideInputLabel",
-                                {
-                                  defaultValue:
-                                    "{{period}} invoice — {{unit}} from its service period — {{service}}",
-                                  period: periodLabels[periodIndex],
-                                  unit: row.unit,
-                                  service: row.serviceName,
-                                },
-                              )}
-                              type="number"
-                              step="any"
-                              value={hasOverride ? override : ""}
-                              placeholder={String(flat)}
-                              onChange={(event) =>
-                                onOverrideChange(
-                                  row.key,
-                                  periodIndex,
-                                  event.target.value === ""
-                                    ? null
-                                    : Number.parseFloat(event.target.value) ||
-                                        0,
-                                )
-                              }
-                              className={cn(
-                                "min-w-0 flex-1 border-0 bg-transparent px-1.5 py-0.5 text-right font-mono text-[11px] outline-none",
-                                hasOverride
-                                  ? "font-medium text-[rgb(var(--color-primary-700))]"
-                                  : "text-[rgb(var(--color-text-600))]",
-                              )}
-                            />
-                            <span className="border-l border-[rgb(var(--color-border-200))] px-1 py-0.5 text-[10px] text-[rgb(var(--color-text-400))]">
-                              {row.unit}
-                            </span>
-                          </span>
+                            size="sm"
+                            unit={row.unit}
+                            maxDecimals={6}
+                            placeholder={String(flat)}
+                            value={override}
+                            onChange={(value) => onOverrideChange(row.key, periodIndex, value ?? null)}
+                          />
                         </label>
                       );
                     })}
@@ -431,13 +490,13 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
       )}
 
       <details className="border-t border-[rgb(var(--color-border-200))]">
-        <summary className="cursor-pointer px-4 py-3 text-xs font-medium text-[rgb(var(--color-text-600))]">
+        <summary className="cursor-pointer px-tile-x py-list-row text-xs font-medium text-[rgb(var(--color-text-600))]">
           {t("contractSimulator.assumptions.replayTitle", {
             defaultValue: "Compare with past invoices",
           })}
         </summary>
-        <div className="flex flex-wrap items-end gap-2 px-4 pb-4">
-          <label className="flex flex-col gap-1 text-xs text-[rgb(var(--color-text-500))]">
+        <div className="flex flex-wrap items-end gap-toolbar px-card-x pb-card-y">
+          <label className="flex flex-col gap-fact text-xs text-[rgb(var(--color-text-500))]">
             {t("contractSimulator.assumptions.replayStart", {
               defaultValue: "From",
             })}
@@ -450,7 +509,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
               onChange={(date) => setReplayStart(dateToString(date))}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-[rgb(var(--color-text-500))]">
+          <label className="flex flex-col gap-fact text-xs text-[rgb(var(--color-text-500))]">
             {t("contractSimulator.assumptions.replayEnd", {
               defaultValue: "Through",
             })}

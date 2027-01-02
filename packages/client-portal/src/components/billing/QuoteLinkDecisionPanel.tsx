@@ -180,7 +180,7 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
       <Alert id="quote-link-changed" variant="warning">
         <AlertTitle>{t('quotes.publicDecision.changed.title', { defaultValue: 'This quote has changed' })}</AlertTitle>
         <AlertDescription>
-          {t('quotes.publicDecision.changed.body', { defaultValue: 'This quote has changed since you opened it. Please contact us.' })}
+          {t('quotes.publicDecision.changed.body', { defaultValue: 'This quote has changed since you opened it. Please reload the page to see the updated total.' })}
         </AlertDescription>
       </Alert>
     );
@@ -212,8 +212,8 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
   }
 
   return (
-    <div className="space-y-4 rounded-lg border border-border p-4" id="quote-link-decision-panel">
-      <div className="space-y-3">
+    <div className="space-y-field rounded-lg border border-border p-tile" id="quote-link-decision-panel">
+      <div className="space-y-field">
         <Input
           id="quote-link-signer-name"
           label={t('quotes.publicDecision.fullName', { defaultValue: 'Full name' })}
@@ -249,7 +249,7 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
         </Alert>
       )}
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-toolbar sm:flex-row sm:justify-end">
         <Button id="quote-link-reject-open" variant="outline" onClick={() => { setError(null); setRejectOpen(true); }} disabled={submitting}>
           {t('quotes.publicDecision.reject', { defaultValue: 'Reject quote' })}
         </Button>
@@ -270,7 +270,7 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
         onClose={() => setRejectOpen(false)}
         title={t('quotes.publicDecision.rejectTitle', { defaultValue: 'Reject quote' })}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="quote-link-reject-cancel" variant="outline" onClick={() => setRejectOpen(false)} disabled={submitting}>
               {t('quotes.publicDecision.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -292,7 +292,7 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
             onChange={(e) => setComment(e.target.value)}
             maxLength={4000}
             disabled={submitting}
-            className="min-h-24"
+            minLines="few"
           />
         </DialogContent>
       </Dialog>

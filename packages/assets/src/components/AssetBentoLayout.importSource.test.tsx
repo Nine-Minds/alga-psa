@@ -7,6 +7,8 @@ import { cleanup, render } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('../actions/softwareActions', () => ({
   getAssetSoftwareSummary: vi.fn(async () => ({ total_installed: 0 })),
   getAssetSoftware: vi.fn(async () => ({ software: [], total: 0, page: 1, limit: 50 })),
@@ -119,7 +121,7 @@ describe('AssetBentoLayout import source display (F106)', () => {
     expect(row?.textContent).toContain('Imported from');
     expect(row?.textContent).toContain('Snipe-IT');
     expect(row?.textContent).toContain('SNIPE-1042');
-    expect(row?.querySelector('.font-mono')?.textContent).toBe('SNIPE-1042');
+    expect(row?.querySelector('.font-identifier')?.textContent).toBe('SNIPE-1042');
     expect(row?.textContent).not.toContain(ASSET_UUID);
   });
 
@@ -148,5 +150,23 @@ describe('AssetBentoLayout import source display (F106)', () => {
     expect(row?.textContent).toContain('ConnectWise PSA');
     expect(row?.textContent).toContain('CW-889');
     expect(row?.textContent).not.toContain(ASSET_UUID);
+  });
+});
+
+describe('AssetBentoLayout last check-in', () => {
+  afterEach(cleanup);
+
+  const networkDevice = { asset_type: 'network_device', rmm_provider: 'unifi', rmm_device_id: 'switch-1' };
+
+  it('shows the last sighting of a network device, which has no cached vitals', () => {
+    renderLayout(makeAsset({ ...networkDevice, last_seen_at: new Date(Date.now() - 5 * 60_000).toISOString() }));
+    const vitals = document.getElementById('asset-bento-vitals');
+    expect(vitals?.textContent).toContain('Checked in');
+    expect(vitals?.textContent).not.toContain('Never checked in');
+  });
+
+  it('says never checked in when the device has no sighting', () => {
+    renderLayout(makeAsset(networkDevice));
+    expect(document.getElementById('asset-bento-vitals')?.textContent).toContain('Never checked in');
   });
 });

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Send } from 'lucide-react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -108,7 +108,7 @@ export function DraftEditorDialog({
       onClose={onClose}
       title={t('opportunities.draft.title', 'Follow-up draft')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         {generating && !body ? (
           <Skeleton className="h-44 w-full" />
         ) : (
@@ -126,7 +126,7 @@ export function DraftEditorDialog({
               rows={9}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
             />
-            <div className="flex items-end gap-2">
+            <div className="flex items-end gap-toolbar">
               <div className="flex-1">
                 <Input
                   id="opportunity-draft-instructions"
@@ -148,7 +148,7 @@ export function DraftEditorDialog({
             </div>
           </>
         )}
-        <p className="flex items-center gap-1.5 text-[11.5px] text-[rgb(var(--color-text-400))]">
+        <p className="flex items-center gap-toolbar text-[11.5px] text-[rgb(var(--color-text-400))]">
           <Send className="h-3 w-3" aria-hidden />
           {recipient
             ? t('opportunities.draft.recipient', 'Sends to {{recipient}} through your tenant email provider.', { recipient })
@@ -156,7 +156,7 @@ export function DraftEditorDialog({
               ? t('opportunities.draft.noRecipient', 'Link a contact with a primary email address before sending.')
               : t('opportunities.draft.loadingRecipient', 'Checking the linked contact...')}
         </p>
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button id="opportunity-draft-cancel" variant="ghost" size="sm" onClick={onClose} disabled={sending}>
             {t('common.cancel', 'Cancel')}
           </Button>
@@ -166,7 +166,7 @@ export function DraftEditorDialog({
           <Button id="opportunity-draft-send" size="sm" onClick={send} disabled={!subject || !body || !recipient || generating || sending}>
             {t('opportunities.draft.send', 'Send follow-up')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

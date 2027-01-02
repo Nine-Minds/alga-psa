@@ -4,6 +4,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { appendPortalDomain } from '@alga-psa/auth/client';
 import { getPortalBranding, getPortalDomain, PortalBrandingStyles, type PortalSearchParams } from '@/lib/auth/portalBranding';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface PasswordResetConfirmationProps {
   searchParams?: Promise<PortalSearchParams>;
@@ -28,9 +29,9 @@ export default async function PasswordResetConfirmation({
   const { t } = await getServerTranslation(undefined, 'msp/auth');
 
   return (
-    <div className="flex flex-col items-center p-20 min-h-screen auth-page-surface">
+    <PublicPage className="auth-page-surface">
       <PortalBrandingStyles branding={branding} />
-      <div className="w-full max-w-md p-8 space-y-8 text-center">
+      <div className="p-empty space-y-block text-center">
         <div>
           {branding?.logoUrl && branding?.logoDarkUrl ? (
             <>
@@ -39,14 +40,14 @@ export default async function PasswordResetConfirmation({
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto h-14 w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto h-14 w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -55,7 +56,7 @@ export default async function PasswordResetConfirmation({
               alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
               width={60}
               height={60}
-              className="mx-auto h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto h-14 w-[60px] rounded-full object-contain"
             />
           ) : (
             <Image
@@ -77,12 +78,12 @@ export default async function PasswordResetConfirmation({
           <Button
             id="proceed-to-sign-in-btn"
             variant="default"
-            className="w-full px-4 py-2 text-sm font-medium text-white bg-[rgb(var(--color-primary-600))] rounded-md hover:bg-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]"
+            className="w-full text-sm font-medium text-white bg-[rgb(var(--color-primary-600))] rounded-md hover:bg-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]"
           >
             {t('passwordReset.confirmation.continue', 'Continue')}
           </Button>
         </Link>
       </div>
-    </div>
+    </PublicPage>
   );
 }

@@ -20,17 +20,21 @@ export const workItemTypeSchema = z.enum(['ticket', 'project_task', 'non_billabl
 // Approval status schema
 export const approvalStatusSchema = z.enum(['DRAFT', 'SUBMITTED', 'APPROVED', 'CHANGES_REQUESTED']);
 
+// An instant sent by a client: UTC (`Z`) or with a numeric offset.
+export const instantInputSchema = z.string().datetime({ offset: true });
+const INSTANT_DESCRIPTION = 'ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`.';
+
 // Base time entry schema (without refinements)
 const baseTimeEntrySchema = z.object({
   work_item_id: uuidSchema.optional().describe(
     'Required when work_item_type is ticket or project_task (the ticket must exist). Not required for other work item types.'
   ),
   work_item_type: workItemTypeSchema,
-  start_time: z.string().datetime().describe(
-    'ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted.'
+  start_time: instantInputSchema.describe(
+    INSTANT_DESCRIPTION + ' Duration is computed from start_time and end_time and cannot be submitted.'
   ),
-  end_time: z.string().datetime().describe(
-    'ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted.'
+  end_time: instantInputSchema.describe(
+    INSTANT_DESCRIPTION + ' Must be after start_time. Duration is computed and cannot be submitted.'
   ),
   notes: z.string().optional(),
   service_id: uuidSchema.optional().describe('Required on create (it drives billing); cannot be cleared on update.'),
@@ -44,7 +48,11 @@ const baseTimeEntrySchema = z.object({
     '(details.reason = contract_line_ambiguous, details.eligible_contract_lines) and should be resent with contract_line_id set. ' +
     'Ignored for non-billable entries.'
   ),
-  is_billable: z.boolean().optional().default(true)
+  is_billable: z.boolean().optional().default(true),
+  approval_status: approvalStatusSchema.optional().describe(
+    'Accepted and ignored: DRAFT on create, the entry\'s current status on update. Any other value is rejected; ' +
+    'an entry\'s status is managed by the time-sheet lifecycle and can never be set by a save.'
+  )
 });
 
 function validateTimeEntryWrite(
@@ -87,14 +95,39 @@ const createTimeEntryObjectSchema = baseTimeEntrySchema.extend({
     .describe('Required (it drives billing).')
 });
 
-export const createTimeEntrySchema = createTimeEntryObjectSchema.superRefine((data, ctx) => {
+const createTimeEntryObjectValidationSchema = createTimeEntryObjectSchema.superRefine((data, ctx) => {
   validateTimeEntryWrite(data, ctx, { requireServiceId: true });
 });
 
+/**
+ * A save may carry `approval_status` only when it changes nothing. On create that is DRAFT, checked here; on update
+ * it is the entry's current status, which the schema cannot know, so the service compares it with the stored row.
+ * Every other lifecycle status is rejected, not ignored, so a save can never approve an entry.
+ */
+function rejectApprovalStatusInjection<T extends z.ZodTypeAny>(schema: T, options: { newEntry: boolean }) {
+  return z.preprocess((input, ctx) => {
+    if (
+      input && typeof input === 'object' && (input as { approval_status?: unknown }).approval_status !== undefined
+      && (options.newEntry ? (input as { approval_status?: unknown }).approval_status !== 'DRAFT' : !approvalStatusSchema.safeParse((input as { approval_status?: unknown }).approval_status).success)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['approval_status'],
+        message: 'approval_status is managed by the time-sheet lifecycle',
+      });
+    }
+    return input;
+  }, schema);
+}
+
+export const createTimeEntrySchema = rejectApprovalStatusInjection(createTimeEntryObjectValidationSchema, { newEntry: true });
+
 // Update time entry schema (all fields optional except validation)
-export const updateTimeEntrySchema = createUpdateSchema(baseTimeEntrySchema).superRefine((data, ctx) => {
+const updateTimeEntryObjectSchema = createUpdateSchema(baseTimeEntrySchema).superRefine((data, ctx) => {
   validateTimeEntryWrite(data, ctx, { requireServiceId: false, rejectClearingServiceId: true });
 });
+
+export const updateTimeEntrySchema = rejectApprovalStatusInjection(updateTimeEntryObjectSchema, { newEntry: false });
 
 // Time entry filter schema
 export const timeEntryFilterSchema = baseFilterSchema.extend({
@@ -104,10 +137,10 @@ export const timeEntryFilterSchema = baseFilterSchema.extend({
   service_id: uuidSchema.optional(),
   approval_status: approvalStatusSchema.optional(),
   is_billable: booleanTransform.optional(),
-  start_time_from: z.string().datetime().optional(),
-  start_time_to: z.string().datetime().optional(),
-  end_time_from: z.string().datetime().optional(),
-  end_time_to: z.string().datetime().optional(),
+  start_time_from: instantInputSchema.optional(),
+  start_time_to: instantInputSchema.optional(),
+  end_time_from: instantInputSchema.optional(),
+  end_time_to: instantInputSchema.optional(),
   date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   date_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   time_sheet_id: uuidSchema.optional(),
@@ -288,8 +321,8 @@ export const timeEntryExportQuerySchema = z.object({
   service_id: uuidSchema.optional(),
   approval_status: approvalStatusSchema.optional(),
   is_billable: booleanTransform.optional(),
-  start_time_from: z.string().datetime().optional(),
-  start_time_to: z.string().datetime().optional(),
+  start_time_from: instantInputSchema.optional(),
+  start_time_to: instantInputSchema.optional(),
   date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format. Expected YYYY-MM-DD').optional(),
   date_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format. Expected YYYY-MM-DD').optional(),
   fields: z.array(z.string()).optional()
@@ -321,7 +354,7 @@ export const activeTimeSessionResponseSchema = z.object({
 });
 
 export const stopTimeTrackingSchema = z.object({
-  end_time: z.string().datetime().optional(), // If not provided, uses current time
+  end_time: instantInputSchema.optional(), // If not provided, uses current time
   notes: z.string().optional(),
   service_id: uuidSchema.optional(),
   is_billable: z.boolean().optional()

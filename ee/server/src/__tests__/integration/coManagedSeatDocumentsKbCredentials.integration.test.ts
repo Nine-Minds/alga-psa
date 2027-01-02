@@ -46,6 +46,9 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   getSession: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// Parent-document checks use the dependency-free RBAC entry point. Keep coarse
+// grants stubbed here too, while exercising the real ticket and document kernel.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/auth/lib/knowledgeBasePermissions', () => ({
   canReadKnowledgeBase: vi.fn(async () => true),
   canReadPublishedKnowledgeBase: vi.fn(async () => true),
@@ -286,6 +289,19 @@ describeDb('T040: a seat technician and documents, the knowledge base and creden
         expect(await canMutateKnowledgeBaseArticles(db, tenant, tech, action), action).toBe(false);
         expect(await canMutateKnowledgeBaseArticles(db, tenant, userRow(f.msp), action), action).toBe(true);
       }
+    });
+
+    it('tells the screen the same: a readable article offers the technician no edit, status or delete action', async () => {
+      asUser(f.tech);
+      expect(((await getArticle(f.article.client)) as any).permissions)
+        .toEqual({ canEdit: false, canChangeStatus: false, canDelete: false });
+      expect(((await getArticlesWithTags(1, 50, {})) as any).permissions)
+        .toEqual({ canCreate: false, canUpdate: false, canDelete: false });
+      asUser(f.msp);
+      expect(((await getArticle(f.article.client)) as any).permissions)
+        .toEqual({ canEdit: true, canChangeStatus: true, canDelete: true });
+      expect(((await getArticlesWithTags(1, 50, {})) as any).permissions)
+        .toEqual({ canCreate: true, canUpdate: true, canDelete: true });
     });
 
     it('an ordinary MSP user sees every article', async () => {

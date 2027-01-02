@@ -152,8 +152,8 @@ export function StartAuditDialog({
       className="max-w-lg"
     >
       <DialogContent>
-        <div className="space-y-4">
-          <div className="space-y-1.5">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-client`}>
               {t('assetAudits.start.client', { defaultValue: 'Client' })}
             </Label>
@@ -172,7 +172,7 @@ export function StartAuditDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-location`}>
               {t('assetAudits.start.location', { defaultValue: 'Location' })}
             </Label>
@@ -199,11 +199,11 @@ export function StartAuditDialog({
             </p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <Label>{t('assetAudits.start.statuses', { defaultValue: 'Asset statuses in scope' })}</Label>
             <div
               id={`${id}-statuses`}
-              className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+              className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-inset"
             >
               {statusOptions.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -228,7 +228,7 @@ export function StartAuditDialog({
             </p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-notes`}>{t('assetAudits.start.notes', { defaultValue: 'Notes' })}</Label>
             <TextArea
               id={`${id}-notes`}
@@ -261,7 +261,7 @@ export function StartAuditDialog({
             <div
               id={`${id}-error`}
               role="alert"
-              className="rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-2 text-sm text-[rgb(var(--color-accent-900))]"
+              className="rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-inset text-sm text-[rgb(var(--color-accent-900))]"
             >
               {error}
             </div>

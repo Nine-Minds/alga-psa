@@ -36,7 +36,6 @@ vi.mock('@ee/lib/auth/oauthAccountLinks', () => ({
   upsertOAuthAccountLink: async () => undefined,
   OAuthAccountLinkConflictError: class extends Error {},
 }));
-vi.mock('../../../../packages/users/src/lib/rateLimiting', () => ({ checkRegistrationLimit: async () => ({ success: true }), formatRateLimitError: () => '' }));
 vi.mock('@alga-psa/user-composition/lib/permissions', () => ({ hasPermission: async () => true, throwPermissionError: () => { throw new Error('Permission denied'); } }));
 vi.mock('@alga-psa/db/models/userPreferences', () => ({ default: { upsert: async () => undefined } }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
@@ -56,7 +55,8 @@ const slot = path.basename(process.cwd()).match(/mc\d+$/)?.[0]
 const schema = `portal_ownership_${randomUUID().replaceAll('-', '')}_${slot}`;
 const tenant = 'tenant-a';
 const otherTenant = 'tenant-b';
-const context = (tenantId = tenant) => ({ tenant: tenantId, userId: 'actor', user: {} }) as any;
+const actorId = 'actor';
+const context = (tenantId = tenant) => ({ tenant: tenantId, userId: actorId, user: {} }) as any;
 
 // Externally controlled gate: tests wait for a real SQL lock wait rather than
 // relying on sleeps to guess whether two requests overlapped.
@@ -111,10 +111,12 @@ describeDb('API portal contact ownership', () => {
       table.foreign(['tenant', 'contact_id']).references(['tenant', 'contact_name_id']).inTable('contacts');
     });
     await db.schema.createTable('roles', (table) => {
-      table.text('tenant'); table.text('role_id'); table.text('role_name');
+      table.text('tenant'); table.text('role_id'); table.text('role_name'); table.text('description');
       table.boolean('client'); table.boolean('msp');
       // The managed-role ownership guard reads the owner marker on every role-table write.
       table.text('managed_by');
+      // The last-admin floor identifies the MSP Admin role by this key (alga-2026-0003730).
+      table.text('system_role_key');
       table.primary(['tenant', 'role_id']);
     });
     await db.schema.createTable('co_managed_seat_assignments', (table) => {
@@ -123,6 +125,16 @@ describeDb('API portal contact ownership', () => {
     await db.schema.createTable('user_roles', (table) => {
       table.text('tenant'); table.text('user_id'); table.text('role_id');
       table.primary(['tenant', 'user_id', 'role_id']);
+    });
+    await db.schema.createTable('permissions', (table) => {
+      for (const column of ['tenant', 'permission_id', 'resource', 'action']) table.text(column);
+      table.boolean('msp');
+      table.boolean('client');
+      table.primary(['tenant', 'permission_id']);
+    });
+    await db.schema.createTable('role_permissions', (table) => {
+      for (const column of ['tenant', 'role_id', 'permission_id']) table.text(column);
+      table.primary(['tenant', 'role_id', 'permission_id']);
     });
   });
 
@@ -136,6 +148,7 @@ describeDb('API portal contact ownership', () => {
 
   beforeEach(async () => {
     await db('user_roles').del(); await db('users').del();
+    await db('role_permissions').del(); await db('permissions').del();
     await db('contacts').del(); await db('roles').del(); await db('clients').del();
     for (const tenantId of [tenant, otherTenant]) {
       await db('clients').insert({ tenant: tenantId, client_id: 'client-a' });
@@ -162,6 +175,15 @@ describeDb('API portal contact ownership', () => {
     username: suffix, email: `${suffix}@ownership.test`, password: 'test-password',
     user_type: 'client', contact_id: contactId, role_ids: ['user-role'], ...extra,
   }, context(tenantId));
+  const createInternal = async (suffix: string, contactId: string, extra = {}) => {
+    await db('users').insert({ tenant, user_id: actorId, user_type: 'internal', is_inactive: false });
+    await db('user_roles').insert({ tenant, user_id: actorId, role_id: 'msp-role' });
+    await db('permissions').insert({
+      tenant, permission_id: 'user-update', resource: 'user', action: 'update', msp: true, client: false,
+    });
+    await db('role_permissions').insert({ tenant, role_id: 'msp-role', permission_id: 'user-update' });
+    return create(suffix, contactId, tenant, { user_type: 'internal', role_ids: ['msp-role'], ...extra });
+  };
   const snapshot = async () => ({
     users: await db('users').orderBy(['tenant', 'user_id']),
     roles: await db('user_roles').orderBy(['tenant', 'user_id', 'role_id']),
@@ -243,14 +265,14 @@ describeDb('API portal contact ownership', () => {
 
   it('leaves internal-user contact behavior unchanged and allows an unlinked portal user', async () => {
     await create('portal', 'contact-a');
-    await create('internal', 'contact-a', tenant, { user_type: 'internal', role_ids: ['msp-role'] });
+    await createInternal('internal', 'contact-a');
     await create('unlinked', null);
-    expect(await db('users').where({ tenant })).toHaveLength(3);
+    expect(await db('users').where({ tenant }).whereNot({ user_id: actorId })).toHaveLength(3);
   });
 
   it('refuses conversion to client when the existing contact is occupied', async () => {
     await create('owner', 'contact-a');
-    const internal = await create('internal', 'contact-a', tenant, { user_type: 'internal', role_ids: ['msp-role'], is_inactive: true });
+    const internal = await createInternal('internal', 'contact-a', { is_inactive: true });
     const before = await snapshot();
     await expect(service.update(internal.user_id, { user_type: 'client' }, context())).rejects.toMatchObject(conflict);
     expect(await snapshot()).toEqual(before);
@@ -311,9 +333,7 @@ describeDb('API portal contact ownership', () => {
 
   it('rechecks ownership after a concurrent same-account type change', async () => {
     await create('owner', 'contact-b');
-    const changing = await create('changing', 'contact-a', tenant, {
-      user_type: 'internal', role_ids: ['msp-role'], is_inactive: true,
-    });
+    const changing = await createInternal('changing', 'contact-a', { is_inactive: true });
     const written = gate(); const release = gate();
     service.logUserActivity = async () => { written.resolve(); await release.promise; };
     const winner = service.update(changing.user_id, { user_type: 'client' }, context());
@@ -376,7 +396,7 @@ describeDb('API portal contact ownership', () => {
   });
 
   it('MSP role changes leave contacts unchanged', async () => {
-    const user = await create('msp', 'contact-a', tenant, { user_type: 'internal', role_ids: ['msp-role'] });
+    const user = await createInternal('msp', 'contact-a');
     const before = await db('contacts').orderBy(['tenant', 'contact_name_id']);
     await service.assignRoles(user.user_id, ['msp-role'], context());
     expect(await db('contacts').orderBy(['tenant', 'contact_name_id'])).toEqual(before);
@@ -465,14 +485,6 @@ describeDb('API portal contact ownership', () => {
       firstName: 'Portal', lastName: 'User', email: 'manual@ownership.test', password: 'password',
       userType: 'client', contactId: 'contact-a', roleId: 'user-role',
     });
-    expect(result).toMatchObject({ success: true });
-    expect(await flag('contact-a')).toBe(false);
-    expect(await db('user_roles').where({ tenant })).toMatchObject([{ role_id: 'user-role' }]);
-  });
-
-  it('registration assigns User and clears a contact admin pre-seed', async () => {
-    const { initiateRegistration } = await import('../../../../packages/users/src/actions/user-actions/registrationActions');
-    const result = await initiateRegistration(`contact-a-${tenant}@ownership.test`, 'password');
     expect(result).toMatchObject({ success: true });
     expect(await flag('contact-a')).toBe(false);
     expect(await db('user_roles').where({ tenant })).toMatchObject([{ role_id: 'user-role' }]);

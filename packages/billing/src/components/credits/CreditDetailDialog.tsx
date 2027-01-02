@@ -68,12 +68,12 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
   return (
     <Dialog isOpen={Boolean(creditId)} onClose={onClose}>
       <DialogContent className="max-w-2xl">
-        <h2 className="text-xl font-semibold mb-4">
-          {t('viewDialog.title', { defaultValue: 'Credit Details' })}
+        <h2 className="text-xl font-semibold mb-head">
+          {t('viewDialog.title', { defaultValue: 'Credit details' })}
         </h2>
 
         {isLoading && (
-          <div className="space-y-3">
+          <div className="space-y-block">
             <Skeleton className="h-6 w-1/2" />
             <Skeleton className="h-24 w-full" />
           </div>
@@ -86,8 +86,8 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
         )}
 
         {credit && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-field">
+            <div className="grid grid-cols-2 gap-field">
               <DetailField
                 label={t('columns.creditId', { defaultValue: 'Credit ID' })}
                 value={credit.credit_id}
@@ -98,7 +98,7 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
                 value={clientName || t('status.na', { defaultValue: 'N/A' })}
               />
               <DetailField
-                label={t('columns.originalAmount', { defaultValue: 'Original Amount' })}
+                label={t('columns.originalAmount', { defaultValue: 'Original amount' })}
                 value={formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}
               />
               <DetailField
@@ -134,24 +134,24 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold mb-2">
-                {t('viewDialog.transactions', { defaultValue: 'Related Transactions' })}
+              <h3 className="text-sm font-semibold mb-head">
+                {t('viewDialog.transactions', { defaultValue: 'Related transactions' })}
               </h3>
               {detail && detail.transactions.length > 0 ? (
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                      <th className="px-2 py-1">{t('viewDialog.transactionType', { defaultValue: 'Type' })}</th>
-                      <th className="px-2 py-1">{t('viewDialog.date', { defaultValue: 'Date' })}</th>
-                      <th className="px-2 py-1 text-right">{t('viewDialog.amount', { defaultValue: 'Amount' })}</th>
+                      <th className="px-cell-x py-list-row">{t('viewDialog.transactionType', { defaultValue: 'Type' })}</th>
+                      <th className="px-cell-x py-list-row">{t('viewDialog.date', { defaultValue: 'Date' })}</th>
+                      <th className="px-cell-x py-list-row text-right">{t('viewDialog.amount', { defaultValue: 'Amount' })}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detail.transactions.map((tx) => (
                       <tr key={tx.transaction_id} className="border-b border-[rgb(var(--color-border-200))]">
-                        <td className="px-2 py-1">{tx.description || tx.type}</td>
-                        <td className="px-2 py-1">{formatDateOnly(new Date(tx.created_at))}</td>
-                        <td className="px-2 py-1 text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
+                        <td className="px-cell-x py-list-row">{tx.description || tx.type}</td>
+                        <td className="px-cell-x py-list-row">{formatDateOnly(new Date(tx.created_at))}</td>
+                        <td className="px-cell-x py-list-row text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
                       </tr>
                     ))}
                   </tbody>

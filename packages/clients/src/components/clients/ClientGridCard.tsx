@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { ReflectedDropdownMenu } from "@alga-psa/ui/components/ReflectedDropdownMenu";
@@ -10,6 +9,7 @@ import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import { TagManager, type SharedTagChoices, type TagManagerPermissions } from '@alga-psa/tags/components';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ClientGridCardProps {
@@ -25,11 +25,12 @@ interface ClientGridCardProps {
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Out-of-band count; undefined while the batch is still in flight. */
     openTicketCount?: number;
+    openRecord: (href: string) => void;
 }
 
 /** One icon + value line. Rendered only when there is a value to show. */
 const MetaRow = ({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) => (
-    <div className="flex items-center gap-2 min-w-0 text-sm text-[rgb(var(--color-text-600))]">
+    <div className="flex items-center gap-toolbar min-w-0 text-sm text-[rgb(var(--color-text-600))]">
         <span className="flex-shrink-0 text-[rgb(var(--color-text-400))]">{icon}</span>
         <span className="truncate">{children}</span>
     </div>
@@ -46,14 +47,14 @@ const ClientGridCard = ({
     tagChoices,
     tagPermissions,
     onTagsChange,
-    openTicketCount
+    openTicketCount,
+    openRecord
 }: ClientGridCardProps) => {
-    const router = useRouter();
     const { t } = useTranslation('msp/clients');
     const isDefault = (client as any).is_default;
 
     const handleCardClick = () => {
-        router.push(`/msp/clients/${client.client_id}`);
+        openRecord(`/msp/clients/${client.client_id}`);
     };
 
     const stopPropagation = (e: MouseEvent) => {
@@ -77,15 +78,20 @@ const ClientGridCard = ({
 
     const hasMeta = Boolean(email || phone || address || url);
 
+    // Without tags the plus sign stands at the end of the card's last line instead of on a row of its
+    // own, so that line leaves it room.
+    const hasTags = tags.length > 0;
+    const lastLineClass = onTagsChange && !hasTags ? 'max-w-[calc(100%-var(--ui-control-height-xs))]' : '';
+
     return (
         <div
-            className="group flex flex-col rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 cursor-pointer card-elevated card-elevated-hover transition-colors hover:border-[rgb(var(--color-primary-500)/0.5)] hover:bg-[rgb(var(--color-primary-500)/0.03)]"
+            className="group relative flex flex-col rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card cursor-pointer card-elevated card-elevated-hover transition-colors hover:border-[rgb(var(--color-primary-500)/0.5)] hover:bg-[rgb(var(--color-primary-500)/0.03)]"
             onClick={handleCardClick}
             data-testid={`client-card-${client.client_id}`}
         >
             {/* Header: selection, identity, actions */}
-            <div className="flex items-start gap-3">
-                <div onClick={stopPropagation} className="flex-shrink-0 pt-1">
+            <div className="flex items-center gap-toolbar">
+                <div onClick={stopPropagation} className="flex-shrink-0">
                     <Checkbox
                         id={`client-checkbox-${client.client_id}`}
                         checked={selectedClients.includes(client.client_id)}
@@ -98,12 +104,12 @@ const ClientGridCard = ({
                     />
                 </div>
 
-                <div className="flex-shrink-0">
+                <div className="flex flex-shrink-0">
                     <ClientAvatar
                         clientId={client.client_id}
                         clientName={client.client_name}
                         logoUrl={client.logoUrl ?? null}
-                        size="lg"
+                        size="sm"
                     />
                 </div>
 
@@ -120,57 +126,57 @@ const ClientGridCard = ({
                     {/* Badges are exception-only. In production 'active' covers
                         99.8% of clients and tax exemption 0.2%, so a permanent slot
                         for either would be noise on nearly every card. */}
-                    <div className="flex flex-wrap items-center gap-1 mt-1 empty:hidden">
+                    <div className="flex flex-wrap items-center gap-toolbar mt-title empty:hidden">
                         {isDefault && (
-                            <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                            <Badge size="sm" className="chip-primary uppercase tracking-wide border-transparent">
                                 {t('clientGridCard.default', { defaultValue: 'Default' })}
-                            </span>
+                            </Badge>
                         )}
                         {lifecycle && lifecycle !== 'active' && (
-                            <span className="chip-neutral inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                            <Badge size="sm" className="chip-neutral uppercase tracking-wide border-transparent">
                                 {t(`clientGridCard.lifecycle.${lifecycle}`, { defaultValue: lifecycle })}
-                            </span>
+                            </Badge>
                         )}
                         {client.is_tax_exempt && (
                             <Tooltip content={t('clientGridCard.taxExemptTooltip', { defaultValue: 'This client is tax exempt - no taxes will be applied to their invoices' })}>
-                                <span className="chip-accent inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
-                                    {t('clientGridCard.taxExempt', { defaultValue: 'Tax Exempt' })}
-                                </span>
+                                <Badge size="sm" className="chip-accent uppercase tracking-wide border-transparent">
+                                    {t('clientGridCard.taxExempt', { defaultValue: 'Tax exempt' })}
+                                </Badge>
                             </Tooltip>
                         )}
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex items-center gap-toolbar flex-shrink-0">
                     {openTicketCount ? (
-                        <span className="chip-primary inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold">
+                        <Badge className="chip-primary border-transparent">
                             <Ticket className="h-3 w-3" />
                             {t('clientGridCard.openTickets', {
                                 defaultValue: '{{count}} open',
                                 count: openTicketCount
                             })}
-                        </span>
+                        </Badge>
                     ) : null}
-                    <div onClick={stopPropagation}>
+                    <div onClick={stopPropagation} className="flex">
                     <ReflectedDropdownMenu
                         id={`client-actions-${client.client_id}`}
-                        triggerLabel={t('clientGridCard.clientActions', { defaultValue: 'Client Actions' })}
+                        triggerLabel={t('clientGridCard.clientActions', { defaultValue: 'Client actions' })}
                         trigger={
                             <Button
                                 id={`client-actions-trigger-${client.client_id}`}
                                 variant="ghost"
-                                size="sm"
-                                className="h-6 w-6 p-0 text-[rgb(var(--color-text-500))]"
+                                size="icon-xs"
+                                className="text-[rgb(var(--color-text-500))]"
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <MoreVertical className="h-4 w-4" />
-                                <span className="sr-only">{t('clientGridCard.clientActions', { defaultValue: 'Client Actions' })}</span>
+                                <span className="sr-only">{t('clientGridCard.clientActions', { defaultValue: 'Client actions' })}</span>
                             </Button>
                         }
                         items={[
                             ...(onQuickView ? [{
                                 id: 'quick-view',
-                                text: t('clientGridCard.quickView', { defaultValue: 'Quick View' }),
+                                text: t('clientGridCard.quickView', { defaultValue: 'Quick view' }),
                                 icon: <ExternalLink size={14} />,
                                 variant: 'default' as const,
                                 onSelect: () => onQuickView(client)
@@ -204,12 +210,12 @@ const ClientGridCard = ({
             {/* Contact block. Email leads: at 71% it is the best-filled field on
                 the record, and it was missing from this card entirely. */}
             {!hasMeta && (
-                <p className="mt-3 text-sm text-[rgb(var(--color-text-400))]">
+                <p className="mt-card-head text-sm text-[rgb(var(--color-text-400))]">
                     {t('clientGridCard.noContactDetails', { defaultValue: 'No contact details' })}
                 </p>
             )}
             {hasMeta && (
-                <div className="mt-3 flex flex-col gap-1.5">
+                <div className={`mt-card-head flex flex-col gap-fact ${accountManager ? '' : lastLineClass}`}>
                     {email && (
                         <MetaRow icon={<Mail className="h-3.5 w-3.5" />}>
                             <a
@@ -242,7 +248,7 @@ const ClientGridCard = ({
             )}
 
             {accountManager && (
-                <div className="mt-3 flex items-center gap-1.5 min-w-0 text-xs text-[rgb(var(--color-text-500))]">
+                <div className={`mt-card-head flex items-center gap-toolbar min-w-0 text-xs text-[rgb(var(--color-text-500))] ${lastLineClass}`}>
                     <UserCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[rgb(var(--color-text-400))]" />
                     <span className="truncate">{accountManager}</span>
                 </div>
@@ -250,7 +256,9 @@ const ClientGridCard = ({
 
             {onTagsChange && (
                 <div
-                    className={`mt-3 ${tags.length > 0 ? 'pt-3 border-t border-[rgb(var(--color-border-200))] dark:border-[rgb(var(--color-border-300))]' : ''}`}
+                    className={hasTags
+                        ? 'mt-line pt-line border-t border-[rgb(var(--color-border-200))] dark:border-[rgb(var(--color-border-300))]'
+                        : 'absolute right-card-x bottom-[calc(var(--ui-space-card-y)+2px)] leading-4'}
                     onClick={stopPropagation}
                 >
                     <TagManager

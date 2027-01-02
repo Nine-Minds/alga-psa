@@ -13,6 +13,7 @@ import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -24,6 +25,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SettingsField, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -186,22 +188,29 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.label', { defaultValue: 'Key' }),
       dataIndex: 'label',
+      kind: 'name',
       render: (_v, item) => <span className="font-medium">{item.label}</span>,
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'mode',
+      kind: 'text',
+      keep: 3,
       render: (_v, item) => modeLabel(item.mode),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       sortable: false,
       render: (_v, item) => statusBadge(item.status),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.consoles', { defaultValue: 'Consoles reached' }),
       dataIndex: 'consoles',
+      kind: 'text',
+      keep: 4,
       sortable: false,
       render: (_v, item) =>
         item.consoles.length > 0 ? (
@@ -215,12 +224,16 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'lastError',
+      kind: 'longText',
+      keep: 2,
       sortable: false,
       render: (_v, item) => item.lastError ?? <span className="text-muted-foreground">—</span>,
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastChecked', { defaultValue: 'Last checked' }),
       dataIndex: 'lastCheckedAt',
+      kind: 'date',
+      keep: 5,
       sortable: false,
       render: (_v, item) =>
         item.lastCheckedAt ? (
@@ -232,15 +245,16 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credentialId',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
-      width: '1%',
       render: (_v, item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id={`unifi-key-actions-${item.credentialId}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               disabled={disabled || isWorking}
             >
               <span className="sr-only">
@@ -289,7 +303,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     newKey.trim().length > 0 && (isFirstKey || newLabel.trim().length > 0) && (newMode !== 'local' || newUrl.trim().length > 0);
 
   return (
-    <div className="space-y-4" id="unifi-credentials">
+    <div className="space-y-field" id="unifi-credentials">
       {unreachableConsoles.length > 0 ? (
         <Alert variant="destructive" id="unifi-unreachable-consoles">
           <AlertDescription>
@@ -298,12 +312,12 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                 defaultValue: 'Some consoles are visible but none of your keys can access them.',
               })}
             </p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-fact list-disc pl-indent">
               {unreachableConsoles.map((console) => (
                 <li key={console.name}>{console.name}</li>
               ))}
             </ul>
-            <p className="mt-1">
+            <p className="mt-fact">
               {t('integrations.rmm.unifi.credentials.unreachableAction', {
                 defaultValue:
                   'If a console belongs to a fabric, add a key created under that fabric. Create it in UniFi Site Manager while that fabric is selected.',
@@ -314,13 +328,11 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
       ) : null}
 
       {items.length > 0 ? (
-        <div className="overflow-x-auto rounded-md border">
-          <DataTable id="unifi-credentials-table" data={items} columns={columns} pagination={false} />
-        </div>
+        <DataTable id="unifi-credentials-table" data={items} columns={columns} pagination={false} />
       ) : null}
 
       {formVisible ? (
-        <div className="space-y-3 rounded-md border p-4">
+        <>
           <p className="text-sm text-muted-foreground">
             {isFirstKey
               ? t('integrations.rmm.unifi.credentials.firstKeyHelp', {
@@ -331,10 +343,10 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                     'A key created under Independent reaches your independent consoles. A key created under a fabric reaches only that fabric, so add one per fabric.',
                 })}
           </p>
-          <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="unifi-new-label">
-              {t('integrations.rmm.unifi.credentials.labelField', { defaultValue: 'Label' })}
-            </label>
+          <SettingsField
+            label={t('integrations.rmm.unifi.credentials.labelField', { defaultValue: 'Label' })}
+            htmlFor="unifi-new-label"
+          >
             <Input
               id="unifi-new-label"
               value={newLabel}
@@ -345,35 +357,35 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                   : t('integrations.rmm.unifi.credentials.labelPlaceholder', { defaultValue: 'For example: Acme fabric' })
               }
             />
-          </div>
-          <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="unifi-new-mode">
-              {t('integrations.rmm.unifi.fields.connectionMode', { defaultValue: 'Connection mode' })}
-            </label>
+          </SettingsField>
+          <SettingsField
+            label={t('integrations.rmm.unifi.fields.connectionMode', { defaultValue: 'Connection mode' })}
+            htmlFor="unifi-new-mode"
+          >
             <CustomSelect
               id="unifi-new-mode"
               options={modeOptions}
               value={newMode}
               onValueChange={(value) => setNewMode(value === 'local' ? 'local' : 'site_manager')}
             />
-          </div>
+          </SettingsField>
           {newMode === 'local' ? (
-            <div className="space-y-1">
-              <label className="text-sm font-medium" htmlFor="unifi-new-url">
-                {t('integrations.rmm.unifi.fields.localBaseUrl', { defaultValue: 'Controller URL' })}
-              </label>
+            <SettingsField
+              label={t('integrations.rmm.unifi.fields.localBaseUrl', { defaultValue: 'Controller URL' })}
+              htmlFor="unifi-new-url"
+            >
               <Input
                 id="unifi-new-url"
                 value={newUrl}
                 onChange={(e) => setNewUrl(e.target.value)}
                 placeholder={t('integrations.rmm.unifi.fields.localBaseUrlPlaceholder', { defaultValue: 'https://unifi.example.com' })}
               />
-            </div>
+            </SettingsField>
           ) : null}
-          <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="unifi-new-key">
-              {t('integrations.rmm.unifi.credentials.keyField', { defaultValue: 'API key' })}
-            </label>
+          <SettingsField
+            label={t('integrations.rmm.unifi.credentials.keyField', { defaultValue: 'API key' })}
+            htmlFor="unifi-new-key"
+          >
             <Input
               id="unifi-new-key"
               type="password"
@@ -382,11 +394,11 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
               onChange={(e) => setNewKey(e.target.value)}
               placeholder={t('integrations.rmm.unifi.fields.apiKeyPlaceholderNew', { defaultValue: 'Paste your UniFi API key' })}
             />
-          </div>
-          <div className="flex gap-2">
+          </SettingsField>
+          <SettingsRow>
             <Button id="unifi-add-key-submit" onClick={handleAdd} disabled={disabled || isWorking || !canSubmitAdd}>
               {isFirstKey
-                ? t('integrations.rmm.unifi.actions.saveConfiguration', { defaultValue: 'Save Configuration' })
+                ? t('integrations.rmm.unifi.actions.saveConfiguration', { defaultValue: 'Save configuration' })
                 : t('integrations.rmm.unifi.credentials.addKey', { defaultValue: 'Add key' })}
             </Button>
             {!isFirstKey ? (
@@ -394,12 +406,16 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                 {t('integrations.rmm.unifi.credentials.cancel', { defaultValue: 'Cancel' })}
               </Button>
             ) : null}
-          </div>
-        </div>
+          </SettingsRow>
+        </>
       ) : (
-        <Button id="unifi-add-key" variant="outline" onClick={() => setShowAdd(true)} disabled={disabled || isWorking}>
-          {t('integrations.rmm.unifi.credentials.addAnother', { defaultValue: 'Add another key' })}
-        </Button>
+        <CreateButton
+          id="unifi-add-key"
+          variant="outline"
+          onClick={() => setShowAdd(true)}
+          disabled={disabled || isWorking}
+          label={t('integrations.rmm.unifi.credentials.addAnother', { defaultValue: 'Add key' })}
+        />
       )}
 
       <Dialog
@@ -412,21 +428,21 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         })}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('integrations.rmm.unifi.credentials.replaceHelp', {
                 defaultValue: 'The new key is checked before it replaces the saved one. The old key is discarded.',
               })}
             </p>
             {replacing?.mode === 'local' ? (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <label className="text-sm font-medium" htmlFor="unifi-replace-url">
                   {t('integrations.rmm.unifi.credentials.replaceUrlField', { defaultValue: 'Controller URL (leave empty to keep the saved one)' })}
                 </label>
                 <Input id="unifi-replace-url" value={replaceUrl} onChange={(e) => setReplaceUrl(e.target.value)} />
               </div>
             ) : null}
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label className="text-sm font-medium" htmlFor="unifi-replace-key">
                 {t('integrations.rmm.unifi.credentials.newKeyField', { defaultValue: 'New API key' })}
               </label>
@@ -457,7 +473,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         title={t('integrations.rmm.unifi.credentials.renameTitle', { defaultValue: 'Rename key' })}
       >
         <DialogContent>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <label className="text-sm font-medium" htmlFor="unifi-rename-label">
               {t('integrations.rmm.unifi.credentials.labelField', { defaultValue: 'Label' })}
             </label>
@@ -484,14 +500,14 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
           label: removing?.item.label ?? '',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               {t('integrations.rmm.unifi.credentials.removeWarning', {
                 defaultValue:
                   'These mapped sites use this key. They keep their client mapping and assets, but they stop syncing until another key can reach their console.',
               })}
             </p>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc pl-indent">
               {(removing?.sites ?? []).map((site) => (
                 <li key={site}>{site}</li>
               ))}

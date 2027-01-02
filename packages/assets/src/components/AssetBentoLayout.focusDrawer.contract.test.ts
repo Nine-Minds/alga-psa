@@ -16,13 +16,13 @@ describe('AssetBentoLayout focus drawer', () => {
     expect(source).toContain('footer={activeView?.footer ?? closeFooter}');
     expect(source).toContain('id="asset-bento-focus-done"');
     // Exactly one scrollable region for the view content.
-    expect(source.match(/className="flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-4"/g)).toHaveLength(1);
+    expect(source.match(/className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-block sm:pr-fact pt-block"/g)).toHaveLength(1);
   });
 
   it('gives the edit view Save and Cancel in that footer', () => {
-    expect(source).toContain('id="asset-bento-focus-cancel"');
-    expect(source).toContain('id="asset-bento-focus-save"');
-    expect(source).toContain('type="submit" form="asset-edit-form"');
+    // FormActions derives asset-bento-focus-cancel and asset-bento-focus-save.
+    expect(source).toMatch(/<FormActions\s+id="asset-bento-focus"\s+mode="edit"/);
+    expect(source).toContain('form="asset-edit-form"');
     expect(source).toContain('onSavingChange={setEditSaving}');
     // The form's own trailing row would otherwise duplicate them.
     expect(source).toContain('hideActions');

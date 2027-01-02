@@ -2,10 +2,9 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Eye, EyeOff } from 'lucide-react';
 import { changeOwnPassword, checkPasswordResetStatus } from '../../actions';
 import { PasswordResetWarning } from '@alga-psa/ui/components/PasswordResetWarning';
@@ -130,35 +129,28 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
   };
 
   return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>{t('profile.changePassword.title', {
-          defaultValue: 'Change Password',
-        })}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {needsPasswordReset && (
-          <PasswordResetWarning className="mb-4" />
-        )}
-        <form onSubmit={handleChangePassword} className="space-y-4">
-          <div>
-            <Label htmlFor="currentPassword">{t('profile.changePassword.current', {
-              defaultValue: 'Current Password',
-            })}</Label>
-            <div className="relative">
-              <Input
-                id="currentPassword"
-                type={showCurrentPassword ? "text" : "password"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="pr-10"
-                required
-              />
+    <SettingsSection
+      className={className}
+      title={t('profile.changePassword.title', {
+        defaultValue: 'Change password',
+      })}
+      description={t('profile.changePassword.description', {
+        defaultValue: 'Choose a new password for signing in. You need your current password to change it.',
+      })}
+    >
+      {needsPasswordReset && <PasswordResetWarning />}
+      <form onSubmit={handleChangePassword} className="space-y-field">
+        <SettingsField htmlFor="currentPassword" label={t('profile.changePassword.current', { defaultValue: 'Current password' })}>
+          <Input
+            id="currentPassword"
+            type={showCurrentPassword ? "text" : "password"}
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            trailingAdornment={
               <button
                 type="button"
                 id="toggle-current-password-visibility"
                 onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
               >
                 {showCurrentPassword ? (
                   <Eye className="h-5 w-5 text-gray-400" />
@@ -166,26 +158,21 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
                   <EyeOff className="h-5 w-5 text-gray-400" />
                 )}
               </button>
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="newPassword">{t('profile.changePassword.new', {
-              defaultValue: 'New Password',
-            })}</Label>
-            <div className="relative">
-              <Input
-                id="newPassword"
-                type={showNewPassword ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="pr-10"
-                required
-              />
+            }
+            required
+          />
+        </SettingsField>
+        <SettingsField htmlFor="newPassword" label={t('profile.changePassword.new', { defaultValue: 'New password' })}>
+          <Input
+            id="newPassword"
+            type={showNewPassword ? "text" : "password"}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            trailingAdornment={
               <button
                 type="button"
                 id="toggle-new-password-visibility"
                 onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
               >
                 {showNewPassword ? (
                   <Eye className="h-5 w-5 text-gray-400" />
@@ -193,26 +180,21 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
                   <EyeOff className="h-5 w-5 text-gray-400" />
                 )}
               </button>
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="confirmPassword">{t('profile.changePassword.confirm', {
-              defaultValue: 'Confirm New Password',
-            })}</Label>
-            <div className="relative">
-              <Input
-                id="confirmPassword"
-                type={showConfirmPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="pr-10"
-                required
-              />
+            }
+            required
+          />
+        </SettingsField>
+        <SettingsField htmlFor="confirmPassword" label={t('profile.changePassword.confirm', { defaultValue: 'Confirm new password' })}>
+          <Input
+            id="confirmPassword"
+            type={showConfirmPassword ? "text" : "password"}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            trailingAdornment={
               <button
                 type="button"
                 id="toggle-confirm-password-visibility"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
               >
                 {showConfirmPassword ? (
                   <Eye className="h-5 w-5 text-gray-400" />
@@ -220,21 +202,24 @@ export default function PasswordChangeForm({ onSuccess, className }: PasswordCha
                   <EyeOff className="h-5 w-5 text-gray-400" />
                 )}
               </button>
-            </div>
-          </div>
-          {passwordError && (
-            <div className="text-red-500 text-sm">{passwordError}</div>
-          )}
-          {passwordSuccess && (
-            <div className="text-green-500 text-sm">{passwordSuccess}</div>
-          )}
+            }
+            required
+          />
+        </SettingsField>
+        {passwordError && (
+          <div className="text-red-500 text-sm">{passwordError}</div>
+        )}
+        {passwordSuccess && (
+          <div className="text-green-500 text-sm">{passwordSuccess}</div>
+        )}
+        <SettingsRow>
           <Button id="change-password-button" type="submit" variant="default">
             {t('profile.changePassword.submit', {
-              defaultValue: 'Change Password',
+              defaultValue: 'Change password',
             })}
           </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </SettingsRow>
+      </form>
+    </SettingsSection>
   );
 }

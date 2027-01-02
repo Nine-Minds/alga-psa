@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Afschrijvingen",
     "inventoryMargin": "Marge",
     "inventoryGhostUsage": "Ghost-verbruik",
+    "inventoryValue": "Voorraadwaarde",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Leeneenheden",
     "inventoryKits": "Kits",
@@ -76,7 +77,8 @@
       "usageTracking": "Gebruikstracking",
       "reports": "Rapporten",
       "accountingExports": "Boekhoudexports",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "marketplaceIssues": "Probleemwachtrij"
     },
     "schedule": "Planning",
     "technicianDispatch": "Technicus-dispatch",
@@ -135,7 +137,9 @@
     "collapseSection": "{{section}} samenvouwen",
     "expandSection": "{{section}} uitvouwen",
     "appLogoAlt": "{{appName}}-logo",
-    "poweredBy": "Mogelijk gemaakt door"
+    "poweredBy": "Mogelijk gemaakt door",
+    "version": "Versie {{version}}",
+    "poweredByVersion": "Mogelijk gemaakt door AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -164,9 +168,10 @@
       "timeEntry": "Tijdregistratie",
       "billing": "Facturatie",
       "secrets": "Geheimen",
-      "importExport": "Importeren/Exporteren",
+      "importExport": "Importeren/exporteren",
       "email": "E-mail",
       "integrations": "Integraties",
+      "mcpServer": "MCP-server",
       "extensions": "Extensies",
       "experimentalFeatures": "Experimentele functies",
       "profile": "Profiel",
@@ -271,12 +276,13 @@
       "openJobCenter": "Jobcentrum openen"
     },
     "breadcrumb": {
-      "label": "Broodkruimel",
       "dashboard": "Dashboard",
       "home": "Start"
     },
-    "tenantBadge": {
-      "ariaLabel": "Actieve tenant {{tenant}}"
+    "tenantId": {
+      "label": "Tenant-ID",
+      "copyAriaLabel": "Tenant-ID kopiëren",
+      "copied": "Gekopieerd"
     },
     "themeToggle": {
       "ariaLabel": "Thema wisselen",
@@ -289,7 +295,7 @@
     "quickAsk": {
       "ariaLabel": "Vraag AI over deze workflow",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor workflowhulp"
+      "shortcutHint": "Open \"Snel vragen\" voor workflowhulp"
     },
     "stopwatch": {
       "untitled": "Zonder titel",
@@ -346,7 +352,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} heeft een synchronisatiefout gemeld, dus apparaat- en meldingsgegevens zijn mogelijk verouderd.",
-        "reconnectRequired": "{{providerName}} moet opnieuw worden verbonden: de inloggegevens kunnen niet meer worden vernieuwd."
+        "reconnectRequired": "{{providerName}} moet opnieuw worden verbonden: de inloggegevens kunnen niet meer worden vernieuwd.",
+        "webhookSetupRequired": "De webhookconfiguratie van {{providerName}} is onvolledig, waardoor realtime updates over apparaten en meldingen niet worden ontvangen. Maak opnieuw verbinding om dit te herstellen."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} moet opnieuw worden verbonden voordat de boekhoudsynchronisatie weer kan lopen.",
@@ -379,7 +386,8 @@
       "opportunity": "Nieuwe kans",
       "project": "Nieuw project toevoegen",
       "service": "Nieuwe dienst toevoegen"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -408,6 +416,7 @@
     "emptyBroadenQuery": "Probeer een bredere zoekopdracht.",
     "emptyRemoveFilter": "Probeer het typefilter te verwijderen.",
     "error": "Zoeken mislukt. Probeer het opnieuw.",
+    "unnamedRequest": "Naamloze aanvraag",
     "filters": {
       "all": "Alle",
       "client": "Klanten",
@@ -492,7 +501,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "create": "Aanmaken"
     },
     "actions": {
@@ -836,7 +844,7 @@
     "boundary": {
       "disabledTitle": "Marketing is niet ingeschakeld",
       "disabledDescription": "De marketingmodule is niet ingeschakeld voor dit account.",
-      "permissionTitle": "Geen toegang tot Marketing",
+      "permissionTitle": "Geen toegang tot marketing",
       "permissionDescription": "U heeft geen rechten om marketing te bekijken. Vraag een beheerder om het leesrecht voor marketing.",
       "backToDashboard": "Ga naar dashboard"
     }
@@ -884,6 +892,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Oproep",
+        "Email": "E-mail",
+        "Meeting": "Vergadering",
+        "Note": "Notitie",
+        "General": "Algemeen",
+        "Chat": "Chat",
+        "OnlineMeeting": "Onlinevergadering",
+        "MarketingPostPublished": "Marketingbericht gepubliceerd",
+        "MarketingEmailSent": "Marketingmail verzonden",
+        "MarketingEmailOpened": "Marketingmail geopend",
+        "MarketingEmailClicked": "Geklikt in marketingmail",
+        "MarketingFormSubmitted": "Marketingformulier verzonden"
+      },
       "title": "Inkomende oproep",
       "unknownCaller": "Onbekende beller",
       "noNumber": "Geen nummerweergave",
@@ -893,7 +915,7 @@
       "openContact": "Contact openen",
       "openClient": "Klant openen",
       "newTicket": "Nieuw ticket",
-      "createContact": "Contact aanmaken",
+      "createContact": "Nieuwe contactpersoon",
       "dismiss": "Sluiten",
       "answer": "Opnemen",
       "answerFailed": "De PBX kon de oproep niet opnemen",
@@ -951,10 +973,10 @@
       "assignedTo": "Toegewezen aan",
       "timeMinutes": "Vast te leggen tijd (minuten)",
       "timeFromCall": "Vooraf ingevuld op basis van het gesprek. Vul 0 in om niets vast te leggen.",
-      "save": "Opslaan",
       "saveAndClose": "Opslaan en sluiten",
       "saveFailed": "Het gesprek kon niet worden opgeslagen.",
       "ticketExists": "Ticket {{number}} is opgeslagen — druk op Opslaan om de rest af te ronden.",
+      "callNotLinked": "Het ticket is opgeslagen. Het gesprek is er niet aan gekoppeld, omdat het bij een andere klant hoort.",
       "alreadyTicketed": "Dit gesprek heeft al een ticket. Uw notities en tijd worden daaraan toegevoegd.",
       "signInRequired": "Meld u aan om dit gesprek vast te leggen.",
       "noTicketPermission": "U heeft geen rechten om tickets aan te maken.",

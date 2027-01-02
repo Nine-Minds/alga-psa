@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
+import { openTicket, readTicketPopulationParams, ticketReportHref, writeTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { TICKET_ASSIGNEE_ME } from '@alga-psa/types';
 import { encodeTicketWhere } from './ticketWhereUrl';
 import {
@@ -227,6 +228,61 @@ describe('parseReturnFilters contact handling', () => {
 
   it('leaves the contact filter unset when the URL carries none', () => {
     expect(parseReturnFilters(encodeURIComponent('statusId=open')).contactId).toBeUndefined();
+  });
+});
+
+describe('ticket report URL format', () => {
+  const reportWhere = { join: 'and', clauses: [openTicket] } as const;
+  const href = () => new URL(ticketReportHref('client', [openTicket]), 'https://tickets.test').searchParams;
+  const encodedReport = 'v1:status_closed:equals:false';
+  const encodedRefinement = `v1:client.id:in:${CLIENT_A}`;
+
+  it('generates a versioned report link and reads an independent refinement', () => {
+    const params = href();
+    expect(params.get('reportVersion')).toBe('1');
+    params.set('where', encodedRefinement);
+    expect(readTicketPopulationParams(params, true)).toEqual({
+      reportScope: 'client',
+      reportWhere,
+      where: { join: 'and', clauses: [{ path: 'client.id', operator: 'in', value: [CLIENT_A] }] },
+    });
+  });
+
+  it.each([
+    { reportVersion: '' },
+    { reportVersion: '999' },
+    { reportScope: '' },
+    { reportWhere: '' },
+    { reportWhere: 'v1:priority_id:equals:invalid' },
+  ])('rejects a damaged versioned link with %j', fields => {
+    const params = href();
+    params.set('where', encodedRefinement);
+    Object.entries(fields).forEach(([name, value]) => params.set(name, value));
+    expect(readTicketPopulationParams(params, true)).toEqual({ invalidReportLink: true });
+  });
+
+  it('rejects an ambiguous version marker', () => {
+    const params = href();
+    params.append('reportVersion', '1');
+    expect(readTicketPopulationParams(params, true)).toEqual({ invalidReportLink: true });
+  });
+
+  it('upgrades a legacy report link when writing its filters back to a URL', () => {
+    const params = new URLSearchParams({ reportScope: 'client', where: encodedReport });
+    const population = readTicketPopulationParams(params, true);
+    expect(population).toEqual({ reportScope: 'client', reportWhere, where: undefined });
+    const rewritten = new URLSearchParams({ where: encodedRefinement });
+    writeTicketPopulationParams(rewritten, population);
+    expect(rewritten.get('reportVersion')).toBe('1');
+    expect(rewritten.get('reportWhere')).toBe(encodedReport);
+    rewritten.delete('reportWhere');
+    expect(readTicketPopulationParams(rewritten, true)).toEqual({ invalidReportLink: true });
+  });
+
+  it('accepts existing unversioned reportWhere links', () => {
+    const params = href();
+    params.delete('reportVersion');
+    expect(readTicketPopulationParams(params, true)).toEqual({ reportScope: 'client', reportWhere, where: undefined });
   });
 });
 

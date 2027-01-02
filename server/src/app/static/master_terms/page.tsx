@@ -1,14 +1,15 @@
 import BackButton from '@/components/common/BackButton';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export default function MasterTerms() {
   return (
-    <div className="min-h-screen bg-gray-100 py-12 px-4">
-      <div className="bg-white p-8 rounded-lg shadow-lg max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-primary-600 mb-2">NINE MINDS</h1>
-        <h2 className="text-2xl font-bold text-gray-800 mb-4">MASTER TERMS</h2>
-        <p className="text-sm text-gray-500 mb-8">Last Updated: April 22, 2026</p>
+    <PublicPage width="text" align="top" className="bg-gray-100">
+      <div className="bg-white p-card rounded-lg shadow-lg">
+        <h1 className="text-3xl font-bold text-primary-600 mb-head">NINE MINDS</h1>
+        <h2 className="text-2xl font-bold text-gray-800 mb-title">MASTER TERMS</h2>
+        <p className="text-sm text-gray-500 mb-block">Last Updated: April 22, 2026</p>
 
-        <div className="prose prose-gray max-w-none text-gray-700 space-y-6">
+        <div className="prose prose-gray max-w-none text-gray-700 [&>*]:mb-0 [&>*]:mt-text [&>h3]:mt-text-head [&>h4]:mt-text-head [&>:first-child]:mt-0">
           <p>
             Welcome to Nine Minds! The Platform (as defined below) is owned and operated by Nine Minds LLC, a Delaware limited liability company (&ldquo;We,&rdquo; &ldquo;Us&rdquo; or &ldquo;Our&rdquo;). For purposes of these Master Terms (these &ldquo;Terms&rdquo;), &ldquo;Services&rdquo; means, collectively: (i) Our proprietary artificial intelligence platform known as &ldquo;Nine Minds&rdquo; (the &ldquo;Platform&rdquo;), which may facilitate your provision of technology related management or support services (collectively, &ldquo;Your Services&rdquo;) to your clients (&ldquo;Your Clients&rdquo;); (ii) Our website and its related domains; (iii) Our mobile applications made available through the Apple App Store, Google Play Store, or other application distribution platforms (the &ldquo;Mobile App&rdquo;); and (iv) any email notifications or other mediums, or portions of such mediums, through which you have accessed these Terms.
           </p>
@@ -21,18 +22,18 @@ export default function MasterTerms() {
             Please read these Terms carefully. These Terms, our Privacy Policy, and any Order Form executed or assented to by You, electronically or otherwise (&ldquo;Order Form&rdquo;) collectively constitute the &ldquo;Agreement&rdquo;. You accept the Agreement by executing or assenting to the Order Form (when this option is made available to You), through use of Our Services, or by continuing to use Our Services after being notified of a change to these Terms.
           </p>
 
-          <p className="font-bold text-sm bg-gray-50 p-4 rounded border border-gray-200">
+          <p className="font-bold text-sm bg-gray-50 p-tile rounded border border-gray-200">
             PLEASE BE ADVISED THAT THESE TERMS CONTAIN AN AGREEMENT TO ARBITRATE ALL CLAIMS AND DISCLAIMERS OF WARRANTIES AND LIABILITY. THESE TERMS ALSO ALLOW YOU TO PURSUE CLAIMS AGAINST US ONLY ON AN INDIVIDUAL BASIS, AND NOT AS PART OF ANY CLASS OR REPRESENTATIVE ACTION OR PROCEEDING. AS A RESULT, YOU MAY SEEK RELIEF (INCLUDING MONETARY, INJUNCTIVE AND DECLARATORY RELIEF) ONLY ON AN INDIVIDUAL BASIS. WE MAY IMMEDIATELY TERMINATE YOUR ACCESS TO THE SERVICES (IN WHOLE OR IN PART) IF YOU FAIL TO COMPLY WITH ANY PROVISION OF THESE TERMS, IF WE BELIEVE YOUR USE OF ALL OR ANY PORTION OF THE SERVICES WILL REFLECT POORLY ON US, OUR SERVICES OR OUR GOODWILL, OR IF WE OTHERWISE DEEM YOUR USE OF THE SERVICES TO BE ILLEGAL OR OTHERWISE INAPPROPRIATE, IN EACH CASE, IN OUR SOLE AND ABSOLUTE DISCRETION.
           </p>
 
           {/* Section 1 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">1. RELATIONSHIP OF THESE TERMS TO AN EXISTING ENTERPRISE AGREEMENT</h3>
+          <h3 className="text-lg font-bold text-gray-800 mt-head">1. RELATIONSHIP OF THESE TERMS TO AN EXISTING ENTERPRISE AGREEMENT</h3>
           <p>
             If You and have entered into a separate Platform Subscription Agreement (Enterprise) with Us (an &ldquo;Existing Enterprise Agreement&rdquo;), then these Terms only apply to you to the extent that they do not conflict with that Existing Enterprise Agreement or to the extent that these Terms cover subject matter outside the scope of that Existing Enterprise Agreement. If you have not entered into an Existing Enterprise Agreement with Us, then these Terms apply to you in their entirety.
           </p>
 
           {/* Section 2 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">2. DESCRIPTION AND LIMITATIONS OF THE PLATFORM</h3>
+          <h3 className="text-lg font-bold text-gray-800">2. DESCRIPTION AND LIMITATIONS OF THE PLATFORM</h3>
 
           <p>
             <strong>a.</strong> The Platform is intended to facilitate your provision of Your Services to Your Clients. However, all tools, content and other materials available via the Services (including, without limitation, the Platform), including any Outputs (as defined below) resulting from Your use thereof, are for illustrative and informational purposes only, and none of them are intended to, nor should You deem them to be, recommendations or advice. While we have safeguards in place, the Services (including, without limitation, the Platform and any Outputs) may occasionally generate incorrect, incomplete and/or misleading information. As a result, You should not take an action based in whole or in part on any of the tools, content or other materials (including any Output) made available to You by the Services (including the Platform) without validating the results through independent research, obtaining up-to-date information and considering Your and/or Your Clients&apos; particular circumstances and other existing facts. We do not recommend, guarantee, or represent that the Services (including the Platform) or any information or content made available by the Services (including the Platform and any Outputs) will be accurate, complete and not misleading. Moreover, We do not warrant the performance or results that may be obtained by the use of any of the foregoing. Your use of the Services (including, without limitation, the Platform) and all tools, information, content and materials made available to You by any of the foregoing (including, without limitation, any Outputs) is at Your sole and exclusive risk. We do not have any control over your use of the Services (including, without limitation, the Platform or any Outputs) and all information, materials and other content made available to you by the Services (including, without limitation, Platform).
@@ -51,13 +52,13 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 3 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">3. ELIGIBILITY TO USE OUR SERVICES</h3>
+          <h3 className="text-lg font-bold text-gray-800">3. ELIGIBILITY TO USE OUR SERVICES</h3>
           <p>
             By requesting to use, registering to use and/or using our Services, you represent and warrant that you have the right, authority and capacity to enter into and agree to the Agreement (including our Privacy Policy) and you commit to abide by all of the terms and conditions hereof and thereof. You also represent and warrant that You are eighteen (18) years of age or older, and that You are not a business competitor of Ours.
           </p>
 
           {/* Section 4 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">4. PROVISION OF THE PLATFORM; RESTRICTIONS ON USE OF OUR SERVICES</h3>
+          <h3 className="text-lg font-bold text-gray-800">4. PROVISION OF THE PLATFORM; RESTRICTIONS ON USE OF OUR SERVICES</h3>
           <p>Your access to the Platform is conditioned on your execution of or assent to an Order Form.</p>
 
           <p>
@@ -88,7 +89,7 @@ export default function MasterTerms() {
             <p>
               <strong>g. Mobile Application.</strong> The following additional terms apply to Your use of Our Mobile App:
             </p>
-            <ul className="list-disc list-inside ml-4 space-y-2">
+            <ul className="list-disc list-inside ml-indent space-y-fact">
               <li><strong>License.</strong> Subject to Your compliance with the Agreement, We grant You a limited, non-exclusive, non-transferable, non-sublicensable, revocable license to download, install, and use the Mobile App on mobile devices that You own or control, solely for Your Permitted Use. This license does not allow You to distribute, make available, or use the Mobile App on any device that You do not own or control, and You may not distribute or make the Mobile App available over a network where it could be used by multiple devices at the same time.</li>
               <li><strong>Updates.</strong> We may from time to time issue updates to the Mobile App. Depending on the update, You may not be able to use the Mobile App until You have installed the latest version and accepted any new terms. The Mobile App and any updates thereto are deemed part of the Platform and Services for purposes of the Agreement.</li>
               <li><strong>Device Permissions.</strong> The Mobile App may request access to certain features or data on Your device, such as Your device&apos;s camera, photo library, file storage, and push notification services. You may grant or deny these permissions through Your device&apos;s settings. Denying certain permissions may limit the functionality of the Mobile App.</li>
@@ -104,7 +105,7 @@ export default function MasterTerms() {
             <p>
               <strong>h. Apple-Specific Terms.</strong> The following terms apply if You download or use the Mobile App from the Apple App Store:
             </p>
-            <ul className="list-disc list-inside ml-4 space-y-2">
+            <ul className="list-disc list-inside ml-indent space-y-fact">
               <li>You acknowledge that these Terms are between You and Nine Minds LLC only, and not with Apple Inc. (&ldquo;Apple&rdquo;). Nine Minds LLC, not Apple, is solely responsible for the Mobile App and the content thereof.</li>
               <li>Your use of the Mobile App must comply with the Apple App Store Terms of Service.</li>
               <li>Nine Minds LLC is solely responsible for providing any maintenance and support services with respect to the Mobile App. Apple has no obligation whatsoever to furnish any maintenance and support services with respect to the Mobile App.</li>
@@ -117,7 +118,7 @@ export default function MasterTerms() {
           </div>
 
           {/* Section 5 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">5. YOUR RESPONSIBILITIES</h3>
+          <h3 className="text-lg font-bold text-gray-800">5. YOUR RESPONSIBILITIES</h3>
 
           <p>
             <strong>a. Cooperation.</strong> You will cooperate with Us in all respects, including provision of information, access and support as may be reasonably required for purposes of Our performance under the Agreement. Without limiting the generality of the foregoing, You will ensure that: (i) Your Authorized Users and/or information technology team responds to Our requests for information, materials or cooperation promptly and without undue delay; and (ii) You provide Us with reasonable access to appropriate personnel, network, and systems (including, without limitation, any third party vendors and/or systems), as reasonably required for purposes of Our performance under the Agreement.
@@ -146,7 +147,7 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 6 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">6. TERM AND TERMINATION</h3>
+          <h3 className="text-lg font-bold text-gray-800">6. TERM AND TERMINATION</h3>
 
           <p>
             <strong>a. Subscription Term.</strong> If You have an active subscription to the Platform, then subject to earlier termination as provided below, the Agreement is for the term specified in the Order Form and will automatically renew for additional periods of the same duration (collectively, the &ldquo;Subscription Term&rdquo;), unless sooner terminated as set forth in the Order Form or these Terms.
@@ -158,10 +159,10 @@ export default function MasterTerms() {
 
           <div>
             <p><strong>c. Termination of Subscription Term</strong></p>
-            <p className="ml-4">
+            <p className="ml-indent">
               <strong>i.</strong> You may terminate the Subscription Term at any time by following the instructions on Your account setting page. If You cancel a paid subscription, You typically will be permitted to use Your subscription until the end of your then-current subscription term. Your paid subscription will not be renewed after Your then-current term expires, but Your payment method will be charged, and You will be required to pay, any cancellation or other fees associated with your early termination and disclosed to You at the time you signed up for the subscription plan.
             </p>
-            <p className="ml-4">
+            <p className="ml-indent">
               <strong>ii.</strong> We may terminate the Subscription Term: (i) by providing You with notice of Our intention to not renew at least 30 days&apos; prior to the end of the then-current Term; (ii) immediately, by providing You with written notice, if You are in material breach of the Agreement that is not capable of cure (as determined by Us in Our sole discretion) or (if capable of cure) is not cured within fifteen (15) days of receipt of written notice of such breach; (iii) upon written notice, if You become the subject of a petition in bankruptcy or any other proceeding relating to insolvency, receivership, liquidation or assignment for the benefit of creditors; (iv) immediately, by providing You with written notice, if We believe Your use of all or any portion of the Platform will reflect poorly on Us, the Platform, Our other service offerings, or our goodwill, or if we otherwise deem your use of the Platform to be illegal or otherwise inappropriate, in each case, in our sole and absolute discretion; and (v) as otherwise expressly set forth in the Agreement.
             </p>
           </div>
@@ -179,7 +180,7 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 7 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">7. FEES AND PAYMENT</h3>
+          <h3 className="text-lg font-bold text-gray-800 mt-head">7. FEES AND PAYMENT</h3>
 
           <p>
             <strong>a. Fees.</strong> You will pay Us applicable fees as described in the Order Form (the &ldquo;Fees&rdquo;). Unless otherwise set forth in the Order Form, all invoiced amounts are due within five (5) days of the invoice date.
@@ -206,15 +207,15 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 8 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">8. OWNERSHIP AND LICENSES</h3>
+          <h3 className="text-lg font-bold text-gray-800">8. OWNERSHIP AND LICENSES</h3>
 
           <p><strong>a. Ownership.</strong></p>
 
-          <p className="ml-4">
+          <p className="ml-indent">
             <strong>i.</strong> You (or Your licensors, as applicable) will own all right, title and interest in and to Your Materials (including Your Marks, as defined below), as well as in and to any output generated by the Platform and provided to Your Authorized Users in response to Your submission Your Materials (&ldquo;Outputs&rdquo;). Subject to Your compliance with the Agreement, We hereby assign to You all of the rights We may have in any Outputs. For the avoidance of doubt, You are solely and absolutely responsible for all Outputs, including for verifying the accuracy, completeness or appropriateness of the same. See Section 2 and Section 10(b) for further information.
           </p>
 
-          <p className="ml-4">
+          <p className="ml-indent">
             <strong>ii.</strong> We or Our licensors will own and retain all right, title and interest in and to the following (collectively, &ldquo;Our Property&rdquo;): (i) the Services (including, without limitation, the Platform), the Technology, and all improvements, enhancements or modifications to any of the foregoing; (b) any work product, including any software, applications, inventions or other technology or intellectual property developed, authored and/or reduced to practice in connection with Our making the Services (including, without limitation, the Platform) available to You, including as the result of any support provided to You (&ldquo;Results&rdquo;) (excluding, for the avoidance of doubt, any Outputs); (c) the &ldquo;Managed Minds&rdquo; name, brand, marks and other similar intellectual property; (d) any suggestion, enhancement request, recommendation, correction or other feedback provided by You or Your Representatives relating to the subject matter of the Agreement (collectively, &ldquo;Feedback&rdquo;), as well as any improvements, enhancements or other modifications created, prepared, produced, authored, edited, amended, conceived or reduced to practice by Us (whether alone or together with You or any other third party or parties) arising out of or relating to such Feedback; (e) any and all performance data, test or evaluation results, or other metrics derived from the Services (including, without limitation, the Platform), including Aggregated Data (as defined below); and (f) all intellectual property rights related to any of the foregoing. We expressly reserve all other rights in and to the foregoing. During and after the term of the Agreement (including any Subscription Term), each party will cooperate with the other to do any and all things which reasonably necessary or desirable to establish, maintain, protect and enforce a party&apos;s exclusive ownership of the property identified in this Section.
           </p>
 
@@ -227,7 +228,7 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 9 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">9. CONFIDENTIALITY</h3>
+          <h3 className="text-lg font-bold text-gray-800">9. CONFIDENTIALITY</h3>
 
           <p>
             <strong>a. Confidential Information.</strong> &ldquo;Confidential Information&rdquo; means any and all confidential or proprietary information of the Disclosing Party (as defined below) or of a third party and held by the Disclosing Party on a confidential basis, including, without limitation, protected health information, documents, reports, analyses, data, studies, drawings, samples, suppliers, customers, pricing, pricing techniques, copyright, trademark and patent applications, marketing and sales techniques and plans, projections, technology, methods, procedures, software (including all documentation and code), hardware and system designs, architectures and protocols, trade secrets, know-how, and observations, whether disclosed orally or in writing, whether or not marked as &ldquo;confidential,&rdquo; and whether disclosed or made available to the Receiving Party before, on or after the date of the Agreement. Our Confidential Information includes Our Property and the terms, but not the existence of, the Agreement. Your Confidential Information includes non-public data provided by You or Your Authorized Users to Us or via the Platform. &ldquo;Disclosing Party&rdquo; means the party disclosing or making available the Confidential Information. &ldquo;Receiving Party&rdquo; means the party receiving or accessing the Confidential Information.
@@ -242,7 +243,7 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 10 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">10. REPRESENTATIONS AND WARRANTIES; DISCLAIMER</h3>
+          <h3 className="text-lg font-bold text-gray-800">10. REPRESENTATIONS AND WARRANTIES; DISCLAIMER</h3>
 
           <p>
             <strong>a. Representations.</strong> We will: (i) use commercially reasonable efforts consistent with prevailing industry standards to perform and maintain the Platform in a manner which minimizes errors and interruptions in the Platform; and (ii) provide support services (if any) in a professional and workmanlike manner. In the event of a breach by Us of the foregoing, Your sole remedy will be to exercise Your termination rights hereunder.
@@ -252,28 +253,28 @@ export default function MasterTerms() {
             <p className="font-bold text-sm">
               <strong>b. Disclaimer.</strong> EXCEPT AS EXPRESSLY SET FORTH IN SECTION 10(a), THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM, THE TECHNOLOGY AND ALL TOOLS, CONTENT AND OTHER MATERIALS AVAILABLE VIA THE SERVICES, INCLUDING ANY OUTPUT RESULTING FROM YOUR USE THEREOF) ARE PROVIDED ON AN &ldquo;AS IS&rdquo; BASIS AND WE EXPRESSLY DISCLAIM ALL WARRANTIES, EXPRESS, IMPLIED, STATUTORY OR OTHER, INCLUDING, BUT NOT LIMITED TO, IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT, AND ANY AND ALL WARRANTIES ARISING FROM COURSE OF DEALING, USAGE OR TRADE PRACTICE WITH RESPECT TO THE SAME. Without limiting the generality of the foregoing:
             </p>
-            <p className="ml-4 font-bold text-sm">
+            <p className="ml-indent font-bold text-sm">
               <strong>i.</strong> WE DO NOT WARRANT THE ACCURACY, ADEQUACY OR COMPLETENESS OF ANY CONTENT AVAILABLE ON, THROUGH OR AS A RESULT OF THE SERVICES (INCLUDING THE PLATFORM AND ANY OUTPUTS THEREFROM) AND HEREBY EXPRESSLY DISCLAIM ANY LIABILITY FOR ERRORS OR OMISSIONS IN SUCH CONTENT. ALL TOOLS, CONTENT AND OTHER MATERIALS AVAILABLE VIA THE SERVICES, INCLUDING THE PLATFORM AND ANY OUTPUT RESULTING FROM YOUR USE THEREOF, ARE FOR ILLUSTRATIVE AND INFORMATIONAL PURPOSES ONLY, AND NONE OF THEM ARE INTENDED TO, NOR SHOULD YOU DEEM THEM TO BE, RECOMMENDATIONS OR ADVICE. WHILE WE HAVE SAFEGUARDS IN PLACE, THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM AND ANY OUTPUTS, MAY OCCASIONALLY GENERATE INCORRECT, INCOMPLETE AND/OR MISLEADING INFORMATION. WE DO NOT RECOMMEND, GUARANTEE, OR REPRESENT THAT THE SERVICES (INCLUDING, WITHOUT LIMITATION, THE PLATFORM) OR ANY INFORMATION OR CONTENT MADE AVAILABLE BY THE SERVICES (INCLUDING THE PLATFORM AND ANY OUTPUTS THEREFROM) WILL BE ACCURATE, COMPLETE AND NOT MISLEADING. MOREOVER, WE DO NOT WARRANT THE PERFORMANCE OR RESULTS THAT MAY BE OBTAINED BY THE USE OF ANY OF THE FOREGOING. YOUR USE OF THE SERVICES, INCLUDING THE PLATFORM AND ALL TOOLS, INFORMATION, CONTENT AND MATERIALS MADE AVAILABLE TO YOU BY THE SERVICES (INCLUDING THE PLATFORM AND ANY OUTPUTS) IS AT YOUR SOLE AND EXCLUSIVE RISK.
             </p>
-            <p className="ml-4 font-bold text-sm">
+            <p className="ml-indent font-bold text-sm">
               <strong>ii.</strong> WE DO NOT MAKE ANY WARRANTY THAT THE SERVICES, INCLUDING PLATFORM, OR ANY RELATED SERVICES OR ANY CONTENT MADE AVAILABLE TO YOU AS THE RESULT OF ANY THEREOF (INCLUDING ANY OUTPUTS) WILL MEET YOUR OR ANY OTHER PERSON&apos;S REQUIREMENTS, INCLUDING THOSE OF YOUR CLIENTS, ACHIEVE ANY PARTICULAR RESULT, INCLUDING ANY BUG FIX, TECHNICAL WORKAROUND OR ANY OTHER PROCESS OR RESULT, BE COMPATIBLE OR WORK WITH ANY SOFTWARE, SYSTEM OR OTHER SERVICES, OR BE SECURE, ACCURATE, COMPLETE, FREE OF HARMFUL CODE OR ERROR FREE.
             </p>
-            <p className="ml-4">
+            <p className="ml-indent">
               <strong>iii.</strong> You acknowledge that the Services may in whole or in part be temporarily unavailable for scheduled maintenance or for unscheduled emergency maintenance, either by Us or by third-party providers, or because of other causes beyond Our reasonable control. If you have an active subscription to the Platform, We will use commercially reasonable efforts to provide advance notice by e-mail of any scheduled service disruption to the Platform and to reinstate the Platform. HOWEVER, WE DO NOT WARRANT THAT ACCESS TO THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM, WILL BE UNINTERRUPTED OR ERROR FREE.
             </p>
-            <p className="ml-4 font-bold text-sm">
+            <p className="ml-indent font-bold text-sm">
               <strong>iv.</strong> ALL THIRD-PARTY SERVICES INCLUDED IN THE SERVICES (INCLUDING THE PLATFORM AND ANY RELATED SERVICES) ARE PROVIDED &ldquo;AS IS&rdquo; AND SUBJECT TO ANY APPLICABLE THIRD-PARTY SERVICE PROVIDER TERMS AND CONDITIONS. ANY REPRESENTATION OR WARRANTY OF OR CONCERNING ANY THIRD-PARTY SERVICES IS STRICTLY BETWEEN YOU AND THE THIRD-PARTY SERVICE PROVIDER.
             </p>
           </div>
 
           {/* Section 11 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">11. INDEMNIFICATION</h3>
+          <h3 className="text-lg font-bold text-gray-800">11. INDEMNIFICATION</h3>
           <p>
             You will indemnify, defend and hold Us harmless from and against any and all claims, losses, damages, judgments, liabilities costs, and expenses (including attorneys&apos; fees and the costs of enforcing this provision and of pursuing any insurance providers) arising from or relating to: (i) any of Your Materials, including any use, disclosure or storage of the same by Us or on Our behalf in accordance with the Agreement; (ii) Our compliance with any specifications or directions provided by You or your Representatives or on Your their respective behalf&apos;s; (iii) Your failure to comply with any applicable Laws, or any of Your other obligations, covenants, representations and warranties set forth in the Agreement; or (iv) Your or any of Your Authorized Users&apos; access or use of the Services (including, without limitation, the Platform).
           </p>
 
           {/* Section 12 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">12. INFRINGEMENT MITIGATION</h3>
+          <h3 className="text-lg font-bold text-gray-800">12. INFRINGEMENT MITIGATION</h3>
 
           <p>
             <strong>a.</strong> If you have an active subscription to the Platform and all or any portion of the Platform is, or in Our opinion is likely to be, claimed to infringe misappropriate, or otherwise violate any third-party intellectual property right, or if Your use of the Platform is in whole or in part enjoined or threatened to be enjoined, then We may, at Our option and sole cost and expense: (a) replace or modify the Platform (in whole or in part) so as to make the Platform (as replaced or modified) non-infringing, while providing substantially similar features and functionality, and in which case such replacements or modifications will constitute a part of the Platform for purposes of the Agreement; (b) obtain for You a right to continue using the Platform as materially contemplated by the Agreement; or (c) if neither of the foregoing is commercially practicable in Our sole discretion, terminate the term of the Agreement, including any Subscription Term (or Your rights to access and use the infringing component of the Services) and provide You with a refund of any prepaid, unused fees for the Services or the infringing component, as applicable.
@@ -288,7 +289,7 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 13 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">13. LIMITATION ON LIABILITY; MUTUAL WAIVER OF CLASS ACTION PARTICIPATION</h3>
+          <h3 className="text-lg font-bold text-gray-800 mt-head">13. LIMITATION ON LIABILITY; MUTUAL WAIVER OF CLASS ACTION PARTICIPATION</h3>
 
           <p className="font-bold text-sm">
             <strong>a.</strong> IN NO EVENT WILL WE OR ANY OF OUR LICENSORS, SERVICE PROVIDERS OR SUPPLIERS BE LIABLE UNDER OR IN CONNECTION WITH THE AGREEMENT OR ITS SUBJECT MATTER UNDER ANY LEGAL OR EQUITABLE THEORY, INCLUDING BREACH OF CONTRACT, TORT (INCLUDING NEGLIGENCE), STRICT LIABILITY AND OTHERWISE, FOR ANY: (i) LOSS OF PRODUCTION, USE, BUSINESS, REVENUE OR PROFIT OR DIMINUTION IN VALUE; (ii) IMPAIRMENT, INABILITY TO USE OR LOSS, INTERRUPTION OR DELAY OF THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM (IN WHOLE OR IN PART); (iii) LOSS, DAMAGE, CORRUPTION OR RECOVERY OF DATA, OR BREACH OF DATA OR SYSTEM SECURITY; OR (iv) CONSEQUENTIAL, INCIDENTAL, INDIRECT, EXEMPLARY, SPECIAL, ENHANCED OR PUNITIVE DAMAGES, IN EACH CASE, REGARDLESS OF WHETHER SUCH PERSONS WERE ADVISED OF THE POSSIBILITY OF SUCH LOSSES OR DAMAGES OR SUCH LOSSES OR DAMAGES WERE OTHERWISE FORESEEABLE, AND NOTWITHSTANDING THE FAILURE OF ANY AGREED OR OTHER REMEDY OF ITS ESSENTIAL PURPOSE.
@@ -303,13 +304,13 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 14 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">14. FORCE MAJEURE</h3>
+          <h3 className="text-lg font-bold text-gray-800 mt-head">14. FORCE MAJEURE</h3>
           <p>
             Except for a party&apos;s obligations to pay Fees, each party will be excused from performance of its obligations for any period and the time of performance will be extended as reasonably necessary under the circumstances, to the extent that such party is prevented from performing, in whole or in part, its obligations under the Agreement, as a result of acts of God, any governmental authority, war, pandemic, epidemic, health crisis, government order or lockdown, civil disturbance, court order, labor dispute or any other cause beyond its reasonable control, including, in Our case, Third Party Service malfunctions (such as interruption of Third Party Service services or functions) hurricanes, inclement weather, and failures or fluctuations in electrical power, heat, light, telecommunication equipment or lines or any other equipment or network outside of Our reasonable control.
           </p>
 
           {/* Section 15 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">15. NOTICES</h3>
+          <h3 className="text-lg font-bold text-gray-800">15. NOTICES</h3>
           <p>
             All notices, demands, requests or other communications which may be or are required to be given, served, or sent by a party to the other party pursuant to the Agreement will be in writing and will be delivered electronically to the email addresses set forth below. Either party may change its email address for notice by notifying the other parties of such change in accordance with this Section.
           </p>
@@ -317,13 +318,13 @@ export default function MasterTerms() {
           <p><strong>If to Us:</strong> to the email address set forth on the Order Form, marked to the Attention of &ldquo;Legal Notice,&rdquo; and in all cases, with copy (but which will not constitute notice) to legal@nineminds.com.</p>
 
           {/* Section 16 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">16. GOVERNING LAW; VENUE</h3>
+          <h3 className="text-lg font-bold text-gray-800">16. GOVERNING LAW; VENUE</h3>
           <p>
             The Agreement will be governed by, and construed and enforced in accordance with, the laws of the State of Florida without regard to conflict of law principles. Neither any adoption of the Uniform Computer Information Transactions Act nor the U.N. Convention on the International Sale of Goods applies to the Agreement or to the rights or duties of the parties under the Agreement. Any dispute arising out of or relating to the Agreement, or its subject matter will be brought solely and exclusively in the courts of record of the State of Florida in Hillsborough County, Florida or the United States District Court, Middle District of Florida, Tampa Division, and each party consents to the exclusive jurisdiction of such court in any such civil action or legal proceeding and waives any objection to the laying of venue of any such civil action or legal proceeding in such court. Each party irrevocably and unconditionally waives any right it may have to a trial by jury in respect of any legal action arising out of or relating to the Agreement or the transactions contemplated thereby.
           </p>
 
           {/* Section 17 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">17. FREEMIUM SUBSCRIPTIONS</h3>
+          <h3 className="text-lg font-bold text-gray-800">17. FREEMIUM SUBSCRIPTIONS</h3>
           <p>
             Notwithstanding anything to the contrary in the Agreement, You acknowledge that Freemium Subscriptions may be provided for evaluation or other related purposes and, therefore, may contain bugs or errors, and will be subject to additional terms (including those set forth below).
           </p>
@@ -341,13 +342,13 @@ export default function MasterTerms() {
           </p>
 
           {/* Section 18 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">18. MISCELLANEOUS</h3>
+          <h3 className="text-lg font-bold text-gray-800 mt-head">18. MISCELLANEOUS</h3>
           <p>
             You may not assign the Agreement without Our prior written consent; provided, however, that You may assign the Agreement to a third party who/which is not a competitor to Us and who/which is acquiring all or substantially all of Your equity interests or assets without Our prior written consent (subject to Your provision to Us of written notice of such acquisition as soon as reasonably practical upon the closing of such acquisition). No delay or omission by Us to exercise any right or power under the Agreement will impair any such right or power or be construed as a waiver thereof. A waiver by Us in any one instance of any of the covenants, conditions or agreements to be performed by You will not be construed as a waiver with respect to any succeeding instance in which the same provision may apply. We update these Terms from time to time. If You have an active subscription to the Platform, then We will use commercially reasonable efforts to let You know via a pop-up alerting You of the change prior to or while You are accessing Your Platform account, or by email, in Our discretion, except (a) when We launch a new service or feature, or (b) in urgent situations, such as preventing ongoing abuse or responding to legal requirements. If You do not agree to any modification or other update, then Your sole remedy will be to terminate the Agreement (and Your use of the Services as a result). Your continued use of the Services (including, without limitation the Platform) following any change to these Terms is and will be deemed to be acceptance of all changes. The headings contained in the Agreement are for convenience of reference only, are not to be considered a part of the Agreement and will not limit or otherwise affect in any way its meaning or interpretation. The Agreement is for the sole benefit of the parties and their respective permitted successors and permitted assigns and nothing herein, express or implied, is intended to or will confer upon any other person (including Your Clients) any legal or equitable right, benefit or remedy of any nature whatsoever, under or by reason of the Agreement. If any provision of the Agreement is found by any court or administrative body of competent jurisdiction to be invalid or unenforceable, such invalidity or unenforceability will not affect the other provisions of the Agreement, which will remain in full force and effect. The Agreement (including the Order Form) represents the entire understanding and agreement between the parties with respect to the subject matter hereof, and supersede all other negotiations, understandings and representations (if any) made by and between such parties, whether orally or in writing. The Order Form may be executed in counterparts, each of which will be an original, but all of which together will constitute one and the same instrument. Confirmation of execution by electronic transmission signature page or other electronic execution means will be binding, and each party irrevocably waives any objection that it has or may have in the future as to the validity of any such electronic execution.
           </p>
 
           {/* Section 19 */}
-          <h3 className="text-lg font-bold text-gray-800 mt-8">19. CONTACTING US</h3>
+          <h3 className="text-lg font-bold text-gray-800">19. CONTACTING US</h3>
           <p>
             If you have any questions about these Terms, please contact us at{' '}
             <a href="mailto:info@nineminds.com" className="text-primary-600 hover:underline">info@nineminds.com</a>.
@@ -356,11 +357,11 @@ export default function MasterTerms() {
 
         <BackButton
           id="master-terms-back-button"
-          className="mt-8 px-4 py-2 bg-gray-600 text-white rounded-md shadow hover:bg-gray-700 transition"
+          className="mt-block bg-gray-600 text-white rounded-md shadow hover:bg-gray-700 transition"
         >
           Go Back
         </BackButton>
       </div>
-    </div>
+    </PublicPage>
   );
 }

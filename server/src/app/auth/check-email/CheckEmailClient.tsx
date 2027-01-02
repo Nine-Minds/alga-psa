@@ -10,6 +10,7 @@ import { Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TenantBranding } from '@alga-psa/tenancy/actions';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface CheckEmailClientProps {
   branding: TenantBranding | null;
@@ -58,10 +59,16 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
     router.push(portal === 'client' ? appendPortalDomain(signinHref, portalDomain) : signinHref);
   };
 
+  // The address stands inside the sentence in bold, so split the translated text where it goes.
+  const [linkNoteStart, linkNoteEnd = ''] = t('auth.checkEmail.linkNote', {
+    email: '\u0000',
+    defaultValue: 'If an account exists with the email address {{email}}, you will receive a password reset link shortly.',
+  }).split('\u0000');
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 auth-page-surface">
-      <div className="w-full max-w-md">
-        <div className="bg-card rounded-lg shadow-lg p-8">
+    <PublicPage className="auth-page-surface">
+      <div>
+        <div className="bg-card rounded-lg shadow-lg p-card">
           {branding?.logoUrl && branding?.logoDarkUrl ? (
             <>
               <img
@@ -69,14 +76,14 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
                 alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -85,64 +92,63 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
               width={60}
               height={60}
-              className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain"
             />
           ) : null}
 
           {/* Title */}
-          <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-2 flex items-center justify-center gap-2">
+          <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-title flex items-center justify-center gap-toolbar">
             <Mail className="w-6 h-6" />
-            Check Your Email
+            {t('auth.checkEmail.title', 'Check your email')}
           </h2>
-          <p className="text-[rgb(var(--color-text-600))] text-center mb-6">
-            We've sent you a password reset link
+          <p className="text-[rgb(var(--color-text-600))] text-center mb-block">
+            {t('auth.checkEmail.subtitle', "We've sent you a password reset link")}
           </p>
 
           {/* Info Box */}
-          <div className="mb-6">
+          <div className="mb-block">
             <Alert>
               <AlertDescription>
-                If an account exists with the email address <strong>{email}</strong>,
-                you will receive a password reset link shortly.
+                {linkNoteStart}<strong>{email}</strong>{linkNoteEnd}
               </AlertDescription>
             </Alert>
           </div>
 
           {/* What's next section */}
-          <div className="mb-6">
-            <div className="p-4 bg-[rgb(var(--color-primary-50))] rounded-lg">
-              <h4 className="font-medium text-sm mb-2 text-[rgb(var(--color-primary-900))]">{t('auth.checkEmail.whatsNext')}</h4>
-              <ol className="text-sm text-[rgb(var(--color-primary-700))] space-y-1">
-                <li>1. Check your email inbox</li>
-                <li>2. Click the reset link in the email</li>
-                <li>3. Set your new password</li>
+          <div className="mb-block">
+            <div className="p-tile bg-[rgb(var(--color-primary-50))] rounded-lg">
+              <h4 className="font-medium text-sm mb-head text-[rgb(var(--color-primary-900))]">{t('auth.checkEmail.whatsNext')}</h4>
+              <ol className="text-sm text-[rgb(var(--color-primary-700))] space-y-fact">
+                <li>1. {t('auth.checkEmail.stepInbox', 'Check your email inbox')}</li>
+                <li>2. {t('auth.checkEmail.stepLink', 'Click the reset link in the email')}</li>
+                <li>3. {t('auth.checkEmail.stepPassword', 'Set your new password')}</li>
               </ol>
             </div>
           </div>
 
           {/* Didn't receive section */}
-          <div className="mb-6">
+          <div className="mb-block">
             <Alert variant="info">
               <AlertDescription>
-                <h4 className="font-medium text-sm mb-2">{t('auth.checkEmail.didntReceive')}</h4>
-                <ul className="text-sm space-y-1">
-                  <li>• Check your spam or junk folder</li>
-                  <li>• Make sure you entered the correct email</li>
-                  <li>• The link expires in 1 hour</li>
+                <h4 className="font-medium text-sm mb-head">{t('auth.checkEmail.didntReceive')}</h4>
+                <ul className="text-sm space-y-fact">
+                  <li>• {t('auth.checkEmail.hintSpam', 'Check your spam or junk folder')}</li>
+                  <li>• {t('auth.checkEmail.hintAddress', 'Make sure you entered the correct email')}</li>
+                  <li>• {t('auth.checkEmail.hintExpiry', 'The link expires in 1 hour')}</li>
                 </ul>
               </AlertDescription>
             </Alert>
           </div>
 
           {/* Buttons */}
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Button
               id="send-reset-link-button"
               onClick={handleResend}
               disabled={isResending}
               className="w-full"
             >
-              {isResending ? 'Sending...' : 'Request Another Link'}
+              {isResending ? t('auth.checkEmail.sending', 'Sending...') : t('auth.checkEmail.requestAnother', 'Request another link')}
             </Button>
 
             <Button
@@ -151,12 +157,12 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               onClick={handleBackToSignIn}
               className="w-full"
             >
-              Back to Sign In
+              {t('auth.checkEmail.backToSignIn', 'Back to sign in')}
             </Button>
           </div>
         </div>
       </div>
-    </div>
+    </PublicPage>
   );
 };
 

@@ -191,7 +191,7 @@ export default function QuickInvoiceTicketDialog({
   const hasItems = timeItems.length > 0 || materialItems.length > 0 || fixedFeeItems.length > 0;
 
   const footer = createdInvoiceId ? (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id={`${id}-quick-invoice-close-button`}
         type="button"
@@ -203,19 +203,19 @@ export default function QuickInvoiceTicketDialog({
       <Link href={`/msp/invoices/${createdInvoiceId}`}>
         <Button id={`${id}-quick-invoice-view-button`} type="button">
           {t('quickInvoice.viewInvoice', { defaultValue: 'View invoice' })}
-          <ExternalLink className="ml-2 h-4 w-4" />
+          <ExternalLink className="h-4 w-4" />
         </Button>
       </Link>
     </div>
   ) : (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex items-center justify-between gap-block">
       <div className="text-sm text-[rgb(var(--color-text-600))]">
         {t('quickInvoice.selectedTotal', { defaultValue: 'Selected total' })}:{' '}
         <span className="font-semibold text-[rgb(var(--color-text-900))]">
           {formatCurrency(selectedTotal / 100, currencyCode)}
         </span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         <Button
           id={`${id}-quick-invoice-cancel-button`}
           type="button"
@@ -274,7 +274,7 @@ export default function QuickInvoiceTicketDialog({
               </AlertDescription>
             </Alert>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-block">
               {(billable?.excludedMaterialCount ?? 0) > 0 ? (
                 <Alert variant="warning">
                   <AlertDescription>
@@ -296,14 +296,14 @@ export default function QuickInvoiceTicketDialog({
 
               {timeItems.length > 0 ? (
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
                     {t('quickInvoice.billableTime', { defaultValue: 'Billable time' })}
                   </h3>
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {timeItems.map((item) => (
                       <label
                         key={item.id}
-                        className="flex cursor-pointer items-center gap-3 px-3 py-2"
+                        className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row"
                       >
                         <Checkbox
                           id={`quick-invoice-time-${item.id}`}
@@ -314,7 +314,7 @@ export default function QuickInvoiceTicketDialog({
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm text-[rgb(var(--color-text-900))]">
                             {item.serviceName ||
-                              t('quickInvoice.unknownService', { defaultValue: 'Billable time' })}
+                              t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}
                           </div>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">
                             {item.entryDate
@@ -340,10 +340,10 @@ export default function QuickInvoiceTicketDialog({
               )}
               {fixedFeeItems.length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">{t('quickInvoice.fixedFeeServices')}</h3>
+                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">{t('quickInvoice.fixedFeeServices')}</h3>
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {fixedFeeItems.map((item) => (
-                      <label key={item.id} className="flex cursor-pointer items-center gap-3 px-3 py-2">
+                      <label key={item.id} className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row">
                         <Checkbox id={`quick-invoice-fixed-fee-${item.id}`}
                           checked={selectedKeys.has(`fixed:${item.id}`)} onChange={() => toggle(`fixed:${item.id}`)} skipRegistration />
                         <div className="min-w-0 flex-1">
@@ -358,14 +358,14 @@ export default function QuickInvoiceTicketDialog({
               )}
               {materialItems.length > 0 ? (
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
                     {t('quickInvoice.products', { defaultValue: 'Products' })}
                   </h3>
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {materialItems.map((item) => (
                       <label
                         key={item.id}
-                        className="flex cursor-pointer items-center gap-3 px-3 py-2"
+                        className="flex cursor-pointer items-center gap-toolbar px-inset-x py-list-row"
                       >
                         <Checkbox
                           id={`quick-invoice-material-${item.id}`}
@@ -377,7 +377,7 @@ export default function QuickInvoiceTicketDialog({
                           <div className="truncate text-sm text-[rgb(var(--color-text-900))]">
                             {item.description ||
                               item.serviceName ||
-                              t('quickInvoice.unknownService', { defaultValue: 'Product' })}
+                              t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}
                           </div>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">
                             {item.quantity} × {formatCurrency(item.rate / 100, currencyCode)}
@@ -400,12 +400,12 @@ export default function QuickInvoiceTicketDialog({
 
               {existingInvoices.length > 0 ? (
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
                     {t('quickInvoice.existingInvoices', { defaultValue: 'Invoices for this ticket' })}
                   </h3>
-                  <ul className="space-y-1 text-sm">
+                  <ul className="space-y-fact text-sm">
                     {existingInvoices.map((invoice) => (
-                      <li key={invoice.invoiceId} className="flex items-center gap-2">
+                      <li key={invoice.invoiceId} className="flex items-center gap-toolbar">
                         <Link
                           href={`/msp/invoices/${invoice.invoiceId}`}
                           className="text-[rgb(var(--color-primary-600))] hover:underline"

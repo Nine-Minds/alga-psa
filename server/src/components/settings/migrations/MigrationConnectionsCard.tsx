@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { getMigrationPullCapabilities, listMigrationSourceConnections } from '@/lib/migrations/migrationActions';
@@ -120,7 +121,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
   if (connections === null) {
     return (
       <Card>
-        <CardContent className="flex h-24 items-center justify-center">
+        <CardContent className="flex items-center justify-center">
           <Spinner size="sm" />
         </CardContent>
       </Card>
@@ -130,21 +131,20 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
   if (connections.length === 0 && !error) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('importExport.migration.pull.connections.title', { defaultValue: 'Saved connections' })}</CardTitle>
-        <CardDescription>
-          {t('importExport.migration.pull.connections.description', {
-            defaultValue: 'Connections to source systems you can import from again. Their credentials are kept in this account\'s secret store, encrypted, until you remove the connection here.',
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
-          </Alert>
-        )}
+    // Above the table: at the right, the six columns do not fit in every language.
+    <SettingsSection
+      wide
+      title={t('importExport.migration.pull.connections.title', { defaultValue: 'Saved connections' })}
+      description={t('importExport.migration.pull.connections.description', {
+        defaultValue: 'Connections to source systems you can import from again. Their credentials are kept in this account\'s secret store, encrypted, until you remove the connection here.',
+      })}
+    >
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
+        </Alert>
+      )}
+      <div className="overflow-x-auto">
         <Table data-testid="amp-pull-connections">
           <TableHeader>
             <TableRow>
@@ -177,7 +177,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
                     : t('importExport.migration.pull.connections.never', { defaultValue: 'Never' })}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
+                  <div className="flex justify-end gap-toolbar">
                     <Button
                       id={`amp-pull-again-${connection.connectionId}`}
                       size="sm"
@@ -198,7 +198,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
                     </Button>
                   </div>
                   {connection.inUse && (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-help text-xs text-muted-foreground">
                       {t('importExport.migration.pull.connections.inUse', {
                         defaultValue: 'An import is using this connection.',
                       })}
@@ -209,8 +209,8 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
             ))}
           </TableBody>
         </Table>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };
 

@@ -16,8 +16,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { CustomTabs, type TabContent } from '@alga-psa/ui/components/CustomTabs';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 import {
   getAlgaPayConnectionStatusAction,
   initiateAlgaPayTransferAction,
@@ -31,11 +33,16 @@ import {
   setDefaultAlgaPayMerchantAction,
   startAlgaPayConnectionAction,
 } from '../../../actions/algapayConnectionActions';
+import {
+  getAlgaPayOperationsOverviewAction,
+  type AlgaPayStaffPermissionsSummary,
+} from '../../../actions/algapayOperationsActions';
 import type {
   AlgaPayApproval,
   AlgaPayConnectionView,
   AlgaPayMerchantMappingView,
 } from '../../../services/algapay/connectionService';
+import type { AlgaPayOperationsOverview } from '../../../services/algapay/operationsReadModel';
 import {
   formatAlgaPayTimestamp,
   getKnownDegradedReasonKey,
@@ -49,6 +56,11 @@ import { AlgaPayOnboardingReviewCard } from './AlgaPayOnboardingReviewCard';
 import { AlgaPayFeeScheduleCard } from './AlgaPayFeeScheduleCard';
 import { AlgaPayMerchantSelectorCard } from './AlgaPayMerchantSelectorCard';
 import { AlgaPayDisconnectDialog } from './AlgaPayDisconnectDialog';
+import { AlgaPaySyncHealthBanner } from './AlgaPaySyncHealthBanner';
+import { AlgaPayPaymentRefreshError } from './AlgaPayPaymentRefreshError';
+import { AlgaPayCollectionsPanel } from './AlgaPayCollectionsPanel';
+import { AlgaPayPayoutsPanel } from './AlgaPayPayoutsPanel';
+import { AlgaPayReviewQueuePanel } from './AlgaPayReviewQueuePanel';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_AUTO_POLLS = 20;
@@ -71,18 +83,28 @@ interface ActiveApprovalState {
   kind: ApprovalKind;
 }
 
+export type AlgaPayPaymentsSection = 'collections' | 'payouts' | 'review-queue' | 'connection';
+
+export interface AlgaPayPaymentsTabProps {
+  canManageConnection?: boolean;
+  canRefund?: boolean;
+  canWithdraw?: boolean;
+  canResolveDiscrepancy?: boolean;
+  initialSection?: AlgaPayPaymentsSection;
+}
+
 export function AlgaPayAccessDenied(): React.JSX.Element {
   const { t } = useTranslation('msp/billing');
 
   return (
     <Card id="algapay-payments-access-denied" role="alert">
-      <CardHeader className="p-4">
+      <CardHeader>
         <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
           {t('payments.states.accessDeniedTitle', { defaultValue: 'Access denied' })}
         </CardTitle>
         <CardDescription className="text-xs text-[rgb(var(--color-text-500))]">
           {t('payments.states.accessDeniedDescription', {
-            defaultValue: 'You do not have permission to manage AlgaPay payment connections.',
+            defaultValue: 'You do not have permission to access AlgaPay payments.',
           })}
         </CardDescription>
       </CardHeader>
@@ -105,7 +127,13 @@ function getStatusBadgeVariant(status: AlgaPayConnectionView['status']): BadgeVa
   }
 }
 
-export default function AlgaPayPaymentsTab(): React.JSX.Element {
+export default function AlgaPayPaymentsTab({
+  canManageConnection = true,
+  canRefund: propCanRefund,
+  canWithdraw: propCanWithdraw,
+  canResolveDiscrepancy: propCanResolveDiscrepancy,
+  initialSection,
+}: AlgaPayPaymentsTabProps = {}): React.JSX.Element {
   const { t, i18n } = useTranslation(['msp/billing', 'msp/billing-settings']);
   const locale = i18n?.resolvedLanguage || i18n?.language || undefined;
   const tRef = useRef(t);
@@ -116,6 +144,13 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [connection, setConnection] = useState<AlgaPayConnectionView | null>(null);
   const [mappings, setMappings] = useState<AlgaPayMerchantMappingView[]>([]);
+  const [overview, setOverview] = useState<AlgaPayOperationsOverview | null>(null);
+  const [serverPerms, setServerPerms] = useState<AlgaPayStaffPermissionsSummary | null>(null);
+  const [operationsRefreshFailed, setOperationsRefreshFailed] = useState(false);
+  const [operationsRefreshing, setOperationsRefreshing] = useState(false);
+  const [activeSection, setActiveSection] = useState<AlgaPayPaymentsSection>(
+    initialSection ?? (canManageConnection ? 'connection' : 'collections'),
+  );
   const [actionErrorText, setActionErrorText] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -126,6 +161,8 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollAttemptsRef = useRef(0);
   const mountedRef = useRef(true);
+  const operationsRequest = useRef(0);
+  const operationsScope = useRef(0);
 
   const stopAutoPolling = useCallback(() => {
     if (pollTimerRef.current !== null) {
@@ -142,6 +179,8 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      operationsRequest.current++;
+      operationsScope.current++;
       if (pollTimerRef.current !== null) {
         clearTimeout(pollTimerRef.current);
         pollTimerRef.current = null;
@@ -177,27 +216,86 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
     }
   }, []);
 
+  const loadOperations = useCallback(async (refreshPayouts = false) => {
+    const request = ++operationsRequest.current;
+    const scope = operationsScope.current;
+    const current = () => mountedRef.current && operationsRequest.current === request;
+    setOperationsRefreshing(true);
+    try {
+      const result = await getAlgaPayOperationsOverviewAction(
+        refreshPayouts ? { refreshPayouts: true } : undefined,
+      );
+      if (!mountedRef.current || scope !== operationsScope.current) return null;
+      if (isAlgaPayActionFailure(result)) {
+        operationsRequest.current++;
+        setOperationsRefreshing(false);
+        setOperationsRefreshFailed(false);
+        setOverview(null);
+        setServerPerms(null);
+        if (!canManageConnection && isActionPermissionError(result)) {
+          setAccessDenied(true);
+        } else if (!canManageConnection) {
+          setActionErrorText(formatActionError(result));
+        }
+        return null;
+      }
+      if (!current()) return null;
+      setOperationsRefreshFailed(false);
+      setOverview(result.overview);
+      setServerPerms(result.permissions);
+      return result.overview;
+    } catch {
+      if (current()) setOperationsRefreshFailed(true);
+      return null;
+    } finally {
+      if (current()) setOperationsRefreshing(false);
+    }
+  }, [canManageConnection, formatActionError]);
+
   const loadInitialState = useCallback(async () => {
     setLoading(true);
     setActionErrorText(null);
     setRefreshFailed(false);
     try {
-      const [statusRes, mappingsRes] = await Promise.all([
+      if (!canManageConnection) {
+        const loadedOverview = await loadOperations(false);
+        if (mountedRef.current && loadedOverview && !initialSection) {
+          setActiveSection('collections');
+        }
+        return;
+      }
+
+      const [statusRes, mappingsRes, opsRes] = await Promise.all([
         getAlgaPayConnectionStatusAction(),
         listAlgaPayMerchantMappingsAction(),
+        loadOperations(false),
       ]);
       if (!mountedRef.current) return;
       if (isActionPermissionError(statusRes) || isActionPermissionError(mappingsRes)) {
         setAccessDenied(true);
         return;
       }
+      let loadedConn: AlgaPayConnectionView | null = null;
       if (isAlgaPayActionFailure(statusRes)) {
         setActionErrorText(formatActionError(statusRes));
       } else {
+        loadedConn = statusRes;
         setConnection(statusRes);
       }
       if (!isAlgaPayActionFailure(mappingsRes)) {
         setMappings(mappingsRes);
+      }
+      if (opsRes) {
+        if (
+          !initialSection &&
+          loadedConn?.status === 'ready' &&
+          (opsRes.collections.length > 0 ||
+            opsRes.payouts.length > 0 ||
+            opsRes.reviewQueue.length > 0 ||
+            opsRes.alerts.length > 0)
+        ) {
+          setActiveSection('collections');
+        }
       }
     } catch (err) {
       if (mountedRef.current) {
@@ -208,7 +306,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
         setLoading(false);
       }
     }
-  }, [formatActionError]);
+  }, [canManageConnection, formatActionError, initialSection, loadOperations]);
 
   useEffect(() => {
     void loadInitialState();
@@ -774,9 +872,9 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
 
   if (loading) {
     return (
-      <div id="algapay-payments-loading" className="space-y-4" role="status" aria-busy="true">
+      <div id="algapay-payments-loading" className="space-y-block" role="status" aria-busy="true">
         <div className="h-24 animate-pulse rounded-lg bg-[rgb(var(--color-border-100))]" />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-block md:grid-cols-2">
           <div className="h-40 animate-pulse rounded-lg bg-[rgb(var(--color-border-100))]" />
           <div className="h-40 animate-pulse rounded-lg bg-[rgb(var(--color-border-100))]" />
         </div>
@@ -790,6 +888,8 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
     connection?.status === 'offline' ||
     connection?.health === 'degraded' ||
     connection?.health === 'disconnected';
+  const verificationUnderReview = connection?.status === 'pending_requirements'
+    && connection.verificationState === 'pending' && connection.pendingRequirements.length === 0;
   const safeConsoleUrl = isSafeExternalUrl(connection?.consoleUrl) ? connection.consoleUrl : null;
   const formattedLastSync = formatAlgaPayTimestamp(connection?.lastSyncAt, locale);
   const formattedRevokedAt = formatAlgaPayTimestamp(connection?.revokedAt, locale);
@@ -806,7 +906,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
           href={safeConsoleUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+          className="inline-flex items-center gap-label text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
         >
           <span>{t('payments.actions.openMerchantConsole', { defaultValue: 'Open Merchant Console' })}</span>
           <ExternalLink className="h-3 w-3" />
@@ -817,43 +917,19 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
       <Button id="algapay-open-console-link" variant="outline" size="sm" asChild>
         <a href={safeConsoleUrl} target="_blank" rel="noopener noreferrer">
           <span>{t('payments.actions.openMerchantConsole', { defaultValue: 'Open Merchant Console' })}</span>
-          <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+          <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </Button>
     );
   };
 
-  return (
-    <div id="algapay-payments-tab" className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-lg font-bold text-[rgb(var(--color-text-900))]">
-            {t('payments.header.title', { defaultValue: 'AlgaPay payments' })}
-          </h2>
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('payments.header.description', {
-              defaultValue:
-                'Manage your AlgaPay merchant connection, review capabilities and processing fees, and select the default merchant for future obligations.',
-            })}
-          </p>
-        </div>
-      </div>
+  const effectiveCanRefund = serverPerms?.canRefund ?? propCanRefund ?? false;
+  const effectiveCanWithdraw = serverPerms?.canWithdraw ?? propCanWithdraw ?? false;
+  const effectiveCanResolveDiscrepancy =
+    serverPerms?.canResolveDiscrepancy ?? propCanResolveDiscrepancy ?? canManageConnection;
 
-      {actionErrorText && (
-        <Alert id="algapay-action-error" variant="destructive">
-          <AlertTitle>
-            {t('payments.errors.title', { defaultValue: 'Action could not be completed' })}
-          </AlertTitle>
-          <AlertDescription>{actionErrorText}</AlertDescription>
-        </Alert>
-      )}
-
-      {noticeText && (
-        <Alert id="algapay-action-notice" variant="success">
-          <AlertDescription>{noticeText}</AlertDescription>
-        </Alert>
-      )}
-
+  const connectionContent = canManageConnection ? (
+    <div id="algapay-connection-section" className="space-y-block">
       {showActiveApproval && (
         <Alert id="algapay-approval-banner" variant="info">
           <AlertTitle>
@@ -863,7 +939,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                 ? t('payments.approval.reauthorizeTitle', { defaultValue: 'Complete authorization in AlgaPay' })
                 : t('payments.approval.onboardingTitle', { defaultValue: 'Complete hosted onboarding in AlgaPay' })}
           </AlertTitle>
-          <AlertDescription className="mt-2 space-y-2">
+          <AlertDescription className="mt-head space-y-head">
             <p className="text-sm text-[rgb(var(--color-text-700))]">
               {t('payments.approval.description', {
                 defaultValue:
@@ -878,7 +954,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                 })}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-toolbar pt-label">
               <Button id="algapay-open-approval-link" size="sm" asChild>
                 <a
                   href={activeApproval.approval.approvalUrl}
@@ -888,7 +964,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                   <span>
                     {t('payments.approval.openLink', { defaultValue: 'Open AlgaPay approval' })}
                   </span>
-                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               </Button>
               <Button
@@ -898,7 +974,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                 onClick={() => void handleManualPoll()}
                 disabled={busy}
               >
-                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
                 {activeApproval.kind === 'transfer'
                   ? t('payments.actions.checkTransferStatus', { defaultValue: 'Check transfer status' })
                   : t('payments.actions.checkStatus', { defaultValue: 'Check status' })}
@@ -918,13 +994,13 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
 
       {/* Disconnected */}
       {connection?.status === 'disconnected' && (
-        <div className="space-y-4">
+        <div className="space-y-block">
           <Card id="algapay-connection-status-card">
-            <CardHeader className="p-4 pb-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-block">
+                <div className="min-w-0 space-y-label">
+                  <div className="flex flex-wrap items-center gap-toolbar">
+                    <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
                       <Unplug className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
                       <span>
                         {connection.merchant?.displayName ||
@@ -946,8 +1022,8 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
               </div>
             </CardHeader>
 
-            <CardContent className="p-4 pt-0 space-y-3">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
+            <CardContent className="space-y-head">
+              <div className="flex flex-wrap items-center gap-x-toolbar gap-y-label text-xs text-[rgb(var(--color-text-500))]">
                 {formattedRevokedAt && (
                   <span id="algapay-revoked-at">
                     {t('payments.meta.revokedAt', {
@@ -985,7 +1061,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                             defaultValue: 'Remote disconnect pending confirmation',
                           })}
                   </AlertTitle>
-                  <AlertDescription className="mt-2 space-y-2">
+                  <AlertDescription className="mt-head space-y-head">
                     {connection.remoteRevokeReason === 'cleanup_pending' ? (
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
                         {t('payments.remoteRevoke.cleanupBody', {
@@ -994,7 +1070,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                         })}
                       </p>
                     ) : connection.remoteRevokeReason === 'needs_reconciliation' ? (
-                      <div className="space-y-1.5 text-sm text-[rgb(var(--color-text-700))]">
+                      <div className="space-y-label text-sm text-[rgb(var(--color-text-700))]">
                         <p>
                           {t('payments.remoteRevoke.reconciliationBody', {
                             defaultValue:
@@ -1020,14 +1096,14 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-toolbar pt-label">
                       <Button
                         id="algapay-retry-revoke-btn"
                         size="sm"
                         onClick={() => void handleRetryRemoteRevoke()}
                         disabled={busy}
                       >
-                        <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === 'retry-revoke' ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'retry-revoke' ? 'animate-spin' : ''}`} />
                         {connection.remoteRevokeReason === 'cleanup_pending'
                           ? t('payments.remoteRevoke.finishCleanup', { defaultValue: 'Finish cleanup' })
                           : connection.remoteRevokeReason === 'needs_reconciliation'
@@ -1061,13 +1137,13 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
 
       {/* Pending authorization */}
       {connection?.status === 'pending_authorization' && (
-        <div className="space-y-4">
+        <div className="space-y-block">
           <Card id="algapay-connection-status-card">
-            <CardHeader className="p-4 pb-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-block">
+                <div className="min-w-0 space-y-label">
+                  <div className="flex flex-wrap items-center gap-toolbar">
+                    <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
                       <CreditCard className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
                       <span>
                         {t('payments.pendingAuthorization.title', { defaultValue: 'AlgaPay onboarding' })}
@@ -1087,7 +1163,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                   </CardDescription>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   {connection.flow.state === 'awaiting_approval' && !showActiveApproval && (
                     <Button
                       id="algapay-check-status-btn"
@@ -1096,7 +1172,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                       onClick={() => void handleManualPoll()}
                       disabled={busy}
                     >
-                      <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
                       {t('payments.actions.checkStatus', { defaultValue: 'Check status' })}
                     </Button>
                   )}
@@ -1114,7 +1190,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
               </div>
             </CardHeader>
 
-            <CardContent className="p-4 pt-0">
+            <CardContent>
               {connection.flow.state === 'expired' ? (
                 <Alert id="algapay-flow-expired-alert" variant="warning">
                   <AlertTitle>
@@ -1150,7 +1226,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                         'Finish approving the connection in AlgaPay, then select Check status to complete setup.',
                     })}
                     {formatAlgaPayTimestamp(connection.flow.expiresAt, locale) && (
-                      <span className="mt-1 block text-xs text-[rgb(var(--color-text-500))]">
+                      <span className="mt-label block text-xs text-[rgb(var(--color-text-500))]">
                         {t('payments.approval.expiresAt', {
                           date: formatAlgaPayTimestamp(connection.flow.expiresAt, locale),
                           defaultValue: 'Link expires {{date}}',
@@ -1174,15 +1250,15 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
       {connection &&
         connection.status !== 'disconnected' &&
         connection.status !== 'pending_authorization' && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <Card id="algapay-connection-status-card">
-              <CardHeader className="p-4 pb-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
+              <CardHeader>
+                <div className="flex flex-wrap items-start justify-between gap-block">
+                  <div className="min-w-0 space-y-label">
+                    <div className="flex flex-wrap items-center gap-toolbar">
+                      <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                         <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
-                        <span className="truncate">
+                        <span className="min-w-0 break-words">
                           {connection.merchant?.displayName ||
                             t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
                         </span>
@@ -1202,7 +1278,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
+                    <div className="flex flex-wrap items-center gap-x-toolbar gap-y-label text-xs text-[rgb(var(--color-text-500))]">
                       {connection.merchant?.country && (
                         <span id="algapay-merchant-country">{connection.merchant.country}</span>
                       )}
@@ -1229,7 +1305,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-toolbar">
                     <Button
                       id="algapay-refresh-status-btn"
                       variant="outline"
@@ -1237,7 +1313,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                       onClick={() => void handleRefresh()}
                       disabled={busy}
                     >
-                      <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === 'refresh' ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'refresh' ? 'animate-spin' : ''}`} />
                       {t('payments.actions.refreshStatus', { defaultValue: 'Refresh status' })}
                     </Button>
                     {renderConsoleLink('button')}
@@ -1248,50 +1324,55 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                       onClick={() => setDisconnectOpen(true)}
                       disabled={busy}
                     >
-                      <Unplug className="mr-1.5 h-3.5 w-3.5" />
+                      <Unplug className="h-3.5 w-3.5" />
                       {t('payments.actions.disconnect', { defaultValue: 'Disconnect' })}
                     </Button>
                   </div>
                 </div>
               </CardHeader>
 
-              <CardContent className="p-4 pt-0 space-y-3">
+              <CardContent className="space-y-head">
                 {/* Pending requirements alert */}
                 {connection.status === 'pending_requirements' && (
                   <Alert id="algapay-pending-requirements-alert" variant="warning">
                     <AlertTitle>
-                      {t('payments.pendingRequirements.title', {
-                        defaultValue: 'Additional verification required',
-                      })}
+                      {verificationUnderReview
+                        ? t('payments.pendingRequirements.reviewTitle', { defaultValue: 'Verification under review' })
+                        : t('payments.pendingRequirements.title', { defaultValue: 'Additional verification required' })}
                     </AlertTitle>
-                    <AlertDescription className="mt-2 space-y-2">
+                    <AlertDescription className="mt-head space-y-head">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
-                        {t('payments.pendingRequirements.description', {
-                          defaultValue:
-                            'Complete the remaining verification requirements in AlgaPay before live payment collection can begin.',
-                        })}
+                        {verificationUnderReview
+                          ? t('payments.pendingRequirements.reviewDescription', {
+                              defaultValue: 'AlgaPay is reviewing the verification submission. Refresh status to check for an update.',
+                            })
+                          : t('payments.pendingRequirements.description', {
+                              defaultValue: 'Complete the remaining verification requirements in AlgaPay before payment collection can begin.',
+                            })}
                       </p>
                       {connection.pendingRequirements.length > 0 && (
                         <ul
                           id="algapay-pending-requirements-list"
-                          className="list-disc space-y-1 pl-5 text-sm text-[rgb(var(--color-text-800))]"
+                          className="list-disc space-y-label pl-indent text-sm text-[rgb(var(--color-text-800))]"
                         >
                           {connection.pendingRequirements.map((requirement, index) => (
                             <li key={`req-${index}`}>{translateRequirement(requirement)}</li>
                           ))}
                         </ul>
                       )}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          id="algapay-resume-verification-btn"
-                          size="sm"
-                          onClick={() => void handleReauthorize()}
-                          disabled={busy}
-                        >
-                          {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
-                          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                      {!verificationUnderReview && (
+                        <div className="flex flex-wrap items-center gap-toolbar pt-label">
+                          <Button
+                            id="algapay-resume-verification-btn"
+                            size="sm"
+                            onClick={() => void handleReauthorize()}
+                            disabled={busy}
+                          >
+                            {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1302,7 +1383,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                     <AlertTitle>
                       {t('payments.restricted.title', { defaultValue: 'Merchant account restricted' })}
                     </AlertTitle>
-                    <AlertDescription className="mt-2 space-y-2">
+                    <AlertDescription className="mt-head space-y-head">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
                         {translateDegradedReason(connection.degradedReason) ||
                           t('payments.restricted.description', {
@@ -1313,14 +1394,14 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                       {connection.pendingRequirements.length > 0 && (
                         <ul
                           id="algapay-restricted-requirements-list"
-                          className="list-disc space-y-1 pl-5 text-sm text-[rgb(var(--color-text-800))]"
+                          className="list-disc space-y-label pl-indent text-sm text-[rgb(var(--color-text-800))]"
                         >
                           {connection.pendingRequirements.map((requirement, index) => (
                             <li key={`restricted-req-${index}`}>{translateRequirement(requirement)}</li>
                           ))}
                         </ul>
                       )}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-toolbar pt-label">
                         <Button
                           id="algapay-resolve-requirements-btn"
                           size="sm"
@@ -1330,7 +1411,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                           {t('payments.actions.resolveRequirements', {
                             defaultValue: 'Reauthorize and resolve requirements',
                           })}
-                          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </AlertDescription>
@@ -1345,21 +1426,21 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                         defaultValue: 'Transfer reconciliation required',
                       })}
                     </AlertTitle>
-                    <AlertDescription className="mt-2 space-y-2">
+                    <AlertDescription className="mt-head space-y-head">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
                         {t('payments.transfer.reconciliationPendingBody', {
                           defaultValue:
                             'Installation transfer approval is complete. Reconcile existing payment requests from AlgaPay before allowing outbound writes.',
                         })}
                       </p>
-                      <div className="pt-1">
+                      <div className="pt-label">
                         <Button
                           id="algapay-reconcile-transfer-btn"
                           size="sm"
                           onClick={() => void handleReconcileTransfer()}
                           disabled={busy}
                         >
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5" />
                           {busyAction === 'reconcile'
                             ? t('payments.actions.reconciling', { defaultValue: 'Reconciling...' })
                             : t('payments.actions.reconcileTransfer', { defaultValue: 'Reconcile transfer' })}
@@ -1374,14 +1455,14 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                         defaultValue: 'Installation transfer awaiting approval',
                       })}
                     </AlertTitle>
-                    <AlertDescription className="mt-2 space-y-2">
+                    <AlertDescription className="mt-head space-y-head">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
                         {t('payments.transfer.awaitingApprovalBody', {
                           defaultValue:
                             'Approve the installation transfer in AlgaPay, then check transfer status to proceed to reconciliation.',
                         })}
                       </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-toolbar pt-label">
                         <Button
                           id="algapay-check-transfer-status-btn"
                           variant="outline"
@@ -1389,7 +1470,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                           onClick={() => void handleManualPoll()}
                           disabled={busy}
                         >
-                          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
+                          <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
                           {t('payments.actions.checkTransferStatus', { defaultValue: 'Check transfer status' })}
                         </Button>
                         <Button
@@ -1410,14 +1491,14 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                         defaultValue: 'Installation superseded by a newer writer',
                       })}
                     </AlertTitle>
-                    <AlertDescription className="mt-2 space-y-2">
+                    <AlertDescription className="mt-head space-y-head">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
                         {t('payments.offline.writerFencedBody', {
                           defaultValue:
                             'This installation was fenced because a newer authorized writer is active for this merchant. Start writer rotation and reconcile existing references before publishing new requests.',
                         })}
                       </p>
-                      <div className="pt-1">
+                      <div className="pt-label">
                         <Button
                           id="algapay-initiate-transfer-btn"
                           size="sm"
@@ -1427,7 +1508,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                           {t('payments.actions.startWriterRotation', {
                             defaultValue: 'Start transfer / writer rotation',
                           })}
-                          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </AlertDescription>
@@ -1437,7 +1518,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                     <AlertTitle>
                       {t('payments.offline.title', { defaultValue: 'AlgaPay connection is offline' })}
                     </AlertTitle>
-                    <AlertDescription className="mt-2 space-y-2">
+                    <AlertDescription className="mt-head space-y-head">
                       <p className="text-sm text-[rgb(var(--color-text-700))]">
                         {translateDegradedReason(connection.degradedReason) ||
                           t('payments.offline.description', {
@@ -1445,7 +1526,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                               'This installation cannot currently reach AlgaPay or its credentials need reauthorization. Displayed capabilities and fees are stale.',
                           })}
                       </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-toolbar pt-label">
                         <Button
                           id="algapay-reauthorize-btn"
                           size="sm"
@@ -1453,7 +1534,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                           disabled={busy}
                         >
                           {t('payments.actions.reauthorize', { defaultValue: 'Reauthorize connection' })}
-                          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </AlertDescription>
@@ -1462,7 +1543,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
 
                 {refreshFailed && (
                   <Alert id="algapay-stale-snapshot-alert" variant="warning">
-                    <AlertDescription className="flex items-center gap-2 text-xs">
+                    <AlertDescription className="flex items-center gap-toolbar text-xs">
                       <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                       <span>
                         {t('payments.notices.staleSnapshot', {
@@ -1485,13 +1566,13 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
             </Card>
 
             {/* Details grid: Capabilities + Terms & Fee schedule */}
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-block md:grid-cols-2">
               <Card id="algapay-capabilities-card">
-                <CardHeader className="p-4 pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-toolbar">
+                    <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                       <ShieldCheck className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
-                      <span className="truncate">
+                      <span className="break-words">
                         {t('payments.capabilities.title', { defaultValue: 'Enabled capabilities and terms' })}
                       </span>
                     </CardTitle>
@@ -1503,13 +1584,13 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-4 pt-1 space-y-3">
-                  <div className="space-y-1.5 text-sm">
+                <CardContent className="space-y-head">
+                  <div className="space-y-label text-sm">
                     {CAPABILITY_KEYS.map((key) => {
                       const enabled = Boolean(connection.enabledCapabilities[key]);
                       return (
-                        <div key={key} className="flex items-center justify-between gap-2">
-                          <span className="text-[rgb(var(--color-text-700))] truncate">
+                        <div key={key} className="flex items-center justify-between gap-toolbar">
+                          <span className="min-w-0 break-words text-[rgb(var(--color-text-700))]">
                             {translateCapability(key)}
                           </span>
                           <Badge
@@ -1527,7 +1608,7 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
                   </div>
 
                   {connection.terms && (
-                    <div className="border-t border-[rgb(var(--color-border-100))] pt-2 text-xs text-[rgb(var(--color-text-500))] flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="border-t border-[rgb(var(--color-border-100))] pt-head text-xs text-[rgb(var(--color-text-500))] flex flex-wrap items-center gap-x-toolbar gap-y-label">
                       <span id="algapay-terms-version">
                         {t('payments.terms.version', {
                           version: connection.terms.version,
@@ -1574,5 +1655,120 @@ export default function AlgaPayPaymentsTab(): React.JSX.Element {
         onConfirm={() => void handleConfirmDisconnect()}
       />
     </div>
+  ) : null;
+
+  const showOperationsTabs = overview !== null || !canManageConnection;
+  const showSyncHealthBanner =
+    overview !== null &&
+    (overview.hasConnection ||
+      overview.collections.length > 0 ||
+      overview.payouts.length > 0 ||
+      overview.reviewQueue.length > 0 ||
+      overview.alerts.length > 0);
+
+  const subTabs: TabContent[] = [];
+  if (overview) {
+    subTabs.push({
+      id: 'collections',
+      label: t('payments.tabs.collections', { defaultValue: 'Collections' }),
+      content: (
+        <AlgaPayCollectionsPanel
+          collections={overview.collections}
+          feeSummary={overview.feeSummary}
+          summaryCounts={overview.summaryCounts}
+          canRefund={effectiveCanRefund}
+          canWithdraw={effectiveCanWithdraw}
+          locale={locale}
+          paymentRefreshFailed={operationsRefreshFailed}
+          paymentRefreshing={operationsRefreshing}
+          onActionCompleted={() => void loadOperations(false)}
+        />
+      ),
+    });
+    subTabs.push({
+      id: 'payouts',
+      label: t('payments.tabs.payouts', { defaultValue: 'Payouts' }),
+      content: (
+        <AlgaPayPayoutsPanel
+          payouts={overview.payouts}
+          locale={locale}
+          refreshing={operationsRefreshing}
+          onRefreshPayouts={() => void loadOperations(true)}
+        />
+      ),
+    });
+    subTabs.push({
+      id: 'review-queue',
+      label: (
+        <span className="inline-flex items-center gap-label">
+          <span>{t('payments.tabs.reviewQueue', { defaultValue: 'Review queue' })}</span>
+          {overview.summaryCounts.openDiscrepancies > 0 ? (
+            <Badge variant="error" size="sm">
+              {overview.summaryCounts.openDiscrepancies}
+            </Badge>
+          ) : null}
+        </span>
+      ),
+      content: (
+        <AlgaPayReviewQueuePanel
+          items={overview.reviewQueue}
+          canResolveDiscrepancy={effectiveCanResolveDiscrepancy}
+          locale={locale}
+          onResolved={() => void loadOperations(false)}
+        />
+      ),
+    });
+  }
+  if (canManageConnection && connectionContent) {
+    subTabs.push({
+      id: 'connection',
+      label: t('payments.tabs.connection', { defaultValue: 'Connection' }),
+      content: connectionContent,
+    });
+  }
+
+  return (
+    <ListPage edge="shell" id="algapay-payments-tab" className="space-y-block">
+      {operationsRefreshFailed && !overview && (
+        <AlgaPayPaymentRefreshError refreshing={operationsRefreshing} onRetry={() => void loadOperations(false)} />
+      )}
+      {actionErrorText && (
+        <Alert id="algapay-action-error" variant="destructive">
+          <AlertTitle>
+            {t('payments.errors.title', { defaultValue: 'Action could not be completed' })}
+          </AlertTitle>
+          <AlertDescription>{actionErrorText}</AlertDescription>
+        </Alert>
+      )}
+
+      {noticeText && (
+        <Alert id="algapay-action-notice" variant="success">
+          <AlertDescription>{noticeText}</AlertDescription>
+        </Alert>
+      )}
+
+      {showSyncHealthBanner && overview ? (
+        <AlgaPaySyncHealthBanner
+          syncHealth={overview.syncHealth}
+          alerts={overview.alerts}
+          canManageConnection={canManageConnection}
+          locale={locale}
+          refreshing={operationsRefreshing}
+          onRefresh={() => void loadOperations(false)}
+          onNavigateTab={(tab) => setActiveSection(tab)}
+        />
+      ) : null}
+
+      {showOperationsTabs && subTabs.length > 1 ? (
+        <CustomTabs
+          idPrefix="algapay-payments-subtabs"
+          value={subTabs.some((tab) => tab.id === activeSection) ? activeSection : subTabs[0]?.id}
+          onTabChange={(next) => setActiveSection(next as AlgaPayPaymentsSection)}
+          tabs={subTabs}
+        />
+      ) : (
+        subTabs[0]?.content ?? connectionContent
+      )}
+    </ListPage>
   );
 }

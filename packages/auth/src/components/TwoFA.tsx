@@ -94,20 +94,20 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
       id="2fa-dialog"
       hideCloseButton={true}
     >
-      <DialogContent className="p-0">
-        <div className="p-8">
-            <div className="flex justify-center mb-4">
-              <div className="bg-[rgb(var(--color-primary-100))] p-3 rounded-full">
+      <DialogContent>
+        <div>
+            <div className="flex justify-center mb-head">
+              <div className="bg-[rgb(var(--color-primary-100))] p-field rounded-full">
                 <Lock className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-center mb-2">
+            <h2 className="text-2xl font-bold text-center mb-title">
               {t('auth.twoFactor.title')}
             </h2>
-            <p className="text-sm text-[rgb(var(--color-text-500))] text-center mb-6">
+            <p className="text-sm text-[rgb(var(--color-text-500))] text-center mb-block">
               {t('auth.twoFactor.instructions')}
             </p>
-            <div className="flex justify-between mb-4">
+            <div className="flex justify-between gap-toolbar mb-head">
               {code.map((digit, index): React.JSX.Element => (
                 <Input
                   key={index}
@@ -118,7 +118,7 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
                   inputMode="numeric"
                   pattern="\d*"
                   maxLength={1}
-                  className={`w-10 h-12 border-2 rounded-md text-center text-xl 
+                  className={`w-10 border-2 rounded-md text-center text-xl
                     ${index === 0 ? 'border-[rgb(var(--color-primary-500))]' : 'border-[rgb(var(--color-border-300))]'}
                     focus:border-[rgb(var(--color-primary-500))] focus:outline-none`}
                   value={digit}

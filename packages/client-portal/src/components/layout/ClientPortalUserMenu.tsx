@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { LogOut, User, CreditCard } from 'lucide-react';
+import { Button } from '@alga-psa/ui/components/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,24 +37,25 @@ export function ClientPortalUserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="relative flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-300))]"
-          aria-label="User menu"
-          data-automation-id="client-portal-user-menu"
+        <Button
+          id="client-portal-user-menu"
+          variant="ghost"
+          size="icon"
+          className="relative rounded-full"
+          aria-label={t('nav.userMenu', { defaultValue: 'User menu' })}
         >
           <ContactAvatar
             contactId={userData?.contact_id || ''}
-            contactName={displayName || 'User'}
+            contactName={displayName || t('nav.userFallbackName', { defaultValue: 'User' })}
             avatarUrl={avatarUrl ?? null}
             size="sm"
           />
           <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-green-500" />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[220px]">
         {displayName && (
-          <div className="border-b border-[rgb(var(--color-border-100))] px-3 py-2">
+          <div className="border-b border-[rgb(var(--color-border-100))] px-inset-x py-list-row">
             <div className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
               {displayName}
             </div>
@@ -68,7 +70,7 @@ export function ClientPortalUserMenu({
           id="client-profile-menu-item"
           onSelect={() => router.push('/client-portal/profile')}
         >
-          <User className="mr-2 h-4 w-4" />
+          <User className="mr-toolbar h-4 w-4" />
           {t('nav.profile')}
         </DropdownMenuItem>
         {hasAccountAccess && (
@@ -76,12 +78,12 @@ export function ClientPortalUserMenu({
             id="client-account-menu-item"
             onSelect={() => router.push('/client-portal/account')}
           >
-            <CreditCard className="mr-2 h-4 w-4" />
+            <CreditCard className="mr-toolbar h-4 w-4" />
             {t('nav.account')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem id="client-sign-out-menu-item" onSelect={onSignOut}>
-          <LogOut className="mr-2 h-4 w-4" />
+          <LogOut className="mr-toolbar h-4 w-4" />
           {t('nav.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>

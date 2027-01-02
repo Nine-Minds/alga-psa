@@ -6,6 +6,7 @@ import TeamDetails from './TeamDetails';
 import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { isTeamActionError, teamActionErrorMessage } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
 import { ITeam } from '@alga-psa/types';
+import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -64,7 +65,7 @@ const TeamManagement: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('teams.loading')}
@@ -76,28 +77,27 @@ const TeamManagement: React.FC = () => {
 
   if (error) {
     return (
-      <div>
-        <p className="text-accent-500 mb-4">{error}</p>
-        <button 
-          onClick={fetchTeams} 
-          className="bg-primary-500 text-white px-4 py-2 rounded hover:bg-primary-600 transition-colors"
-        >
+      <div className="space-y-field">
+        <p className="text-accent-500">{error}</p>
+        <Button id="retry-load-teams-button" onClick={fetchTeams}>
           {t('experimentalFeatures.actions.retry')}
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="flex gap-4 min-h-0">
-      <div className="flex-shrink-0 w-1/3 min-w-0">
+    // Two panes: the list of teams stands beside the chosen team. They are a setting group without
+    // the heading of one, so its marker gives their pickers the one width.
+    <div className="flex min-h-0 flex-col gap-block lg:flex-row" data-settings-group>
+      <div className="min-w-0 lg:w-1/3 lg:shrink-0">
         <TeamList teams={teams} onSelectTeam={handleTeamUpdate} />
       </div>
       <div className="flex-1 min-w-0">
         {selectedTeam ? (
           <TeamDetails teamId={selectedTeam.team_id} onUpdate={handleTeamUpdate} />
         ) : (
-          <Card className="flex items-center justify-center h-full min-h-[400px] p-8">
+          <Card className="flex items-center justify-center p-empty">
             <p className="text-lg text-text-500 text-center">{t('teams.emptyState')}</p>
           </Card>
         )}

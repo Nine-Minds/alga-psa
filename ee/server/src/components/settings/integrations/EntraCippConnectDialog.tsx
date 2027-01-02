@@ -233,7 +233,7 @@ export function EntraCippConnectDialog({
     const busy = isTesting || isSubmitting;
 
     const footer = (
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
             <Button
                 id="entra-cipp-cancel"
                 type="button"
@@ -286,12 +286,12 @@ export function EntraCippConnectDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <form id="entra-cipp-form" onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
+                <form id="entra-cipp-form" onSubmit={handleSubmit} className="space-y-field" autoComplete="off">
                     {isApiClient ? (
                         <>
-                            <div className="rounded-md border p-3 text-sm space-y-2" id="entra-cipp-help">
+                            <div className="rounded-md border p-tile text-sm space-y-head" id="entra-cipp-help">
                                 <p className="font-medium">{t('integrations.entra.cippDialog.help.title')}</p>
-                                <ol className="list-decimal pl-5 space-y-1 text-muted-foreground">
+                                <ol className="list-decimal pl-indent space-y-fact text-muted-foreground">
                                     {HELP_STEP_KEYS.map((key) => (
                                         <li key={key}>{t(`integrations.entra.cippDialog.help.steps.${key}`)}</li>
                                     ))}
@@ -312,7 +312,7 @@ export function EntraCippConnectDialog({
                                 </p>
                             ) : null}
 
-                            <div className="space-y-2">
+                            <div className="space-y-label">
                                 <Label htmlFor="entra-cipp-apiurl">{t('integrations.entra.cippDialog.fields.apiUrl')}</Label>
                                 <Input
                                     id="entra-cipp-apiurl"
@@ -334,7 +334,7 @@ export function EntraCippConnectDialog({
                                 </p>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-label">
                                 <Label htmlFor="entra-cipp-clientid">{t('integrations.entra.cippDialog.fields.clientId')}</Label>
                                 <Input
                                     id="entra-cipp-clientid"
@@ -345,7 +345,7 @@ export function EntraCippConnectDialog({
                                 />
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-label">
                                 <Label htmlFor="entra-cipp-clientsecret">{t('integrations.entra.cippDialog.fields.clientSecret')}</Label>
                                 <Input
                                     id="entra-cipp-clientsecret"
@@ -361,7 +361,7 @@ export function EntraCippConnectDialog({
                                 </p>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-label">
                                 <Label htmlFor="entra-cipp-tenantid">{t('integrations.entra.cippDialog.fields.tenantId')}</Label>
                                 <Input
                                     id="entra-cipp-tenantid"
@@ -380,7 +380,7 @@ export function EntraCippConnectDialog({
                             <p className="text-sm text-muted-foreground" id="entra-cipp-legacy-note">
                                 {t('integrations.entra.cippDialog.legacyNote')}
                             </p>
-                            <div className="space-y-2">
+                            <div className="space-y-label">
                                 <Label htmlFor="entra-cipp-baseurl">{t('integrations.entra.cippDialog.fields.baseUrl')}</Label>
                                 <Input
                                     id="entra-cipp-baseurl"
@@ -394,7 +394,7 @@ export function EntraCippConnectDialog({
                                 </p>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-label">
                                 <Label htmlFor="entra-cipp-apitoken">{t('integrations.entra.cippDialog.fields.apiToken')}</Label>
                                 <Input
                                     id="entra-cipp-apitoken"

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ClientLocationView } from '@alga-psa/types';
 import type {
   ContactLocationInput,
   ContactWorkArrangement,
@@ -10,7 +11,6 @@ import { CONTACT_WORK_ARRANGEMENTS } from '@alga-psa/types';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { Text } from '@radix-ui/themes';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocations } from '../../actions/clientLocationActions';
 
@@ -35,6 +35,7 @@ export interface ContactLocationsEditorProps {
   value: ContactLocationInput[];
   onChange: (value: ContactLocationInput[]) => void;
   disabled?: boolean;
+  loadLocations?: (clientId: string) => Promise<ClientLocationView[] | null>;
 }
 
 type Option = {
@@ -74,6 +75,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
   value,
   onChange,
   disabled = false,
+  loadLocations,
 }) => {
   const { t } = useTranslation('msp/contacts');
   const [options, setOptions] = useState<Option[]>([]);
@@ -88,7 +90,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
     setIsLoading(true);
     (async () => {
       try {
-        const rows = await getClientLocations(clientId);
+        const rows = loadLocations ? await loadLocations(clientId) : await getClientLocations(clientId);
         if (cancelled) return;
         setOptions(Array.isArray(rows)
           ? rows.map((row) => ({
@@ -110,7 +112,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [clientId]);
+  }, [clientId, loadLocations]);
 
   // A linked location that has since been deactivated stays listed and marked, so saving the form
   // cannot quietly drop it.
@@ -153,11 +155,11 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
   ]), [t]);
 
   return (
-    <div id={id} className="space-y-3">
+    <div id={id} className="space-y-field">
       <div>
-        <Text as="label" size="2" weight="medium" className="block mb-1">
+        <label className="text-sm font-medium block mb-label">
           {t('contactLocations.workArrangement', { defaultValue: 'Work arrangement' })}
-        </Text>
+        </label>
         <CustomSelect
           id={`${id}-work-arrangement`}
           value={workArrangement ?? 'unset'}
@@ -168,27 +170,27 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
       </div>
 
       <div>
-        <Text as="label" size="2" weight="medium" className="block mb-1">
+        <label className="text-sm font-medium block mb-label">
           {t('contactLocations.locations', { defaultValue: 'Locations' })}
-        </Text>
+        </label>
         {!clientId ? (
-          <Text size="1" className="text-gray-500 block" id={`${id}-no-client-hint`}>
+          <span id={`${id}-no-client-hint`} className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.chooseClientFirst', { defaultValue: 'Choose a client first to pick its locations.' })}
-          </Text>
+          </span>
         ) : isLoading ? (
-          <Text size="1" className="text-gray-500 block">
+          <span className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.loading', { defaultValue: 'Loading locations…' })}
-          </Text>
+          </span>
         ) : allOptions.length === 0 ? (
-          <Text size="1" className="text-gray-500 block" id={`${id}-empty`}>
+          <span id={`${id}-empty`} className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.noneForClient', { defaultValue: 'This client has no locations yet.' })}
-          </Text>
+          </span>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {allOptions.map((option) => {
               const isSelected = selectedIds.has(option.location_id);
               return (
-                <div key={option.location_id} className="flex items-center gap-2">
+                <div key={option.location_id} className="flex items-center gap-toolbar">
                   <Checkbox
                     id={`${id}-option-${option.location_id}`}
                     label={option.location_name}
@@ -197,9 +199,9 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
                     disabled={disabled}
                   />
                   {!option.is_active && (
-                    <Text size="1" className="text-gray-500">
+                    <span className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('contactLocations.inactiveMarker', { defaultValue: '(inactive)' })}
-                    </Text>
+                    </span>
                   )}
                   {isSelected && (
                     <RadioGroup
@@ -212,7 +214,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
                         label: t('contactLocations.primary', { defaultValue: 'Primary' }),
                       }]}
                       orientation="horizontal"
-                      className="gap-2 ml-2"
+                      className="gap-toolbar ml-toolbar"
                       size="sm"
                       disabled={disabled}
                     />

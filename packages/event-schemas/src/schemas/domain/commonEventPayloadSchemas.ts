@@ -53,6 +53,27 @@ export const BaseDomainEventPayloadSchema = z.object({
   actorReference: collaborationActorReferenceSchema.optional(),
 });
 
+/** The entry point a change came through. Same kinds as WRITE_ORIGIN_KINDS in @alga-psa/db, which reads it from the request. */
+export const writeOriginSchema = z.object({
+  kind: z
+    .enum(['ui', 'api_key', 'service_principal', 'workflow', 'inbound_webhook', 'inbound_email', 'integration', 'system'])
+    .describe('Kind of entry point'),
+  id: z.string().min(1).optional()
+    .describe('ID of the API key, service principal, workflow, inbound webhook, email provider or integration connection'),
+}).describe('Where the change came from; absent when it is not known');
+
+export type WriteOriginPayload = z.infer<typeof writeOriginSchema>;
+
+/** Declared on every ticket, ticket comment, project task, task comment and checklist payload; undeclared keys are stripped. */
+export const writeOriginField = { origin: writeOriginSchema.optional() };
+
+const WRITE_ORIGIN_EVENT_PREFIXES = ['TICKET_', 'PROJECT_TASK_', 'TASK_COMMENT_'];
+
+/** Whether payloads of this event type declare `origin`. The event bus stamps only these. */
+export function isWriteOriginEventType(eventType: string): boolean {
+  return WRITE_ORIGIN_EVENT_PREFIXES.some((prefix) => eventType.startsWith(prefix));
+}
+
 export const updatedFieldsSchema = z.array(z.string()).describe('Dot-paths of updated fields').optional();
 
 export const changesSchema = z
@@ -66,3 +87,20 @@ export const changesSchema = z
   .optional();
 
 export const currencySchema = z.string().min(1).describe('Currency code (e.g., USD)');
+
+/** The external record a link points at, the same for every kind of link owner. */
+export const externalLinkEventFields = {
+  linkId: uuidSchema('Link ID'),
+  entityId: z.string().min(1).describe('ID of the ticket, project, task or comment the link is on'),
+  system: z.string().min(1).describe('External system key, for example github or custom:<slug>'),
+  externalId: z.string().min(1).describe('ID of the record in the external system'),
+  externalParentId: z.string().nullable().optional(),
+  realm: z.string().nullable().optional()
+    .describe('Site the external record belongs to (for example a repository); part of its identity'),
+  url: z.string().nullable().optional().describe('Address of the external record, when known'),
+  title: z.string().nullable().optional().describe('Title given to the link'),
+  relationship: z.enum(['origin', 'mirror', 'reference']),
+  externalStatus: z.string().nullable().optional().describe('Status last reported by the external system'),
+  externalUpdatedAt: z.string().nullable().optional()
+    .describe('When the external record last changed in its own system (ISO 8601)'),
+};

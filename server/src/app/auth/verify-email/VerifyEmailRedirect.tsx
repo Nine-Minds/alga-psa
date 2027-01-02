@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -31,15 +32,16 @@ export default function VerifyEmailRedirect() {
 
   return (
     <>
-      <p className="text-[rgb(var(--color-text-500))] mb-4">
+      <p className="text-[rgb(var(--color-text-500))] mb-block">
         {t('verifyEmail.redirecting', 'Redirecting in {{count}} seconds...', { count: countdown })}
       </p>
-      <button
+      <Button
+        id="verify-email-go-to-sign-in"
         onClick={() => router.push(SIGNIN_HREF)}
-        className="mt-4 px-4 py-2 bg-[rgb(var(--color-primary-600))] text-white rounded-md shadow hover:bg-[rgb(var(--color-primary-700))] transition"
+        className="mt-block"
       >
-        {t('verifyEmail.goToSignIn', 'Go to Sign In')}
-      </button>
+        {t('verifyEmail.goToSignIn', 'Go to Sign in')}
+      </Button>
     </>
   );
 }

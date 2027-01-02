@@ -46,11 +46,11 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
   }, []);
 
   const companyAddressSection = (
-    <div className="space-y-4 pt-4 border-t">
-      <div className="space-y-1">
+    <div className="space-y-field pt-block border-t">
+      <div className="space-y-title">
         <h3 className="text-lg font-medium">
           {t('clientInfoStep.address.title', {
-            defaultValue: 'Company Address'
+            defaultValue: 'Company address'
           })}
         </h3>
         <p className="text-sm text-gray-600">
@@ -67,10 +67,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="companyAddressLine1">
           {t('clientInfoStep.address.fields.addressLine1.label', {
-            defaultValue: 'Address Line 1'
+            defaultValue: 'Address line 1'
           })}
         </Label>
         <Input
@@ -83,10 +83,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="companyAddressLine2">
           {t('clientInfoStep.address.fields.addressLine2.label', {
-            defaultValue: 'Address Line 2'
+            defaultValue: 'Address line 2'
           })}
         </Label>
         <Input
@@ -99,8 +99,8 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="space-y-2">
+      <div className="grid gap-field md:grid-cols-3">
+        <div className="space-y-label">
           <Label htmlFor="companyCity">
             {t('clientInfoStep.address.fields.city.label', {
               defaultValue: 'City'
@@ -113,10 +113,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="companyStateProvince">
             {t('clientInfoStep.address.fields.stateProvince.label', {
-              defaultValue: 'State/Province'
+              defaultValue: 'State/province'
             })}
           </Label>
           <Input
@@ -126,10 +126,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="companyPostalCode">
             {t('clientInfoStep.address.fields.postalCode.label', {
-              defaultValue: 'Postal Code'
+              defaultValue: 'Postal code'
             })}
           </Label>
           <Input
@@ -140,7 +140,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="company-country-picker">
           {t('clientInfoStep.address.fields.country.label', {
             defaultValue: 'Country'
@@ -157,7 +157,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           labelStyle="none"
           buttonWidth="full"
           placeholder={t('clientInfoStep.address.fields.country.placeholder', {
-            defaultValue: 'Select Country'
+            defaultValue: 'Select country'
           })}
         />
       </div>
@@ -270,11 +270,11 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
   // For returning users, show simplified view
   if (isRevisit) {
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
+      <div className="space-y-field">
+        <div className="space-y-title">
           <h2 className="text-xl font-semibold">
             {t('clientInfoStep.revisit.title', {
-              defaultValue: 'Company Information'
+              defaultValue: 'Company information'
             })}
           </h2>
           <p className="text-sm text-gray-600">
@@ -284,10 +284,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           </p>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="tenantName">
             {t('clientInfoStep.revisit.fields.companyName.label', {
-              defaultValue: 'Company Name'
+              defaultValue: 'Company name'
             })} <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -301,7 +301,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-help">
           <CustomSelect
             id="onboarding-language"
             label={t('clientInfoStep.fields.language.label', {
@@ -319,7 +319,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           <p className="text-xs text-gray-500">
             {t('clientInfoStep.fields.language.help', {
               defaultValue:
-                'This sets the default language for your workspace. You can change it later in settings.',
+                'Becomes the organization default for everyone: MSP staff and client portal users. Individual users and clients can override it later.',
             })}
           </p>
         </div>
@@ -344,25 +344,25 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
 
   // For first-time users, show full form
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('clientInfoStep.header.title', {
-            defaultValue: 'Your Company & Admin Account'
+            defaultValue: 'Your company & admin account'
           })}
         </h2>
         <p className="text-sm text-gray-600">
           {t('clientInfoStep.header.description', {
-            defaultValue: 'Let\'s start with your MSP\'s own company details and your admin login — not a client you support.'
+            defaultValue: 'Let\'s start with your MSP\'s own company details and your admin login, not a client you support.'
           })}
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid gap-field md:grid-cols-2">
+        <div className="space-y-label">
           <Label htmlFor="firstName">
             {t('clientInfoStep.fields.firstName.label', {
-              defaultValue: 'First Name'
+              defaultValue: 'First name'
             })} <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -376,10 +376,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="lastName">
             {t('clientInfoStep.fields.lastName.label', {
-              defaultValue: 'Last Name'
+              defaultValue: 'Last name'
             })} <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -394,10 +394,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="tenantName">
           {t('clientInfoStep.fields.companyName.label', {
-            defaultValue: 'Company Name'
+            defaultValue: 'Company name'
           })} <span className="text-red-500">*</span>
         </Label>
         <Input
@@ -411,7 +411,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-help">
         <CustomSelect
           id="onboarding-language"
           label={t('clientInfoStep.fields.language.label', {
@@ -429,15 +429,15 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         <p className="text-xs text-gray-500">
           {t('clientInfoStep.fields.language.help', {
             defaultValue:
-              'Becomes the organization default for everyone — MSP staff and client portal users. Individual users and clients can override it later.',
+              'Becomes the organization default for everyone: MSP staff and client portal users. Individual users and clients can override it later.',
           })}
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="email">
           {t('clientInfoStep.fields.email.label', {
-            defaultValue: 'Email Address'
+            defaultValue: 'Email address'
           })} <span className="text-red-500">*</span>
         </Label>
         <Input
@@ -465,7 +465,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         />
         <FieldWarnings warnings={fieldWarnings.email ?? []} />
         {fieldErrors.email && (
-          <p className="text-sm text-red-600 mt-1">{fieldErrors.email}</p>
+          <p className="text-sm text-red-600 mt-fact">{fieldErrors.email}</p>
         )}
         <p className="text-xs text-gray-500">
           {t('clientInfoStep.fields.email.help', {
@@ -476,15 +476,15 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
 
       {companyAddressSection}
 
-      <div className="space-y-4 pt-4 border-t">
-        <Alert variant="warning" className="mb-4">
+      <div className="space-y-field pt-block border-t">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>
             <p className="font-semibold">
               {t('clientInfoStep.password.resetRequired.title', {
-                defaultValue: 'Password Reset Required'
+                defaultValue: 'Password reset required'
               })}
             </p>
-            <p className="mt-1 text-sm">
+            <p className="mt-title text-sm">
               {t('clientInfoStep.password.resetRequired.description', {
                 defaultValue: 'You must set a new password to continue with the setup process. This step cannot be skipped.'
               })}
@@ -492,10 +492,10 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-2">
+        <div className="space-y-title">
           <h3 className="text-lg font-medium">
             {t('clientInfoStep.password.title', {
-              defaultValue: 'Set Your Password'
+              defaultValue: 'Set your password'
             })}
           </h3>
           <p className="text-sm text-gray-600">
@@ -505,46 +505,44 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           </p>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="newPassword">
             {t('clientInfoStep.password.fields.newPassword.label', {
-              defaultValue: 'New Password'
+              defaultValue: 'New password'
             })} <span className="text-red-500">*</span>
           </Label>
-          <div className="relative">
-            <Input
-              id="newPassword"
-              type={showNewPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => updateData({ newPassword: e.target.value })}
-              placeholder={t('clientInfoStep.password.fields.newPassword.placeholder', {
-                defaultValue: 'Create a strong password'
-              })}
-              required
-              autoComplete="new-password"
-              className="pr-10"
-              aria-describedby="password-requirements"
-            />
-            <button
-              type="button"
-              onClick={() => setShowNewPassword(!showNewPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center"
-            >
-              {showNewPassword ? (
-                <EyeOff className="h-4 w-4 text-gray-400" />
-              ) : (
-                <Eye className="h-4 w-4 text-gray-400" />
-              )}
-            </button>
-          </div>
+          <Input
+            id="newPassword"
+            type={showNewPassword ? "text" : "password"}
+            value={password}
+            onChange={(e) => updateData({ newPassword: e.target.value })}
+            placeholder={t('clientInfoStep.password.fields.newPassword.placeholder', {
+              defaultValue: 'Create a strong password'
+            })}
+            required
+            autoComplete="new-password"
+            trailingAdornment={
+              <button
+                type="button"
+                onClick={() => setShowNewPassword(!showNewPassword)}
+              >
+                {showNewPassword ? (
+                  <EyeOff className="h-4 w-4 text-gray-400" />
+                ) : (
+                  <Eye className="h-4 w-4 text-gray-400" />
+                )}
+              </button>
+            }
+            aria-describedby="password-requirements"
+          />
 
-          <div id="password-requirements" className="text-sm mt-1">
+          <div id="password-requirements" className="text-sm mt-help">
             <p className="text-gray-500">
               {t('clientInfoStep.password.requirements.title', {
                 defaultValue: 'Password must contain:'
               })}
             </p>
-            <ul className="list-disc list-inside space-y-1">
+            <ul className="list-disc list-inside space-y-fact">
               <li className={password.length >= 8 ? 'text-green-500' : 'text-gray-500'}>
                 {t('clientInfoStep.password.requirements.minLength', {
                   defaultValue: 'At least 8 characters'
@@ -572,7 +570,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
               </li>
             </ul>
             {passwordStrength && (
-              <p className={`mt-2 font-medium ${
+              <p className={`mt-head font-medium ${
                 passwordStrength === 'strong' ? 'text-green-600' :
                 passwordStrength === 'medium' ? 'text-yellow-600' :
                 'text-red-600'
@@ -591,40 +589,36 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="confirmPassword">
             {t('clientInfoStep.password.fields.confirmPassword.label', {
-              defaultValue: 'Confirm Password'
+              defaultValue: 'Confirm password'
             })} <span className="text-red-500">*</span>
           </Label>
-          <div className="relative">
-            <Input
-              id="confirmPassword"
-              type={showConfirmPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => updateData({ confirmPassword: e.target.value })}
-              placeholder={t('clientInfoStep.password.fields.confirmPassword.placeholder', {
-                defaultValue: 'Re-enter your password'
-              })}
-              required
-              autoComplete="new-password"
-              className={`pr-10 ${
-                confirmPassword && password &&
-                confirmPassword !== password ? 'border-red-500' : ''
-              }`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center"
-            >
-              {showConfirmPassword ? (
-                <EyeOff className="h-4 w-4 text-gray-400" />
-              ) : (
-                <Eye className="h-4 w-4 text-gray-400" />
-              )}
-            </button>
-          </div>
+          <Input
+            id="confirmPassword"
+            type={showConfirmPassword ? "text" : "password"}
+            value={confirmPassword}
+            onChange={(e) => updateData({ confirmPassword: e.target.value })}
+            placeholder={t('clientInfoStep.password.fields.confirmPassword.placeholder', {
+              defaultValue: 'Re-enter your password'
+            })}
+            required
+            autoComplete="new-password"
+            className={confirmPassword && password && confirmPassword !== password ? 'border-red-500' : ''}
+            trailingAdornment={
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4 text-gray-400" />
+                ) : (
+                  <Eye className="h-4 w-4 text-gray-400" />
+                )}
+              </button>
+            }
+          />
           {confirmPassword && password && (
             <p className={`text-sm ${
               confirmPassword === password ? 'text-green-500' : 'text-red-500'

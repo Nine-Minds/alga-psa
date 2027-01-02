@@ -13,6 +13,7 @@ import { priceBookCreatedCatalogItemIds } from "../../catalog/publishedPriceBook
 import { DEFAULT_BILLING_CURRENCY } from "../../catalog/tenantDefaultCurrency";
 import { tenantDb } from "@alga-psa/db";
 import { toCalendarDateString } from "@alga-psa/core";
+import { loadLineCycleOverrides } from "@alga-psa/shared/billingClients/billingProfileCadence";
 import type {
   ContractLineRateRow,
   PlanServiceRateRow,
@@ -23,6 +24,7 @@ import type {
 } from "./resolveFixedLineRate";
 
 export interface ClientAssignmentRateContext {
+  clientContractId?: string;
   clientId: string;
   isActive: boolean;
   startDate: string | null;
@@ -160,7 +162,7 @@ export async function loadFixedLineRateInputs(
       ? await db
           .table("client_contracts")
           .whereIn("contract_id", contractIds)
-          .select("contract_id", "client_id", "is_active", "start_date", "end_date")
+          .select("client_contract_id", "contract_id", "client_id", "is_active", "start_date", "end_date")
       : [];
   const assignmentByContract = new Map<string, any>();
   for (const row of assignmentRows as any[]) {
@@ -176,6 +178,10 @@ export async function loadFixedLineRateInputs(
     ? await db.table("clients").whereIn("client_id", clientIdsForCadence).select("client_id", "billing_cycle")
     : [];
   const clientBillingCycleById = new Map((cadenceClients as any[]).map((row) => [String(row.client_id), String(row.billing_cycle ?? "monthly")]));
+  // A billing profile with its own cycle moves the lines it invoices onto it.
+  const cycleOverrides = clientIdsForCadence.length > 0
+    ? await loadLineCycleOverrides(trx, tenant, { clientIds: clientIdsForCadence, contractLineIds: uniqueIds })
+    : new Map<string, string>();
   const billingSettings = clientIdsForCadence.length > 0
     ? await db.table("client_billing_settings").whereIn("client_id", clientIdsForCadence).select("client_id", "billing_cycle_anchor_day_of_month", "billing_cycle_anchor_month_of_year", "billing_cycle_anchor_day_of_week", "billing_cycle_anchor_reference_date")
     : [];
@@ -216,6 +222,7 @@ export async function loadFixedLineRateInputs(
       "clsc.quantity as configuration_quantity",
       "clsc.custom_rate as configuration_custom_rate",
       "clsc.config_id",
+      "clsc.configuration_type",
       "clsfc.base_rate as service_base_rate",
       "clsfc.base_rate_basis as base_rate_basis",
       "clsfc.rate_provenance as base_rate_provenance",
@@ -302,7 +309,7 @@ export async function loadFixedLineRateInputs(
     schedulesByContract.set(key, list);
   }
 
-  const revisionRows = await db
+  const templateRevisionRows = await db
     .table("contract_line_unit_pricing_revisions")
     .whereIn("contract_line_id", uniqueIds)
     .select(
@@ -314,8 +321,33 @@ export async function loadFixedLineRateInputs(
       "quantity",
       "unit_rate_cents",
       "price_policy",
+      "version",
       "created_at",
     );
+  const assignmentRevisionRows =
+    typeof trx.schema?.hasTable === "function" &&
+    (await trx.schema.hasTable("contract_assignment_unit_pricing_revisions"))
+      ? await db
+          .table("contract_assignment_unit_pricing_revisions")
+          .whereIn("contract_line_id", uniqueIds)
+          .select(
+            "revision_id",
+            "client_contract_id",
+            "contract_line_id",
+            "service_id",
+            "config_id",
+            "effective_period_start",
+            "quantity",
+            "unit_rate_cents",
+            "price_policy",
+            "version",
+            "created_at",
+          )
+      : [];
+  const revisionRows = [
+    ...(templateRevisionRows as any[]).map((row) => ({ ...row, client_contract_id: null })),
+    ...(assignmentRevisionRows as any[]),
+  ];
   const revisionsByLine = new Map<string, UnitPricingRevisionRateRow[]>();
   for (const row of revisionRows as any[]) {
     const key = String(row.contract_line_id);
@@ -375,11 +407,12 @@ export async function loadFixedLineRateInputs(
     const assignments: ClientAssignmentRateContext[] = (assignmentRows as any[])
       .filter((row) => String(row.contract_id) === String(line.contract_id))
       .map((row) => ({
+        clientContractId: row.client_contract_id ? String(row.client_contract_id) : undefined,
         clientId: String(row.client_id),
         isActive: row.is_active !== false,
         startDate: calendarDate(row.start_date),
         endDate: calendarDate(row.end_date),
-        billingCycle: clientBillingCycleById.get(String(row.client_id)) ?? 'monthly',
+        billingCycle: cycleOverrides.get(lineId) ?? clientBillingCycleById.get(String(row.client_id)) ?? 'monthly',
         billingCycleAnchors: anchorsFor(row.client_id),
       }));
 
@@ -401,7 +434,8 @@ export async function loadFixedLineRateInputs(
       assignmentExists: assignment !== null,
       assignmentIsActive: assignment?.is_active !== false,
       cadenceOwner: String(line.cadence_owner ?? 'client'),
-      clientBillingCycle: clientBillingCycleById.get(String(assignment?.client_id ?? '')) ?? 'monthly',
+      clientBillingCycle: cycleOverrides.get(lineId)
+        ?? clientBillingCycleById.get(String(assignment?.client_id ?? '')) ?? 'monthly',
       clientBillingCycleAnchors: anchorsFor(assignment?.client_id),
       contractIsActive,
       contractRecordActive,
@@ -430,6 +464,7 @@ export async function loadFixedLineRateInputs(
 export function toResolverInput(
   bundle: FixedLineRateInputBundle,
   period: { start: string; end: string },
+  clientContractId?: string | null,
 ): ResolveFixedLineRateInput {
   return {
     line: bundle.line,
@@ -440,5 +475,6 @@ export function toResolverInput(
     period,
     currency: bundle.currency,
     tenantDefaultCurrency: bundle.tenantDefaultCurrency,
+    ...(clientContractId !== undefined ? { clientContractId } : {}),
   };
 }

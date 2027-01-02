@@ -15,6 +15,7 @@ import { CheckCircleIcon, XCircleIcon, Settings, EyeIcon, Terminal } from 'lucid
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Card } from '@alga-psa/ui/components/Card';
 import { fetchInstalledExtensionsV2, toggleExtensionV2, uninstallExtensionV2 } from '../../../lib/actions/extRegistryV2Actions';
 import { getInstallInfo, reprovisionExtension } from '../../../lib/actions/extensionDomainActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -22,6 +23,8 @@ import { ColumnDefinition } from 'server/src/interfaces/dataTable.interfaces';
 import { toast } from 'react-hot-toast';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -29,7 +32,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
  */
 type ExtRow = Extension & { id: string };
 
-export default function Extensions() {
+export default function Extensions({ embedded = false }: {
+  /** Inside a tab the page around the list has the edge and the title. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation('msp/extensions');
   const [extensions, setExtensions] = useState<ExtRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,54 +142,52 @@ export default function Extensions() {
     }
   };
   
+  const list = (
+    <>
+      {loading && (
+        <div className="flex justify-center items-center p-card">
+          <LoadingIndicator
+            layout="stacked"
+            text={t('list.loading')}
+            spinnerProps={{ size: 'md' }}
+          />
+        </div>
+      )}
+
+      {error && !loading && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p className="font-medium">{t('list.error')}</p>
+            <p className="mt-help">{error}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {!loading && !error && extensions.length === 0 && (
+        <Card className="p-card text-center">
+          <p className="text-lg font-medium text-foreground">{t('list.emptyTitle')}</p>
+          <p className="mt-help text-muted-foreground">{t('list.emptyDescription')}</p>
+        </Card>
+      )}
+
+      {!loading && !error && extensions.length > 0 && (
+        <ExtensionsTable
+          rows={extensions}
+          installInfo={installInfo}
+          onReprovision={handleReprovision}
+          onToggle={handleToggleExtension}
+          onRemove={handleRemoveExtension}
+          onView={setViewing}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
-    <ReflectionContainer id="extensions-page" label={t('list.label')}>
-      <div className="p-6" {...automationIdProps}>
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-semibold text-foreground">{t('list.heading')}</h1>
-        </div>
-
-        {loading && (
-          <div className="flex justify-center items-center py-12">
-            <LoadingIndicator
-              layout="stacked"
-              text={t('list.loading')}
-              spinnerProps={{ size: 'md' }}
-            />
-          </div>
-        )}
-
-        {error && !loading && (
-          <Alert variant="destructive" className="mb-6">
-            <AlertDescription>
-              <h3 className="text-sm font-medium">{t('list.error')}</h3>
-              <p className="text-sm mt-1">{error}</p>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {!loading && !error && extensions.length === 0 && (
-          <div className="bg-card border border-border rounded-lg p-8 text-center">
-            <h3 className="text-lg font-medium text-foreground mb-2">{t('list.emptyTitle')}</h3>
-            <p className="text-muted-foreground mb-4">
-              {t('list.emptyDescription')}
-            </p>
-          </div>
-        )}
-        
-        {!loading && !error && extensions.length > 0 && (
-          <div className="bg-card rounded-lg border border-border overflow-hidden">
-            <ExtensionsTable
-              rows={extensions}
-              installInfo={installInfo}
-              onReprovision={handleReprovision}
-              onToggle={handleToggleExtension}
-              onRemove={handleRemoveExtension}
-              onView={setViewing}
-            />
-          </div>
-        )}
+    <ReflectionContainer id="extensions-page" label={t('list.label')} className={embedded ? undefined : 'h-full'}>
+      <div className={embedded ? undefined : 'h-full'} {...automationIdProps}>
+        {embedded ? list : <SettingsPageFrame title={t('list.heading')}>{list}</SettingsPageFrame>}
       </div>
     </ReflectionContainer>
     <ConfirmationDialog
@@ -202,7 +206,7 @@ export default function Extensions() {
           <DialogHeader>
             <DialogTitle>{viewing.name}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               <strong>{t('list.dialogVersion')}</strong> {viewing.manifest.version}
             </p>
@@ -245,7 +249,7 @@ function ExtensionsTable({
     {
       title: t('list.colExtension'),
       dataIndex: 'name',
-      width: '320px',
+      kind: 'name',
       headerClassName: 'sticky left-0 bg-card z-20',
       cellClassName: 'sticky left-0 bg-card z-10',
       render: (_v, extension) => (
@@ -258,12 +262,12 @@ function ExtensionsTable({
           {extension.description && (
             <div className="text-sm text-muted-foreground truncate">{extension.description}</div>
           )}
-          <div className="mt-1 flex items-center gap-2">
-            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+          <div className="mt-label flex items-center gap-toolbar">
+            <Badge className={`border-transparent ${
               extension.is_enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'
             }`}>
               {extension.is_enabled ? t('list.enabled') : t('list.disabled')}
-            </span>
+            </Badge>
             {(() => {
               const state = installInfo[extension.id]?.status?.state as string | undefined;
               if (!state) return null;
@@ -275,9 +279,9 @@ function ExtensionsTable({
                   : 'bg-warning/15 text-warning-foreground';
               const label = s.charAt(0).toUpperCase() + s.slice(1);
               return (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${cls}`}>
+                <Badge className={`border-transparent ${cls}`}>
                   {label}
-                </span>
+                </Badge>
               );
             })()}
           </div>
@@ -287,7 +291,8 @@ function ExtensionsTable({
     {
       title: t('list.colVersion'),
       dataIndex: ['manifest','version'],
-      width: '40px',
+      keep: 1,
+      kind: 'identifier',
       render: (value) => (
         <span className="text-sm text-foreground">{String(value ?? '—')}</span>
       )
@@ -295,7 +300,8 @@ function ExtensionsTable({
     {
       title: t('list.colAuthor'),
       dataIndex: ['manifest','author'],
-      width: '40px',
+      kind: 'text',
+      keep: 2,
       render: (value) => {
         const label = typeof value === 'string' ? value : (value?.name ?? '—');
         return <span className="text-sm text-foreground">{label}</span>;
@@ -304,8 +310,10 @@ function ExtensionsTable({
     {
       title: t('list.colDomain'),
       dataIndex: 'id',
+      kind: 'text',
+      keep: 3,
       render: (_v, extension) => (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-label">
           <div className="text-sm text-foreground truncate">
             {installInfo[extension.id]?.domain ? (
               <a
@@ -328,19 +336,22 @@ function ExtensionsTable({
       title: t('list.colActions'),
       id: 'extension_actions',
       dataIndex: 'id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
-      width: '380px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '380px',
       headerClassName: 'text-right sticky right-0 bg-card z-20',
       cellClassName: 'sticky right-0 bg-card z-10',
       render: (_v, extension) => (
-        <div className="grid grid-cols-2 gap-2 justify-items-stretch">
+        <div className="grid grid-cols-2 gap-toolbar justify-items-stretch">
           <Button
             id={`extension-view-${extension.id}`}
             variant="outline"
             size="xs"
             onClick={() => onView(extension)}
           >
-            <EyeIcon className="h-3.5 w-3.5 mr-1" />
+            <EyeIcon className="h-3.5 w-3.5" />
             {t('list.view')}
           </Button>
           <Button
@@ -350,7 +361,7 @@ function ExtensionsTable({
             asChild
           >
             <Link href={`/msp/settings/extensions/${extension.id}/settings`}>
-              <Settings className="h-3.5 w-3.5 mr-1" />
+              <Settings className="h-3.5 w-3.5" />
               {t('list.settings')}
             </Link>
           </Button>
@@ -372,12 +383,12 @@ function ExtensionsTable({
           >
             {extension.is_enabled ? (
               <>
-                <XCircleIcon className="h-3.5 w-3.5 mr-1" />
+                <XCircleIcon className="h-3.5 w-3.5" />
                 {t('list.disable')}
               </>
             ) : (
               <>
-                <CheckCircleIcon className="h-3.5 w-3.5 mr-1" />
+                <CheckCircleIcon className="h-3.5 w-3.5" />
                 {t('list.enable')}
               </>
             )}
@@ -397,7 +408,7 @@ function ExtensionsTable({
             asChild
           >
             <Link href={`/msp/extensions/${extension.id}/debug`}>
-              <Terminal className="h-3.5 w-3.5 mr-1" />
+              <Terminal className="h-3.5 w-3.5" />
               {t('list.debug')}
             </Link>
           </Button>

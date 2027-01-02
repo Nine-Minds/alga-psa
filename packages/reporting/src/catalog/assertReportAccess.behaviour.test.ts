@@ -20,6 +20,7 @@ const teamMemberRows = vi.fn<() => Promise<{ user_id: string }[]>>();
 const reportsToIds = vi.fn<() => Promise<string[]>>();
 
 vi.mock('@alga-psa/auth', () => ({ hasPermission: hasPermissionMock }));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: hasPermissionMock }));
 // The two tables the managed-roster half of `resolveRosterScope` reads.
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
@@ -42,7 +43,9 @@ vi.mock('../lib/reports/clientScope/reportClientScope', () => ({
 }));
 
 const { assertReportAccess, reportAccessRefusal, resolveRosterScope } = await import('./assertReportAccess');
-const { REPORT_CATALOG, isUnrestrictedOnly } = await import('./reportCatalog');
+const { REPORT_CATALOG, INVENTORY_HAS_NO_PLAN_FLOOR, isUnrestrictedOnly } = await import('./reportCatalog');
+const { resolveReportAccessSubject } = await import('./resolveReportSubject');
+const { reportRefusalFor } = await import('./reportAccess');
 const { ClientScopeRefusedError } = await import('../lib/reports/clientScope/refusal');
 const { describeClientScopeRefusal } = await import('../lib/reports/clientScope/refusal');
 
@@ -128,6 +131,30 @@ describe('assertReportAccess: the tier floor', () => {
     ).rejects.toThrow(/plan or higher/);
     expect(resolveTenantTierMock).not.toHaveBeenCalled();
   });
+
+  /**
+   * Every floor in the catalog, enforced here rather than trusted from the UI: a report must not be
+   * openable by calling its action or typing its URL on a tenant whose plan does not include it. Driven
+   * off the catalog so a report added with a floor cannot skip this.
+   */
+  it.each(REPORT_CATALOG.filter((entry) => entry.minimumTier === 'pro').map((entry) => entry.id))(
+    'refuses %s on a tenant below its floor',
+    async (reportId) => {
+      resolveTenantTierMock.mockResolvedValue('essentials');
+
+      const error = await refusalOf(assertReportAccess(user(), TENANT, reportId, knex));
+
+      expect((error as { messageKey?: string }).messageKey).toBe(
+        'msp/reports:errors.report.access.planRequired',
+      );
+    },
+  );
+
+  it.each(INVENTORY_HAS_NO_PLAN_FLOOR)('allows %s on the lowest tier, as inventory has no floor', async (reportId) => {
+    resolveTenantTierMock.mockResolvedValue('essentials');
+    // The unrestricted-only inventory reports still need an unnarrowed subject; `allowEverything` gives one.
+    await expect(assertReportAccess(user(), TENANT, reportId, knex)).resolves.toMatchObject({ id: reportId });
+  });
 });
 
 describe('assertReportAccess: permissions and product', () => {
@@ -201,6 +228,25 @@ describe('assertReportAccess: a client-restricted viewer', () => {
   it('does not probe the client scope for a report that narrows', async () => {
     await assertReportAccess(user(), TENANT, 'ticket-aging', knex);
     expect(resolveReportClientScopeMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('a billing-restricted viewer: the hub list and the server refusal', () => {
+  beforeEach(() => {
+    // Narrowed only when `billing` is among the resources asked about.
+    resolveReportClientScopeMock.mockImplementation(async (_knex, input: { resources?: string[] }) => ({
+      narrowed: Boolean(input.resources?.includes('billing')),
+    }));
+  });
+
+  it.each(REPORT_CATALOG.map((entry) => [entry.id, entry] as const))('agree on %s', async (reportId, entry) => {
+    const subject = await resolveReportAccessSubject(user(), TENANT, knex, 'psa');
+    const error = await refusalOf(assertReportAccess(user(), TENANT, reportId, knex));
+
+    expect(reportRefusalFor(entry, subject) === 'client_scope').toBe(error instanceof ClientScopeRefusedError);
+    expect(error instanceof ClientScopeRefusedError).toBe(
+      reportId === 'profitability' || reportId === 'deferred-revenue',
+    );
   });
 });
 

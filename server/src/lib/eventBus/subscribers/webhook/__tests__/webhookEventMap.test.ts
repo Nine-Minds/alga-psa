@@ -15,6 +15,13 @@ const TABLE: Array<[TicketWebhookInternalEvent, TicketWebhookPublicEvent[]]> = [
   ['TICKET_CLOSED', ['ticket.closed']],
   ['TICKET_COMMENT_ADDED', ['ticket.comment.added']],
   ['TICKET_RESPONSE_STATE_CHANGED', ['ticket.response_state_changed']],
+  ['TICKET_PRIORITY_CHANGED', ['ticket.priority_changed']],
+  ['TICKET_UNASSIGNED', ['ticket.unassigned']],
+  ['TICKET_REOPENED', ['ticket.reopened']],
+  ['TICKET_SLA_STAGE_BREACHED', ['ticket.sla_stage_breached']],
+  ['TICKET_EXTERNAL_LINK_ADDED', ['ticket.external_link.added']],
+  ['TICKET_EXTERNAL_LINK_UPDATED', ['ticket.external_link.updated']],
+  ['TICKET_EXTERNAL_LINK_REMOVED', ['ticket.external_link.removed']],
 ];
 
 describe('publicEventsFor (T019)', () => {

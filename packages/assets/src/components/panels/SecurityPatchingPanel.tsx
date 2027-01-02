@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import type { AssetSummaryMetrics, Asset } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -10,7 +11,7 @@ interface SecurityPatchingPanelProps {
 }
 
 const SecurityRow = ({ label, value }: { label: string, value: React.ReactNode }) => (
-  <div className="flex items-start gap-2 min-h-[24px]">
+  <div className="flex items-start gap-toolbar min-h-6">
     <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
     <div className="flex-1">
       {typeof value === 'string' ? <span className="text-sm text-gray-900">{value}</span> : value}
@@ -25,7 +26,7 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
 }) => {
   const { t } = useTranslation('msp/assets');
   if (isLoading) {
-    return <Card className="h-48 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-48" />;
   }
 
   const osVersion = asset.workstation?.os_version || asset.server?.os_version || t('securityPatchingPanel.values.unknown', {
@@ -42,28 +43,28 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
   return (
     <Card className="bg-white">
       <CardHeader>
-        <CardTitle>{t('securityPatchingPanel.title', { defaultValue: 'Security & Patching' })}</CardTitle>
+        <CardTitle>{t('securityPatchingPanel.title', { defaultValue: 'Security & patching' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-head">
           <SecurityRow 
-            label={t('securityPatchingPanel.fields.osVersion', { defaultValue: 'OS Version' })}
+            label={t('securityPatchingPanel.fields.osVersion', { defaultValue: 'OS version' })}
             value={osVersion} 
           />
 
           <SecurityRow 
             label={t('securityPatchingPanel.fields.antivirus', { defaultValue: 'Antivirus' })}
             value={
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <span className="text-sm text-gray-900">{antivirusProduct}</span>
                 <span className={`text-sm font-semibold ${isAvActive ? 'text-emerald-600' : 'text-red-600'}`}>
                   [{isAvActive
-                    ? t('securityPatchingPanel.antivirus.running', { defaultValue: '✔ Installed & Running' })
+                    ? t('securityPatchingPanel.antivirus.running', { defaultValue: '✔ Installed & running' })
                     : t('securityPatchingPanel.antivirus.inactive', { defaultValue: 'Inactive' })}]
                 </span>
                 <span className="text-sm text-gray-400">
                   {t('securityPatchingPanel.antivirus.lastScan', {
-                    defaultValue: '| Last Scan: Today, 3:00 AM'
+                    defaultValue: '| Last scan: Today, 3:00 AM'
                   })}
                 </span>
               </div>
@@ -71,25 +72,25 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
           />
 
           <SecurityRow 
-            label={t('securityPatchingPanel.fields.patchStatus', { defaultValue: 'Patch Status' })}
+            label={t('securityPatchingPanel.fields.patchStatus', { defaultValue: 'Patch status' })}
             value={
               metrics?.security_issues && metrics.security_issues.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                    <span className={`text-sm font-semibold ${metrics.security_status === 'critical' ? 'text-red-600' : 'text-amber-600'}`}>
                      [{metrics.security_status === 'critical'
                        ? t('securityPatchingPanel.patchStatus.critical', { defaultValue: 'Critical' })
-                       : t('securityPatchingPanel.patchStatus.atRisk', { defaultValue: 'At Risk' })}]
+                       : t('securityPatchingPanel.patchStatus.atRisk', { defaultValue: 'At risk' })}]
                    </span>
                    <span className="text-sm text-gray-700">
                      {t('securityPatchingPanel.patchStatus.missingPatches', {
-                       defaultValue: '- {{count}} Critical OS Patches missing.',
+                       defaultValue: '- {{count}} critical OS patches missing.',
                        count: metrics.security_issues.length
                      })}
                    </span>
                 </div>
               ) : (
                 <span className="text-sm text-emerald-600 font-semibold">
-                  [{t('securityPatchingPanel.patchStatus.upToDate', { defaultValue: '✔ Up to Date' })}]
+                  [{t('securityPatchingPanel.patchStatus.upToDate', { defaultValue: '✔ Up to date' })}]
                 </span>
               )
             } 

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveCoManagedCommentStep, audienceRecipients } from '../../notifications/coManagedCommentDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { CO_MANAGED_LEDGER } from '@shared/lib/deliveryLedger';
@@ -12,6 +13,7 @@ import {
   EventType, BaseEvent, EventSchemas, TicketCreatedEvent, TicketUpdatedEvent, TicketClosedEvent, TicketAssignedEvent, TicketAdditionalAgentAssignedEvent, TicketCommentAddedEvent, TicketCommentUpdatedEvent, ProjectCreatedEvent, ProjectAssignedEvent, ProjectTaskAssignedEvent, ProjectTaskAdditionalAgentAssignedEvent, TaskCommentAddedEvent, TaskCommentUpdatedEvent, InvoiceGeneratedEvent, MessageSentEvent, UserMentionedInDocumentEvent, AppointmentRequestCreatedEvent, AppointmentRequestApprovedEvent, AppointmentRequestDeclinedEvent, AppointmentRequestCancelledEvent, CalendarShareGrantedEvent, ProjectMilestoneReadyEvent, ProjectBudgetThresholdReachedEvent, ProjectBudgetExceededEvent, CheckoutDeclinedEvent, AssetCheckinDueEvent
 } from '@alga-psa/event-bus/events';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions';
+import { getUserLocale } from '@alga-psa/notifications/actions/internal-notification-actions/createNotificationCore';
 import logger from '@alga-psa/core/logger';
 import { getConnection } from '../../db/db';
 import { resolveEffectiveTimeZone, normalizeIanaTimeZone, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
@@ -20,6 +22,9 @@ import { formatDate as formatAppointmentDate, formatTime as formatAppointmentTim
 import type { Knex } from 'knex';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { resolveTicketNoticeUrl } from '../../notifications/serviceRequestNoticeLink';
+import { deliverUserMentionEmail, lazyMentionRecipients } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, individualMentionIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
 import {
   INBOUND_OUTBOX_EVENT_TYPES,
   reserveInboundOutboxEventForConsumer,
@@ -66,6 +71,25 @@ const INBOUND_OUTBOX_NOTIFICATION_CONSUMER = 'internal-notification';
 interface InternalNotificationHandlerOptions {
   db?: Knex;
   propagateErrors?: boolean;
+}
+
+/**
+ * Pairs one in-app mention with its email. The in-app result is the caller's to handle, exactly
+ * as without the email; the email is best-effort and its failure is only logged. A user reached
+ * only through `@everyone` is not in the caller's recipient batch, so their email is skipped.
+ */
+async function notifyMention(
+  notification: Promise<unknown>,
+  sendEmail: () => Promise<unknown>,
+  context: { tenantId: string; userId: string; entityType: string; entityId: string },
+): Promise<void> {
+  const [inApp] = await Promise.allSettled([
+    notification,
+    sendEmail().catch(error => {
+      logger.error('[InternalNotificationSubscriber] Mention email failed', { ...context, error });
+    }),
+  ]);
+  if (inApp.status === 'rejected') throw inApp.reason;
 }
 
 function tenantScopedTable(db: Knex, table: string, tenant: string): Knex.QueryBuilder {
@@ -1268,6 +1292,7 @@ async function handleProjectTaskAdditionalAgentAssigned(
 async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
   const { payload } = event;
   const { tenantId, ticketId, changes } = payload;
+  if (payload.contactGroupOnly) return;
   const suppression = resolveTicketNotificationSuppression(payload);
 
   try {
@@ -1453,7 +1478,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNot
           ticketAudience: { ticketId, audience: 'requester' },
           type: 'info',
           category: 'tickets',
-          link: portalUrl,
+          link: await resolveTicketNoticeUrl(db, tenantId, ticketId, portalUrl, [{ userId: contactUser.user_id }]),
           data: metadata
         });
 
@@ -1573,7 +1598,7 @@ async function handleTicketClosed(event: TicketClosedEvent, opts?: InternalNotif
           ticketAudience: { ticketId, audience: 'requester' },
           type: 'success',
           category: 'tickets',
-          link: portalUrl,
+          link: await resolveTicketNoticeUrl(db, tenantId, ticketId, portalUrl, [{ userId: contactUser.user_id }]),
           data: {
             ticketId: ticket.ticket_number || 'New Ticket',
             ticketTitle: ticket.title
@@ -1640,95 +1665,6 @@ function stripHtml(html: string): string {
   text = text.replace(/\s+/g, ' ').trim();
 
   return text;
-}
-
-/**
- * Extract user IDs from BlockNote mention inline content
- * Searches through BlockNote blocks for mention inline content
- * Returns array of user IDs (including special '@everyone' string)
- */
-function extractMentionUserIds(content: any): string[] {
-  if (!content) return [];
-
-  const userIds: string[] = [];
-
-  try {
-    // Parse content if it's a string
-    const parsed = typeof content === 'string' ? JSON.parse(content) : content;
-
-    // Handle ProseMirror doc wrapper: { type: 'doc', content: [...] }
-    const blocks = parsed?.type === 'doc' && Array.isArray(parsed.content)
-      ? parsed.content
-      : Array.isArray(parsed) ? parsed : [];
-
-    // Recursively traverse blocks to find mention inline content
-    function traverseBlocks(blockList: any[]): void {
-      for (const block of blockList) {
-        if (!block || typeof block !== 'object') continue;
-
-        // Check inline content array (BlockNote format)
-        if (block.content && Array.isArray(block.content)) {
-          for (const inlineContent of block.content) {
-            if (inlineContent?.type === 'mention') {
-              // BlockNote format: props.userId
-              const userId = inlineContent.props?.userId
-                // ProseMirror format: attrs.userId or attrs.id
-                || inlineContent.attrs?.userId
-                || inlineContent.attrs?.id;
-              if (userId) {
-                userIds.push(userId);
-              }
-            }
-          }
-        }
-
-        // Check ProseMirror node-level mentions (mention as a node, not inline content)
-        if (block.type === 'mention') {
-          const userId = block.props?.userId || block.attrs?.userId || block.attrs?.id;
-          if (userId) {
-            userIds.push(userId);
-          }
-        }
-
-        // Recurse into children (BlockNote nested blocks)
-        if (block.children && Array.isArray(block.children)) {
-          traverseBlocks(block.children);
-        }
-      }
-    }
-
-    traverseBlocks(blocks);
-  } catch (error) {
-    console.error('[extractMentionUserIds] Error parsing content:', error);
-  }
-
-  // Remove duplicates
-  return Array.from(new Set(userIds));
-}
-
-/**
- * Resolve @everyone to all internal users in the tenant
- * Also handles regular user IDs
- */
-async function resolveEveryoneMention(
-  db: Knex,
-  tenantId: string,
-  mentionedUserIds: string[]
-): Promise<string[]> {
-  const hasEveryone = mentionedUserIds.includes('@everyone');
-  const regularIds = mentionedUserIds.filter(id => id !== '@everyone');
-
-  if (hasEveryone) {
-    // Single query to get all active internal users in the tenant
-    const internalUsers = await tenantScopedTable(db, 'users', tenantId)
-      .select('user_id')
-      .where({ user_type: 'internal', is_inactive: false });
-
-    const allIds = [...regularIds, ...internalUsers.map(u => u.user_id)];
-    return Array.from(new Set(allIds));
-  }
-
-  return Array.from(new Set(regularIds));
 }
 
 /**
@@ -2079,8 +2015,9 @@ async function handleTaskCommentUpdated(event: TaskCommentUpdatedEvent): Promise
             taskCommentId
           });
 
+          const mentionRecipients = lazyMentionRecipients(db, tenantId, individualMentionIds(newlyMentionedUserIds));
           await Promise.all(newlyMentionedUsers.map(mentionedUser =>
-            createNotificationFromTemplateInternal(db, {
+            notifyMention(createNotificationFromTemplateInternal(db, {
               tenant: tenantId,
               user_id: mentionedUser.user_id,
               template_name: 'user-mentioned',
@@ -2105,7 +2042,16 @@ async function handleTaskCommentUpdated(event: TaskCommentUpdatedEvent): Promise
                 contextType: 'task',
                 contextId: taskId
               }
-            })
+            }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+              authorName,
+              entityType: 'task comment',
+              entityName: task.task_name,
+              contextName: task.project_name,
+              commentContent: newCommentContent,
+              url: internalUrl,
+              mailClass: 'project',
+              entityId: task.task_id,
+            }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'task_comment', entityId: taskId })
           ));
 
           logger.info('[InternalNotificationSubscriber] Created mention notifications for updated task comment', {
@@ -2202,6 +2148,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         ? await tenantScopedTable(db, 'comments', tenantId)
             .select('author_type')
             .where({ comment_id: comment.id })
+            .whereRaw('?', [mainStreamCommentSql(db, 'comments')])
             .first()
         : null;
       resolvedAuthorType = commentAuthorRow?.author_type
@@ -2339,7 +2286,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         if (recipient.principalId === userId || (!isSponsor && notifiedUserIds.has(recipient.principalId))) continue;
         const isRequester = recipient.principalId === requesterUserId;
         if (!shouldCreateTicketCommentNotification(suppression, isRequester ? 'contact' : 'internal')) continue;
-        const link = isSponsor ? '/msp/co-managed' : isRequester ? ticketPortalUrl : ticketUrl;
+        const link = isSponsor ? '/msp/co-managed' : isRequester
+          ? ticketPortalUrl && await resolveTicketNoticeUrl(db, tenantId, ticketId, ticketPortalUrl, [{ userId: recipient.principalId }])
+          : ticketUrl;
         if (!link) continue;
         const coManagedAuthorType = !isRequester ? await resolveCommentAuthorType() : undefined;
         await createNotificationFromTemplateInternal(isSponsor ? await getConnection(targetTenant) : db, {
@@ -2448,7 +2397,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
           ticketAudience: { ticketId, audience: commentAudience },
           type: 'info',
           category: 'tickets',
-          link: ticketPortalUrl,
+          link: await resolveTicketNoticeUrl(db, tenantId, ticketId, ticketPortalUrl, [{ userId: contactUser.user_id }]),
           data: {
             authorName,
             ticketId: ticket.ticket_number || 'New Ticket',
@@ -2780,7 +2729,7 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
 
     // Get ticket details including contact
     const ticket = await tenantScopedTable(db, 'tickets', tenantId)
-      .select('ticket_id', 'ticket_number', 'title', 'assigned_to', 'contact_name_id', 'tenant')
+      .select('ticket_id', 'ticket_number', 'title', 'assigned_to', 'contact_name_id', 'board_id', 'tenant')
       .where('ticket_id', ticketId)
       .first();
 
@@ -2849,8 +2798,9 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
             commentId: newComment?.id
           });
 
+          const mentionRecipients = lazyMentionRecipients(db, tenantId, individualMentionIds(newlyMentionedUserIds), ticketId);
           await Promise.all(newlyMentionedUsers.map(mentionedUser =>
-            createNotificationFromTemplateInternal(db, {
+            notifyMention(createNotificationFromTemplateInternal(db, {
               tenant: tenantId,
               user_id: mentionedUser.user_id,
               template_name: 'user-mentioned-in-comment',
@@ -2875,7 +2825,18 @@ async function handleTicketCommentUpdated(event: TicketCommentUpdatedEvent, opts
                 contextType: 'ticket',
                 contextId: ticketId
               }
-            })
+            }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+              authorName,
+              entityType: 'ticket',
+              entityName: `#${ticket.ticket_number || 'New Ticket'}`,
+              contextName: ticket.title,
+              commentContent: newComment?.content,
+              url: internalUrl,
+              mailClass: 'ticket',
+              entityId: ticket.ticket_id,
+              boardId: ticket.board_id,
+              ticketAudience: { ticketId, audience: commentAudience },
+            }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'ticket', entityId: ticketId })
           ));
 
           logger.info('[InternalNotificationSubscriber] Created mention notifications for updated ticket comment', {
@@ -2983,8 +2944,9 @@ async function handleUserMentionedInDocument(event: UserMentionedInDocumentEvent
     });
 
     // Create notifications for all mentioned users
+    const mentionRecipients = lazyMentionRecipients(db, tenantId, individualMentionIds(mentionedUserIds));
     const notificationPromises = mentionedUsers.map(mentionedUser =>
-      createNotificationFromTemplateInternal(db, {
+      notifyMention(createNotificationFromTemplateInternal(db, {
         tenant: tenantId,
         user_id: mentionedUser.user_id,
         template_name: 'user-mentioned-in-document',
@@ -3001,7 +2963,14 @@ async function handleUserMentionedInDocument(event: UserMentionedInDocumentEvent
           authorName: authorName,
           authorId: userId
         }
-      })
+      }), async () => deliverUserMentionEmail(db, tenantId, mentionedUser.user_id, {
+        authorName,
+        entityType: 'document',
+        entityName: document.document_name || 'Untitled Document',
+        url: internalUrl,
+        mailClass: 'general',
+        entityId: document.document_id,
+      }, await mentionRecipients()), { tenantId, userId: mentionedUser.user_id, entityType: 'document', entityId: document.document_id })
     );
 
     await Promise.all(notificationPromises);
@@ -3902,6 +3871,7 @@ const CALENDAR_ACCESS_LEVEL_LABELS: Record<string, Record<string, string>> = {
   pl: { free_busy: 'wolny/zajęty', read: 'wyświetlanie szczegółów', edit: 'edycja', manage: 'zarządzanie' },
   pt: { free_busy: 'livre/ocupado', read: 'ver detalhes', edit: 'edição', manage: 'gestão' },
   sv: { free_busy: 'ledig/upptagen', read: 'visa detaljer', edit: 'redigera', manage: 'hantera' },
+  af: { free_busy: 'beskikbaar/besig', read: 'bekyk besonderhede', edit: 'wysig', manage: 'bestuur' },
 };
 
 /**
@@ -3922,8 +3892,9 @@ async function handleCalendarShareGranted(event: CalendarShareGrantedEvent): Pro
     const ownerName = owner
       ? `${owner.first_name ?? ''} ${owner.last_name ?? ''}`.trim() || owner.username
       : 'A colleague';
-    const locale = (await getTenantDefaultLocale(tenantId, 'internal')) || 'en';
-    const labels = CALENDAR_ACCESS_LEVEL_LABELS[locale.split('-')[0]] ?? CALENDAR_ACCESS_LEVEL_LABELS.en;
+    // Same resolver as the template, so the label and its sentence share the grantee's language.
+    const locale = await withTransaction(db, (trx: Knex.Transaction) => getUserLocale(trx, tenantId, granteeId));
+    const labels = CALENDAR_ACCESS_LEVEL_LABELS[locale] ?? CALENDAR_ACCESS_LEVEL_LABELS.en;
 
     await createNotificationFromTemplateInternal(db, {
       tenant: tenantId,

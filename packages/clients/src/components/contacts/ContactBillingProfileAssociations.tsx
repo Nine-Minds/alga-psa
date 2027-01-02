@@ -62,13 +62,13 @@ export function ContactBillingProfileAssociations({
   if (associations.length === 0) return null;
 
   return (
-    <div className="p-3 rounded-lg border bg-gray-50">
+    <div className="p-tile rounded-lg border bg-gray-50">
       <Label className="text-sm font-medium">
         {t('contactBillingProfiles.label', { defaultValue: 'Billing profiles' })}
       </Label>
-      <ul className="mt-2 space-y-1">
+      <ul className="mt-label space-y-fact">
         {associations.map((association) => (
-          <li key={association.billingProfileId} className="flex items-center gap-2 text-sm">
+          <li key={association.billingProfileId} className="flex items-center gap-toolbar text-sm">
             <span>{association.name}</span>
             {association.isManager && (
               <Badge variant="secondary">
@@ -83,7 +83,7 @@ export function ContactBillingProfileAssociations({
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-head text-xs text-muted-foreground">
         {t('contactBillingProfiles.editHint', {
           defaultValue: 'Edit these on the billing profile, under the client\'s billing settings.',
         })}

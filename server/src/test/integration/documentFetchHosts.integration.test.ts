@@ -187,7 +187,7 @@ describe('allowlist on POST /api/v1/documents', () => {
     expect(status, JSON.stringify(json)).toBe(400);
     expect(json.error.code).toBe('FETCH_HOST_NOT_ALLOWED');
     expect(json.error.message).toMatch(/uploads\.acme-corp\.example/);
-    expect(json.error.message).toMatch(/Settings > MCP Server/);
+    expect(json.error.message).toMatch(/Settings > MCP server/);
     expect(JSON.stringify(json)).not.toContain('SECRET-QUERY-TOKEN');
     expect(state.lookups).toHaveLength(0);
     expect(state.fetchCalls).toHaveLength(0);

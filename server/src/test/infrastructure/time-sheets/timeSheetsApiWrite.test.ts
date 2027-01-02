@@ -45,6 +45,8 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
   });
   let service: TimeSheetService;
   let ctx: any;
+  /** A second internal user who approves; an owner never approves their own sheet while another approver exists. */
+  let approverCtx: any;
   let periodId: string;
 
   const table = (name: string) => tenantDb(context.db, context.tenantId).table(name);
@@ -82,7 +84,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
   const submit = (id: string, body: Record<string, unknown> = {}) =>
     service.submitTimeSheet(id, submitTimeSheetSchema.parse(body), ctx);
   const approve = (id: string, body: Record<string, unknown> = {}) =>
-    service.approveTimeSheet(id, approveTimeSheetSchema.parse(body), ctx);
+    service.approveTimeSheet(id, approveTimeSheetSchema.parse(body), approverCtx);
 
   /** A DRAFT sheet for the test user with one entry, so it can be submitted. */
   const draftWithEntry = async (period = periodId) => {
@@ -109,6 +111,12 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       tenant: context.tenantId,
     }));
     ctx = { tenant: context.tenantId, userId: context.userId, user: context.user };
+    const approverId = await createUser(context.db, context.tenantId, { first_name: 'Approver', last_name: 'Separate' });
+    approverCtx = {
+      tenant: context.tenantId,
+      userId: approverId,
+      user: { ...context.user, user_id: approverId },
+    };
     periodId = await addPeriod('2026-11-01', '2026-11-08');
   });
 
@@ -179,12 +187,12 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
         detailed_feedback: 'Please identify the client task.',
       });
 
-      const updated = await service.update(sheet.id, payload, ctx);
+      const updated = await service.update(sheet.id, payload, approverCtx);
 
       expect(updated.approval_status).toBe('CHANGES_REQUESTED');
       expect((await sheetRow(sheet.id)).approval_status).toBe('CHANGES_REQUESTED');
       expect(await notesFor(sheet.id)).toMatchObject([{
-        kind: 'request_changes', note: 'Missing task detail', detail: 'Please identify the client task.', created_by: context.userId,
+        kind: 'request_changes', note: 'Missing task detail', detail: 'Please identify the client task.', created_by: approverCtx.userId,
       }]);
       expect(await commentsFor(sheet.id)).toMatchObject([{
         comment: 'Changes requested: Missing task detail\n\nDetails: Please identify the client task.', is_approver: true,
@@ -227,7 +235,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       expect(await notesFor(sheet.id)).toHaveLength(0);
 
       rbac.allow = true;
-      await expect(service.update(sheet.id, updateTimeSheetSchema.parse({ approval_status: 'APPROVED' }), ctx))
+      await expect(service.update(sheet.id, updateTimeSheetSchema.parse({ approval_status: 'APPROVED' }), approverCtx))
         .rejects.toMatchObject({ statusCode: 409 });
       expect((await sheetRow(sheet.id)).approval_status).toBe('DRAFT');
       expect(await notesFor(sheet.id)).toHaveLength(0);
@@ -270,7 +278,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       const result = await approve(sheet.id, { approval_notes: 'Looks good' });
 
       const row = await sheetRow(sheet.id);
-      expect(row).toMatchObject({ approval_status: 'APPROVED', approved_by: context.userId });
+      expect(row).toMatchObject({ approval_status: 'APPROVED', approved_by: approverCtx.userId });
       expect(row.approved_at).toBeInstanceOf(Date);
       const entries = await table('time_entries').where({ time_sheet_id: sheet.id });
       expect(entries.map((e: any) => e.approval_status)).toEqual(['APPROVED']);
@@ -295,7 +303,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
 
       const results = await service.bulkApprove(
         bulkApproveTimeSheetSchema.parse({ time_sheet_ids: [a.id, b.id], approval_notes: 'batch' }),
-        ctx
+        approverCtx
       );
 
       expect(results.map((r) => [r.time_sheet_id, r.success])).toEqual([[a.id, true], [b.id, false]]);
@@ -312,7 +320,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       const result = await service.requestChanges(
         sheet.id,
         requestChangesTimeSheetSchema.parse({ change_reason: 'Missing Tuesday', detailed_feedback: 'Add the on-site visit' }),
-        ctx
+        approverCtx
       );
 
       expect((await sheetRow(sheet.id)).approval_status).toBe('CHANGES_REQUESTED');
@@ -336,7 +344,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
       const result = await service.reverseApproval(
         sheet.id,
         reverseApprovalSchema.parse({ reversal_reason: 'Billed to wrong client' }),
-        ctx
+        approverCtx
       );
 
       const row = await sheetRow(sheet.id);
@@ -356,7 +364,8 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
 
       const comment = await service.addComment(sheet.id, createTimeSheetCommentSchema.parse({ comment: 'FYI' }), ctx);
 
-      expect(await commentsFor(sheet.id)).toMatchObject([{ comment: 'FYI', user_id: context.userId, is_approver: true }]);
+      // Even for a caller holding time_sheet:approve, a comment on one's own sheet is not an approver's.
+      expect(await commentsFor(sheet.id)).toMatchObject([{ comment: 'FYI', user_id: context.userId, is_approver: false }]);
       const parsed = timeSheetCommentResponseSchema.parse(wire(comment));
       expect(parsed.comment).toBe('FYI');
       expect(parsed.user?.user_id).toBe(context.userId);
@@ -367,7 +376,7 @@ describe('TimeSheetService write paths (REST API, alga-2026-0002763)', () => {
     it('returns the notes history, comments and a body the details schema accepts', async () => {
       const sheet = await draftWithEntry();
       await submit(sheet.id, { submission_notes: 'first' });
-      await service.requestChanges(sheet.id, requestChangesTimeSheetSchema.parse({ change_reason: 'fix it' }), ctx);
+      await service.requestChanges(sheet.id, requestChangesTimeSheetSchema.parse({ change_reason: 'fix it' }), approverCtx);
 
       const details = await service.getWithDetails(sheet.id, ctx);
       const parsed = timeSheetWithDetailsResponseSchema.parse(wire(details));

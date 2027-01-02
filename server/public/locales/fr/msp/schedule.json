@@ -91,7 +91,9 @@
       "views": {
         "month": "Mois",
         "week": "Semaine",
-        "day": "Jour"
+        "day": "Jour",
+        "agenda": "Agenda",
+        "work_week": "Semaine de travail"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Occupé",
       "close": "Fermer",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Charger plus de rendez-vous"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Réunion Microsoft Teams créée"
     },
     "filters": {
-      "statusLabel": "Filtrer par statut",
       "statusOptions": {
         "all": "Tous",
         "pending": "En attente",
         "approved": "Approuvé",
         "declined": "Refusé",
         "cancelled": "Annulé"
-      }
+      },
+      "status": "Statut"
     },
     "fallbacks": {
       "invalidDateTime": "Date/heure invalide"
@@ -197,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Retour à la liste",
       "title": "Détails de la demande",
       "section": {
         "requestInformation": "Demander des informations"
@@ -370,8 +372,7 @@
           "placeholder": "Laissez vide pour utiliser le service par défaut"
         },
         "bufferAfter": {
-          "label": "Temps tampon entre les rendez-vous (minutes)",
-          "placeholder": "15"
+          "label": "Temps tampon entre les rendez-vous (minutes)"
         },
         "defaultApprover": {
           "label": "Approbateurs",
@@ -412,15 +413,15 @@
       },
       "actions": {
         "save": "Enregistrer les heures des utilisateurs",
-        "retry": "Réessayer",
-        "saving": "Enregistrement..."
+        "retry": "Réessayer"
       },
       "feedback": {
         "selectUserError": "Veuillez sélectionner un utilisateur",
         "saveSuccess": "Heures des utilisateurs enregistrées",
         "saveError": "Échec de l'enregistrement des heures utilisateur",
         "deleteSuccess": "Disponibilité de l'utilisateur supprimée",
-        "deleteError": "Échec de la suppression de la disponibilité de l'utilisateur"
+        "deleteError": "Échec de la suppression de la disponibilité de l'utilisateur",
+        "loadError": "Échec du chargement des heures utilisateur"
       },
       "deleteDialog": {
         "title": "Supprimer la disponibilité de l'utilisateur",
@@ -509,14 +510,19 @@
     "exceptions": {
       "form": {
         "title": "Ajouter une exception",
+        "rangeTitle": "Ajouter des exceptions",
+        "dateRange": {
+          "label": "Plage de dates"
+        },
         "date": {
           "label": "Sélectionnez une date"
         },
         "user": {
-          "label": "Utilisateur (Facultatif - laisser vide pour l'ensemble de l'entreprise)",
+          "label": "Utilisateur (facultatif - laisser vide pour l'ensemble de l'entreprise)",
           "placeholder": "Sélectionner un utilisateur"
         },
         "isAvailable": {
+          "rangeLabel": "Disponible à ces dates",
           "label": "Disponible ce jour"
         },
         "reason": {
@@ -525,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Utilisateur inconnu",
         "companyWide": "À l'échelle de l'entreprise"
       },
       "actions": {
+        "addingRange": "Ajout des exceptions…",
+        "addRange": "Ajouter des exceptions",
         "add": "Ajouter une exception"
       },
       "list": {
@@ -539,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Impossible d’ajouter les exceptions",
+        "invalidRange": "Sélectionnez une plage de 1 à {{maxDays}} jours.",
+        "rangeResult": "Dates ajoutées : {{added}}. Dates ignorées : {{skipped}}.",
+        "refreshError": "Impossible d’actualiser les exceptions existantes",
         "selectDateError": "Veuillez sélectionner une date",
         "addSuccess": "Exception ajoutée",
         "addError": "Échec de l'ajout d'une exception",
@@ -573,8 +586,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Enregistrer",
-        "saving": "Enregistrement...",
         "verify": "Vérifier",
         "verifying": "Vérification...",
         "openRunbook": "Ouvrir le runbook de configuration"
@@ -640,7 +651,6 @@
     "actions": {
       "cancel": "Annuler",
       "close": "Fermer",
-      "save": "Sauvegarder",
       "delete": "Supprimer l'entrée"
     },
     "workItem": {
@@ -841,9 +851,7 @@
       "description": "Disponibilité indique seulement quand vous êtes occupé. Voir les détails affiche vos entrées, sauf les entrées privées. Modifier permet en plus d'ajouter et de modifier des entrées pour vous."
     },
     "actions": {
-      "cancel": "Annuler",
-      "saving": "Enregistrement...",
-      "save": "Enregistrer"
+      "cancel": "Annuler"
     },
     "settings": {
       "title": "Partage du calendrier",

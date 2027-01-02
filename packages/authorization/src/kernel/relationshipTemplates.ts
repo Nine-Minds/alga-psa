@@ -68,6 +68,11 @@ export interface RelationshipSqlAdapter {
    * `contact_visibility` (narrower, fail-closed).
    */
   watchListColumn?: string;
+  /**
+   * Column holding the contact group the ticket is shared with. When omitted,
+   * group membership cannot widen `contact_visibility` (narrower, fail-closed).
+   */
+  contactGroupColumn?: string;
   teamColumn?: string;
   /**
    * Column holding a boolean client-visibility flag. When omitted, the
@@ -77,9 +82,11 @@ export interface RelationshipSqlAdapter {
    */
   clientVisibleColumn?: string;
   /**
-   * Column holding the record's audience (`internal` / `client` / `public`). When omitted, the
-   * `external_audience_only` record guard denies all rows (fail closed), as the JS guard does for a
-   * record that carries no audience.
+   * Column holding the record's audience, in the resource's own vocabulary: `internal` / `client` / `public`
+   * for a knowledge base article (`external_audience_only`), `organization_private` / `shared_it` /
+   * `requester` for a document (`shared_audience`). Each guard names the values it accepts, so a guard pointed
+   * at the other vocabulary matches no row. When omitted, both guards deny all rows (fail closed), as the JS
+   * guards do for a record that carries no audience.
    */
   audienceColumn?: string;
   /**
@@ -96,6 +103,13 @@ export interface RelationshipSqlAdapter {
    * that read attachments deny all rows.
    */
   applyAttachedTickets?(builder: Knex.QueryBuilder, scope: TicketScope, quantifier: AttachedTicketQuantifier): void;
+  /**
+   * Narrow `builder` to rows with no attached project task outside `projectIds` (a row attached to none
+   * passes). A task is inside when its project is listed; a task whose project cannot be resolved is outside,
+   * and a task that no longer exists is not counted. An empty list excludes every row that has an attached task.
+   * When omitted, the `attached_parents_in_scope` record guard denies all rows.
+   */
+  applyAttachedProjectTasks?(builder: Knex.QueryBuilder, projectIds: string[]): void;
   /**
    * Narrow `builder` to rows assigned to any of `userIds` (the primary assignee
    * column and/or a resource-specific co-assignee relation). Must deny (no rows)
@@ -124,6 +138,7 @@ export interface RelationshipSqlAdapter {
    * omitted, the template denies all rows (fail closed).
    */
   applyReadableViaPublishedParent?(builder: Knex.QueryBuilder): void;
+  applyReadableViaServiceRequestSubmission?(builder: Knex.QueryBuilder, ctx: RelationshipSqlContext): void;
 }
 
 export interface RelationshipSqlContext {
@@ -315,7 +330,21 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
         contactColumn: ctx.adapter.contactColumn ?? '',
         billingProfileColumn: ctx.adapter.billingProfileColumn,
         watchListColumn: ctx.adapter.watchListColumn,
+        contactGroupColumn: ctx.adapter.contactGroupColumn,
       });
+    },
+  },
+  // The record's contact shares a contact group with the viewer. A viewer in no group matches nothing.
+  same_visibility_group: {
+    matches: ({ record, contactVisibility: scope }) =>
+      Boolean(record?.contactId && scope?.sameGroupContactIds?.includes(record.contactId)),
+    compileSql: (builder, ctx) => {
+      const contactIds = uniqueNonEmpty(ctx.contactVisibility?.sameGroupContactIds);
+      if (contactIds.length === 0 || !ctx.adapter.contactColumn) {
+        deny(builder);
+        return;
+      }
+      whereInOrDeny(builder, ctx.adapter.contactColumn, contactIds);
     },
   },
   selected_boards: {
@@ -348,6 +377,14 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
     compileSql: (builder, ctx) => {
       if (ctx.adapter.applyReadableViaPublishedParent) ctx.adapter.applyReadableViaPublishedParent(builder);
       else deny(builder);
+    },
+  },
+  readable_via_service_request_submission: {
+    matches: (input) => input.record?.readableViaServiceRequestSubmission === true,
+    compileSql: (builder, ctx) => {
+      if (ctx.adapter.applyReadableViaServiceRequestSubmission) {
+        ctx.adapter.applyReadableViaServiceRequestSubmission(builder, ctx);
+      } else deny(builder);
     },
   },
 };

@@ -68,25 +68,27 @@ export default function HourBlocksCard() {
   }
 
   return (
-    <Card id="hour-blocks-card" className="p-6">
+    <Card id="hour-blocks-card" className="p-card">
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-gray-500">
-            {t('hourBlocks.title', 'Prepaid Hour Blocks')}
+            {t('hourBlocks.title', 'Prepaid hour blocks')}
           </p>
           {blocks.length === 0 ? (
-            <Skeleton className="mt-2 h-8 w-3/4" />
+            <Skeleton className="mt-head h-control w-3/4" />
           ) : (
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-block space-y-block">
               {blocks.map((block) => {
                 const fillPercent = block.hours_total > 0
                   ? Math.max(0, Math.min(100, ((block.hours_total - block.hours_remaining) / block.hours_total) * 100))
                   : 0;
                 return (
-                  <li key={block.block_id} className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5">
-                    <div className="flex items-baseline justify-between gap-2">
+                  <li key={block.block_id} className="rounded-md border border-[rgb(var(--color-border-100))] p-inset">
+                    <div className="flex items-baseline justify-between gap-toolbar">
                       <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                        {t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })}
+                        {block.service_name
+                          ? t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })
+                          : t('dashboard.prepaidHours', { defaultValue: 'Prepaid hours' })}
                       </span>
                       {block.expiring_soon_days != null ? (
                         <Badge variant="warning" size="sm" className="shrink-0">
@@ -109,14 +111,14 @@ export default function HourBlocksCard() {
                         })}
                       </p>
                     )}
-                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
+                    <div className="mt-fact h-1.5 w-full rounded-full bg-gray-200">
                       <div
                         className="h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
                         style={{ width: `${fillPercent}%` }}
                       ></div>
                     </div>
                     {block.remaining_value > 0 && block.currency_code && (
-                      <p id={`hour-block-remaining-${block.block_id}`} className="mt-1 text-xs text-gray-500">
+                      <p id={`hour-block-remaining-${block.block_id}`} className="mt-fact text-xs text-gray-500">
                         {t('hourBlocks.hoursLeftValue', {
                           hours: block.hours_remaining.toFixed(1),
                           value: formatCurrencyFromMinorUnits(block.remaining_value, locale, block.currency_code),
@@ -125,12 +127,12 @@ export default function HourBlocksCard() {
                       </p>
                     )}
                     {block.valid_from && (
-                      <p id={`hour-block-valid-from-${block.block_id}`} className="mt-1 text-xs text-gray-500">
+                      <p id={`hour-block-valid-from-${block.block_id}`} className="mt-fact text-xs text-gray-500">
                         {t('hourBlocks.validFrom', { date: formatDate(block.valid_from), defaultValue: 'Valid from {{date}}' })}
                       </p>
                     )}
                     {block.expiration_date && (
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-fact text-xs text-gray-500">
                         {t('hourBlocks.expires', { date: formatDate(block.expiration_date), defaultValue: 'Expires {{date}}' })}
                       </p>
                     )}
@@ -141,13 +143,13 @@ export default function HourBlocksCard() {
           )}
 
           {burnHistory.length > 0 && (
-            <div className="mt-4">
+            <div className="mt-block">
               <p className="text-sm font-medium text-gray-500">
                 {t('hourBlocks.recentBurn', 'Recent usage')}
               </p>
-              <ul className="mt-2 space-y-1.5">
+              <ul className="mt-head space-y-fact">
                 {burnHistory.slice(0, 5).map((entry) => (
-                  <li key={entry.allocation_id} className="flex items-center justify-between gap-2 text-sm text-gray-600">
+                  <li key={entry.allocation_id} className="flex items-center justify-between gap-toolbar text-sm text-gray-600">
                     <span className="truncate">
                       {entry.work_item_title || t('hourBlocks.timeEntry', 'Time entry')}
                       {entry.entry_date ? ` · ${formatDate(entry.entry_date)}` : ''}

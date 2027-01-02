@@ -10,6 +10,7 @@ import { useTags } from '../context/TagContext';
 import { handleError } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isProvisionalTagId, useReconciledTags, type PendingTagOp } from './useReconciledTags';
+import { invalidateReferenceList, tagReferenceListKey } from '@alga-psa/ui/lib/referenceData';
 
 export interface SharedTagChoices {
   tags: ITag[] | null;
@@ -53,6 +54,12 @@ interface TagManagerProps {
   readOnly?: boolean;
 }
 
+/** A tag was added to or removed from an entity of this type: refresh that type's cached tag list. */
+function invalidateTagList(entityType: string): void {
+  const key = tagReferenceListKey(entityType);
+  if (key) invalidateReferenceList(key);
+}
+
 export const TagManager: React.FC<TagManagerProps> = ({
   id = 'tag-manager',
   sharedChoices,
@@ -76,10 +83,10 @@ export const TagManager: React.FC<TagManagerProps> = ({
   const [localAllTags, setLocalAllTags] = useState<ITag[]>([]);
   // What a resolver-governed seat may pick from: the definitions it can see, including those with no use left.
   const [seatChoices, setSeatChoices] = useState<ITag[] | null>(null);
-  const [permissions, setPermissions] = useState(
+  const [fetchedPermissions, setPermissions] = useState<TagManagerPermissions>(
     // Until the server has answered nothing is writable: a default that offered "+" and "remove" would mislead a
     // caller who is then refused (the server refuses the write either way).
-    passedPermissions || {
+    {
       canAddExisting: false,
       canCreateNew: false,
       canEditColors: false,
@@ -90,6 +97,8 @@ export const TagManager: React.FC<TagManagerProps> = ({
       resolverGoverned: false
     }
   );
+  // Read in the render that brings them, for the same reason as the tags (see useReconciledTags).
+  const permissions = passedPermissions ?? fetchedPermissions;
   const lastGlobalTagsRef = useRef<ITag[]>([]);
   const skipNextSyncRef = useRef(false);
   const [pendingRemoveTagId, setPendingRemoveTagId] = useState<string | null>(null);
@@ -174,11 +183,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
 
   // Re-enable proper permissions checking
   useEffect(() => {
-    if (passedPermissions) {
-      console.log('Using passed permissions:', passedPermissions);
-      setPermissions(passedPermissions);
-      return;
-    }
+    if (passedPermissions) return;
 
     // Fetch permissions from TagContext if not passed as props
     const fetchPermissions = async () => {
@@ -268,6 +273,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
         return { kind: 'add', tag: newTag };
       });
       if (!updatedTags) return;
+      invalidateTagList(entityType);
 
       onTagsChange?.(updatedTags);
 
@@ -295,6 +301,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
       return op;
     });
     if (updatedTags) {
+      invalidateTagList(entityType);
       onTagsChange?.(updatedTags);
       // A seat that removed a definition's last use must still be offered it.
       if (sharedChoices) {
@@ -436,12 +443,10 @@ export const TagManager: React.FC<TagManagerProps> = ({
     && !showEmptyChoices
     && (!existingOnly || (choicesLoaded && hasUnappliedChoice));
 
-  const gapClass = size === 'sm' ? 'gap-0.5' : size === 'lg' ? 'gap-1.5' : 'gap-1';
-
   return (
     <>
-      <div className={`flex flex-wrap items-center ${gapClass} overflow-visible ${className}`}>
-        <div className={`flex flex-wrap ${gapClass}`}>
+      <div className={`flex flex-wrap items-center gap-fact overflow-visible ${className}`}>
+        <div className="flex flex-wrap gap-fact">
           <TagList
             tags={tags}
             readOnly={readOnly}

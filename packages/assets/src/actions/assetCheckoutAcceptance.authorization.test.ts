@@ -54,11 +54,12 @@ vi.mock('@alga-psa/shared/models/assetCheckoutModel', async (importOriginal) => 
       linkExpiresAt: '2027-01-01T00:00:00.000Z',
       token: 'raw-secret-token',
     })),
-    markCheckoutAccepted: vi.fn(async () => ({ created: true, decision: {}, checkout: { checkout_id: 'co-1' } })),
+    markCheckoutAccepted: vi.fn(async () => ({ created: true, decision: { decision: 'accepted', decision_id: 'dec-1' }, checkout: { checkout_id: 'co-1' } })),
   };
 });
 
 import { markCheckoutAccepted, resendCheckoutAcceptance } from '@alga-psa/shared/models/assetCheckoutModel';
+import { registerCheckoutAcceptanceEmailSender, registerCheckoutAcceptanceReceiptEnqueuer } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 import { markAssetCheckoutAccepted, resendAssetCheckoutAcceptance } from './assetCheckoutActions';
 
 beforeEach(() => {
@@ -99,13 +100,51 @@ describe('checkout acceptance actions: authorization (S31 / F035)', () => {
     expect(markCheckoutAccepted).not.toHaveBeenCalled();
   });
 
+  it('hands Resend to the registered email sender (which mints and emails the link) instead of resending itself', async () => {
+    const sender = vi.fn(async () => ({
+      sent: true as const,
+      checkout: { checkout_id: 'co-1' } as any,
+      requestId: 'req-9',
+      linkExpiresAt: '2027-01-01T00:00:00.000Z',
+    }));
+    registerCheckoutAcceptanceEmailSender(sender);
+    try {
+      expect(await resendAssetCheckoutAcceptance('co-1')).toEqual({
+        checkout: { checkout_id: 'co-1' }, requestId: 'req-9', linkExpiresAt: '2027-01-01T00:00:00.000Z', emailed: true,
+      });
+      expect(sender).toHaveBeenCalledWith('tenant-1', 'co-1', 'user-1');
+      expect(resendCheckoutAcceptance).not.toHaveBeenCalled();
+
+      registerCheckoutAcceptanceEmailSender(async () => ({ sent: false, reason: 'acceptance_already_decided' }));
+      expect(await resendAssetCheckoutAcceptance('co-1')).toHaveProperty('actionError');
+      registerCheckoutAcceptanceEmailSender(async () => ({ sent: false, reason: 'notifications_disabled' }));
+      expect(await resendAssetCheckoutAcceptance('co-1')).toMatchObject({ actionError: expect.stringContaining('notifications disabled') });
+    } finally {
+      registerCheckoutAcceptanceEmailSender(undefined);
+    }
+  });
+
+  it('queues the receipt after Mark accepted commits, and a queue failure does not fail the action', async () => {
+    const enqueue = vi.fn(async () => undefined);
+    registerCheckoutAcceptanceReceiptEnqueuer(enqueue);
+    try {
+      await markAssetCheckoutAccepted('co-1', 'Signed on paper');
+      expect(enqueue).toHaveBeenCalledWith('tenant-1', 'dec-1');
+      registerCheckoutAcceptanceReceiptEnqueuer(async () => { throw new Error('queue down'); });
+      expect(await markAssetCheckoutAccepted('co-1', 'again')).toMatchObject({ created: true });
+    } finally {
+      registerCheckoutAcceptanceReceiptEnqueuer(undefined);
+    }
+  });
+
   it('calls the engine as the signed-in user and never returns the raw link token to the browser', async () => {
     const resent = await resendAssetCheckoutAcceptance('co-1');
-    expect(resendCheckoutAcceptance).toHaveBeenCalledWith(h.trx, 'tenant-1', 'co-1', { actorUserId: 'user-1' });
+    expect(resendCheckoutAcceptance).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'co-1', { actorUserId: 'user-1' });
     expect(resent).toEqual({
       checkout: { checkout_id: 'co-1' },
       requestId: 'req-1',
       linkExpiresAt: '2027-01-01T00:00:00.000Z',
+      emailed: false,
     });
     expect(JSON.stringify(resent)).not.toContain('raw-secret-token');
 

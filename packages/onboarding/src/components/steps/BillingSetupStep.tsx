@@ -3,15 +3,18 @@
 // Onboarding step: seed initial billing/service type configuration.
 
 import React, { useState, useEffect } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import type { StepProps } from '@alga-psa/types';
 import { ChevronDown, ChevronUp, Trash2, Settings } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   getStandardServiceTypes,
@@ -19,11 +22,9 @@ import {
   getTenantServiceTypes,
   createTenantServiceType,
 } from '@alga-psa/onboarding/actions';
-import { getCurrencySymbol } from '@alga-psa/core';
 import { deleteReferenceDataItem } from '@alga-psa/reference-data/actions';
 import { useSession } from 'next-auth/react';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -44,11 +45,11 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
   const [tenantTypesLoaded, setTenantTypesLoaded] = useState(false);
 
   // Form state for new service type
-  const [serviceTypeForm, setServiceTypeForm] = useState({
+  const [serviceTypeForm, setServiceTypeForm] = useState<{ name: string; description: string; isActive: boolean; displayOrder: number | undefined }>({
     name: '',
     description: '',
     isActive: true,
-    displayOrder: 0
+    displayOrder: undefined
   });
 
   // The service types panel is the only path to a usable Service Type
@@ -168,11 +169,11 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('billingSetupStep.header.title', {
-            defaultValue: 'Billing Setup'
+            defaultValue: 'Billing setup'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -182,10 +183,10 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="default-currency">
           {t('billingSetupStep.fields.defaultCurrency.label', {
-            defaultValue: 'Default Currency *'
+            defaultValue: 'Default currency *'
           })}
         </Label>
         <CurrencyPicker
@@ -196,17 +197,17 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         />
         <p className="text-sm text-gray-600">
           {t('billingSetupStep.fields.defaultCurrency.description', {
-            defaultValue: 'This currency will be used as the default across all billing — services, contracts, quotes, and invoices. You can override it per client later.'
+            defaultValue: 'This currency will be used as the default across all billing: services, contracts, quotes, and invoices. You can override it per client later.'
           })}
         </p>
       </div>
 
       <hr className="border-gray-200" />
 
-      <div className="space-y-2">
+      <div className="space-y-title">
         <h3 className="text-lg font-medium">
           {t('billingSetupStep.header.serviceTitle', {
-            defaultValue: 'Create Your First Service'
+            defaultValue: 'Create your first service'
           })}
         </h3>
         <p className="text-sm text-gray-600">
@@ -224,7 +225,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                 defaultValue: 'Service created successfully!'
               })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('billingSetupStep.created.description', {
                 defaultValue: '{{serviceName}} has been added to your service catalog.',
                 serviceName: data.serviceName
@@ -234,24 +235,24 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
         </Alert>
       )}
 
-      <div className="space-y-4">
+      <div className="space-y-field">
         {/* Service Type comes first: it's the one prerequisite (the panel
             below seeds it in a click), so the form reads top-down instead of
             leading with fields that can't be submitted yet. */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="serviceTypeId">
             {t('billingSetupStep.fields.serviceType.label', {
-              defaultValue: 'Service Type *'
+              defaultValue: 'Service type *'
             })}
             {(!data.serviceTypeId && attemptedToProceed) && (
-              <span className="text-xs text-red-600 ml-2">
+              <span className="text-xs text-red-600 ml-toolbar">
                 {t('billingSetupStep.fields.serviceType.required', {
                   defaultValue: '(Required)'
                 })}
               </span>
             )}
           </Label>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[1fr_auto] gap-toolbar">
             <CustomSelect
               id="service-type-select"
               value={data.serviceTypeId || ''}
@@ -271,12 +272,12 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               type="button"
               variant="outline"
               onClick={() => setShowServiceTypes(!showServiceTypes)}
-              className="flex items-center gap-2"
+              className="flex items-center"
             >
               <Settings className="w-4 h-4" />
               <span>
                 {t('billingSetupStep.serviceTypes.actions.manage', {
-                  defaultValue: 'Manage Service Types'
+                  defaultValue: 'Manage service types'
                 })}
               </span>
             </Button>
@@ -284,7 +285,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           {serviceTypeOptions.length === 0 && !isLoadingTypes && (
             <p className="text-xs text-gray-600">
               {t('billingSetupStep.fields.serviceType.emptyHelp', {
-                defaultValue: 'Confirm a suggested service type below, or add your own — nothing else here is set in stone.'
+                defaultValue: 'Confirm a suggested service type below, or add your own. You can change these later.'
               })}
             </p>
           )}
@@ -292,8 +293,8 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
 
         {/* Service Types Management Section */}
         {isPanelOpen && (
-          <div className="border rounded-lg p-4 space-y-4">
-            <Alert variant="info" className="mb-4">
+          <div className="border rounded-lg p-tile space-y-field">
+            <Alert variant="info" className="mb-block">
               <AlertDescription>
                 <span className="font-semibold">
                   {t('billingSetupStep.serviceTypes.noteLabel', {
@@ -306,8 +307,8 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               </AlertDescription>
             </Alert>
 
-            <div className="flex gap-2">
-              <Button
+            <div className="flex gap-toolbar">
+              <CreateButton
                 id="add-service-type-btn"
                 type="button"
                 variant="outline"
@@ -323,24 +324,20 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                   }
                 }}
                 className="flex-1"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('billingSetupStep.serviceTypes.actions.add', {
-                  defaultValue: 'Add New'
-                })}
-              </Button>
+                label={t('billingSetupStep.serviceTypes.actions.add', { defaultValue: 'Add service type' })}
+              />
             </div>
 
             {/* Add New Service Type Form */}
             {showAddForm && (
-              <div className="border rounded-lg p-4 bg-gray-50 space-y-4">
+              <div className="border rounded-lg p-tile bg-gray-50 space-y-field">
                 <h4 className="font-medium">
                   {t('billingSetupStep.serviceTypes.addForm.title', {
-                    defaultValue: 'Add New Service Type'
+                    defaultValue: 'Add new service type'
                   })}
                 </h4>
                 
-                <div className="space-y-4">
+                <div className="space-y-field">
                   <div>
                     <Label htmlFor="serviceTypeName">
                       {t('billingSetupStep.serviceTypes.addForm.fields.name.label', {
@@ -352,7 +349,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                       value={serviceTypeForm.name}
                       onChange={(e) => setServiceTypeForm(prev => ({ ...prev, name: e.target.value }))}
                       placeholder={t('billingSetupStep.serviceTypes.addForm.fields.name.placeholder', {
-                        defaultValue: 'e.g., Premium Support'
+                        defaultValue: 'e.g., Premium support'
                       })}
                     />
                   </div>
@@ -377,19 +374,20 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                   <div>
                     <Label htmlFor="displayOrder">
                       {t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.label', {
-                        defaultValue: 'Display Order'
+                        defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="displayOrder"
-                      type="number"
-                      value={serviceTypeForm.displayOrder}
-                      onChange={(e) => setServiceTypeForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={serviceTypeForm.displayOrder}
+                      onChange={(displayOrder) => setServiceTypeForm(prev => ({ ...prev, displayOrder }))}
                     />
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-help">
                       {t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.help', {
                         defaultValue: 'Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first.'
                       })}
@@ -398,7 +396,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
 
                 </div>
 
-                <div className="flex gap-2 justify-end">
+                <div className="flex gap-toolbar justify-end">
                   <Button
                     id="cancel-service-type-form"
                     type="button"
@@ -409,7 +407,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         name: '',
                         description: '',
                         isActive: true,
-                        displayOrder: 0
+                        displayOrder: undefined
                       });
                     }}
                   >
@@ -489,7 +487,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                           name: '',
                           description: '',
                           isActive: true,
-                          displayOrder: 0
+                          displayOrder: undefined
                         });
                         setShowAddForm(false);
                       } catch (error) {
@@ -501,7 +499,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                     disabled={!serviceTypeForm.name.trim()}
                   >
                     {t('billingSetupStep.serviceTypes.actions.confirmAdd', {
-                      defaultValue: 'Add Service Type'
+                      defaultValue: 'Add service type'
                     })}
                   </Button>
                 </div>
@@ -512,16 +510,16 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                 behind a separate "Import from Standard" dialog, pre-checked
                 so confirming is a single click. */}
             {standardTypes.length > 0 && (
-              <div className="border rounded-lg p-4 bg-gray-50 space-y-4">
+              <div className="border rounded-lg p-tile bg-gray-50 space-y-field">
                 <h4 className="font-medium">
                   {t('billingSetupStep.serviceTypes.import.title', {
-                    defaultValue: 'Suggested Service Types'
+                    defaultValue: 'Suggested service types'
                   })}
                 </h4>
 
                 <p className="text-sm text-gray-600">
                   {t('billingSetupStep.serviceTypes.import.description', {
-                    defaultValue: 'These are standard for most MSPs. Uncheck any you don\'t want, then confirm to add the rest — you can rename or remove them anytime later.'
+                    defaultValue: 'These are standard for most MSPs. Uncheck any you don\'t want, then confirm to add the rest. You can rename or remove them later.'
                   })}
                 </p>
 
@@ -537,7 +535,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                           defaultValue: 'Service types imported successfully!'
                         })}
                   </p>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {t('billingSetupStep.serviceTypes.import.success.description', {
                       defaultValue: '{{count}} types added to your catalog.',
                       count: importResult.imported
@@ -556,8 +554,8 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                 <table className="w-full">
                   <thead className="bg-gray-50 border-b sticky top-0 z-10">
                   <tr>
-                    <th className="px-4 py-2">
-                      <div className="flex items-center gap-2">
+                    <th className="px-tile-x py-list-row">
+                      <div className="flex items-center gap-toolbar">
                         <Checkbox
                           checked={standardTypes.length > 0 && 
                             standardTypes.every(t => selectedTypes.includes(t.id))}
@@ -572,12 +570,12 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         />
                       </div>
                     </th>
-                    <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">
+                    <th className="px-tile-x py-list-row text-left text-sm font-medium text-gray-700">
                       {t('billingSetupStep.serviceTypes.table.headers.name', {
                         defaultValue: 'Name'
                       })}
                     </th>
-                    <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">
+                    <th className="px-tile-x py-list-row text-left text-sm font-medium text-gray-700">
                       {t('billingSetupStep.serviceTypes.table.headers.order', {
                         defaultValue: 'Order'
                       })}
@@ -587,14 +585,14 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                 <tbody className="divide-y">
                   {standardTypes.map((type, idx) => (
                     <tr key={type.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-2">
+                      <td className="px-tile-x py-list-row">
                         <Checkbox
                           checked={selectedTypes.includes(type.id)}
                           onChange={() => toggleTypeSelection(type.id)}
                         />
                       </td>
-                      <td className="px-4 py-2 text-sm">{type.name}</td>
-                      <td className="px-4 py-2 text-sm text-gray-600">{type.display_order || 0}</td>
+                      <td className="px-tile-x py-list-row text-sm">{type.name}</td>
+                      <td className="px-tile-x py-list-row text-sm text-gray-600">{type.display_order || 0}</td>
                     </tr>
                   ))}
                   </tbody>
@@ -614,7 +612,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         defaultValue: 'Adding...'
                       })
                     : t('billingSetupStep.serviceTypes.import.actions.importSelected', {
-                        defaultValue: 'Confirm & Add ({{count}})',
+                        defaultValue: 'Confirm & add ({{count}})',
                         count: selectedTypes.length
                       })}
                 </Button>
@@ -623,27 +621,27 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
 
             {/* Current Service Types */}
             {tenantTypes.length > 0 && (
-              <div className="mt-4">
-                <Label className="mb-2 block">
+              <div className="mt-field">
+                <Label className="mb-label block">
                   {t('billingSetupStep.serviceTypes.current.title', {
-                    defaultValue: 'Current Service Types'
+                    defaultValue: 'Current service types'
                   })}
                 </Label>
                 <div className="border rounded-lg overflow-hidden">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b">
                       <tr>
-                        <th className="px-2 py-1 text-left text-xs font-medium text-gray-700">
+                        <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-700">
                           {t('billingSetupStep.serviceTypes.table.headers.name', {
                             defaultValue: 'Name'
                           })}
                         </th>
-                        <th className="px-2 py-1 text-center text-xs font-medium text-gray-700">
+                        <th className="px-cell-x py-list-row text-center text-xs font-medium text-gray-700">
                           {t('billingSetupStep.serviceTypes.table.headers.order', {
                             defaultValue: 'Order'
                           })}
                         </th>
-                        <th className="px-2 py-1 text-center text-xs font-medium text-gray-700">
+                        <th className="px-cell-x py-list-row text-center text-xs font-medium text-gray-700">
                           {t('billingSetupStep.serviceTypes.table.headers.actions', {
                             defaultValue: 'Actions'
                           })}
@@ -653,19 +651,18 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                     <tbody className="bg-white">
                       {tenantTypes.map((type, idx) => (
                         <tr key={type.id}>
-                          <td className="px-2 py-1 text-xs">{type.name}</td>
-                          <td className="px-2 py-1 text-center text-xs text-gray-600">
+                          <td className="px-cell-x py-list-row text-xs">{type.name}</td>
+                          <td className="px-cell-x py-list-row text-center text-xs text-gray-600">
                             {(type as any).order_number || (type as any).display_order || '-'}
                           </td>
-                          <td className="px-2 py-1 text-center">
+                          <td className="px-cell-x py-list-row text-center">
                             <Button
                               id={`service-type-remove-${idx}`}
                               data-type-id={type.id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => removeServiceType(type.id)}
-                              className="p-1 h-6 w-6"
                               title={t('billingSetupStep.serviceTypes.current.removeTitle', {
                                 defaultValue: 'Remove service type'
                               })}
@@ -683,10 +680,10 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="serviceName">
             {t('billingSetupStep.fields.serviceName.label', {
-              defaultValue: 'Service Name *'
+              defaultValue: 'Service name *'
             })}
           </Label>
           <Input
@@ -694,15 +691,15 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
             value={data.serviceName}
             onChange={(e) => updateData({ serviceName: e.target.value })}
             placeholder={t('billingSetupStep.fields.serviceName.placeholder', {
-              defaultValue: 'Managed IT Services'
+              defaultValue: 'Managed IT services'
             })}
           />
         </div>
 
         <div>
-          <Label htmlFor="serviceDescription" className="block mb-2">
+          <Label htmlFor="serviceDescription" className="block mb-label">
             {t('billingSetupStep.fields.serviceDescription.label', {
-              defaultValue: 'Service Description'
+              defaultValue: 'Service description'
             })}
           </Label>
           <TextArea
@@ -717,10 +714,10 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="serviceBillingMode">
             {t('billingSetupStep.fields.billingMode.label', {
-              defaultValue: 'Billing Mode'
+              defaultValue: 'Billing mode'
             })}
           </Label>
           <CustomSelect
@@ -735,26 +732,22 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="servicePrice">
             {t('billingSetupStep.fields.defaultRate.label', {
-              defaultValue: 'Default Rate'
+              defaultValue: 'Default rate'
             })}
           </Label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none">
-              {getCurrencySymbol(data.currencyCode || 'USD')}
-            </span>
-            <Input
-              id="servicePrice"
-              value={data.servicePrice}
-              onChange={(e) => updateData({ servicePrice: e.target.value })}
-              placeholder={t('billingSetupStep.fields.defaultRate.placeholder', {
-                defaultValue: '150'
-              })}
-              style={{ paddingLeft: `${getCurrencySymbol(data.currencyCode || 'USD').length * 0.6 + 0.75}rem` }}
-            />
-          </div>
+          <CurrencyInput
+            id="servicePrice"
+            value={data.servicePrice === '' ? undefined : Number(data.servicePrice)}
+            onChange={(value) => updateData({ servicePrice: value === undefined ? '' : String(value) })}
+            currencyCode={data.currencyCode || 'USD'}
+            min={0}
+            placeholder={t('billingSetupStep.fields.defaultRate.placeholder', {
+              defaultValue: '150'
+            })}
+          />
         </div>
       </div>
 
@@ -763,7 +756,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
           <AlertDescription>
             <span className="font-semibold">
               {t('billingSetupStep.validation.actionRequiredLabel', {
-                defaultValue: 'Action Required:'
+                defaultValue: 'Action required:'
               })}
             </span>{' '}
             {t('billingSetupStep.validation.actionRequiredDescription', {

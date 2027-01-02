@@ -42,7 +42,7 @@ export function CoManagedUpgradeEntry() {
   // The identity check hides an old decision synchronously during session or tenant changes,
   // before the next effect runs. Only the server's shared gate can expose this entry.
   if (productCode !== 'co_managed' || status !== 'authenticated' || decision?.identity !== identity || decision.access !== 'customer') return null;
-  return <div className="mx-auto max-w-5xl px-6 pt-6"><Button id="co-upgrade-open" variant="outline" asChild>
+  return <div className="max-w-5xl"><Button id="co-upgrade-open" variant="outline" asChild>
     <Link href="/msp/co-management/upgrade">{t('coManaged.upgrade.title')}</Link>
   </Button></div>;
 }
@@ -96,21 +96,18 @@ function UpgradeContent() {
     catch { if (alive.current) setError('loadError'); }
     finally { if (alive.current) setBusy(false); }
   };
-  return <div className="mx-auto max-w-3xl space-y-5 p-6 text-[rgb(var(--color-text-700))]">
+  return <div className="max-w-3xl space-y-block pb-page-edge text-[rgb(var(--color-text-700))]">
     <Card><CardHeader><CardTitle>{t('coManaged.upgrade.title')}</CardTitle>
       <CardDescription>{t('coManaged.upgrade.description')}</CardDescription></CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-field">
         {error && <p role="alert" className="text-destructive">{t(`coManaged.upgrade.${error}`)}</p>}
         {!screen && !error && <p role="status">{t('coManaged.loading')}</p>}
-        {screen?.state === 'completed' ? <>
-          <p role="status">{t('coManaged.upgrade.completed')}</p>
-          <Button id="co-upgrade-open-psa" disabled={busy} onClick={() => void openPsa()}>{t('coManaged.upgrade.openPsa')}</Button>
-        </> : screen?.state === 'eligible' && <>
+        {screen?.state === 'completed' ? <p role="status">{t('coManaged.upgrade.completed')}</p> : screen?.state === 'eligible' && <>
           <p>{t('coManaged.upgrade.preserved')}</p>
           <p>{t(screen.departed ? 'coManaged.upgrade.alreadyDeparted' : 'coManaged.upgrade.trustEnds')}</p>
           <p className="font-medium">{t('coManaged.upgrade.seats', { count: screen.seatsRequired })}</p>
           {screen.selfHosted && <p className="text-sm text-muted-foreground">{t('coManaged.upgrade.hosting')}</p>}
-          {!screen.entitlementReady && <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4">
+          {!screen.entitlementReady && <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             <p>{t(screen.selfHosted ? 'coManaged.upgrade.licenseRequired' : 'coManaged.upgrade.subscriptionRequired')}</p>
             {!screen.selfHosted && !screen.purchaseConfigured && <p className="text-sm">{t('coManaged.upgrade.purchaseUnconfigured')}</p>}
             {!screen.selfHosted && screen.purchaseConfigured && <CoManagedUpgradePurchase seatsRequired={screen.seatsRequired} pendingPurchase={screen.pendingPurchase} onChanged={reload} />}
@@ -123,10 +120,13 @@ function UpgradeContent() {
           {screen.progress === 'running' && <p role="status">{t('coManaged.upgrade.running')}</p>}
           {screen.progress === 'failed' && <p role="alert">{t('coManaged.upgrade.failed')}</p>}
           {screen.progress === 'unavailable' && <p role="alert">{t('coManaged.upgrade.unavailable')}</p>}
-          <Button id="co-upgrade-start" disabled={busy || !screen.entitlementReady || screen.progress === 'running'}
-            onClick={() => setConfirm(true)}>{t('coManaged.upgrade.start')}</Button>
         </>}
-        <Button id="co-upgrade-refresh" variant="outline" disabled={busy} onClick={() => void reload()}>{t('coManaged.upgrade.refresh')}</Button>
+        <div className="flex flex-wrap gap-toolbar">
+          {screen?.state === 'completed' && <Button id="co-upgrade-open-psa" disabled={busy} onClick={() => void openPsa()}>{t('coManaged.upgrade.openPsa')}</Button>}
+          {screen?.state === 'eligible' && <Button id="co-upgrade-start" disabled={busy || !screen.entitlementReady || screen.progress === 'running'}
+            onClick={() => setConfirm(true)}>{t('coManaged.upgrade.start')}</Button>}
+          <Button id="co-upgrade-refresh" variant="outline" disabled={busy} onClick={() => void reload()}>{t('coManaged.upgrade.refresh')}</Button>
+        </div>
       </CardContent>
     </Card>
     <ConfirmationDialog id="co-upgrade-confirm" isOpen={confirm} onClose={() => { if (!busy) setConfirm(false); }} onConfirm={start}

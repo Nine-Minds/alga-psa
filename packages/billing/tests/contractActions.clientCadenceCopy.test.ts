@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
   syncBlocks: vi.fn(),
   permission: vi.fn(),
   permits: vi.fn(),
+  lock: vi.fn(),
 }));
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: mocks.lock }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits: mocks.permits }),
 }));
@@ -52,6 +54,8 @@ describe('exported template-copy action cadence choices', () => {
     mocks.addLine.mockResolvedValue(mapping);
     expect(await addContractLine('contract-1', 'template-line', 90000, resolution)).toEqual(mapping);
     expect(mocks.addLine).toHaveBeenCalledWith(trx, 'tenant-1', 'contract-1', 'template-line', 90000, resolution);
+    expect(mocks.lock).toHaveBeenCalledWith(trx, 'tenant-1');
+    expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(mocks.permits.mock.invocationCallOrder[0]);
     expect(mocks.permits).toHaveBeenCalledWith('client', 'owner-client');
     expect(mocks.permits).toHaveBeenCalledWith('client', 'assigned-client');
     expect(mocks.syncPeriods).toHaveBeenCalledWith(trx, expect.objectContaining({ contractLineId: 'new-line' }));

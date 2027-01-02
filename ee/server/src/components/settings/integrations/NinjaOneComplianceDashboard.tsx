@@ -11,10 +11,10 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Monitor,
@@ -101,8 +101,8 @@ const MetricCard: React.FC<MetricCardProps> = ({
   };
 
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50">
-      <div className={`p-2 rounded-full bg-background ${iconClasses[variant]}`}>
+    <div className="flex items-center gap-block p-inset rounded-lg bg-muted/40 border border-border/50">
+      <div className={`p-toolbar rounded-full bg-background ${iconClasses[variant]}`}>
         <Icon className="h-5 w-5" />
       </div>
       <div>
@@ -395,7 +395,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
     if (state.phase === 'running') {
       return (
         <Alert key={kind} id={`ninjaone-sync-${kind}-strip`} variant="info" showIcon={false}>
-          <AlertDescription className="flex items-center gap-2">
+          <AlertDescription className="flex items-center gap-toolbar">
             <RefreshCw className="h-3 w-3 animate-spin" />
             <span>{t(`${prefix}.running.${kind}`)}</span>
             {state.total !== undefined && state.done !== undefined && (
@@ -411,7 +411,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
     if (state.phase === 'failed') {
       return (
         <Alert key={kind} id={`ninjaone-sync-${kind}-strip`} variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
+          <AlertDescription className="flex items-center justify-between gap-toolbar">
             <span>{t(`${prefix}.failed.${kind}`, { reason: state.message ?? t(`${prefix}.startFailed`) })}</span>
             <Button
               id={`ninjaone-sync-${kind}-retry-btn`}
@@ -431,7 +431,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
     return (
       <Alert key={kind} id={`ninjaone-sync-${kind}-strip`} variant={isPartial ? 'warning' : 'success'}>
         <AlertDescription>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-toolbar">
             <span>
               {t(`${prefix}.${isPartial ? 'partial' : 'succeeded'}.${kind}`)}
               {' · '}
@@ -456,14 +456,14 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
             )}
           </div>
           {isPartial && detailsOpen[kind] && (
-            <div className="mt-2 text-xs">
-              <ul className="list-disc pl-4 space-y-0.5">
+            <div className="mt-head text-xs">
+              <ul className="list-disc pl-indent space-y-title">
                 {state.errors.map((message, index) => (
                   <li key={`${index}-${message}`}>{message}</li>
                 ))}
               </ul>
               {state.errorCount > state.errors.length && (
-                <p className="mt-1 text-muted-foreground">
+                <p className="mt-fact text-muted-foreground">
                   {t(`${prefix}.truncated`, { shown: state.errors.length, total: state.errorCount })}
                 </p>
               )}
@@ -478,43 +478,40 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
   // finished sync) keep the metrics and buttons on screen.
   if (isLoading && !summary) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('integrations.rmm.ninjaOne.compliance.title')}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-center py-8">
-          <LoadingIndicator
-            spinnerProps={{ size: 'sm' }}
-            text={t('integrations.rmm.ninjaOne.compliance.loading')}
-          />
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t('integrations.rmm.ninjaOne.compliance.title')}
+        description={t('integrations.rmm.ninjaOne.compliance.description')}
+      >
+        <LoadingIndicator
+          spinnerProps={{ size: 'sm' }}
+          text={t('integrations.rmm.ninjaOne.compliance.loading')}
+        />
+      </SettingsSection>
     );
   }
 
   // The ONLY consumer of summaryError: a sync never lands here.
   if (summaryError || !summary) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('integrations.rmm.ninjaOne.compliance.title')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
-            {summaryError || t('integrations.rmm.ninjaOne.compliance.noData')}
-          </div>
+      <SettingsSection
+        title={t('integrations.rmm.ninjaOne.compliance.title')}
+        description={t('integrations.rmm.ninjaOne.compliance.description')}
+      >
+        <div className="flex items-center gap-toolbar text-sm text-muted-foreground">
+          <AlertTriangle className="h-4 w-4 text-amber-500" />
+          {summaryError || t('integrations.rmm.ninjaOne.compliance.noData')}
+        </div>
+        <SettingsRow>
           <Button
             id="ninjaone-compliance-retry-btn"
             variant="outline"
             size="sm"
-            className="mt-3"
             onClick={() => fetchSummary()}
           >
             {t('integrations.rmm.ninjaOne.compliance.actions.retry')}
           </Button>
-        </CardContent>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
     );
   }
 
@@ -527,116 +524,101 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
   const isHealthy = summary.devicesOffline === 0 && summary.patchesFailed === 0 && summary.devicesWithAlerts === 0;
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              {t('integrations.rmm.ninjaOne.compliance.title')}
-              {isHealthy && (
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
-              )}
-            </CardTitle>
-            <CardDescription className="text-xs mt-1">
-              {t('integrations.rmm.ninjaOne.compliance.description')}
-            </CardDescription>
-          </div>
-          <Button
-            id="ninjaone-compliance-refresh-btn"
-            variant="ghost"
-            size="sm"
-            onClick={() => fetchSummary()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Device Status */}
-        <div className="grid grid-cols-2 gap-3">
-          <MetricCard
-            icon={Monitor}
-            label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesOnline')}
-            value={summary.devicesOnline}
-            total={summary.totalDevices}
-            variant={onlinePercentage >= 90 ? 'success' : onlinePercentage >= 70 ? 'warning' : 'danger'}
-          />
-          <MetricCard
-            icon={MonitorOff}
-            label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesOffline')}
-            value={summary.devicesOffline}
-            variant={summary.devicesOffline === 0 ? 'success' : summary.devicesOffline < 5 ? 'warning' : 'danger'}
-          />
-        </div>
-
-        {/* Patch Status */}
-        <div className="grid grid-cols-2 gap-3">
-          <MetricCard
-            icon={ShieldAlert}
-            label={t('integrations.rmm.ninjaOne.compliance.metrics.patchesPending')}
-            value={summary.patchesPending}
-            variant={summary.patchesPending === 0 ? 'success' : summary.patchesPending < 10 ? 'warning' : 'danger'}
-          />
-          <MetricCard
-            icon={summary.patchesFailed === 0 ? ShieldCheck : XCircle}
-            label={t('integrations.rmm.ninjaOne.compliance.metrics.patchesFailed')}
-            value={summary.patchesFailed}
-            variant={summary.patchesFailed === 0 ? 'success' : 'danger'}
-          />
-        </div>
-
-        {/* Alerts */}
+    <SettingsSection
+      title={t('integrations.rmm.ninjaOne.compliance.title')}
+      badges={isHealthy ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : undefined}
+      description={t('integrations.rmm.ninjaOne.compliance.description')}
+      actions={(
+        <Button
+          id="ninjaone-compliance-refresh-btn"
+          variant="ghost"
+          size="icon"
+          onClick={() => fetchSummary()}
+          disabled={isLoading}
+        >
+          <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+        </Button>
+      )}
+    >
+      {/* Device Status */}
+      <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
         <MetricCard
-          icon={AlertTriangle}
-          label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesWithAlerts')}
-          value={summary.devicesWithAlerts}
-          variant={summary.devicesWithAlerts === 0 ? 'success' : summary.devicesWithAlerts < 5 ? 'warning' : 'danger'}
+          icon={Monitor}
+          label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesOnline')}
+          value={summary.devicesOnline}
+          total={summary.totalDevices}
+          variant={onlinePercentage >= 90 ? 'success' : onlinePercentage >= 70 ? 'warning' : 'danger'}
         />
+        <MetricCard
+          icon={MonitorOff}
+          label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesOffline')}
+          value={summary.devicesOffline}
+          variant={summary.devicesOffline === 0 ? 'success' : summary.devicesOffline < 5 ? 'warning' : 'danger'}
+        />
+      </div>
 
-        {/* Sync Actions: always visible while the summary is present; each is
-            disabled only while its own kind of sync is in flight. */}
-        <div className="flex gap-2 pt-2 border-t">
-          <Button
-            id="ninjaone-sync-patches-btn"
-            variant="outline"
-            size="sm"
-            onClick={() => startSync('patches')}
-            disabled={isBusy('patches')}
-            className="flex-1"
-          >
-            {isBusy('patches') ? (
-              <>
-                <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
-                {t('integrations.rmm.ninjaOne.compliance.actions.syncing')}
-              </>
-            ) : (
-              t('integrations.rmm.ninjaOne.compliance.actions.syncPatches')
-            )}
-          </Button>
-          <Button
-            id="ninjaone-sync-software-btn"
-            variant="outline"
-            size="sm"
-            onClick={() => startSync('software')}
-            disabled={isBusy('software')}
-            className="flex-1"
-          >
-            {isBusy('software') ? (
-              <>
-                <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
-                {t('integrations.rmm.ninjaOne.compliance.actions.syncing')}
-              </>
-            ) : (
-              t('integrations.rmm.ninjaOne.compliance.actions.syncSoftware')
-            )}
-          </Button>
-        </div>
+      {/* Patch Status */}
+      <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
+        <MetricCard
+          icon={ShieldAlert}
+          label={t('integrations.rmm.ninjaOne.compliance.metrics.patchesPending')}
+          value={summary.patchesPending}
+          variant={summary.patchesPending === 0 ? 'success' : summary.patchesPending < 10 ? 'warning' : 'danger'}
+        />
+        <MetricCard
+          icon={summary.patchesFailed === 0 ? ShieldCheck : XCircle}
+          label={t('integrations.rmm.ninjaOne.compliance.metrics.patchesFailed')}
+          value={summary.patchesFailed}
+          variant={summary.patchesFailed === 0 ? 'success' : 'danger'}
+        />
+      </div>
 
-        {/* Sync strip: running / partial / failed per kind */}
-        {SYNC_KINDS.map((kind) => renderSyncStrip(kind))}
-      </CardContent>
-    </Card>
+      {/* Alerts */}
+      <MetricCard
+        icon={AlertTriangle}
+        label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesWithAlerts')}
+        value={summary.devicesWithAlerts}
+        variant={summary.devicesWithAlerts === 0 ? 'success' : summary.devicesWithAlerts < 5 ? 'warning' : 'danger'}
+      />
+
+      {/* Sync Actions: always visible while the summary is present; each is
+          disabled only while its own kind of sync is in flight. */}
+      <SettingsRow>
+        <Button
+          id="ninjaone-sync-patches-btn"
+          variant="outline"
+          onClick={() => startSync('patches')}
+          disabled={isBusy('patches')}
+        >
+          {isBusy('patches') ? (
+            <>
+              <RefreshCw className="h-3 w-3 animate-spin" />
+              {t('integrations.rmm.ninjaOne.compliance.actions.syncing')}
+            </>
+          ) : (
+            t('integrations.rmm.ninjaOne.compliance.actions.syncPatches')
+          )}
+        </Button>
+        <Button
+          id="ninjaone-sync-software-btn"
+          variant="outline"
+          onClick={() => startSync('software')}
+          disabled={isBusy('software')}
+        >
+          {isBusy('software') ? (
+            <>
+              <RefreshCw className="h-3 w-3 animate-spin" />
+              {t('integrations.rmm.ninjaOne.compliance.actions.syncing')}
+            </>
+          ) : (
+            t('integrations.rmm.ninjaOne.compliance.actions.syncSoftware')
+          )}
+        </Button>
+      </SettingsRow>
+
+      {/* Sync strip: running / partial / failed per kind */}
+      {SYNC_KINDS.map((kind) => renderSyncStrip(kind))}
+    </SettingsSection>
   );
 };
 

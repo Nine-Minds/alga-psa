@@ -9,6 +9,7 @@ import {
 } from '@alga-psa/surveys/actions/surveyActions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -24,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, PlusIcon, RefreshCw } from 'lucide-react';
+import { MoreVertical, RefreshCw } from 'lucide-react';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import type { DeletionValidationResult } from '@alga-psa/types';
 import {
@@ -272,7 +273,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      <CardHeader className="flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div>
           <CardTitle>
             {t('settings.templateList.title', { defaultValue: 'Survey templates' })}
@@ -283,37 +284,33 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             })}
           </CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id="survey-template-refresh-button"
             variant="outline"
             onClick={handleRefresh}
-            className="gap-2"
             disabled={isRefreshing}
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tCommon('actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
-          <Button
+          <CreateButton
             id="survey-template-add-button"
             onClick={handleOpenCreate}
-            className="gap-2"
-          >
-            <PlusIcon className="h-4 w-4" />
-            {t('settings.templateList.createButton', { defaultValue: 'New template' })}
-          </Button>
+            label={t('settings.templateList.createButton', { defaultValue: 'New template' })}
+          />
         </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="flex justify-center py-12">
+          <div className="flex justify-center py-empty">
             <LoadingIndicator
               layout="stacked"
               text={t('common.loading', { defaultValue: 'Loading...' })}
             />
           </div>
         ) : sortedTemplates.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-200 py-16 text-center">
+          <div className="flex flex-col items-center justify-center gap-head rounded-lg border border-dashed border-gray-200 p-empty text-center">
             <h3 className="text-lg font-semibold">
               {t('settings.templateList.emptyTitle', {
                 defaultValue: 'No survey templates yet',
@@ -324,10 +321,12 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                 defaultValue: 'Create your first template to define the survey wording and rating scale.',
               })}
             </p>
-            <Button id="survey-template-empty-create" onClick={handleOpenCreate} className="mt-2 gap-2">
-              <PlusIcon className="h-4 w-4" />
-              {t('settings.templateList.createButton', { defaultValue: 'New template' })}
-            </Button>
+            <CreateButton
+              id="survey-template-empty-create"
+              onClick={handleOpenCreate}
+              className="mt-head"
+              label={t('settings.templateList.createButton', { defaultValue: 'New template' })}
+            />
           </div>
         ) : (
           <Table>
@@ -345,8 +344,8 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             <TableBody>
               {sortedTemplates.map((template) => (
                 <TableRow key={template.templateId}>
-                  <TableCell className="space-y-1">
-                    <div className="flex items-center gap-2">
+                  <TableCell className="space-y-fact">
+                    <div className="flex items-center gap-toolbar">
                       <span className="font-medium">{template.templateName}</span>
                       {template.isDefault && (
                         <Badge variant="outline">
@@ -365,7 +364,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                     </span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Switch
                         id={`survey-template-enabled-${template.templateId}`}
                         checked={template.enabled}
@@ -390,8 +389,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                         <Button
                           id={`survey-template-actions-${template.templateId}`}
                           variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
+                          size="icon-xs"
                           aria-label={t('settings.templateList.actionsMenuAria', {
                             defaultValue: 'Open actions for {{name}}',
                             name: template.templateName,

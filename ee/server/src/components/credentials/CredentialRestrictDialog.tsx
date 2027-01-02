@@ -181,7 +181,7 @@ export function CredentialRestrictDialog({
             disabled={isSaving || !detailReady}
           >
             {isSaving
-              ? t('credentials.restrict.saving')
+              ? t('common:actions.saving')
               : isLoadingDetail
                 ? t('credentials.restrict.loading')
                 : t('credentials.restrict.save')}
@@ -189,7 +189,7 @@ export function CredentialRestrictDialog({
         </>
       }
     >
-        <div className="space-y-4">
+        <div className="space-y-field">
           {credential.source === 'hudu' ? (
             <Alert id="credential-restrict-hudu-unsupported">
               <AlertDescription>{t('credentials.restrict.huduUnsupported')}</AlertDescription>
@@ -204,11 +204,11 @@ export function CredentialRestrictDialog({
               <p className="text-xs text-gray-500">{t('credentials.restrict.restrictHelp')}</p>
 
               {isRestricted && (
-                <div className="space-y-3">
+                <div className="space-y-field">
                   <p className="text-sm font-medium">{t('credentials.restrict.grants')}</p>
                   <p className="text-xs text-gray-500">{t('credentials.restrict.grantsHelp')}</p>
 
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     {grants.length === 0 && (
                       <p id="credential-restrict-no-grants" className="text-xs text-gray-500">
                         {t('credentials.restrict.noGrants')}
@@ -218,7 +218,7 @@ export function CredentialRestrictDialog({
                       <div
                         key={`${grant.subjectType}:${grant.subjectId}`}
                         id={`credential-restrict-grant-${grant.subjectType}-${grant.subjectId}`}
-                        className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+                        className="flex items-center justify-between rounded border p-inset text-sm"
                       >
                         <span>
                           {grant.subjectType === 'user'
@@ -238,7 +238,7 @@ export function CredentialRestrictDialog({
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
                     <UserAndTeamPicker
                       id="credential-restrict-picker"
                       label={t('credentials.restrict.addUser')}

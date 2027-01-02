@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -124,6 +124,8 @@ async function setup(opts: {
     await db('contract_line_prepaid_blocks').insert({
       tenant, contract_line_id: lineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
       trigger_on_expiry: true, trigger_on_renewal: opts.triggerOnRenewal ?? true, sold_as_service_id: serviceId,
+      // Predates the 2027-01-01 cycle: a config created on/after the cycle start never owes that renewal.
+      created_at: '2025-12-01T00:00:00Z',
     });
     await db('contract_lines').insert({ tenant, contract_line_id: renewalLineId, contract_id: renewalContractId, contract_line_name: 'Block B', contract_line_type: 'Hourly', created_at: '2025-12-01T00:00:00Z' });
     await db('contract_line_services').insert({
@@ -132,7 +134,7 @@ async function setup(opts: {
     await db('contract_line_prepaid_blocks').insert({
       tenant, contract_line_id: renewalLineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
       trigger_on_expiry: opts.renewalTriggerOnExpiry ?? false, trigger_on_renewal: opts.renewalTriggerOnRenewal ?? true,
-      sold_as_service_id: serviceId,
+      sold_as_service_id: serviceId, created_at: '2025-12-01T00:00:00Z',
     });
     return {
       clientId, ticketId, serviceId, otherServiceId, contractId, lineId, clientContractId,
@@ -141,7 +143,14 @@ async function setup(opts: {
   }
 }
 
+// Pin today before the fixture's 2027-01-01 rollover and 2027-06-30 block expirations
+// so re-ownership eligibility does not drift with the wall clock.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
+
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
     'hour_block_time_allocations', 'hour_block_audit', 'hour_block_service_scopes', 'hour_blocks',

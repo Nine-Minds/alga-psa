@@ -4,9 +4,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Mail } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -32,7 +36,7 @@ function ProgressBar({ current, total }: { current: number; total: number }): Re
   const percent = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
   const complete = total > 0 && current >= total;
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-toolbar">
       <div className="h-1.5 flex-1 rounded-full bg-[rgb(var(--color-border-100))]">
         <div
           className={`h-1.5 rounded-full ${complete ? 'bg-emerald-500' : 'bg-[rgb(var(--color-primary-500))]'}`}
@@ -132,6 +136,7 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.contact', 'Contact'),
       dataIndex: 'contact_name',
+      kind: 'name',
       render: (value: string, record: IMarketingEnrollmentWithContact) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-800))]">{value}</div>
@@ -142,6 +147,8 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.progress', 'Progress'),
       dataIndex: 'current_step_order',
+      kind: 'status',
+      keep: 2,
       render: (value: number, record: IMarketingEnrollmentWithContact) => (
         <ProgressBar current={value} total={record.step_count} />
       ),
@@ -149,16 +156,22 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.nextSend', 'Next send'),
       dataIndex: 'next_send_at',
+      kind: 'date',
+      keep: 3,
       render: (value: string | null) => (value ? formatDateTime(value) : '—'),
     },
     {
       title: t('marketing.sequences.enrollments.state', 'State'),
       dataIndex: 'state',
+      kind: 'status',
+      keep: 1,
       render: (value: IMarketingEnrollmentWithContact['state']) => <EnrollmentStateBadge state={value} />,
     },
     {
       title: t('marketing.sequences.enrollments.actions', 'Actions'),
       dataIndex: 'enrollment_id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (value: string, record: IMarketingEnrollmentWithContact) =>
         record.state === 'active' ? (
@@ -186,15 +199,13 @@ export function SequencesView({
   }, [detail]);
 
   return (
-    <div className="p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.sequences.title', 'Sequences')}
-        </h1>
-        <Button id="marketing-sequences-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
-          {t('marketing.sequences.new', 'New sequence')}
-        </Button>
-      </div>
+    <ListPage>
+      <ListPageHeading
+        title={t('marketing.sequences.title', 'Sequences')}
+        actions={
+          <CreateButton id="marketing-sequences-new" type="button" onClick={() => setDialogMode('create')} label={t('marketing.sequences.new', 'New sequence')} />
+        }
+      />
 
       {sequences.length === 0 ? (
         <EmptyState
@@ -205,14 +216,18 @@ export function SequencesView({
             'Sequences send a timed series of emails to enrolled contacts.'
           )}
           action={
-            <Button id="marketing-sequences-empty-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
-              {t('marketing.sequences.new', 'New sequence')}
-            </Button>
+            <CreateButton
+              id="marketing-sequences-empty-new"
+              type="button"
+              size="sm"
+              onClick={() => setDialogMode('create')}
+              label={t('marketing.sequences.new', 'New sequence')}
+            />
           }
         />
       ) : (
         <>
-          <div className="mb-4 max-w-sm">
+          <div className="mb-block max-w-sm">
             <CustomSelect
               id="marketing-sequences-picker"
               label={t('marketing.sequences.pickerLabel', 'Sequence')}
@@ -225,9 +240,9 @@ export function SequencesView({
           {selectedSequence && detail && (
             <>
               {/* Header */}
-              <div className="mb-4 flex items-center">
+              <div className="mb-block flex items-center">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <h2 className="truncate text-base font-semibold text-[rgb(var(--color-text-900))]">
                       {selectedSequence.name}
                     </h2>
@@ -243,7 +258,7 @@ export function SequencesView({
                       : ''}
                   </p>
                 </div>
-                <div className="ml-auto flex flex-shrink-0 items-center gap-2">
+                <div className="ml-auto flex flex-shrink-0 items-center gap-toolbar">
                   <Button
                     id="marketing-sequences-edit"
                     type="button"
@@ -265,8 +280,8 @@ export function SequencesView({
               </div>
 
               {/* Journey cards */}
-              <div className="mb-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                <div className="mb-3 flex items-center">
+              <div className="mb-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                <div className="mb-head flex items-center">
                   <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                     {t('marketing.sequences.journey', 'Journey')}
                   </span>
@@ -276,7 +291,7 @@ export function SequencesView({
                     {t('marketing.sequences.noSteps', 'No steps yet — edit the sequence to add steps.')}
                   </p>
                 ) : (
-                  <div className="flex items-stretch gap-0 overflow-x-auto pb-1">
+                  <div className="flex items-stretch gap-0 overflow-x-auto pb-fact">
                     {detail.steps.map((step, index) => {
                       const stats = statsByStep.get(step.step_id);
                       const openPercent =
@@ -284,7 +299,7 @@ export function SequencesView({
                       return (
                         <React.Fragment key={step.step_id}>
                           {index > 0 && (
-                            <div className="flex flex-shrink-0 flex-col items-center justify-center px-1.5">
+                            <div className="flex flex-shrink-0 flex-col items-center justify-center px-fact">
                               <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))]">
                                 {delayLabel(step.delay_minutes)}
                               </span>
@@ -300,27 +315,27 @@ export function SequencesView({
                             </div>
                           )}
                           <div
-                            className={`w-56 flex-shrink-0 rounded-md border p-3 ${
+                            className={`w-56 flex-shrink-0 rounded-md border p-tile ${
                               index === 0
                                 ? 'border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))]'
                                 : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]'
                             }`}
                           >
-                            <div className="mb-1 flex items-center gap-1.5">
+                            <div className="mb-label flex items-center gap-label">
                               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500))] text-[10px] font-semibold text-white">
                                 {step.step_order}
                               </span>
-                              <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-[10px] font-semibold text-[rgb(var(--color-text-500))]">
+                              <Badge variant="default-muted" size="sm">
                                 {journeyDays[index]}
-                              </span>
+                              </Badge>
                             </div>
                             <div className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
                               {step.subject}
                             </div>
-                            <p className="mt-0.5 line-clamp-2 text-xs text-[rgb(var(--color-text-500))]">
+                            <p className="mt-title line-clamp-2 text-xs text-[rgb(var(--color-text-500))]">
                               {step.body_template}
                             </p>
-                            <div className="mt-2 flex items-center gap-2 text-[10px] text-[rgb(var(--color-text-500))]">
+                            <div className="mt-head flex items-center gap-toolbar text-[10px] text-[rgb(var(--color-text-500))]">
                               <span>
                                 {t('marketing.sequences.stepStats.sent', '{{count}} sent', { count: stats?.sent ?? 0 })}
                               </span>
@@ -341,16 +356,16 @@ export function SequencesView({
                 )}
               </div>
 
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-block">
                 {/* Enrollments */}
-                <div className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                  <div className="mb-2 flex items-center">
+                <Card className="min-w-0 flex-1 p-card">
+                  <div className="mb-head flex items-center">
                     <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                       {t('marketing.sequences.enrollments.title', 'Enrollments')}
                     </span>
-                    <span className="ml-auto flex-shrink-0 rounded-full bg-[rgb(var(--color-border-100))] px-2 py-0.5 text-[10px] font-semibold text-[rgb(var(--color-text-500))]">
+                    <Badge variant="default-muted" size="sm" className="ml-auto flex-shrink-0">
                       {detail.enrollments.length}
-                    </span>
+                    </Badge>
                   </div>
                   {detail.enrollments.length === 0 ? (
                     <p className="text-sm text-[rgb(var(--color-text-400))]">
@@ -359,16 +374,16 @@ export function SequencesView({
                   ) : (
                     <DataTable data={detail.enrollments} columns={enrollmentColumns} pagination={false} />
                   )}
-                </div>
+                </Card>
 
                 {/* Sending + performance rail */}
-                <div className="w-72 flex-shrink-0 space-y-4">
-                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                    <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                <div className="w-72 flex-shrink-0 space-y-block">
+                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                    <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                       {t('marketing.sequences.sending.title', 'Sending')}
                     </div>
-                    <div className="space-y-1.5 text-sm">
-                      <div className="flex justify-between gap-2">
+                    <div className="space-y-label text-sm">
+                      <div className="flex justify-between gap-toolbar">
                         <span className="text-[rgb(var(--color-text-500))]">{t('marketing.sequences.sending.from', 'From')}</span>
                         <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                           {sendingConfig?.fromAddress ?? '—'}
@@ -392,11 +407,11 @@ export function SequencesView({
                       </div>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                    <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                    <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                       {t('marketing.sequences.performance.title', 'Performance')}
                     </div>
-                    <div className="space-y-1.5 text-sm">
+                    <div className="space-y-label text-sm">
                       <div className="flex justify-between">
                         <span className="text-[rgb(var(--color-text-500))]">{t('marketing.sequences.performance.openRate', 'Open rate')}</span>
                         <span className="font-medium text-[rgb(var(--color-text-800))]">
@@ -442,6 +457,6 @@ export function SequencesView({
         onClose={() => setEnrollOpen(false)}
         onCompleted={() => void refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -3,9 +3,11 @@
 import React from 'react';
 import type { PredicateGroup, PredicateNode, PredicateOperator } from '@alga-psa/predicates';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Code } from '@alga-psa/ui/components/Code';
 
 export interface PredicateFieldDescriptor {
   path: string;
@@ -82,24 +84,24 @@ export default function RmmAlertPredicateEditor({ value, fields, onChange, disab
   };
   const appendGroup = (path: number[]) => updateAt(path, node => ({ ...node as PredicateGroup, clauses: [...(node as PredicateGroup).clauses, { join: 'and', clauses: [] }] }));
 
-  const renderGroup = (group: PredicateGroup, path: number[], nested: boolean): React.ReactNode => <fieldset key={path.join('-') || 'root'} className={`space-y-3 rounded ${nested ? 'border p-3' : ''}`}>
-    <div className="flex flex-wrap items-center gap-2">
+  const renderGroup = (group: PredicateGroup, path: number[], nested: boolean): React.ReactNode => <fieldset key={path.join('-') || 'root'} className={`space-y-field rounded ${nested ? 'border p-inset' : ''}`}>
+    <div className="flex flex-wrap items-center gap-toolbar">
       <Label htmlFor={`rmm-predicate-join-${path.join('-') || 'root'}`}>{t('integrations.rmm.alertAutomation.predicate.matchAll', 'Match')}</Label>
       <CustomSelect id={`rmm-predicate-join-${path.join('-') || 'root'}`} value={group.join} disabled={disabled} onValueChange={join => updateAt(path, () => ({ ...group, join: join as PredicateGroup['join'] }))} options={[{value:'and',label:t('integrations.rmm.alertAutomation.predicate.all','All conditions')},{value:'or',label:t('integrations.rmm.alertAutomation.predicate.any','Any condition')}]}/>
       {nested && <Button id={`rmm-predicate-remove-group-${path.join('-')}`} type="button" variant="outline" disabled={disabled} onClick={() => onChange({ ...root, ...removeAt(root, path) })}>{t('integrations.rmm.alertAutomation.predicate.removeGroup','Remove group')}</Button>}
     </div>
     {group.clauses.map((node, index) => {
       const childPath = [...path, index];
-      if ('clauses' in node) return <div key={childPath.join('-')} className="space-y-2">
+      if ('clauses' in node) return <div key={childPath.join('-')} className="space-y-head">
         <div className="text-sm font-medium">{t('integrations.rmm.alertAutomation.predicate.nestedGroup','Nested group')}</div>
         {renderGroup(node, childPath, true)}
       </div>;
       const clause = node as Clause;
-      if (clause.path === '__legacyMessagePattern') return <div key={childPath.join('-')} className="flex items-center gap-2 rounded border p-2 text-sm"><span>{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <code>{String(clause.value ?? '')}</code></span><Button id={`rmm-predicate-remove-${childPath.join('-')}`} type="button" variant="outline" onClick={()=>onChange({ ...root, ...removeAt(root, childPath) })} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>;
+      if (clause.path === '__legacyMessagePattern') return <div key={childPath.join('-')} className="flex items-center gap-toolbar rounded border p-inset text-sm"><span>{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <Code>{String(clause.value ?? '')}</Code></span><Button id={`rmm-predicate-remove-${childPath.join('-')}`} type="button" variant="outline" onClick={()=>onChange({ ...root, ...removeAt(root, childPath) })} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>;
       const field = fields.find(item => item.path === clause.path) ?? fields[0];
       if (!field) return null;
       const operators = field.operators;
-      return <div key={childPath.join('-')} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+      return <div key={childPath.join('-')} className="grid grid-cols-1 gap-toolbar sm:grid-cols-[1fr_1fr_1fr_auto]">
         <CustomSelect id={`rmm-predicate-field-${childPath.join('-')}`} value={field.path} disabled={disabled} onValueChange={pathValue => {
           const next = fields.find(item => item.path === pathValue)!;
           const operator = next.operators[0];
@@ -121,14 +123,28 @@ export default function RmmAlertPredicateEditor({ value, fields, onChange, disab
         <Button id={`rmm-predicate-remove-${childPath.join('-')}`} type="button" variant="outline" onClick={()=>onChange({ ...root, ...removeAt(root, childPath) })} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button>
       </div>;
     })}
-    <div className="flex gap-2">
-      <Button id={`rmm-predicate-add-${path.join('-') || 'root'}`} type="button" variant="outline" onClick={()=>appendClause(path)} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.add','Add condition')}</Button>
-      <Button id={`rmm-predicate-add-group-${path.join('-') || 'root'}`} type="button" variant="outline" onClick={()=>appendGroup(path)} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.addGroup','Add group')}</Button>
+    <div className="flex gap-toolbar">
+      <CreateButton
+        id={`rmm-predicate-add-${path.join('-') || 'root'}`}
+        type="button"
+        variant="outline"
+        onClick={()=>appendClause(path)}
+        disabled={disabled}
+        label={t('integrations.rmm.alertAutomation.predicate.add','Add condition')}
+      />
+      <CreateButton
+        id={`rmm-predicate-add-group-${path.join('-') || 'root'}`}
+        type="button"
+        variant="outline"
+        onClick={()=>appendGroup(path)}
+        disabled={disabled}
+        label={t('integrations.rmm.alertAutomation.predicate.addGroup','Add group')}
+      />
     </div>
   </fieldset>;
 
-  return <div className="space-y-3">
-    {root.legacyMessagePattern !== undefined && <div className="rounded border p-2 text-sm">{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <code>{root.legacyMessagePattern}</code><Button className="ml-2" id="rmm-predicate-remove-legacy-regex" type="button" variant="outline" disabled={disabled} onClick={() => { const { legacyMessagePattern: _, ...rest } = root; onChange(rest); }}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>}
+  return <div className="space-y-block">
+    {root.legacyMessagePattern !== undefined && <div className="rounded border p-inset text-sm">{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <Code>{root.legacyMessagePattern}</Code><Button className="ml-toolbar" id="rmm-predicate-remove-legacy-regex" type="button" variant="outline" disabled={disabled} onClick={() => { const { legacyMessagePattern: _, ...rest } = root; onChange(rest); }}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>}
     {renderGroup(root, [], false)}
   </div>;
 }

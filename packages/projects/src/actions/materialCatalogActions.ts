@@ -2,31 +2,37 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { canReadMaterialCatalog, canReadProjectMaterialCatalog, type ProjectMaterialCatalogPicker } from '@alga-psa/authorization/catalogQuery';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import type {
   IProjectMaterial,
-  IService,
   IServicePrice,
-  IStockUnit,
   AssetOwnership,
-  IUserWithRoles,
   ProjectMaterialBillingDestination,
 } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
   addMaterial,
+  authorizeMaterialParent,
+  authorizeMaterialParentById,
+  hasMspMaterialPermission,
   deleteMaterial,
   listMaterials,
+  MaterialRecordAccessDeniedError,
   MaterialValidationError,
   queryAvailableStockUnits,
-  queryCatalogPickerItems,
+  type MaterialStockUnitChoice,
+  queryProjectCatalogPickerItems,
   queryServicePrices,
   updateProjectMaterialBilling,
 } from '@alga-psa/inventory/lib';
-import { InsufficientStockError, stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
+import {
+  InsufficientStockError,
+  insufficientStockMessageFrom,
+  stockConflictResultFrom,
+} from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
-import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';
 import {
   actionError,
   permissionError,
@@ -36,25 +42,19 @@ import {
 
 type ProjectMaterialActionError = ActionMessageError | ActionPermissionError;
 
-async function resolveProjectIdForMaterial(
-  conn: Knex | Knex.Transaction,
-  tenant: string,
-  projectMaterialId: string,
-): Promise<string | null> {
-  const row = await conn('project_materials')
-    .where({ tenant, project_material_id: projectMaterialId })
-    .first('project_id');
-  return row?.project_id ?? null;
-}
-
-function projectMaterialActionErrorFrom(error: unknown): ProjectMaterialActionError | null {
+function projectMaterialActionErrorFrom(
+  error: unknown,
+  includeStockCounts = false,
+): ProjectMaterialActionError | null {
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
     }
+    if (error instanceof InsufficientStockError) {
+      return actionError(insufficientStockMessageFrom(error, { includeCounts: includeStockCounts }));
+    }
     if (
       error instanceof MaterialValidationError ||
-      error instanceof InsufficientStockError ||
       error.message === 'Cannot delete a billed material.'
     ) {
       return actionError(error.message);
@@ -87,14 +87,7 @@ export interface CatalogPickerSearchOptions {
   billing_methods?: Array<'fixed' | 'hourly' | 'usage' | 'per_unit'>;
 }
 
-export type CatalogPickerItem = Pick<
-  IService,
-  'service_id' | 'service_name' | 'billing_method' | 'unit_of_measure' | 'item_kind' | 'sku' | 'product_category'
-> & {
-  default_rate: number;
-  cost: number | null;
-  cost_currency: string | null;
-} & import('@alga-psa/inventory/lib/integrationTypes').PickerStockFields;
+export type CatalogPickerItem = ProjectMaterialCatalogPicker;
 
 export interface ProjectMaterialBillingOption {
   schedule_entry_id: string;
@@ -109,13 +102,12 @@ export const getProjectMaterialBillingOptions = withAuth(async (
   projectId: string,
 ): Promise<{ project_currency: string | null; entries: ProjectMaterialBillingOption[] } | ProjectMaterialActionError> => {
   try {
-    if (!await hasPermission(user, 'project', 'read')) {
+    if (!await hasMspMaterialPermission(user, tenant, 'project', 'read')) {
       return permissionError('Permission denied: project read required', 'projects:errors.permissions.materialRead');
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx) => {
-      await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+      await authorizeMaterialParent(trx, tenant, user, 'project', projectId, 'read');
       const config = await trx('project_billing_configs')
         .where({ tenant, project_id: projectId })
         .first('config_id', 'currency');
@@ -149,10 +141,10 @@ export const searchServiceCatalogForPicker = withAuth(async (
   options: CatalogPickerSearchOptions = {}
 ): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
   const { knex: db } = await createTenantKnex();
-  await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: items as CatalogPickerItem[], totalCount };
+    await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+    if (!await canReadProjectMaterialCatalog(trx, tenant, user)) return { items: [], totalCount: 0 };
+    return queryProjectCatalogPickerItems(trx, tenant, user, options);
   });
 });
 
@@ -162,8 +154,9 @@ export const getServicePrices = withAuth(async (
   serviceId: string
 ): Promise<IServicePrice[]> => {
   const { knex: db } = await createTenantKnex();
-  await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+    if (!await canReadProjectMaterialCatalog(trx, tenant, user)) return [];
     return queryServicePrices(trx, tenant, serviceId);
   });
 });
@@ -174,14 +167,13 @@ export const listProjectMaterials = withAuth(async (
   projectId: string
 ): Promise<IProjectMaterial[] | ProjectMaterialActionError> => {
   try {
-    if (!await hasPermission(user, 'project', 'read')) {
+    if (!await hasMspMaterialPermission(user, tenant, 'project', 'read')) {
       return permissionError('Permission denied: project read required', 'projects:errors.permissions.materialRead');
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx) => {
-      await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-      return await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      await authorizeMaterialParent(trx, tenant, user, 'project', projectId, 'read');
+      return await listMaterials(trx, tenant, 'project', projectId, user) as IProjectMaterial[];
     });
   } catch (error) {
     const expected = projectMaterialActionErrorFrom(error);
@@ -197,7 +189,6 @@ export const addProjectMaterial = withAuth(async (
   { tenant },
   input: {
     project_id: string;
-    client_id: string;
     service_id: string;
     quantity: number;
     rate: number;
@@ -213,14 +204,14 @@ export const addProjectMaterial = withAuth(async (
   }
 ): Promise<(IProjectMaterial & { warnings?: string[] }) | ProjectMaterialActionError | StockConflictResult> => {
   try {
-    if (!await hasPermission(user, 'project', 'update')) {
+    if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
       return permissionError('Permission denied: project update required', 'projects:errors.permissions.materialUpdate');
     }
     const { knex: db } = await createTenantKnex();
     // Asset-link problems are recorded by an after-commit hook that has run once withTransaction resolves.
     const assetWarnings: string[] = [];
     const material = await withTransaction(db, async (trx) => {
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, input.project_id);
+      await authorizeMaterialParent(trx, tenant, user, 'project', input.project_id, 'update');
       return await addMaterial(
         trx,
         tenant,
@@ -234,8 +225,20 @@ export const addProjectMaterial = withAuth(async (
     // Stock-level refusals travel as a structured, serializable result so the dialog can
     // show the refusal or the override prompt (thrown messages do not cross the boundary).
     // LEVERAGE: pattern stock-conflict-action-mapping — the stockConflictResultFrom -> actionErrorFrom sequence repeats in tickets, projects and billing add actions.
-    const conflict = stockConflictResultFrom(error);
-    if (conflict) return conflict;
+    if (error instanceof InsufficientStockError) {
+      const includeCounts = await hasPermission(user, 'inventory', 'read');
+      const conflict = stockConflictResultFrom(error, { includeCounts });
+      if (conflict) return conflict;
+      return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+    }
+    // Without inventory:read there are no units to pick, so "select a unit" would be a dead end.
+    if (error instanceof MaterialValidationError && error.path === 'unit_id' && !input.unit_id
+      && !await hasPermission(user, 'inventory', 'read')) {
+      return actionError(
+        'This product is tracked by serial number. Adding it requires inventory read permission so you can choose a unit.',
+        'projects:errors.material.serialUnitNeedsInventory',
+      );
+    }
     const expected = projectMaterialActionErrorFrom(error);
     if (expected) {
       return expected;
@@ -255,16 +258,12 @@ export const updateProjectMaterial = withAuth(async (
   },
 ): Promise<IProjectMaterial | ProjectMaterialActionError> => {
   try {
-    if (!await hasPermission(user, 'project', 'update')) {
+    if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
       return permissionError('Permission denied: project update required', 'projects:errors.permissions.materialUpdate');
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx) => {
-      const projectId = await resolveProjectIdForMaterial(trx, tenant, projectMaterialId);
-      if (!projectId) {
-        throw new Error('Permission denied: Cannot read project');
-      }
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+      await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
       return await updateProjectMaterialBilling(trx, tenant, projectMaterialId, input) as IProjectMaterial;
     });
   } catch (error) {
@@ -279,10 +278,11 @@ export const listAvailableStockUnitsForMaterial = withAuth(async (
   user,
   { tenant },
   serviceId: string
-): Promise<IStockUnit[]> => {
-  if (!(await hasPermission(user, 'inventory', 'read'))) return [];
+): Promise<MaterialStockUnitChoice[]> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
     return queryAvailableStockUnits(trx, tenant, serviceId);
   });
 });
@@ -293,17 +293,13 @@ export const deleteProjectMaterial = withAuth(async (
   projectMaterialId: string
 ): Promise<void | ProjectMaterialActionError> => {
   try {
-    if (!await hasPermission(user, 'project', 'update')) {
+    if (!await hasMspMaterialPermission(user, tenant, 'project', 'update')) {
       return permissionError('Permission denied: project update required', 'projects:errors.permissions.materialUpdate');
     }
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx) => {
-      const projectId = await resolveProjectIdForMaterial(trx, tenant, projectMaterialId);
-      if (!projectId) {
-        throw new Error('Permission denied: Cannot read project');
-      }
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-      await deleteMaterial(trx, tenant, 'project', projectMaterialId, (user as any)?.user_id ?? null);
+      await authorizeMaterialParentById(trx, tenant, user, 'project', projectMaterialId);
+      if (!await deleteMaterial(trx, tenant, 'project', projectMaterialId, (user as any)?.user_id ?? null)) throw new MaterialRecordAccessDeniedError();
     });
   } catch (error) {
     const expected = projectMaterialActionErrorFrom(error);

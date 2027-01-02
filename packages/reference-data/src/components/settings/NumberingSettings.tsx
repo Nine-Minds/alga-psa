@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { toast } from 'react-hot-toast';
 import { Edit2, Info } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -15,11 +18,11 @@ import { getNumberSettings, updateNumberSettings, canEditNumberingSettings, type
 
 interface NumberingSettingsProps {
   entityType: EntityType;
+  /** Leaves out the group around the fields, for a caller that is a setting group itself. */
+  fieldsOnly?: boolean;
 }
 
-const TEXT_FIELDS: ReadonlyArray<keyof NumberSettings> = ['prefix', 'prefix_date_format'];
-
-const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.Element => {
+const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettingsProps): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
   // General state
   const [settings, setSettings] = useState<NumberSettings | null>(null);
@@ -74,11 +77,8 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
     init();
   }, [entityType]);
 
-  const handleInputChange = (field: keyof NumberSettings, value: string) => {
-    setFormState(prev => ({
-      ...prev,
-      [field]: TEXT_FIELDS.includes(field) ? value : parseInt(value, 10) || 0
-    }));
+  const handleInputChange = (patch: Partial<NumberSettings>) => {
+    setFormState(prev => ({ ...prev, ...patch }));
   };
 
   const handleSave = async () => {
@@ -97,9 +97,9 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
           changes.prefix_date_format = formState.prefix_date_format ?? '';
         }
         if (formState.padding_length !== settings.padding_length) changes.padding_length = formState.padding_length;
-        if (formState.last_number !== settings.last_number) changes.last_number = formState.last_number;
+        if (formState.last_number !== settings.last_number) changes.last_number = formState.last_number ?? 0;
         // Only include initial_value if it's being explicitly changed
-        if (settings.initial_value === null && formState.initial_value !== null) {
+        if (settings.initial_value === null && formState.initial_value != null) {
           changes.initial_value = formState.initial_value;
         }
       }
@@ -164,181 +164,153 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
   const previewNumber = `${prefix}${expandedDate}${paddedNumber}`;
 
   const InfoTooltip: React.FC<{ text: string }> = ({ text }) => (
-    <div className="group relative inline-block ml-1">
+    <div className="group relative inline-block ml-toolbar">
       <Info className="h-4 w-4 text-gray-400 cursor-help" />
-      <div className="hidden group-hover:block absolute z-10 w-64 p-2 mt-1 text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
+      <div className="hidden group-hover:block absolute z-10 w-64 p-inset mt-fact text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
         {text}
       </div>
     </div>
   );
 
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
+  const fields = (
+    <>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      {/* Section Header */}
-      <div className="mb-6">
-        <h3 className="text-base font-semibold text-gray-900">{t('numbering.section.title')}</h3>
-        <p className="text-sm text-gray-500 mt-1">{t('numbering.section.description')}</p>
+      {/* Prefix Field */}
+      <div>
+        <div className="flex items-center mb-label">
+          <Label htmlFor={`${entityId}-prefix-input`} className="text-sm font-medium text-gray-700">
+            {t('numbering.fields.prefix.label')}
+          </Label>
+          <InfoTooltip text={t('numbering.fields.prefix.help')} />
+        </div>
+        <SettingsRow>
+          <Input
+            id={`${entityId}-prefix-input`}
+            value={isEditing ? (formState.prefix ?? '') : (settings?.prefix ?? '')}
+            onChange={(e) => handleInputChange({ prefix: e.target.value })}
+            disabled={!isEditing}
+            className="w-short-control"
+            placeholder={NUMBERING_DEFAULTS[entityType].prefix}
+          />
+          {!isEditing && canEdit && (
+            <Button
+              id={`edit-${entityId}-settings-button`}
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsEditing(true)}
+            >
+              <Edit2 className="h-4 w-4" />
+            </Button>
+          )}
+        </SettingsRow>
       </div>
 
-      <div className="space-y-6">
-        {/* Prefix Field */}
-        <div>
-          <div className="flex items-center mb-2">
-            <Label htmlFor={`${entityId}-prefix-input`} className="text-sm font-medium text-gray-700">
-              {t('numbering.fields.prefix.label')}
-            </Label>
-            <InfoTooltip text={t('numbering.fields.prefix.help')} />
-          </div>
-          <div className="flex items-center space-x-2">
-            <Input
-              id={`${entityId}-prefix-input`}
-              value={isEditing ? (formState.prefix ?? '') : (settings?.prefix ?? '')}
-              onChange={(e) => handleInputChange('prefix', e.target.value)}
-              disabled={!isEditing}
-              className="!w-48"
-              placeholder={NUMBERING_DEFAULTS[entityType].prefix}
-            />
-            {!isEditing && canEdit && (
-              <Button
-                id={`edit-${entityId}-settings-button`}
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsEditing(true)}
-              >
-                <Edit2 className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+      {/* Date Format Field (optional — empty means no date in the number) */}
+      <div>
+        <div className="flex items-center mb-label">
+          <Label htmlFor={`${entityId}-prefix-date-format-input`} className="text-sm font-medium text-gray-700">
+            {t('numbering.fields.dateFormat.label')}
+          </Label>
+          <InfoTooltip text={t('numbering.fields.dateFormat.help')} />
         </div>
-
-        {/* Date Format Field (optional — empty means no date in the number) */}
-        <div>
-          <div className="flex items-center mb-2">
-            <Label htmlFor={`${entityId}-prefix-date-format-input`} className="text-sm font-medium text-gray-700">
-              {t('numbering.fields.dateFormat.label')}
-            </Label>
-            <InfoTooltip text={t('numbering.fields.dateFormat.help')} />
-          </div>
-          <div className="flex items-center space-x-2">
-            <Input
-              id={`${entityId}-prefix-date-format-input`}
-              value={isEditing ? (formState.prefix_date_format ?? '') : (settings?.prefix_date_format ?? '')}
-              onChange={(e) => handleInputChange('prefix_date_format', e.target.value)}
-              disabled={!isEditing}
-              className="!w-48"
-              placeholder="{YYYY}-{MM}-"
-            />
-          </div>
-          <p className="text-xs text-gray-500 mt-1">{t('numbering.fields.dateFormat.tokensHint')}</p>
-        </div>
-
-        {/* Minimum Digits Field */}
-        <div>
-          <div className="flex items-center mb-2">
-            <Label htmlFor={`${entityId}-padding-length-input`} className="text-sm font-medium text-gray-700">
-              {t('numbering.fields.minimumDigits.label')}
-            </Label>
-            <InfoTooltip text={t('numbering.fields.minimumDigits.help')} />
-          </div>
-          <div className="flex items-center space-x-2">
-            <Input
-              id={`${entityId}-padding-length-input`}
-              type="number"
-              value={(isEditing ? formState.padding_length : settings?.padding_length) ?? 6}
-              onChange={(e) => handleInputChange('padding_length', e.target.value)}
-              disabled={!isEditing}
-              className="!w-48"
-              min={0}
-              max={10}
-            />
-          </div>
-        </div>
-
-        {/* Initial Value Field (only if not yet set) */}
-        {settings?.initial_value === null && (
-          <div>
-            <div className="flex items-center mb-2">
-              <Label htmlFor={`${entityId}-initial-value-input`} className="text-sm font-medium text-gray-700">
-                {t('numbering.fields.initialValue.label')}
-              </Label>
-              <InfoTooltip text={t('numbering.fields.initialValue.help')} />
-            </div>
-            <div className="flex items-center space-x-2">
-              <Input
-                id={`${entityId}-initial-value-input`}
-                type="number"
-                value={isEditing ? (formState.initial_value ?? '') : ''}
-                onChange={(e) => handleInputChange('initial_value', e.target.value)}
-                disabled={!isEditing}
-                className="!w-48"
-                min={1}
-                placeholder={t('numbering.fields.initialValue.placeholder')}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Last Used Number Field */}
-        <div>
-          <div className="flex items-center mb-2">
-            <Label htmlFor={`${entityId}-last-number-input`} className="text-sm font-medium text-gray-700">
-              {t('numbering.fields.lastUsedNumber.label')}
-            </Label>
-            <InfoTooltip text={t('numbering.fields.lastUsedNumber.help')} />
-          </div>
-          <div className="flex items-center space-x-2">
-            <Input
-              id={`${entityId}-last-number-input`}
-              type="number"
-              value={isEditing ? formState.last_number : settings?.last_number ?? 0}
-              onChange={(e) => handleInputChange('last_number', e.target.value)}
-              disabled={!isEditing}
-              className="!w-48"
-              min={settings?.initial_value ?? 1}
-            />
-          </div>
-        </div>
-
-        {/* Preview Section */}
-        <div className="pt-4 border-t">
-          <div className="mb-2">
-            <Label className="text-sm font-medium text-gray-700">
-              {t('numbering.fields.nextPreview.label')}
-            </Label>
-            <p className="text-xs text-gray-500 mt-1">{t('numbering.fields.nextPreview.help')}</p>
-          </div>
-          <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
-            <span className="text-lg font-mono">{previewNumber}</span>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        {isEditing && (
-          <div className="flex space-x-3 pt-4">
-            <Button
-              id={`save-${entityId}-settings-button`}
-              variant="default"
-              onClick={() => setShowConfirmation(true)}
-              disabled={!canEdit}
-            >
-              {t('numbering.actions.save')}
-            </Button>
-            <Button
-              id={`cancel-${entityId}-settings-button`}
-              variant="outline"
-              onClick={handleCancel}
-            >
-              {t('numbering.actions.cancel')}
-            </Button>
-          </div>
-        )}
+        <Input
+          id={`${entityId}-prefix-date-format-input`}
+          value={isEditing ? (formState.prefix_date_format ?? '') : (settings?.prefix_date_format ?? '')}
+          onChange={(e) => handleInputChange({ prefix_date_format: e.target.value })}
+          disabled={!isEditing}
+          className="w-short-control"
+          placeholder="{YYYY}-{MM}-"
+        />
+        <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.dateFormat.tokensHint')}</p>
       </div>
+
+      {/* Minimum Digits Field */}
+      <div>
+        <div className="flex items-center mb-label">
+          <Label htmlFor={`${entityId}-padding-length-input`} className="text-sm font-medium text-gray-700">
+            {t('numbering.fields.minimumDigits.label')}
+          </Label>
+          <InfoTooltip text={t('numbering.fields.minimumDigits.help')} />
+        </div>
+        <NumericInput
+          id={`${entityId}-padding-length-input`}
+          disabled={!isEditing}
+          maxDecimals={0}
+          min={0}
+          max={10}
+          value={(isEditing ? formState.padding_length : settings?.padding_length) ?? 6}
+          onChange={(value) => handleInputChange({ padding_length: value ?? 0 })}
+        />
+      </div>
+
+      {/* Initial Value Field (only if not yet set) */}
+      {settings?.initial_value === null && (
+        <div>
+          <div className="flex items-center mb-label">
+            <Label htmlFor={`${entityId}-initial-value-input`} className="text-sm font-medium text-gray-700">
+              {t('numbering.fields.initialValue.label')}
+            </Label>
+            <InfoTooltip text={t('numbering.fields.initialValue.help')} />
+          </div>
+          <NumericInput
+            id={`${entityId}-initial-value-input`}
+            disabled={!isEditing}
+            maxDecimals={0}
+            min={1}
+            value={isEditing ? formState.initial_value : undefined}
+            onChange={(initial_value) => handleInputChange({ initial_value })}
+          />
+        </div>
+      )}
+
+      {/* Last Used Number Field */}
+      <div>
+        <div className="flex items-center mb-label">
+          <Label htmlFor={`${entityId}-last-number-input`} className="text-sm font-medium text-gray-700">
+            {t('numbering.fields.lastUsedNumber.label')}
+          </Label>
+          <InfoTooltip text={t('numbering.fields.lastUsedNumber.help')} />
+        </div>
+        <NumericInput
+          id={`${entityId}-last-number-input`}
+          disabled={!isEditing}
+          maxDecimals={0}
+          min={settings?.initial_value ?? 1}
+          value={isEditing ? formState.last_number : settings?.last_number ?? 0}
+          onChange={(last_number) => handleInputChange({ last_number })}
+        />
+      </div>
+
+      {/* Preview Section */}
+      <div className="pt-field border-t">
+        <div className="mb-label">
+          <Label className="text-sm font-medium text-gray-700">
+            {t('numbering.fields.nextPreview.label')}
+          </Label>
+          <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.nextPreview.help')}</p>
+        </div>
+        <div className="inline-block p-tile bg-gray-50 border border-gray-200 rounded-lg">
+          <span className="text-lg font-identifier">{previewNumber}</span>
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      {isEditing && (
+        <FormActions
+          id={`${entityId}-settings`}
+          cancelId={`cancel-${entityId}-settings-button`}
+          saveId={`save-${entityId}-settings-button`}
+          mode="edit"
+          saveDisabled={!canEdit}
+          onCancel={handleCancel}
+          onSave={() => setShowConfirmation(true)}
+        />
+      )}
 
       <ConfirmationDialog
         id={`${entityId}-settings-confirmation-dialog`}
@@ -349,7 +321,15 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
         message={t('numbering.dialog.message')}
         confirmLabel={t('numbering.dialog.confirm')}
       />
-    </div>
+    </>
+  );
+
+  if (fieldsOnly) return fields;
+
+  return (
+    <SettingsSection title={t('numbering.section.title')} description={t('numbering.section.description')}>
+      {fields}
+    </SettingsSection>
   );
 };
 

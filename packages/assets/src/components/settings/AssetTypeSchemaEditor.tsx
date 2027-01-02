@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -101,7 +102,7 @@ const KIND_DEFAULT_LABELS: Record<AssetTypeFieldKind, string> = {
   date: 'Date',
   select: 'Select',
   url: 'URL',
-  boolean: 'Yes / No',
+  boolean: 'Yes / no',
 };
 
 interface AssetTypeSchemaEditorProps {
@@ -137,7 +138,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <Label className="text-sm font-medium">
         {title ?? t('settings.assetTypes.editor.title', { defaultValue: 'Fields' })}
       </Label>
@@ -154,10 +155,10 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
           <div
             key={index}
             id={`asset-type-field-${index}-row`}
-            className="border rounded-md p-3 space-y-2"
+            className="border rounded-md p-inset space-y-field"
           >
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-label">
                 <Label htmlFor={`asset-type-field-${index}-label`} className="text-xs">
                   {t('settings.assetTypes.editor.fieldLabel', { defaultValue: 'Label' })}
                 </Label>
@@ -171,11 +172,11 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                     })
                   }
                   placeholder={t('settings.assetTypes.editor.fieldLabelPlaceholder', {
-                    defaultValue: 'e.g. Serial Number',
+                    defaultValue: 'e.g. Serial number',
                   })}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor={`asset-type-field-${index}-key`} className="text-xs">
                   {t('settings.assetTypes.editor.fieldKey', { defaultValue: 'Key' })}
                 </Label>
@@ -189,8 +190,8 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 />
               </div>
             </div>
-            <div className="flex items-end gap-3">
-              <div className="w-40 space-y-1">
+            <div className="flex items-end gap-toolbar">
+              <div className="w-40 space-y-label">
                 <Label className="text-xs">
                   {t('settings.assetTypes.editor.fieldKind', { defaultValue: 'Kind' })}
                 </Label>
@@ -201,7 +202,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                   onValueChange={(value) => updateField(index, { kind: value as AssetTypeFieldKind })}
                 />
               </div>
-              <div className="flex items-center gap-2 pb-1">
+              <div className="flex h-control items-center gap-toolbar">
                 <Switch
                   id={`asset-type-field-${index}-required`}
                   checked={field.required}
@@ -210,11 +211,11 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 />
               </div>
               <div className="flex-1" />
-              <div className="flex items-center gap-1 pb-1">
+              <div className="flex items-center gap-toolbar">
                 <Button
                   id={`asset-type-field-${index}-move-up`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  size="icon"
                   onClick={() => moveField(index, -1)}
                   disabled={index === 0}
                   type="button"
@@ -225,7 +226,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-move-down`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  size="icon"
                   onClick={() => moveField(index, 1)}
                   disabled={index === fields.length - 1}
                   type="button"
@@ -236,7 +237,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-remove`}
                   variant="ghost"
-                  className="h-8 w-8 p-0 text-destructive"
+                  size="icon" className="text-destructive"
                   onClick={() => removeField(index)}
                   type="button"
                   aria-label={t('settings.assetTypes.editor.removeField', { defaultValue: 'Remove field' })}
@@ -246,7 +247,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
               </div>
             </div>
             {field.kind === 'select' && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor={`asset-type-field-${index}-options`} className="text-xs">
                   {t('settings.assetTypes.editor.fieldOptions', { defaultValue: 'Options (comma-separated)' })}
                 </Label>
@@ -261,7 +262,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
               </div>
             )}
             {fieldIssues.length > 0 && (
-              <div id={`asset-type-field-${index}-errors`} className="space-y-1">
+              <div id={`asset-type-field-${index}-errors`} className="space-y-fact">
                 {fieldIssues.map((issue, issueIndex) => (
                   <p key={issueIndex} className="text-sm text-destructive">
                     {fieldIssueMessage(issue, t)}
@@ -272,15 +273,13 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
           </div>
         );
       })}
-      <Button
+      <CreateButton
         id="assets-types-add-field-button"
         variant="outline"
         onClick={() => onChange([...fields, newSchemaEditorField()])}
         type="button"
-      >
-        <Plus className="h-4 w-4 mr-2" />
-        {t('settings.assetTypes.editor.addField', { defaultValue: 'Add field' })}
-      </Button>
+        label={t('settings.assetTypes.editor.addField', { defaultValue: 'Add field' })}
+      />
     </div>
   );
 };

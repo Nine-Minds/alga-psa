@@ -6,13 +6,13 @@ import {
     ITimeSheet,
     ITimeSheetView,
     ITimeSheetComment,
-    TimeSheetStatus,
     ITimeEntryWithWorkItemString,
     ITimeEntryWithWorkItem,
     ITimePeriodView
 } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import TimeEntryDialog from './TimeEntryDialog';
+import { TimeEntrySaveRejectedError } from '../../../../lib/timeEntrySaveAdapter';
 import { AddWorkItemDialog } from './AddWorkItemDialog';
 import { fetchTimeEntriesForTimeSheet, fetchWorkItemsForTimeSheet, submitTimeSheet, deleteWorkItem } from '../../../../actions/timeEntryActions';
 import { updateScheduleEntry } from '@alga-psa/scheduling/actions';
@@ -61,7 +61,7 @@ interface TimeSheetProps {
     initialEntries: ITimeEntryWithWorkItem[];
     initialWorkItems: IExtendedWorkItem[];
     initialComments: ITimeSheetComment[];
-    onSaveTimeEntry: (timeEntry: ITimeEntry) => Promise<void>;
+    onSaveTimeEntry: (timeEntry: Omit<ITimeEntry, 'approval_status'>) => Promise<void>;
     isManager?: boolean;
     subjectName?: string;
     actorName?: string;
@@ -77,6 +77,7 @@ interface TimeSheetProps {
 }
 
 import { Temporal } from '@js-temporal/polyfill';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 function toDateOnlyString(dateValue: unknown): string {
     if (typeof dateValue === 'string') {
@@ -555,7 +556,7 @@ export function TimeSheet({
         }
 
         // Create the time entry, copying settings from existing entry if available
-        const timeEntry: ITimeEntry = {
+        const timeEntry: Omit<ITimeEntry, 'approval_status'> = {
             entry_id: '',
             work_item_id: workItem.work_item_id,
             user_id: timeSheet.user_id,
@@ -566,7 +567,6 @@ export function TimeSheet({
                 durationInMinutes,
             work_item_type: workItem.type,
             notes: existingEntry?.notes || '',
-            approval_status: 'DRAFT' as TimeSheetStatus,
             created_at: formatISO(new Date()),
             updated_at: formatISO(new Date()),
             time_sheet_id: timeSheet.id,
@@ -729,30 +729,41 @@ export function TimeSheet({
         }
     }, [activeQuickAdd, groupedTimeEntries, handleQuickAddTimeEntry]);
 
-    const handleSaveTimeEntry = async (timeEntry: ITimeEntry) => {
+    // Saves and refreshes without any toast. The entry dialog reports success and failure itself,
+    // so it gets this directly; toasting here as well showed every outcome twice.
+    const persistTimeEntry = async (timeEntry: Omit<ITimeEntry, 'approval_status'>) => {
+        // Ensure timeEntry has all required fields
+        const completeTimeEntry = {
+            ...timeEntry,
+            time_sheet_id: timeSheet.id,
+            user_id: timeSheet.user_id,
+            created_at: timeEntry.created_at || formatISO(new Date()),
+            updated_at: formatISO(new Date())
+        };
+
+        // Save the time entry and get the response
+        await onSaveTimeEntry(completeTimeEntry);
+
+        await refreshTimeSheetData();
+
+        if (localWorkItems.length > 0) {
+            setLocalWorkItems([]);
+        }
+    };
+
+    /** Quick-add path: no dialog to report the outcome, so this one toasts. */
+    const handleSaveTimeEntry = async (timeEntry: Omit<ITimeEntry, 'approval_status'>) => {
         try {
-            // Ensure timeEntry has all required fields
-            const completeTimeEntry = {
-                ...timeEntry,
-                time_sheet_id: timeSheet.id,
-                user_id: timeSheet.user_id,
-                approval_status: 'DRAFT' as TimeSheetStatus,
-                created_at: timeEntry.created_at || formatISO(new Date()),
-                updated_at: formatISO(new Date())
-            };
-
-            // Save the time entry and get the response
-            await onSaveTimeEntry(completeTimeEntry);
-
-            await refreshTimeSheetData();
-
-            if (localWorkItems.length > 0) {
-                setLocalWorkItems([]);
-            }
-
+            await persistTimeEntry(timeEntry);
             toast.success(t('messages.entrySavedSuccess'));
         } catch (error) {
-            handleError(error, t('messages.saveEntryFailed', { defaultValue: 'Failed to save time entry' }));
+            // A server refusal already says what to do; only unexpected failures get the generic text.
+            handleError(
+                error,
+                error instanceof TimeEntrySaveRejectedError
+                    ? undefined
+                    : t('messages.saveEntryFailed', { defaultValue: 'Failed to save time entry' }),
+            );
             throw error;
         }
     };
@@ -997,12 +1008,13 @@ export function TimeSheet({
     } as const;
 
     return (
-        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time Sheet Management' })}>
-            <div className="h-full overflow-y-auto" {...timeSheetAutomationProps}>
+        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time sheet management' })}>
+            <RecordPage>
+            <div {...timeSheetAutomationProps}>
                 {delegatedEditingBlocked && (
-                    <Alert variant="warning" className="mb-4">
+                    <Alert variant="warning" className="mb-block">
                         <AlertDescription>
-                            {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-mono">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
+                            {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-identifier">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -1026,7 +1038,7 @@ export function TimeSheet({
             />
 
             {(timeSheet.approval_status === 'CHANGES_REQUESTED' || comments.length > 0) && (
-                <div className="mb-8">
+                <div className="mb-block">
                     {isLoadingComments ? (
                         <div>{t('comments.loading', { defaultValue: 'Loading comments...' })}</div>
                     ) : (
@@ -1043,7 +1055,7 @@ export function TimeSheet({
             
             {/* Work-trail suggestions, shown only to a viewer who may edit this sheet */}
             {showSuggestions && suggestionsEnabled && timeSheet.time_period && (
-                <div className="mb-8">
+                <div className="mb-block">
                     <SuggestedEntriesSection
                         suggestions={suggestions}
                         isLoading={suggestionsLoading}
@@ -1096,7 +1108,7 @@ export function TimeSheet({
                     id="time-entry-dialog"
                     isOpen={true}
                     onClose={() => setInteractionState({ type: 'idle' })}
-                    onSave={handleSaveTimeEntry}
+                    onSave={persistTimeEntry}
                     workItem={selectedCell.workItem}
                     date={parseLocalDate(selectedCell.date)}
                     existingEntries={selectedCell.entries.map((entry): ITimeEntryWithWorkItem => ({
@@ -1129,6 +1141,7 @@ export function TimeSheet({
                 />
             )}
             </div>
+            </RecordPage>
         </ReflectionContainer>
     );
 }

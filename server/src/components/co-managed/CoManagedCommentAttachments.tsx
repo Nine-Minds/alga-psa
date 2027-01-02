@@ -81,22 +81,22 @@ function Attachments({ resource, comment, actor }: { resource: CoManagedSharedRe
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   }
   if ((!state && !readError) || (state && !state.attachments.length && !state.canUpload)) return null;
-  return <section aria-labelledby={`${id}-title`} className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-3">
+  return <section aria-labelledby={`${id}-title`} className="space-y-head border-t border-[rgb(var(--color-border-200))] pt-block">
     <h4 id={`${id}-title`} className={state && !state.attachments.length && !choosing ? 'sr-only' : 'text-sm font-medium'}>{t('coManaged.attachments.title')}</h4>
-    {readError && <div className="flex items-center gap-2"><p role="status" className="text-sm">{t('coManaged.attachments.loadError')}</p>
+    {readError && <div className="flex items-center gap-toolbar"><p role="status" className="text-sm">{t('coManaged.attachments.loadError')}</p>
       <Button id={`${id}-reload`} size="sm" variant="ghost" onClick={() => void refresh()}>{t('coManaged.ticket.reload')}</Button></div>}
     {state && <>
-      {state.attachments.length > 0 && <ul className="space-y-1">{state.attachments.map(attachment => <li key={attachment.attachmentId} className="flex items-center justify-between gap-2 text-sm">
+      {state.attachments.length > 0 && <ul className="space-y-fact">{state.attachments.map(attachment => <li key={attachment.attachmentId} className="flex items-center justify-between gap-toolbar text-sm">
         <a id={`${id}-${attachment.attachmentId}-download`} className="break-words text-[rgb(var(--badge-info-text))] underline" href={downloadUrl(target.current.resource, attachment)} download>{attachment.fileName}</a>
         {state.canRemove && <Button id={`${id}-${attachment.attachmentId}-remove`} variant="ghost" size="sm" disabled={busy || choosing || Boolean(removal)}
           aria-label={t('coManaged.attachments.removeNamed', { name: attachment.fileName })} onClick={() => selectRemoval({ ...attachment })}>{t('coManaged.attachments.remove')}</Button>}
       </li>)}</ul>}
       {state.canUpload && !choosing && !removal && <Button id={`${id}-add`} size="sm" variant="ghost" onClick={() => setChoosing(true)}>{t('coManaged.attachments.add')}</Button>}
-      {state.canUpload && choosing && <div className="space-y-2">
+      {state.canUpload && choosing && <div className="space-y-head">
         <Input key={inputKey} id={`${id}-file`} type="file" preserveCursor={false} label={t('coManaged.attachments.choose')} disabled={frozen}
           aria-describedby={`${id}-help`} onChange={event => { if (!frozen) { setFile(event.target.files?.[0] ?? null); setError(null); submission.current = null; } }} />
         <p id={`${id}-help`} className="text-xs text-muted-foreground">{t('coManaged.attachments.help', { size: formatNumber(state.maxBytes / 1048576, { maximumFractionDigits: 2 }) })}</p>
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           {file && <Button id={`${id}-upload`} size="sm" disabled={busy || Boolean(rejected)} onClick={() => void upload()}>{t(busy ? 'coManaged.attachments.uploading' : uncertain ? 'coManaged.ticket.retry' : 'coManaged.attachments.upload')}</Button>}
           <Button id={`${id}-cancel`} size="sm" variant="outline" disabled={busy || uncertain} onClick={clearFile}>{t('coManaged.ticket.cancel')}</Button>
         </div>

@@ -36,7 +36,7 @@ export interface WebhookEventDefinition {
 const def = <const T extends WebhookEventDefinition>(d: T): T => d;
 
 export const WEBHOOK_EVENT_REGISTRY = [
-  // ---- ticket (unchanged) ------------------------------------------------
+  // ---- ticket ------------------------------------------------------------
   def({ name: 'ticket.created', entity: 'ticket', sourceEvents: ['TICKET_CREATED'], entityIdKeys: ['ticket_id'] }),
   def({ name: 'ticket.updated', entity: 'ticket', sourceEvents: ['TICKET_UPDATED'], entityIdKeys: ['ticket_id'] }),
   def({ name: 'ticket.assigned', entity: 'ticket', sourceEvents: ['TICKET_ASSIGNED'], entityIdKeys: ['ticket_id'] }),
@@ -47,6 +47,35 @@ export const WEBHOOK_EVENT_REGISTRY = [
     name: 'ticket.response_state_changed',
     entity: 'ticket',
     sourceEvents: ['TICKET_RESPONSE_STATE_CHANGED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({ name: 'ticket.priority_changed', entity: 'ticket', sourceEvents: ['TICKET_PRIORITY_CHANGED'], entityIdKeys: ['ticket_id'] }),
+  def({ name: 'ticket.unassigned', entity: 'ticket', sourceEvents: ['TICKET_UNASSIGNED'], entityIdKeys: ['ticket_id'] }),
+  def({ name: 'ticket.reopened', entity: 'ticket', sourceEvents: ['TICKET_REOPENED'], entityIdKeys: ['ticket_id'] }),
+  // Published when a ticket is closed after its resolution deadline, never while it is open.
+  def({
+    name: 'ticket.sla_stage_breached',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_SLA_STAGE_BREACHED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  // Deleting the ticket, project or task removes its links without an external_link.removed event.
+  def({
+    name: 'ticket.external_link.added',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_EXTERNAL_LINK_ADDED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({
+    name: 'ticket.external_link.updated',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_EXTERNAL_LINK_UPDATED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({
+    name: 'ticket.external_link.removed',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_EXTERNAL_LINK_REMOVED'],
     entityIdKeys: ['ticket_id'],
   }),
 
@@ -70,6 +99,69 @@ export const WEBHOOK_EVENT_REGISTRY = [
   }),
   def({ name: 'project.task.assigned', entity: 'project', sourceEvents: ['PROJECT_TASK_ASSIGNED'], entityIdKeys: ['task_id'] }),
   def({ name: 'project.task.completed', entity: 'project', sourceEvents: ['PROJECT_TASK_COMPLETED'], entityIdKeys: ['task_id'] }),
+  def({ name: 'project.task.unassigned', entity: 'project', sourceEvents: ['PROJECT_TASK_UNASSIGNED'], entityIdKeys: ['task_id'] }),
+  def({ name: 'project.task.deleted', entity: 'project', sourceEvents: ['PROJECT_TASK_DELETED'], entityIdKeys: ['task_id'] }),
+  def({
+    name: 'project.task.checklist.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_CHECKLIST_UPDATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  // The bus also carries TASK_COMMENT_* for the same writes; only this family is mapped, so nothing is delivered twice.
+  def({
+    name: 'project.task.comment.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_CREATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.comment.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_UPDATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.comment.deleted',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_DELETED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.external_link.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_EXTERNAL_LINK_ADDED'],
+    entityIdKeys: ['project_id'],
+  }),
+  def({
+    name: 'project.external_link.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_EXTERNAL_LINK_UPDATED'],
+    entityIdKeys: ['project_id'],
+  }),
+  def({
+    name: 'project.external_link.removed',
+    entity: 'project',
+    sourceEvents: ['PROJECT_EXTERNAL_LINK_REMOVED'],
+    entityIdKeys: ['project_id'],
+  }),
+  def({
+    name: 'project.task.external_link.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_EXTERNAL_LINK_ADDED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.external_link.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_EXTERNAL_LINK_UPDATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.external_link.removed',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_EXTERNAL_LINK_REMOVED'],
+    entityIdKeys: ['task_id'],
+  }),
 
   // ---- client ------------------------------------------------------------
   def({ name: 'client.created', entity: 'client', sourceEvents: ['CLIENT_CREATED'], entityIdKeys: ['client_id'] }),

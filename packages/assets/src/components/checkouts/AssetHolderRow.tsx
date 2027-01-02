@@ -84,7 +84,7 @@ export function AssetHolderRow({
 
   if (sharedWorkspace) {
     return (
-      <div id="asset-shared-workspace-row" className="flex justify-between gap-3 min-w-0">
+      <div id="asset-shared-workspace-row" className="flex justify-between gap-block min-w-0">
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.sharedWorkspace', { defaultValue: 'Shared workspace' })}
         </span>
@@ -131,7 +131,11 @@ export function AssetHolderRow({
         toast.error(assetActionErrorMessage(result));
         return;
       }
-      toast.success(t('assetCheckouts.acceptanceControls.resendSuccess', { defaultValue: 'New acceptance link issued' }));
+      toast.success(
+        result.emailed
+          ? t('assetCheckouts.acceptanceControls.resendEmailed', { defaultValue: 'New acceptance link emailed to the holder' })
+          : t('assetCheckouts.acceptanceControls.resendIssuedOnly', { defaultValue: 'New acceptance link issued, but not emailed' })
+      );
       void mutate(matchAssetCacheKeys([assetId]));
     } catch (error) {
       toast.error(
@@ -147,13 +151,13 @@ export function AssetHolderRow({
 
   return (
     <>
-      <div id="asset-holder-row" className="space-y-1.5 min-w-0">
-        <div className="flex items-start justify-between gap-2 min-w-0">
-          <span className="text-[rgb(var(--color-text-500))] flex-shrink-0 pt-0.5">
+      <div id="asset-holder-row" className="space-y-fact min-w-0">
+        <div className="flex items-start justify-between gap-toolbar min-w-0">
+          <span className="text-[rgb(var(--color-text-500))] flex-shrink-0 pt-title">
             {t('assetCheckouts.holderRow.heldBy', { defaultValue: 'Held by' })}
           </span>
-          <div className="flex flex-col items-end gap-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+          <div className="flex flex-col items-end gap-fact min-w-0">
+            <div className="flex items-center gap-toolbar min-w-0 max-w-full">
               {shownCheckout ? (
                 <CheckoutHolderChip
                   id="asset-holder-chip"
@@ -174,20 +178,20 @@ export function AssetHolderRow({
 
               {canUpdate ? (
                 openCheckout ? (
-                  <div className="flex items-center gap-1 flex-shrink-0">
+                  <div className="flex items-center gap-toolbar flex-shrink-0">
                     {canCloseOpenCheckout ? (
                     <Button
                       id="asset-transfer-button"
                       type="button"
                       variant="outline"
-                      size="sm"
-                      className="h-6 px-2 text-xs flex-shrink-0"
+                      size="xs"
+                      className="flex-shrink-0"
                       onClick={() => {
                         setCheckOutTransfer(true);
                         setCheckOutOpen(true);
                       }}
                     >
-                      <ArrowLeftRight className="h-3 w-3 mr-1" aria-hidden="true" />
+                      <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
                       {t('assetCheckouts.actions.transfer', { defaultValue: 'Transfer' })}
                     </Button>
                     ) : null}
@@ -196,11 +200,11 @@ export function AssetHolderRow({
                       id="asset-checkin-button"
                       type="button"
                       variant="outline"
-                      size="sm"
-                      className="h-6 px-2 text-xs flex-shrink-0"
+                      size="xs"
+                      className="flex-shrink-0"
                       onClick={() => setCheckInOpen(true)}
                     >
-                      <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+                      <LogIn className="h-3 w-3" aria-hidden="true" />
                       {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
                     </Button>
                     ) : null}
@@ -210,14 +214,14 @@ export function AssetHolderRow({
                     id="asset-checkout-button"
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="h-6 px-2 text-xs flex-shrink-0"
+                    size="xs"
+                    className="flex-shrink-0"
                     onClick={() => {
                       setCheckOutTransfer(false);
                       setCheckOutOpen(true);
                     }}
                   >
-                    <LogOut className="h-3 w-3 mr-1" aria-hidden="true" />
+                    <LogOut className="h-3 w-3" aria-hidden="true" />
                     {t('assetCheckouts.actions.checkOut', { defaultValue: 'Check out' })}
                   </Button>
                 )
@@ -225,7 +229,7 @@ export function AssetHolderRow({
             </div>
 
             {pendingCheckout && !openCheckout ? (
-              <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-end gap-toolbar text-xs">
                 <Badge id="asset-holder-requested-badge" variant="warning" size="sm">
                   {t('assetCheckouts.badges.requested', { defaultValue: 'Requested' })}
                 </Badge>
@@ -275,7 +279,7 @@ export function AssetHolderRow({
             ) : null}
 
             {openCheckout && custody === 'approver_checkin' ? (
-              <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-end gap-toolbar text-xs">
                 <span id="asset-holder-checkin-requested" className="text-[rgb(var(--color-text-700))]">
                   {t('assetCheckouts.requests.checkinRequestedBy', {
                     defaultValue: 'Check-in requested by {{name}}',
@@ -287,11 +291,11 @@ export function AssetHolderRow({
                     id="asset-holder-checkin-requested-checkin-button"
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="h-6 px-2 text-xs flex-shrink-0"
+                    size="xs"
+                    className="flex-shrink-0"
                     onClick={() => setCheckInOpen(true)}
                   >
-                    <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+                    <LogIn className="h-3 w-3" aria-hidden="true" />
                     {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
                   </Button>
                 ) : null}
@@ -299,7 +303,7 @@ export function AssetHolderRow({
             ) : null}
 
             {openCheckout && (formattedDueDate || openCheckout.is_overdue || acceptanceVariant || canUpdate) ? (
-              <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-end gap-toolbar text-xs">
                 {formattedDueDate ? (
                   <span
                     id="asset-holder-expected-checkin"
@@ -321,12 +325,11 @@ export function AssetHolderRow({
                     id="asset-edit-expected-checkin-button"
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-5 px-1.5 text-xs"
+                    size="xs"
                     aria-label={t('assetCheckouts.holderRow.editDueDate', { defaultValue: 'Edit expected check-in date' })}
                     onClick={() => setEditDueOpen(true)}
                   >
-                    <Pencil className="h-3 w-3 mr-1" aria-hidden="true" />
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
                     {formattedDueDate
                       ? t('assetCheckouts.holderRow.editDueDateShort', { defaultValue: 'Edit' })
                       : t('assetCheckouts.holderRow.setDueDate', { defaultValue: 'Set due date' })}
@@ -351,8 +354,7 @@ export function AssetHolderRow({
                       id="asset-holder-acceptance-resend-button"
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="h-5 px-1.5 text-xs"
+                      size="xs"
                       disabled={resending}
                       onClick={() => void handleResend()}
                     >
@@ -362,8 +364,7 @@ export function AssetHolderRow({
                       id="asset-holder-acceptance-mark-button"
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="h-5 px-1.5 text-xs"
+                      size="xs"
                       onClick={() => setMarkAcceptedOpen(true)}
                     >
                       {t('assetCheckouts.acceptanceControls.markAccepted', { defaultValue: 'Mark accepted' })}
@@ -400,7 +401,7 @@ export function AssetHolderRow({
           checkoutId={openCheckout.checkout_id}
           currentExpectedCheckinAt={openCheckout.expected_checkin_at}
           holderSummary={
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-toolbar min-w-0">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('assetCheckouts.editExpectedCheckin.heldBy', { defaultValue: 'Held by:' })}
               </span>
@@ -438,7 +439,7 @@ export function AssetHolderRow({
           currentStatus={currentStatus}
           holderKind={openCheckout.holder_kind}
           holderSummary={
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-toolbar min-w-0">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('assetCheckouts.checkIn.checkingInFrom', { defaultValue: 'Checking in from:' })}
               </span>

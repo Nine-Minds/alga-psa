@@ -49,9 +49,9 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
   }, []);
 
   return (
-    <div className={label ? 'mb-4' : ''}>
+    <div className={label ? 'mb-field' : ''}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-gray-700 mb-label">
           {label}
         </label>
       )}
@@ -63,8 +63,8 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
         <RadixSelect.Trigger
           className={`
             inline-flex items-center justify-between
-            border border-gray-200 rounded-lg p-2
-            bg-white cursor-pointer min-h-[38px]
+            border border-gray-200 rounded-lg px-inset-x
+            bg-white cursor-pointer min-h-control
             hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent
             text-sm w-full
             disabled:opacity-50 disabled:cursor-not-allowed
@@ -80,29 +80,27 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
 
         <RadixSelect.Portal>
           <RadixSelect.Content
-            className="overflow-hidden bg-white rounded-lg shadow-lg border border-gray-200 mt-1 z-[9999] w-[var(--radix-select-trigger-width)]"
+            className="overflow-hidden bg-white rounded-lg shadow-lg border border-gray-200 mt-fact z-[9999] w-[var(--radix-select-trigger-width)]"
             position="popper"
             sideOffset={4}
             align="start"
           >
             {onSearchChange && (
-              <div className="sticky top-0 bg-white border-b border-gray-200 p-2 z-10">
-                <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-500" />
-                  <Input
-                    ref={searchInputRef}
-                    type="text"
-                    placeholder={t('ticketSelect.searchPlaceholder', 'Search tickets...')}
-                    className="pl-9 w-full"
-                    value={searchValue}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                  />
-                </div>
+              <div className="sticky top-0 bg-white border-b border-gray-200 p-inset z-10">
+                <Input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder={t('ticketSelect.searchPlaceholder', 'Search tickets...')}
+                  className="w-full"
+                  leadingAdornment={<Search className="h-4 w-4" />}
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                />
               </div>
             )}
-            <RadixSelect.Viewport className="max-h-[300px] overflow-auto p-1">
+            <RadixSelect.Viewport className="max-h-[300px] overflow-auto p-fact">
               {options.length === 0 ? (
-                <div className="px-3 py-2 text-sm text-gray-500">
+                <div className="px-inset-x py-list-row text-sm text-gray-500">
                   {t('ticketSelect.noTickets', 'No tickets found')}
                 </div>
               ) : (
@@ -111,7 +109,7 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
                     key={option.value}
                     value={option.value}
                     className={`
-                      relative flex items-center px-3 py-2 text-sm rounded text-gray-900
+                      relative flex items-center p-inset text-sm rounded text-gray-900
                       cursor-pointer bg-white hover:bg-gray-50 focus:bg-gray-50
                       focus:outline-none select-none
                       data-[highlighted]:bg-gray-50
@@ -120,7 +118,7 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
                     <div className="flex flex-col">
                       <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
                       {option.status && (
-                        <span className="text-xs text-gray-500 mt-0.5">
+                        <span className="text-xs text-gray-500 mt-title">
                           {option.status}
                         </span>
                       )}

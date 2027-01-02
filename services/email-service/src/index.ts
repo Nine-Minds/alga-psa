@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import logger from '@alga-psa/core/logger';
+import { closeAllRedisClients } from '@alga-psa/core/redis';
 import { EmailService } from './emailService';
 import { UnifiedInboundEmailQueueConsumer } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumer';
 import { processUnifiedInboundEmailQueueJob } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor';
@@ -23,6 +24,8 @@ import {
   createHealthCollector,
   readRealQueueDepths,
 } from './observability/healthCollector';
+import { registerConversationInboundAtBoot } from './conversationInboundBoot';
+import { registerInboundReplyAckAtBoot } from './inboundReplyAckBoot';
 import { createReadiness } from './observability/readiness';
 import { createHealthServer } from './observability/healthServer';
 
@@ -50,6 +53,9 @@ let durableConsumerTask: Promise<void> | undefined;
 
 async function start() {
   try {
+    await registerConversationInboundAtBoot();
+    await registerInboundReplyAckAtBoot();
+
     // CM L0c: install the co-managed write-admission resolver. Fails open: an image
     // whose co-managed packages do not resolve must still boot and write.
     try {
@@ -191,6 +197,7 @@ const shutdown = async () => {
     healthServer.close(() => resolve());
   });
   await service.stop();
+  await closeAllRedisClients();
   process.exit(0);
 };
 

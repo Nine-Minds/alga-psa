@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
 
 export interface ClosedMasterChoiceFieldsProps {
@@ -47,13 +48,12 @@ export function ClosedMasterChoiceFields({
     <label
       key={choice}
       htmlFor={`${idPrefix}-${choice}`}
-      className="flex cursor-pointer items-start gap-3 rounded-md border border-gray-200 p-3 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+      className="flex cursor-pointer items-start gap-toolbar rounded-md border border-gray-200 p-tile hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
     >
-      <input
+      <Radio
         id={`${idPrefix}-${choice}`}
         name={idPrefix}
-        type="radio"
-        className="mt-1"
+        className="mt-fact"
         value={choice}
         checked={value === choice}
         onChange={() => onChange(choice)}
@@ -61,13 +61,13 @@ export function ClosedMasterChoiceFields({
       />
       <span className="min-w-0">
         <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{label}</span>
-        <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">{help}</span>
+        <span className="mt-title block text-xs text-gray-500 dark:text-gray-400">{help}</span>
       </span>
     </label>
   );
 
   return (
-    <div className="space-y-2" id={`${idPrefix}-fields`}>
+    <div className="space-y-head" id={`${idPrefix}-fields`}>
       {allowedChoices.includes('keep_closed') &&
         renderChoice(
           'keep_closed',

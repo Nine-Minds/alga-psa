@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Permiso denegado: no puede usar estas imágenes en la descripción de la tarea.",
       "createProject": "Permiso denegado: no se puede crear el proyecto",
       "readProject": "Permiso denegado: no se puede leer el proyecto",
       "updateProject": "Permiso denegado: no se puede actualizar el proyecto",
@@ -23,6 +24,9 @@
     },
     "project": {
       "notFound": "Proyecto no encontrado",
+      "restrictedFields": "No se guardó ningún cambio en el proyecto. Sus permisos restringen estos campos ({{fields}}). Vuelva a abrir el editor para actualizar su acceso.",
+      "contactReassignmentRestricted": "No se guardó ningún cambio en el proyecto. Pida a alguien que pueda editar el contacto del proyecto que reasigne el proyecto.",
+      "contactClientMismatch": "Quite el contacto del proyecto o seleccione un contacto activo del cliente seleccionado al que tenga acceso.",
       "validationFailed": "La validación del proyecto falló. Revise los datos del proyecto e inténtelo de nuevo.",
       "invalidValue": "Uno de los valores de proyecto seleccionados no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "Uno de los registros de proyecto seleccionados ya no existe. Actualice la página e inténtelo de nuevo.",
@@ -81,7 +85,8 @@
     "material": {
       "referenceMissing": "El proyecto, cliente, producto o unidad de existencias seleccionado ya no es válido. Actualice la página e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio del material.",
-      "missingFieldNamed": "Falta un campo obligatorio del material: {{field}}."
+      "missingFieldNamed": "Falta un campo obligatorio del material: {{field}}.",
+      "serialUnitNeedsInventory": "Este producto se controla por número de serie. Para agregarlo necesita permiso de lectura de inventario, para poder elegir una unidad."
     },
     "statusUpdate": {
       "noRecipient": "No hay ninguna dirección de correo electrónico configurada para el contacto de cliente de este proyecto.",

@@ -156,13 +156,13 @@ export default function TicketOriginBadge({
   const { t } = useTranslation('features/tickets');
   const normalizedOrigin = normalizeOrigin(origin);
   const resolvedLabels: TicketOriginLabels = {
-    internal: labels.internal ?? t('origin.internal', 'Created Internally'),
-    clientPortal: labels.clientPortal ?? t('origin.clientPortal', 'Created via Client Portal'),
-    inboundEmail: labels.inboundEmail ?? t('origin.inboundEmail', 'Created via Inbound Email'),
+    internal: labels.internal ?? t('origin.internal', 'Created internally'),
+    clientPortal: labels.clientPortal ?? t('origin.clientPortal', 'Created via client portal'),
+    inboundEmail: labels.inboundEmail ?? t('origin.inboundEmail', 'Created via inbound email'),
     api: labels.api ?? t('origin.api', 'Created via API'),
-    recurring: labels.recurring ?? t('origin.recurring', 'Created by Recurring Schedule'),
-    imported: labels.imported ?? t('origin.import', 'Created via Import'),
-    other: labels.other ?? t('origin.other', 'Created via Other'),
+    recurring: labels.recurring ?? t('origin.recurring', 'Created by recurring schedule'),
+    imported: labels.imported ?? t('origin.import', 'Created via import'),
+    other: labels.other ?? t('origin.other', 'Created via other'),
   };
   const label = getLabel(normalizedOrigin, resolvedLabels);
 
@@ -175,7 +175,7 @@ export default function TicketOriginBadge({
       data-ticket-origin={normalizedOrigin}
     >
       <TicketOriginIcon origin={normalizedOrigin} />
-      <span className="ml-1" title={systemLabel ? `${label} · ${systemLabel}` : label}>
+      <span title={systemLabel ? `${label} · ${systemLabel}` : label}>
         {label}
       </span>
     </Badge>

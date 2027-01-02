@@ -61,12 +61,12 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
   return (
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
-        <h2 className="text-xl font-semibold mb-4">
-          {t('expireDialog.title', { defaultValue: 'Expire Credit' })}
+        <h2 className="text-xl font-semibold mb-head">
+          {t('expireDialog.title', { defaultValue: 'Expire credit' })}
         </h2>
 
         {credit && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <Alert variant="destructive">
               <AlertDescription>
                 {t('expireDialog.warning', {
@@ -76,7 +76,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
               </AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="grid grid-cols-2 gap-toolbar text-sm">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expireDialog.creditAmount', { defaultValue: 'Original' })}
               </span>
@@ -95,8 +95,8 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
                 id="expire-credit-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Why are you expiring this credit?' })}
-                className="w-full mt-1"
+                placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Explain why this credit is being expired...' })}
+                className="w-full mt-label"
                 rows={3}
               />
             </div>
@@ -121,7 +121,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
           >
             {isExpiring
               ? t('expireDialog.expiring', { defaultValue: 'Expiring...' })
-              : t('expireDialog.confirm', { defaultValue: 'Expire Credit' })}
+              : t('expireDialog.confirm', { defaultValue: 'Expire credit' })}
           </Button>
         </DialogFooter>
       </DialogContent>

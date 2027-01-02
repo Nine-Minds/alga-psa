@@ -31,12 +31,13 @@ describe("deactivateUserWithDisposition contract", () => {
 
   it("re-keys ticket and task resources before updating the primary assignee", () => {
     const ticketPrepare = section.indexOf("prepareTicketResourceReassignment(");
+    // The ticket write goes through applyTicketPatch (one stamp, one entry), not a bare update.
     const ticketUpdate = section.search(
-      /\.table\("tickets"\)[\s\S]*?\.where\(\{ ticket_id: ticket\.ticket_id \}\)[\s\S]*?\.update\(update\)/,
+      /applyTicketPatch\(trx, \{[\s\S]*?ticketId: ticket\.ticket_id,[\s\S]*?patch: update,/,
     );
     const taskPrepare = section.indexOf("prepareTaskResourceReassignment(");
     const taskUpdate = section.search(
-      /\.table\("project_tasks"\)[\s\S]*?\.where\(\{ task_id: task\.task_id \}\)[\s\S]*?\.update\(update\)/,
+      /applySystemTaskPatch\([\s\S]*?\{ taskId: task\.task_id \}[\s\S]*?assigned_to: nextAssignee/,
     );
 
     expect(ticketPrepare).toBeGreaterThan(-1);

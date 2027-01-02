@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -129,23 +129,23 @@ export function MicrosoftAppRegistrationPicker({ onBound }: MicrosoftAppRegistra
     () => [
       {
         label: t('integrations.entra.setup.appRegistration.redirectUriLabel', { defaultValue: 'Redirect URI to add in Entra' }),
-        value: entraRedirectUri || t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+        value: entraRedirectUri,
       },
       {
         label: t('integrations.entra.setup.appRegistration.scopesLabel', { defaultValue: 'Delegated scopes (admin consent required)' }),
-        value: entraScopes.join(', ') || t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+        value: entraScopes.join(', '),
       },
     ],
     [entraRedirectUri, entraScopes, t]
   );
 
   if (loading) {
-    return <div id="entra-app-registration-picker-loading" className="h-9" />;
+    return <div id="entra-app-registration-picker-loading" className="h-control" />;
   }
 
   if (!profiles.length) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-block">
         <Alert variant="warning" id="entra-app-registration-empty">
           <AlertDescription>
             {t('integrations.entra.setup.appRegistration.emptyBody', {
@@ -154,9 +154,12 @@ export function MicrosoftAppRegistrationPicker({ onBound }: MicrosoftAppRegistra
             })}
           </AlertDescription>
         </Alert>
-        <Button id="entra-app-registration-add" type="button" onClick={() => setCreateOpen(true)}>
-          {t('integrations.entra.setup.appRegistration.addButton', { defaultValue: 'Add app registration' })}
-        </Button>
+        <CreateButton
+          id="entra-app-registration-add"
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          label={t('integrations.entra.setup.appRegistration.addButton', { defaultValue: 'New app registration' })}
+        />
         {error ? (
           <p className="text-sm text-destructive" id="entra-app-registration-error">{error}</p>
         ) : null}
@@ -173,7 +176,7 @@ export function MicrosoftAppRegistrationPicker({ onBound }: MicrosoftAppRegistra
   }
 
   return (
-    <div className="space-y-2" id="entra-app-registration-picker">
+    <div className="space-y-label" id="entra-app-registration-picker">
       <label htmlFor="entra-app-registration-select" className="text-sm font-medium">
         {t('integrations.entra.setup.appRegistration.label', { defaultValue: 'Microsoft app registration' })}
       </label>

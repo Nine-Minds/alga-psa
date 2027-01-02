@@ -5,6 +5,7 @@ import { Clock, ChevronDown, ChevronRight, EyeOff, Pencil, Trash2 } from 'lucide
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useContentCardVariant } from '@alga-psa/ui/components';
 import { useSchedulingCallbacks } from '@alga-psa/ui/context';
 import { formatMinutesAsHoursAndMinutes, getUserTimeZone, workedMinutes } from '@alga-psa/core';
@@ -30,6 +31,8 @@ interface TicketTimeEntriesProps {
    */
   onEditEntry?: (entry: TicketTimeEntrySummaryEntry) => void;
   onDeleteEntry?: (entry: TicketTimeEntrySummaryEntry) => void;
+  /** Brings the comment an entry was logged with into view. */
+  onOpenSourceComment?: (commentId: string) => void;
   /**
    * Server-started summary promise, SHARED with TimeLoggedSummary (one query,
    * two consumers). Resolved via React use(); skips the mount fetch.
@@ -48,7 +51,7 @@ const APPROVAL_STATUS_FALLBACK: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const APPROVAL_STATUS_BADGE_VARIANT: Record<string, BadgeVariant> = {
@@ -66,6 +69,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
   refreshKey = 0,
   onEditEntry,
   onDeleteEntry,
+  onOpenSourceComment,
   initialSummary,
 }) => {
   const { t } = useTranslation('features/tickets');
@@ -137,7 +141,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
     return (
       <div
         {...withDataAutomationId({ id: `${id}-time-entries-loading` })}
-        className="text-sm text-muted-foreground py-2"
+        className="text-sm text-muted-foreground py-list-row"
       >
         {t('timeEntries.loading', 'Loading time entries…')}
       </div>
@@ -148,7 +152,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
     return (
       <div
         {...withDataAutomationId({ id: `${id}-time-entries-error` })}
-        className="text-sm text-red-600 py-2"
+        className="text-sm text-red-600 py-list-row"
       >
         {t('timeEntries.loadError', 'Could not load time entries')}
       </div>
@@ -167,8 +171,8 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
       {...withDataAutomationId({ id: `${id}-time-entries` })}
       className={
         isBento
-          ? 'border-t border-[rgb(var(--color-border-100))] pt-3 space-y-2'
-          : 'border-t pt-4 space-y-3'
+          ? 'space-y-fact'
+          : 'border-t pt-block space-y-block'
       }
     >
       <div className="flex items-center justify-between">
@@ -176,11 +180,11 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
           className={
             isBento
               ? 'text-sm text-[rgb(var(--color-text-500))]'
-              : 'text-sm font-medium flex items-center gap-2'
+              : 'text-sm font-medium flex items-center gap-toolbar'
           }
         >
           {!isBento && <Clock className="w-4 h-4 text-[rgb(var(--color-text-700))]" />}
-          {isBento ? t('timeEntries.titleShort', 'Logged') : t('timeEntries.title', 'Logged Time')}
+          {isBento ? t('timeEntries.titleShort', 'Logged') : t('timeEntries.title', 'Logged time')}
         </h3>
         <span
           {...withDataAutomationId({ id: `${id}-time-entries-total` })}
@@ -214,7 +218,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
             onClick={() => setShowMine((value) => !value)}
             aria-expanded={showMine}
           >
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-toolbar">
               {showMine ? (
                 <ChevronDown className="w-3.5 h-3.5" />
               ) : (
@@ -229,7 +233,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
           </button>
 
           {showMine && (
-            <ul className="mt-2 space-y-2">
+            <ul className="mt-head space-y-board-card">
               {myEntries.map((entry) => (
                 <TimeEntryRow
                   key={entry.entry_id}
@@ -241,6 +245,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
                   durationLabels={durationLabels}
                   onEdit={onEditEntry}
                   onDelete={onDeleteEntry}
+                  onOpenSourceComment={onOpenSourceComment}
                 />
               ))}
             </ul>
@@ -257,7 +262,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
             onClick={() => setShowOthers((value) => !value)}
             aria-expanded={showOthers}
           >
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-toolbar">
               {showOthers ? (
                 <ChevronDown className="w-3.5 h-3.5" />
               ) : (
@@ -272,7 +277,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
           </button>
 
           {showOthers && (
-            <ul className="mt-2 space-y-2">
+            <ul className="mt-head space-y-board-card">
               {otherEntries.map((entry) => (
                 <TimeEntryRow
                   key={entry.entry_id}
@@ -282,6 +287,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
                   timeZone={userTimeZone}
                   showUserName
                   durationLabels={durationLabels}
+                  onOpenSourceComment={onOpenSourceComment}
                 />
               ))}
             </ul>
@@ -292,7 +298,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
       {summary.othersHiddenCount > 0 && (
         <div
           {...withDataAutomationId({ id: `${id}-time-entries-others-anonymized` })}
-          className="rounded-md border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-sm text-muted-foreground flex items-center gap-2"
+          className="rounded-md border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] p-inset text-sm text-muted-foreground flex items-center gap-toolbar"
         >
           <EyeOff className="w-3.5 h-3.5 flex-shrink-0" />
           <span>
@@ -320,6 +326,7 @@ interface TimeEntryRowProps {
   durationLabels?: { hr?: string; hrs?: string; min?: string };
   onEdit?: (entry: TicketTimeEntrySummaryEntry) => void;
   onDelete?: (entry: TicketTimeEntrySummaryEntry) => void;
+  onOpenSourceComment?: (commentId: string) => void;
 }
 
 const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
@@ -331,6 +338,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
   durationLabels,
   onEdit,
   onDelete,
+  onOpenSourceComment,
 }) => {
   const { t } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
@@ -355,9 +363,9 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
   return (
     <li
       {...withDataAutomationId({ id })}
-      className="text-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 space-y-1"
+      className="text-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-inset-x py-list-row space-y-fact"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-toolbar">
         <span className="font-medium text-[rgb(var(--color-text-900))]">
           {showUserName
             ? entry.user_name || t('timeEntries.unknownUser', 'Unknown user')
@@ -369,36 +377,36 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
             </>
           )}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {canEdit && (
-            <button
+            <Button
               {...withDataAutomationId({ id: `${id}-edit` })}
-              type="button"
               onClick={(event) => {
                 event.stopPropagation();
                 onEdit?.(entry);
               }}
-              className="p-1 rounded hover:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+              variant="ghost"
+              size="icon-xs"
               aria-label={t('timeEntries.edit', 'Edit time entry')}
               title={t('timeEntries.edit', 'Edit time entry')}
             >
               <Pencil className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
           {canDelete && (
-            <button
+            <Button
               {...withDataAutomationId({ id: `${id}-delete` })}
-              type="button"
               onClick={(event) => {
                 event.stopPropagation();
                 onDelete?.(entry);
               }}
-              className="p-1 rounded hover:bg-red-50 text-[rgb(var(--color-text-600))] hover:text-red-600"
+              variant="ghost"
+              size="icon-xs"
               aria-label={t('timeEntries.delete', 'Delete time entry')}
               title={t('timeEntries.delete', 'Delete time entry')}
             >
               <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
           <Badge variant={isBillable ? 'success' : 'default-muted'} size="sm">
             {isBillable
@@ -413,7 +421,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
       {showUserName && (
         <div className="text-xs text-muted-foreground">{startLabel}</div>
       )}
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-toolbar text-xs text-muted-foreground">
         <span className="truncate">
           {entry.service_name || t('timeEntries.noService', 'No service')}
         </span>
@@ -428,6 +436,16 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
         <div className="text-xs text-[rgb(var(--color-text-700))] line-clamp-2 whitespace-pre-wrap">
           {entry.notes}
         </div>
+      )}
+      {entry.source_comment_id && onOpenSourceComment && (
+        <Button
+          id={`${id}-comment-link`}
+          variant="link"
+          onClick={() => onOpenSourceComment(entry.source_comment_id!)}
+          size="inline" className="text-xs font-medium text-[rgb(var(--color-primary-600))]"
+        >
+          {t('timeEntries.fromComment', 'From comment')}
+        </Button>
       )}
     </li>
   );

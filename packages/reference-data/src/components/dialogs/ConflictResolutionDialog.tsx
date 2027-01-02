@@ -4,7 +4,9 @@ import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { ImportConflict } from '@alga-psa/reference-data/actions';
 import { AlertCircle } from 'lucide-react';
 
@@ -79,7 +81,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-conflict-button"
         variant="outline"
@@ -92,7 +94,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
         onClick={onResolve}
         className="bg-primary-500 text-white hover:bg-primary-600"
       >
-        {t('importConflicts.apply', 'Apply Resolutions')}
+        {t('importConflicts.apply', 'Apply resolutions')}
       </Button>
     </div>
   );
@@ -101,15 +103,15 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('importConflicts.title', 'Resolve Import Conflicts')}
+      title={t('importConflicts.title', 'Resolve import conflicts')}
       className="max-w-3xl"
       id="conflict-resolution-dialog"
       footer={footer}
     >
       <DialogContent>
         <div className="flex flex-col h-full">
-          <div className="pb-4 border-b">
-            <div className="flex items-center gap-2">
+          <div className="pb-field border-b">
+            <div className="flex items-center gap-toolbar">
               <AlertCircle className="h-5 w-5 text-yellow-500" />
               <p className="text-sm text-gray-500">
                 {t('importConflicts.description', 'Some items already exist. Choose how to handle each conflict.')}
@@ -117,8 +119,8 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
             </div>
           </div>
           
-          <div className="flex-1 overflow-y-auto py-4">
-            <div className="space-y-6">
+          <div className="flex-1 overflow-y-auto">
+            <div className="space-y-block">
               {conflicts.map((conflict, index) => {
                 const itemId = conflict.referenceItem?.standard_status_id || conflict.referenceItem?.name || `conflict_${index}`;
                 const itemName = conflict.referenceItem?.name || t('common.unknown', 'Unknown');
@@ -126,12 +128,12 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                 const resolution = resolutions[itemId] || { action: 'skip' };
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4">
-                    <div className="mb-3">
+                  <div key={itemId} className="border rounded-lg p-tile">
+                    <div className="mb-block">
                       <h3 className="font-medium text-sm">
                         {itemName}
                       </h3>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-xs text-gray-500 mt-title">
                         {conflict.conflictType === 'name'
                           ? t('importConflicts.reason.name', 'Conflict: this name already exists')
                           : conflict.conflictType === 'order'
@@ -140,34 +142,32 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       </p>
                     </div>
                     
-                    <div className="space-y-3">
-                      <label className="flex items-center space-x-2 cursor-pointer">
-                        <input
-                          type="radio"
+                    <div className="space-y-field">
+                      <label className="flex items-center space-x-toolbar cursor-pointer">
+                        <Radio
+                          id={`conflict-${itemId}-skip`}
                           name={`conflict-${itemId}`}
                           value="skip"
                           checked={resolution.action === 'skip'}
                           onChange={() => handleActionChange(index, 'skip')}
-                          className="w-4 h-4"
                         />
                         <span className="font-normal">{t('importConflicts.skip', 'Skip this item')}</span>
                       </label>
                       
                       {conflict.conflictType === 'name' && (
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2 cursor-pointer">
-                            <input
-                              type="radio"
+                        <div className="space-y-head">
+                          <label className="flex items-center space-x-toolbar cursor-pointer">
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               value="rename"
                               checked={resolution.action === 'rename'}
                               onChange={() => handleActionChange(index, 'rename')}
-                              className="w-4 h-4"
                             />
                             <span className="font-normal">{t('importConflicts.rename', 'Import with a different name')}</span>
                           </label>
                           {resolution.action === 'rename' && (
-                            <div className="ml-6">
+                            <div className="ml-indent">
                               <Input
                                 value={resolution.newName || `${itemName}_imported`}
                                 onChange={(e) => handleNameChange(index, e.target.value)}
@@ -180,26 +180,24 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       )}
                       
                       {conflict.conflictType === 'order' && (
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2 cursor-pointer">
-                            <input
-                              type="radio"
+                        <div className="space-y-head">
+                          <label className="flex items-center space-x-toolbar cursor-pointer">
+                            <Radio
+                              id={`conflict-${itemId}-reorder`}
                               name={`conflict-${itemId}`}
                               value="reorder"
                               checked={resolution.action === 'reorder'}
                               onChange={() => handleActionChange(index, 'reorder')}
-                              className="w-4 h-4"
                             />
                             <span className="font-normal">{t('importConflicts.reorder', 'Import with a different order')}</span>
                           </label>
                           {resolution.action === 'reorder' && (
-                            <div className="ml-6">
-                              <Input
-                                type="number"
-                                value={resolution.newOrder || existingOrder + 1}
-                                onChange={(e) => handleOrderChange(index, parseInt(e.target.value) || 0)}
-                                placeholder={t('importConflicts.newOrderPlaceholder', 'Enter new order')}
+                            <div className="ml-indent">
+                              <NumericInput
                                 className="max-w-xs"
+                                maxDecimals={0}
+                                value={resolution.newOrder || existingOrder + 1}
+                                onChange={(value) => handleOrderChange(index, value ?? existingOrder + 1)}
                               />
                             </div>
                           )}

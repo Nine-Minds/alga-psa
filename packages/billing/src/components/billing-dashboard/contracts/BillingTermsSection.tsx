@@ -163,11 +163,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
   };
 
   const fieldLabel = (field: ContractBillingTraceField) =>
-    field.applied === false
-      ? t('contractOverview.billing.fieldLabel.profile_billing_cycle_unapplied', {
-          defaultValue: 'Profile billing cycle (not yet applied)',
-        })
-      : t(`contractOverview.billing.fieldLabel.${field.key}`, { defaultValue: field.label });
+    t(`contractOverview.billing.fieldLabel.${field.key}`, { defaultValue: field.label });
 
   const warningText = (warning: ContractBillingTraceWarning): string => {
     switch (warning.code) {
@@ -218,7 +214,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
   };
 
   const renderFields = (fields: ContractBillingTraceField[], testIdSuffix = '') => (
-    <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,12rem)_1fr_auto] text-sm">
+    <dl className="grid gap-x-block gap-y-fact sm:grid-cols-[minmax(0,12rem)_1fr_auto] text-sm">
       {fields.map((field) => (
         <React.Fragment key={field.key}>
           <dt className="text-muted-foreground">{fieldLabel(field)}</dt>
@@ -238,10 +234,10 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
 
   return (
     <div
-      className="rounded-lg border border-[rgb(var(--color-border-200))] p-3 space-y-3"
+      className="rounded-lg border border-[rgb(var(--color-border-200))] p-card space-y-field"
       data-testid="billing-terms-section"
     >
-      <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
+      <div className="flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-text-700))]">
         <ReceiptText className="h-4 w-4" />
         <span>{t('contractOverview.billing.title', { defaultValue: 'Billing profile & payment terms' })}</span>
         {variant === 'simulation' && (
@@ -252,24 +248,24 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
       </div>
 
       {trace.warnings.length > 0 && (
-        <ul className="space-y-1" data-testid="billing-warnings">
+        <ul className="space-y-fact" data-testid="billing-warnings">
           {trace.warnings.map((warning, index) => (
             <li
               key={`${warning.code}-${index}`}
-              className="flex items-start gap-2 rounded border border-warning/30 bg-warning/10 px-2 py-1 text-sm"
+              className="flex items-start gap-toolbar rounded border border-warning/30 bg-warning/10 px-inset-x py-fact text-sm"
               data-testid={`billing-warning-${warning.code}`}
             >
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+              <TriangleAlert className="mt-title h-4 w-4 shrink-0 text-warning" />
               <span>{warningText(warning)}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <ul className="space-y-2">
+      <ul className="space-y-head">
         {trace.profiles.map((profile) => (
-          <li key={profile.billingProfileId} className="space-y-1" data-testid={`billing-profile-${profile.billingProfileId}`}>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
+          <li key={profile.billingProfileId} className="space-y-fact" data-testid={`billing-profile-${profile.billingProfileId}`}>
+            <div className="flex flex-wrap items-center gap-toolbar text-sm">
               <span className="text-muted-foreground">
                 {t('contractOverview.billing.profileLabel', { defaultValue: 'Billing profile' })}
               </span>
@@ -291,7 +287,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
             {/* With several attributed profiles each states the terms of its own
                 invoice profile: one headline value would read as if it covered the whole contract. */}
             {isMixed && (
-              <div className="pl-2 text-sm text-muted-foreground" data-testid={`billing-profile-terms-${profile.billingProfileId}`}>
+              <div className="pl-inset-x text-sm text-muted-foreground" data-testid={`billing-profile-terms-${profile.billingProfileId}`}>
                 {termsLabel(profile.terms)} · {termsSourceLabel(profile.terms.source)}
                 <div>{dueSentence(profile, workItemCaveat && profile.isDefault)}</div>
               </div>
@@ -301,7 +297,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
       </ul>
 
       {workItemProfiles.length > 0 && (
-        <ul className="space-y-1 text-sm text-muted-foreground" data-testid="billing-work-item-profiles">
+        <ul className="space-y-fact text-sm text-muted-foreground" data-testid="billing-work-item-profiles">
           {workItemProfiles.map((profile) => (
             <li key={profile.billingProfileId} data-testid={`billing-work-item-profile-${profile.billingProfileId}`}>
               {t('contractOverview.billing.workItemProfileLine', {
@@ -315,8 +311,8 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
       )}
 
       {!isMixed && (
-        <div className="space-y-1 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-fact text-sm">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <span className="text-muted-foreground">
               {t('contractOverview.billing.termsLabel', { defaultValue: 'Payment terms' })}
             </span>
@@ -348,16 +344,16 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
           id="billing-terms-toggle-details"
           onClick={() => setShowDetails((open) => !open)}
           aria-expanded={showDetails}
-          className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800"
+          className="flex items-center gap-label text-xs text-blue-600 hover:text-blue-800"
         >
           {showDetails ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           {t('contractOverview.billing.detailsToggle', { defaultValue: 'Other billing details' })}
         </button>
         {showDetails && (
-          <div className="mt-2 space-y-3" data-testid="billing-details">
+          <div className="mt-head space-y-field" data-testid="billing-details">
             {isMixed
               ? trace.profiles.map((profile) => (
-                  <div key={profile.billingProfileId} className="space-y-1">
+                  <div key={profile.billingProfileId} className="space-y-fact">
                     <div className="text-xs font-medium text-[rgb(var(--color-text-700))]">{profile.name}</div>
                     {renderFields(profile.fields, `-${profile.billingProfileId}`)}
                   </div>

@@ -29,9 +29,7 @@ export default function TicketNotificationSuppressionControl({
   const contactChecked = value.suppressContactNotifications;
   const internalChecked = contactChecked && value.suppressInternalNotifications;
   const contactId = `${idPrefix}-suppress-contact-notifications`;
-  const contactHelperId = `${contactId}-helper`;
   const internalId = `${idPrefix}-suppress-internal-notifications`;
-  const internalHelperId = `${internalId}-helper`;
 
   const setContactSuppression = (checked: boolean) => {
     onChange({
@@ -48,38 +46,32 @@ export default function TicketNotificationSuppressionControl({
   };
 
   return (
-    <div className={`space-y-2 ${className}`} data-testid={`${idPrefix}-control`}>
+    <div className={`space-y-field ${className}`} data-testid={`${idPrefix}-control`}>
       <div>
         <Checkbox
           id={contactId}
           checked={contactChecked}
           disabled={disabled}
-          aria-describedby={contactHelperId}
           label={t('notifications.suppression.contactLabel', "Don't notify the customer")}
           onChange={(event) => setContactSuppression(event.currentTarget.checked)}
-        />
-        <p id={contactHelperId} className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-600))]">
-          {t(
+          help={t(
             'notifications.suppression.contactHelper',
             "Skips the customer's email, survey invitation, and client-portal notification"
           )}
-        </p>
+        />
       </div>
-      <div className="pl-6">
+      <div className="pl-indent">
         <Checkbox
           id={internalId}
           checked={internalChecked}
           disabled={disabled || !contactChecked}
-          aria-describedby={internalHelperId}
           label={t('notifications.suppression.internalLabel', "Also don't notify agents and watchers")}
           onChange={(event) => setInternalSuppression(event.currentTarget.checked)}
-        />
-        <p id={internalHelperId} className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-600))]">
-          {t(
+          help={t(
             'notifications.suppression.internalHelper',
             'Skips their emails and in-app notifications too'
           )}
-        </p>
+        />
       </div>
     </div>
   );

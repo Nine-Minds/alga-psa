@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ClientPicker } from './ClientPicker';
 import { AsyncClientPicker, type PickerClientOption } from './AsyncClientPicker';
 import { ClientTagsProvider } from '../context/ClientTagsContext';
@@ -35,7 +35,7 @@ vi.mock('./tags/TagFilter', () => ({
   ),
 }));
 vi.mock('./ClientAvatar', () => ({
-  default: ({ clientName }: any) => <span data-testid="avatar">{clientName[0]}</span>,
+  default: ({ clientName, size }: any) => <span data-testid="avatar" data-size={size}>{clientName[0]}</span>,
 }));
 
 if (!('ResizeObserver' in globalThis)) {
@@ -258,7 +258,7 @@ describe('AsyncClientPicker', () => {
     const onAddNew = vi.fn();
     renderPicker({ searchClients: vi.fn(async (_p?: any) => ({ clients: mk(1), total: 1 })), onAddNew });
     open();
-    fireEvent.click(await screen.findByText('Add new client'));
+    fireEvent.click(await screen.findByText('New client'));
     expect(onAddNew).toHaveBeenCalledTimes(1);
   });
 });
@@ -270,6 +270,35 @@ describe('ClientPicker', () => {
     open();
     await screen.findByText('Client 0');
     expect(searchClients).toHaveBeenCalled();
+  });
+
+  it('keeps unavailable selections out of the UI and displays a newly selected visible client', async () => {
+    const unavailable = 'private-client-id';
+    const visible = mk(1);
+    const searchClients = vi.fn(async ({ ids, search }: { ids?: string[]; search?: string }) =>
+      ids?.includes(unavailable) || search ? { clients: [], total: 0 } : { clients: visible, total: 1 }
+    );
+
+    function Picker() {
+      const [selected, setSelected] = React.useState<string | null>(unavailable);
+      return <ClientPicker id="restricted-picker" searchClients={searchClients} onSelect={setSelected} selectedClientId={selected} />;
+    }
+
+    await act(async () => { render(<Picker />); });
+    expect(searchClients).toHaveBeenCalledWith({ ids: [unavailable] });
+    expect(screen.getByRole('combobox').textContent).toBe('Select client');
+    open();
+    const list = within(screen.getByRole('listbox'));
+    const options = await list.findAllByRole('option');
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).toContain(visible[0].client_name);
+    fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: 'restricted' } });
+    await screen.findByText('No clients found.');
+    expect(within(screen.getByRole('listbox')).queryAllByRole('option')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain(unavailable);
+    fireEvent.change(screen.getByPlaceholderText('Search clients...'), { target: { value: '' } });
+    fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option'));
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain(visible[0].client_name));
   });
 
   it('keeps the deprecated in-memory clients prop working, with tags only for the given ids', async () => {
@@ -290,6 +319,26 @@ describe('ClientPicker', () => {
     fireEvent.click(screen.getByText('Beta'));
     expect(onSelect).toHaveBeenCalledWith('b');
     await waitFor(() => expect(fetchClientTags).toHaveBeenCalledWith(['a', 'b']));
+  });
+
+  it('preserves company and individual type filters for projected in-memory client options', async () => {
+    const clients: NonNullable<React.ComponentProps<typeof ClientPicker>['clients']> = [
+      { client_id: 'company-1', client_name: 'Acme', client_type: 'company', is_inactive: false },
+      { client_id: 'individual-1', client_name: 'Ada Lovelace', client_type: 'individual', is_inactive: false },
+    ];
+    render(<ClientPicker id="typed" clients={clients} onSelect={vi.fn()} selectedClientId={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Select client/ }));
+    // Labels, not the stored codes.
+    expect(screen.getByText('Company')).toBeTruthy();
+    expect(screen.getByText('Individual')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('typed-type-filter'), { target: { value: 'company' } });
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+
+    fireEvent.change(screen.getByTestId('typed-type-filter'), { target: { value: 'individual' } });
+    expect(screen.getByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.queryByText('Acme')).toBeNull();
   });
 
   it('is async by default (no clients prop) and uses the context searcher', async () => {
@@ -337,11 +386,24 @@ describe('ClientPicker', () => {
     expect(trigger.className).toContain('pl-0');
     expect(trigger.className).toContain('text-left');
     // size="sm", and variant="ghost" instead of the outline default.
-    expect(trigger.className).toContain('h-9');
+    expect(trigger.className).toContain('h-control-sm');
     expect(trigger.className).not.toContain('border-[rgb(var(--color-border-400))]');
     expect(trigger.getAttribute('data-automation-type')).toBe('picker');
     // fitContent shrinks the wrapper too, otherwise the row still reserves full width.
     expect(document.getElementById('cp7')?.className).toContain('inline-block');
+  });
+
+  it.each([
+    ['async', { searchClients: vi.fn(async () => ({ clients: mk(1), total: 1 })) }],
+    ['in-memory', { clients: mk(1) as any }],
+  ])('keeps the %s trigger as tall as a field once a client is selected', async (_mode, source) => {
+    render(<ClientPicker id="cp8" {...source} onSelect={vi.fn()} selectedClientId="Client-0" />);
+    const trigger = document.getElementById('cp8-trigger')!;
+    // 24px picture + 8px padding + 2px border = 34px. The height is a minimum, so a larger picture would stretch it.
+    expect((await within(trigger).findByTestId('avatar')).dataset.size).toBe('xs');
+    expect(trigger.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-control', 'py-1']));
+    // On the text baseline the picture makes the box 1.8px taller, and a button in the same row drops by that much.
+    expect(trigger.className.split(/\s+/)).toContain('align-middle');
   });
 
   it('logs an error and renders an empty in-memory picker when no searcher is available', () => {

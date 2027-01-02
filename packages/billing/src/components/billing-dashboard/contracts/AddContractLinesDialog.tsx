@@ -145,10 +145,10 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('addLines.title', { defaultValue: 'Add Contract Lines from Presets' })}
+      title={t('addLines.title', { defaultValue: 'Add contract lines from presets' })}
       className="max-w-4xl"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="cancel-add-contract-lines"
             variant="outline"
@@ -165,14 +165,14 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
             {isAdding
               ? t('addLines.actions.adding', { defaultValue: 'Adding...' })
               : selectedPresetIds.size === 1
-              ? t('addLines.actions.addSingle', { defaultValue: 'Add ({{count}}) Preset', count: selectedPresetIds.size })
-              : t('addLines.actions.addPlural', { defaultValue: 'Add ({{count}}) Presets', count: selectedPresetIds.size })}
+              ? t('addLines.actions.addSingle', { defaultValue: 'Add ({{count}}) preset', count: selectedPresetIds.size })
+              : t('addLines.actions.addPlural', { defaultValue: 'Add ({{count}}) presets', count: selectedPresetIds.size })}
           </Button>
         </div>
       )}
     >
       <DialogContent className="flex flex-col">
-        <div className="space-y-4 flex flex-col h-full">
+        <div className="space-y-field flex flex-col h-full">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -186,8 +186,8 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
             currencyCode={currencyCode}
             typeFilterId="preset-type-filter"
             resetFiltersId="clear-contract-line-filters"
-            filtersClassName="flex flex-wrap items-center gap-2 shrink-0"
-            listClassName="flex-1 overflow-y-auto border rounded-md p-2 space-y-1 max-h-[50vh]"
+            filtersClassName="flex flex-wrap items-center gap-toolbar shrink-0"
+            listClassName="flex-1 overflow-y-auto border rounded-md space-y-fact max-h-[50vh]"
             labels={{
               searchPlaceholder: t('addLines.filters.searchPlaceholder', { defaultValue: 'Search presets...' }),
               noneAvailable: t('addLines.empty.noneAvailable', {

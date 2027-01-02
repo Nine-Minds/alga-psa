@@ -43,6 +43,7 @@ vi.mock('@alga-psa/db', () => ({
         whereNull: () => query,
         tenantJoin: () => query,
         select: () => query,
+        orderBy: () => query,
         forUpdate: () => query,
         update: async () => 1,
         then: (resolve: (value: any) => unknown) => Promise.resolve(
@@ -90,14 +91,22 @@ vi.mock('../services/pdfGenerationService', () => ({
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
   publishGeneratedDocumentsToClient: vi.fn(async () => undefined),
 }));
+vi.mock('../services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/algapay/hostedLinkResolver')>()),
+  hasAlgaPayRepaymentHold: vi.fn(async () => false),
+}));
 vi.mock('./invoiceQueries', () => ({
   getInvoiceForRendering: vi.fn(async (invoiceId: string) => mocks.invoiceById.get(invoiceId)),
 }));
 vi.mock('../../../tenancy/src/lib/portalDomainStatus', () => ({
-  getPortalDomainStatusForTenant: vi.fn(async () => ({ status: 'none' })),
+  getPortalDomainForTenant: vi.fn(async () => ({ status: 'none' })),
 }));
 // Use the real portal URL helper (its only dependency, the domain status lookup, is mocked above).
 vi.mock('@alga-psa/tenancy/server', async () => import('../../../tenancy/src/lib/tenantPortalUrl'));
+vi.mock('../services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/algapay')>(),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
+}));
 vi.mock('./paymentActions', () => ({
   getPaymentService: mocks.getPaymentService,
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
@@ -160,7 +169,8 @@ beforeAll(async () => {
     smtpPort = started.ports['smtp-sink'];
     controlUrl = `http://127.0.0.1:${started.controlPort}`;
   }
-  process.env.EMAIL_ENABLE = 'true';
+  // System email is on whenever credentials are present; the flag stays unset.
+  delete process.env.EMAIL_ENABLE;
   process.env.EMAIL_PROVIDER_TYPE = 'smtp';
   process.env.EMAIL_HOST = '127.0.0.1';
   process.env.EMAIL_PORT = String(smtpPort);

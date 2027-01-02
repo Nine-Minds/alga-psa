@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { BentoTile } from '@alga-psa/ui/components/bento';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Clock, ArrowRight } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,6 +19,7 @@ import {
   getRemainingMinutes,
   getBucketMeterColors,
   formatBucketHours,
+  unnamedPoolLabel,
 } from '../billing/bucketUsageMeter';
 
 /**
@@ -72,127 +73,125 @@ export function PrepaidHoursCard() {
   }
 
   return (
-    <Card id="prepaid-hours-card" className="bg-[rgb(var(--color-card))]">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
-            <CardTitle>{t('dashboard.prepaidHours', 'Prepaid hours')}</CardTitle>
-          </div>
-          <Link
-            href="/client-portal/billing"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
-          >
-            {t('dashboard.viewBilling', 'View billing')}
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-3">
-          {buckets.map((bucket, index) => {
-            const remainingMinutes = getRemainingMinutes(bucket);
-            const totalWithRollover = bucket.total_minutes + bucket.rolled_over_minutes;
-            const remainingHours = remainingMinutes / 60;
-            const isOver = remainingMinutes < 0;
-            const overHours = isOver ? -remainingHours : 0;
-            const meterColors = getBucketMeterColors(remainingMinutes, totalWithRollover);
-            const fillPercent = Math.max(0, Math.min(100, bucket.percentage_used));
+    <BentoTile
+      id="prepaid-hours-card"
+      title={t('dashboard.prepaidHours', 'Prepaid hours')}
+      icon={<Clock className="h-4 w-4" />}
+      action={(
+        <Link
+          href="/client-portal/billing"
+          className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
+        >
+          {t('dashboard.viewBilling', 'View billing')}
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      )}
+    >
+      <ul className="space-y-board-card">
+        {buckets.map((bucket, index) => {
+          const remainingMinutes = getRemainingMinutes(bucket);
+          const totalWithRollover = bucket.total_minutes + bucket.rolled_over_minutes;
+          const remainingHours = remainingMinutes / 60;
+          const isOver = remainingMinutes < 0;
+          const overHours = isOver ? -remainingHours : 0;
+          const meterColors = getBucketMeterColors(remainingMinutes, totalWithRollover);
+          const fillPercent = Math.max(0, Math.min(100, bucket.percentage_used));
 
-            return (
-              <li
-                key={`${bucket.contract_line_id}-${bucket.service_id}-${index}`}
-                className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5"
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                    {bucket.display_label}
-                  </span>
-                  {isOver ? (
-                    <Badge variant="error" size="sm" className="shrink-0">
-                      {t('bucket.overHours', {
-                        hours: formatBucketHours(overHours),
-                        defaultValue: '{{hours}}h OVER',
-                      })}
-                    </Badge>
-                  ) : (
-                    <span className="shrink-0 text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                      {t('bucket.leftHours', {
-                        hours: formatBucketHours(remainingHours),
-                        defaultValue: '{{hours}}h left',
-                      })}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
-                  <div
-                    className={`h-1.5 rounded-full ${meterColors.bg}`}
-                    style={{ width: `${fillPercent}%` }}
-                  ></div>
-                </div>
-              </li>
-            );
-          })}
-          {hourBlocks.map((block) => {
-            const remainingHours = block.hours_remaining;
-            const totalHours = block.hours_total;
-            const fillPercent = totalHours > 0 ? Math.max(0, Math.min(100, ((totalHours - remainingHours) / totalHours) * 100)) : 0;
-            return (
-              <li
-                key={block.block_id}
-                className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5"
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                    {t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })}
-                  </span>
-                  {block.expiring_soon_days != null ? (
-                    <Badge variant="warning" size="sm" className="shrink-0">
-                      {t('hourBlocks.expiringSoon', {
-                        days: block.expiring_soon_days,
-                        defaultValue: 'Expires in {{days}}d',
-                      })}
-                    </Badge>
-                  ) : (
-                    <span className="shrink-0 text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                      {t('bucket.leftHours', {
-                        hours: remainingHours.toFixed(1),
-                        defaultValue: '{{hours}}h left',
-                      })}
-                    </span>
-                  )}
-                </div>
-                {block.contract_name && (
-                  <p
-                    id={`prepaid-hour-block-contract-${block.block_id}`}
-                    className="truncate text-xs text-gray-500"
-                  >
-                    {t('hourBlocks.contractLabel', {
-                      contract: block.contract_name,
-                      defaultValue: 'Contract: {{contract}}',
+          return (
+            <li
+              key={`${bucket.contract_line_id}-${bucket.service_id}-${index}`}
+              className="rounded-md border border-[rgb(var(--color-border-100))] p-inset"
+            >
+              <div className="flex items-baseline justify-between gap-toolbar">
+                <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
+                  {bucket.display_label || unnamedPoolLabel(bucket, t)}
+                </span>
+                {isOver ? (
+                  <Badge variant="error" size="sm" className="shrink-0">
+                    {t('bucket.overHours', {
+                      hours: formatBucketHours(overHours),
+                      defaultValue: '{{hours}}h OVER',
                     })}
-                  </p>
+                  </Badge>
+                ) : (
+                  <span className="shrink-0 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+                    {t('bucket.leftHours', {
+                      hours: formatBucketHours(remainingHours),
+                      defaultValue: '{{hours}}h left',
+                    })}
+                  </span>
                 )}
-                {block.remaining_value > 0 && block.currency_code && (
-                  <p id={`prepaid-hour-block-remaining-${block.block_id}`} className="text-xs text-gray-500">
-                    {t('hourBlocks.hoursLeftValue', {
+              </div>
+              <div className="mt-fact h-1.5 w-full rounded-full bg-gray-200">
+                <div
+                  className={`h-1.5 rounded-full ${meterColors.bg}`}
+                  style={{ width: `${fillPercent}%` }}
+                ></div>
+              </div>
+            </li>
+          );
+        })}
+        {hourBlocks.map((block) => {
+          const remainingHours = block.hours_remaining;
+          const totalHours = block.hours_total;
+          const fillPercent = totalHours > 0 ? Math.max(0, Math.min(100, ((totalHours - remainingHours) / totalHours) * 100)) : 0;
+          return (
+            <li
+              key={block.block_id}
+              className="rounded-md border border-[rgb(var(--color-border-100))] p-inset"
+            >
+              <div className="flex items-baseline justify-between gap-toolbar">
+                <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
+                  {block.service_name
+                    ? t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })
+                    : t('dashboard.prepaidHours', { defaultValue: 'Prepaid hours' })}
+                </span>
+                {block.expiring_soon_days != null ? (
+                  <Badge variant="warning" size="sm" className="shrink-0">
+                    {t('hourBlocks.expiringSoon', {
+                      days: block.expiring_soon_days,
+                      defaultValue: 'Expires in {{days}}d',
+                    })}
+                  </Badge>
+                ) : (
+                  <span className="shrink-0 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+                    {t('bucket.leftHours', {
                       hours: remainingHours.toFixed(1),
-                      value: formatCurrencyFromMinorUnits(block.remaining_value, locale, block.currency_code),
-                      defaultValue: '{{hours}}h left · {{value}}',
+                      defaultValue: '{{hours}}h left',
                     })}
-                  </p>
+                  </span>
                 )}
-                <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200">
-                  <div
-                    className="h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
-                    style={{ width: `${fillPercent}%` }}
-                  ></div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
+              </div>
+              {block.contract_name && (
+                <p
+                  id={`prepaid-hour-block-contract-${block.block_id}`}
+                  className="truncate text-xs text-gray-500"
+                >
+                  {t('hourBlocks.contractLabel', {
+                    contract: block.contract_name,
+                    defaultValue: 'Contract: {{contract}}',
+                  })}
+                </p>
+              )}
+              {block.remaining_value > 0 && block.currency_code && (
+                <p id={`prepaid-hour-block-remaining-${block.block_id}`} className="text-xs text-gray-500">
+                  {t('hourBlocks.hoursLeftValue', {
+                    hours: remainingHours.toFixed(1),
+                    value: formatCurrencyFromMinorUnits(block.remaining_value, locale, block.currency_code),
+                    defaultValue: '{{hours}}h left · {{value}}',
+                  })}
+                </p>
+              )}
+              <div className="mt-fact h-1.5 w-full rounded-full bg-gray-200">
+                <div
+                  className="h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
+                  style={{ width: `${fillPercent}%` }}
+                ></div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </BentoTile>
   );
 }

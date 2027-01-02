@@ -3,7 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import type { IDocument } from '@alga-psa/types';
 import { getDocument, getDocumentThumbnailUrl } from '@alga-psa/documents/actions/documentActions';
-import Documents from '@alga-psa/documents/components/Documents';
+import dynamic from 'next/dynamic';
+
+// Viewer is only needed after a photo is clicked; keep the editor/Yjs stack out of the shell bundle.
+const Documents = dynamic(() => import('@alga-psa/documents/components/Documents'), {
+  ssr: false,
+  loading: () => null,
+});
 
 /** Resolve each photo independently; a denied or failed read leaves no visible content. */
 function CustodyEventPhoto({ documentId, id }: { documentId: string; id: string }) {
@@ -24,7 +30,7 @@ function CustodyEventPhoto({ documentId, id }: { documentId: string; id: string 
   if (!photo || failed) return null;
   return (
     <>
-      <button className="mr-2 mt-2" type="button" id={id} hidden={!loaded} onClick={() => setOpen(true)}>
+      <button className="mr-toolbar mt-head" type="button" id={id} hidden={!loaded} onClick={() => setOpen(true)}>
         <img src={photo.url} alt={loaded ? photo.document.document_name : ''} className="h-16 w-16 rounded object-cover" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
       </button>
       {open ? <Documents id={`${id}-viewer`} documents={[]} userId="" readOnly drawerOnly documentToOpen={photo.document} onDocumentClosed={() => setOpen(false)} /> : null}

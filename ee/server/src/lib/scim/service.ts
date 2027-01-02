@@ -1,5 +1,11 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import {
+  isUserRoleFloorRejected,
+  lockUserRoleFloor,
+  tenantDb,
+  withKnexTransaction,
+} from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import { CoManagedAdmissionError } from '@alga-psa/licensing';
 import {
   admitInternalUserSeat,
@@ -8,6 +14,7 @@ import {
   lockInternalUserSeats,
 } from '@alga-psa/users/lib/internalUserLicenseGuard';
 
+import { deactivateScimUser, revokeScimUserSessions } from './lifecycle';
 import {
   normalizeEmail,
   type NormalizedScimUser,
@@ -88,6 +95,13 @@ function patchActive(value: unknown): boolean {
   return value;
 }
 
+/** The role floor refused a deactivation; `link` is the link the request acted on. */
+class ScimLastAdminRefusal extends ScimError {
+  constructor(message: string, readonly link: ScimLinkRow) {
+    super(409, message);
+  }
+}
+
 export class ScimProvisioningService {
   constructor(
     private readonly knex: Knex,
@@ -137,7 +151,7 @@ export class ScimProvisioningService {
   }
 
   async createUser(input: NormalizedScimUser): Promise<Record<string, unknown>> {
-    const result = await this.knex.transaction(async (trx): Promise<ProvisionResult> => {
+    const result = await this.lifecycleTransaction('provision', async (trx): Promise<ProvisionResult> => {
       const existing = await this.findLinkByExternalId(trx, input.externalId);
 
       if (existing) {
@@ -234,7 +248,7 @@ export class ScimProvisioningService {
   }
 
   async replaceUser(linkId: string, input: NormalizedScimUser): Promise<Record<string, unknown>> {
-    return this.knex.transaction(async (trx) => {
+    return this.lifecycleTransaction('replace', async (trx) => {
       const link = await this.requireLockedLink(trx, linkId);
       if (link.external_id !== input.externalId) {
         throw new ScimError(409, 'externalId is immutable after linking.', 'mutability');
@@ -249,7 +263,7 @@ export class ScimProvisioningService {
     linkId: string,
     operations: ScimPatchOperation[]
   ): Promise<Record<string, unknown>> {
-    return this.knex.transaction(async (trx) => {
+    return this.lifecycleTransaction('patch', async (trx) => {
       const link = await this.requireLockedLink(trx, linkId);
       const next = this.applyPatchOperations(link, operations);
       const updated = await this.applyLifecycle(trx, link, next, 'patch');
@@ -258,7 +272,7 @@ export class ScimProvisioningService {
   }
 
   async deleteUser(linkId: string): Promise<void> {
-    await this.knex.transaction(async (trx) => {
+    await this.lifecycleTransaction('delete', async (trx) => {
       const link = await this.requireLockedLink(trx, linkId, true);
       if (link.link_state === 'unlinked') {
         throw new ScimError(404, 'The SCIM user resource was not found.');
@@ -274,6 +288,55 @@ export class ScimProvisioningService {
         externalId: updated.external_id,
       });
     });
+  }
+
+  /**
+   * Every SCIM write that can change a user's state. The role floor lock is the
+   * first statement: taking it only at the deactivating write would follow the
+   * link and user row locks and could deadlock against other user edits.
+   */
+  private async lifecycleTransaction<T>(
+    operation: string,
+    run: (trx: Knex.Transaction) => Promise<T>
+  ): Promise<T> {
+    try {
+      return await withKnexTransaction(this.knex, async (trx) => {
+        await lockUserRoleFloor(trx, this.connection.tenant);
+        return run(trx);
+      });
+    } catch (error) {
+      if (error instanceof ScimLastAdminRefusal) {
+        await this.recordRefusal(operation, error.link);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Written after the rollback so that it survives it. A link inserted by the
+   * refused request no longer exists and cannot be referenced.
+   */
+  private async recordRefusal(operation: string, link: ScimLinkRow): Promise<void> {
+    try {
+      const persisted = await tenantDb(this.knex, this.connection.tenant)
+        .table<ScimLinkRow>('scim_user_links')
+        .where('link_id', link.link_id)
+        .first('link_id');
+      await this.recordOperation(this.knex, {
+        operation,
+        outcome: 'rejected',
+        linkId: persisted?.link_id,
+        externalId: link.external_id,
+        detailCode: 'last_msp_admin',
+      });
+    } catch (error) {
+      logger.error('Failed to record a refused SCIM deactivation', {
+        tenant: this.connection.tenant,
+        connectionId: this.connection.connection_id,
+        operation,
+        error,
+      });
+    }
   }
 
   private linkWithUserQuery(connection: Knex | Knex.Transaction = this.knex) {
@@ -448,27 +511,19 @@ export class ScimProvisioningService {
 
     if (!input.active) {
       if (!user.is_inactive) {
-        await db.table('users').where('user_id', link.user_id).update({
-          is_inactive: true,
-          updated_at: trx.fn.now(),
-        });
+        const floor = await deactivateScimUser(trx, this.connection.tenant, link.user_id);
+        if (isUserRoleFloorRejected(floor)) {
+          throw new ScimLastAdminRefusal(floor.message, link);
+        }
         lifecycleOperation = link.scim_inactive_at ? operation : 'deactivate';
         scimInactiveAt = scimInactiveAt ?? new Date();
-      } else if (!link.scim_inactive_at) {
+      } else {
         // The user was already inactive before this SCIM operation. Preserve
         // manual/other-policy authority instead of claiming deactivation
         // provenance that could later permit SCIM to reactivate the user.
-        outcome = 'source_guarded';
+        if (!link.scim_inactive_at) outcome = 'source_guarded';
+        await revokeScimUserSessions(trx, this.connection.tenant, link.user_id);
       }
-
-      await db.table('sessions')
-        .where('user_id', link.user_id)
-        .whereNull('revoked_at')
-        .update({
-          revoked_at: trx.fn.now(),
-          revoked_reason: 'scim',
-          updated_at: trx.fn.now(),
-        });
     } else if (link.scim_inactive_at) {
       if (user.is_inactive) {
         // Use the shared admission primitive so seat technicians are checked against
@@ -683,7 +738,7 @@ export class ScimProvisioningService {
   }
 
   private async recordOperation(
-    trx: Knex.Transaction,
+    trx: Knex,
     event: {
       operation: string;
       outcome: string;

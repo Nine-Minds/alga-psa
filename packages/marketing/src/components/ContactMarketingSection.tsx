@@ -37,7 +37,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
 
   if (!loaded) {
     return (
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 text-sm text-[rgb(var(--color-text-500))]">
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm text-[rgb(var(--color-text-500))]">
         {t('marketing.contact.loading', 'Loading marketing activity…')}
       </div>
     );
@@ -48,13 +48,13 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
   const consent = profile.contactState?.consent === true;
 
   return (
-    <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-      <div className="mb-3 flex items-center gap-2">
+    <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+      <div className="mb-head flex items-center gap-toolbar">
         <Megaphone className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
         <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
           {t('marketing.contact.title', 'Marketing')}
         </span>
-        <span className="ml-auto flex items-center gap-1.5">
+        <span className="ml-auto flex items-center gap-toolbar">
           <Badge variant={consent ? 'success' : 'default-muted'} size="sm">
             {consent ? t('marketing.contact.consentGiven', 'consent') : t('marketing.contact.noConsent', 'no consent')}
           </Badge>
@@ -67,9 +67,9 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
         </span>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-block">
         <div>
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+          <div className="mb-title text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
             {t('marketing.contact.activeEnrollments', 'Active enrollments')}
           </div>
           {profile.activeEnrollments.length === 0 ? (
@@ -79,7 +79,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
           ) : (
             <ul className="divide-y divide-[rgb(var(--color-border-100))]">
               {profile.activeEnrollments.map((enrollment) => (
-                <li key={enrollment.enrollment_id} className="flex items-center gap-2 py-1.5">
+                <li key={enrollment.enrollment_id} className="flex items-center gap-toolbar py-list-row">
                   <span className="truncate text-sm text-[rgb(var(--color-text-700))]">
                     {enrollment.sequence_name}
                   </span>
@@ -96,7 +96,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
         </div>
 
         <div>
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+          <div className="mb-title text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
             {t('marketing.contact.recentEngagements', 'Recent engagements')}
           </div>
           {profile.engagements.length === 0 ? (
@@ -106,7 +106,7 @@ export function ContactMarketingSection({ contactId }: { contactId: string }): R
           ) : (
             <ul className="divide-y divide-[rgb(var(--color-border-100))]">
               {profile.engagements.slice(0, 5).map((engagement) => (
-                <li key={engagement.engagement_id} className="flex items-center gap-2 py-1.5">
+                <li key={engagement.engagement_id} className="flex items-center gap-toolbar py-list-row">
                   <span className="truncate text-sm text-[rgb(var(--color-text-700))]">
                     {engagement.title || engagement.type_name}
                   </span>

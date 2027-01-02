@@ -78,15 +78,15 @@ export default function FilterPanel({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+    <div className="grid grid-cols-1 gap-field md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
       <CustomSelect
-        label={t('analytics.filters.labels.customerSegment', { defaultValue: 'Customer Segment' })}
+        label={t('analytics.filters.labels.customerSegment', { defaultValue: 'Customer segment' })}
         value={segment}
         onValueChange={setSegment}
         options={segmentOptions}
       />
       <CustomSelect
-        label={t('analytics.filters.labels.surveyTemplate', { defaultValue: 'Survey Template' })}
+        label={t('analytics.filters.labels.surveyTemplate', { defaultValue: 'Survey template' })}
         value={template}
         onValueChange={setTemplate}
         options={templateOptions}
@@ -98,22 +98,22 @@ export default function FilterPanel({
         options={timeframeOptions}
       />
       <div>
-        <span className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
-          {t('analytics.filters.labels.calendarView', { defaultValue: 'Calendar View' })}
+        <span className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
+          {t('analytics.filters.labels.calendarView', { defaultValue: 'Calendar view' })}
         </span>
         <Button id="calendar-view" variant="outline" className="w-full justify-start">
-          <Calendar className="mr-2 h-4 w-4" />
+          <Calendar className="h-4 w-4" />
           {t('analytics.filters.actions.calendar', { defaultValue: 'Coming soon' })}
         </Button>
       </div>
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-toolbar">
         <Button id="reset-filters" variant="outline" onClick={handleReset}>
-          <XCircle className="mr-2 h-4 w-4" />
+          <XCircle className="h-4 w-4" />
           {t('analytics.filters.actions.reset', { defaultValue: 'Reset' })}
         </Button>
         <Button id="apply-filters" onClick={handleApply}>
-          <Filter className="mr-2 h-4 w-4" />
-          {t('analytics.filters.actions.apply', { defaultValue: 'Apply Filters' })}
+          <Filter className="h-4 w-4" />
+          {t('analytics.filters.actions.apply', { defaultValue: 'Apply filters' })}
         </Button>
       </div>
     </div>

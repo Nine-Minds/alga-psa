@@ -149,9 +149,9 @@ export default function HourBlockCoverageNotice({
 
   if (variant === 'badge') {
     const content: ReactNode = (
-      <div className="max-w-xs space-y-1">
+      <div className="max-w-xs space-y-fact">
         {messages.map((message) => (
-          <p key={message.key} className={message.nested ? 'pl-2' : undefined}>
+          <p key={message.key} className={message.nested ? 'pl-inset-x' : undefined}>
             {message.text}
           </p>
         ))}
@@ -171,9 +171,9 @@ export default function HourBlockCoverageNotice({
   return (
     <Alert variant="warning" id="hb-coverage-warning">
       <AlertDescription>
-        <ul className="space-y-1">
+        <ul className="space-y-fact">
           {messages.map((message) => (
-            <li key={message.key} className={message.nested ? 'ml-4 list-disc' : undefined}>
+            <li key={message.key} className={message.nested ? 'ml-indent list-disc' : undefined}>
               {message.text}
               {message.line && (
                 <>

@@ -28,9 +28,9 @@ export default function CoManagedWorkspaceDirectory({ basePath, idPrefix, worksp
 }) {
   const { t } = useTranslation('msp/licensing');
   if (!workspaces.length) return <p role="status">{t('coManaged.directory.empty')}</p>;
-  return <div className="space-y-3">
+  return <div className="space-y-block">
     <p role="status">{t('coManaged.directory.prompt')}</p>
-    {workspaces.map(workspace => <Card key={workspace.operationId}><CardContent className="p-4">
+    {workspaces.map(workspace => <Card key={workspace.operationId}><CardContent>
       <Link id={`${idPrefix}-${workspace.operationId}`} className="text-primary underline"
         href={`${basePath}?operationId=${encodeURIComponent(workspace.operationId)}`}>{workspace.name}</Link>
     </CardContent></Card>)}

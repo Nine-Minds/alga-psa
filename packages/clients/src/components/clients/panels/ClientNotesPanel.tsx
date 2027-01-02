@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useClientNotes } from '@alga-psa/clients/hooks';
 import { DEFAULT_BLOCK, TextEditor } from '@alga-psa/ui/editor';
@@ -42,19 +43,19 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
   };
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   return (
     <Card className="bg-white">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex flex-row items-center justify-between">
           <CardTitle>{t('clientNotesPanel.title', { defaultValue: 'Notes' })}</CardTitle>
           <Button
             id="save-client-note-btn"
             variant="ghost"
             size="sm"
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={handleSave}
             disabled={isSaving || !!error}
           >
@@ -63,25 +64,25 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
             ) : (
               <Save size={14} />
             )}
-            {t('clientNotesPanel.save', { defaultValue: 'Save' })}
+            {t('common:actions.save')}
           </Button>
         </div>
       </CardHeader>
       <CardContent>
         {/* Legacy notes display for backward compatibility */}
         {legacyNotes && legacyNotes.trim() !== '' && (
-          <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-4 mb-4">
-            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('clientNotesPanel.initialNote', { defaultValue: 'Initial Note' })}</h4>
+          <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-tile mb-block">
+            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-title">{t('clientNotesPanel.initialNote', { defaultValue: 'Initial note' })}</h4>
             <p className="whitespace-pre-wrap text-sm text-gray-600 dark:text-gray-400">{legacyNotes}</p>
           </div>
         )}
 
         {error && (
-          <div className="mb-3">
+          <div className="mb-block">
             <Alert variant="destructive">
               <AlertTitle>{t('clientNotesPanel.loadErrorTitle', { defaultValue: 'Notes failed to load' })}</AlertTitle>
               <AlertDescription>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-toolbar">
                   <span className="text-sm">
                     {t('clientNotesPanel.loadErrorDescription', { defaultValue: 'Could not load notes. Please try again.' })}
                   </span>
@@ -116,7 +117,7 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
         </div>
 
         {lastUpdated && (
-          <div className="flex justify-end mt-2">
+          <div className="flex justify-end mt-head">
             <span className="text-xs text-gray-500">
               {t('clientNotesPanel.lastUpdated', { defaultValue: 'Last updated: {{value}}', value: new Date(lastUpdated).toLocaleString() })}
             </span>

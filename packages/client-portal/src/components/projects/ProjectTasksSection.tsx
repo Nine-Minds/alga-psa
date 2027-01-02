@@ -1,6 +1,9 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React, { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientProjectTasks } from '@alga-psa/client-portal/actions';
 import { format } from 'date-fns';
@@ -63,7 +66,7 @@ export default function ProjectTasksSection({
         }
       } catch (err) {
         console.error('Error fetching project tasks:', err);
-        setError('Failed to load project tasks');
+        setError(t('projectDetail.tasksLoadFailed', { defaultValue: 'Failed to load project tasks' }));
       } finally {
         setLoading(false);
       }
@@ -86,13 +89,13 @@ export default function ProjectTasksSection({
 
   if (loading) {
     return (
-      <div className="bg-gray-50 p-4 rounded-lg">
+      <div className="bg-gray-50 p-tile rounded-lg">
         <div className="animate-pulse">
-          <div className="h-5 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="space-y-2">
-            <div className="h-12 bg-gray-200 rounded"></div>
-            <div className="h-12 bg-gray-200 rounded"></div>
-            <div className="h-12 bg-gray-200 rounded"></div>
+          <div className="h-5 bg-gray-200 rounded w-1/4 mb-block"></div>
+          <div className="space-y-head">
+            <div className="h-control-lg bg-gray-200 rounded"></div>
+            <div className="h-control-lg bg-gray-200 rounded"></div>
+            <div className="h-control-lg bg-gray-200 rounded"></div>
           </div>
         </div>
       </div>
@@ -101,7 +104,7 @@ export default function ProjectTasksSection({
 
   if (error) {
     return (
-      <div className="bg-destructive/10 p-4 rounded-lg">
+      <div className="bg-destructive/10 p-tile rounded-lg">
         <p className="text-destructive text-sm">{error}</p>
       </div>
     );
@@ -109,8 +112,8 @@ export default function ProjectTasksSection({
 
   if (tasks.length === 0) {
     return (
-      <div className="bg-gray-50 p-4 rounded-lg">
-        <h3 className="text-lg font-semibold mb-2">{t('tasks.title', 'Tasks')}</h3>
+      <div className="bg-gray-50 p-tile rounded-lg">
+        <h3 className="text-lg font-semibold mb-title">{t('tasks.title', 'Tasks')}</h3>
         <p className="text-gray-600 text-sm">{t('tasks.noTasks', 'No tasks to display')}</p>
       </div>
     );
@@ -126,9 +129,9 @@ export default function ProjectTasksSection({
   }, {} as Record<string, Task[]>);
 
   return (
-    <div className="bg-gray-50 p-4 rounded-lg mb-6">
-      <h3 className="text-lg font-semibold mb-4">{t('tasks.title', 'Tasks')}</h3>
-      <div className="space-y-3">
+    <div className="bg-gray-50 p-tile rounded-lg mb-block">
+      <h3 className="text-lg font-semibold mb-head">{t('tasks.title', 'Tasks')}</h3>
+      <div className="space-y-block">
         {phases.map((phase) => {
           const phaseTasks = tasksByPhase[phase.phase_id] || [];
           if (phaseTasks.length === 0) return null;
@@ -138,11 +141,14 @@ export default function ProjectTasksSection({
           return (
             <div key={phase.phase_id} className="bg-white rounded-lg border border-gray-200">
               {/* Phase Header */}
-              <button
+              <Button
+                id={`client-project-phase-toggle-${phase.phase_id}`}
                 onClick={() => togglePhase(phase.phase_id)}
-                className="w-full flex items-center justify-between p-3 hover:bg-gray-50 transition-colors"
+                variant="ghost"
+                size="row"
+                className="justify-between font-normal"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <svg
                     className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
                     fill="none"
@@ -154,14 +160,14 @@ export default function ProjectTasksSection({
                   <span className="font-medium text-gray-900">{phase.phase_name}</span>
                   <span className="text-sm text-gray-500">({phaseTasks.length})</span>
                 </div>
-              </button>
+              </Button>
 
               {/* Tasks List */}
               {isExpanded && (
                 <div className="border-t border-gray-200">
                   {phaseTasks.map((task) => (
-                    <div key={task.task_id} className="p-4 border-b border-gray-100 last:border-b-0">
-                      <div className="space-y-2">
+                    <div key={task.task_id} className="p-tile border-b border-gray-100 last:border-b-0">
+                      <div className="space-y-head">
                         {/* Task Name */}
                         {visibleFields.includes('task_name') && task.task_name && (
                           <h4 className="font-medium text-gray-900">{task.task_name}</h4>
@@ -169,11 +175,11 @@ export default function ProjectTasksSection({
 
                         {/* Description */}
                         {visibleFields.includes('description') && task.description && (
-                          <p className="text-sm text-gray-600">{task.description}</p>
+                          <RichTextViewer className="text-sm text-gray-600" content={task.description} />
                         )}
 
                         {/* Task Details Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar text-sm">
                           {/* Status */}
                           {visibleFields.includes('status') && task.status_name && (
                             <div>
@@ -188,7 +194,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('assigned_to') && task.assigned_to_name && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.assignedTo', 'Assigned To')}:
+                                {t('tasks.assignedTo', 'Assigned to')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.assigned_to_name}</span>
                             </div>
@@ -198,7 +204,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('start_date') && task.start_date && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.startDate', 'Start Date')}:
+                                {t('tasks.startDate', 'Start date')}:
                               </span>{' '}
                               <span className="text-gray-600">
                                 {format(new Date(task.start_date), 'PPP', { locale: dateLocale })}
@@ -210,7 +216,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('due_date') && task.due_date && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.dueDate', 'Due Date')}:
+                                {t('tasks.dueDate', 'Due date')}:
                               </span>{' '}
                               <span className="text-gray-600">
                                 {format(new Date(task.due_date), 'PPP', { locale: dateLocale })}
@@ -222,7 +228,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('estimated_hours') && task.estimated_hours != null && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.estimatedHours', 'Estimated Hours')}:
+                                {t('tasks.estimatedHours', 'Estimated hours')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.estimated_hours}</span>
                             </div>
@@ -232,7 +238,7 @@ export default function ProjectTasksSection({
                           {visibleFields.includes('actual_hours') && task.actual_hours != null && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('fields.hoursLogged', 'Actual Hours')}:
+                                {t('fields.hoursLogged', 'Hours logged')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.actual_hours}</span>
                             </div>
@@ -252,7 +258,7 @@ export default function ProjectTasksSection({
                           {showServices && task.service_name && (
                             <div>
                               <span className="font-medium text-gray-700">
-                                {t('tasks.services', 'Service')}:
+                                {t('tasks.services', 'Services')}:
                               </span>{' '}
                               <span className="text-gray-600">{task.service_name}</span>
                             </div>
@@ -263,7 +269,9 @@ export default function ProjectTasksSection({
                            task.checklist_total !== undefined &&
                            task.checklist_total > 0 && (
                             <div>
-                              <span className="font-medium text-gray-700">Checklist:</span>{' '}
+                              <span className="font-medium text-gray-700">{t('projectDetail.checklistLabel', {
+                                defaultValue: 'Checklist:',
+                              })}</span>{' '}
                               <span className="text-gray-600">
                                 {task.checklist_completed}/{task.checklist_total}
                               </span>
@@ -273,7 +281,7 @@ export default function ProjectTasksSection({
 
                         {/* Document Upload Section */}
                         {allowUploads && (
-                          <div className="mt-3 pt-3 border-t border-gray-100">
+                          <div className="mt-block pt-block border-t border-gray-100">
                             <TaskDocumentUpload taskId={task.task_id} />
                           </div>
                         )}

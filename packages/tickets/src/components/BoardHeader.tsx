@@ -104,8 +104,8 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
       id={id}
       data-automation-id={id}
       className={[
-        'flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]',
-        compact ? 'px-3 py-2' : 'px-4 py-3',
+        'flex flex-wrap items-start justify-between gap-block border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]',
+        compact ? 'px-inset-x py-list-row' : 'px-tile-x py-list-row',
         className,
       ].join(' ')}
     >
@@ -118,7 +118,7 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
 
         {description && (
           <p
-            className={`${compact ? 'text-[11px]' : 'text-sm'} mt-0.5 text-[rgb(var(--color-text-500))] line-clamp-2`}
+            className={`${compact ? 'text-[11px]' : 'text-sm'} mt-title text-[rgb(var(--color-text-500))] line-clamp-2`}
           >
             {description}
           </p>
@@ -126,10 +126,10 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
 
         {hasOwnership && (
           <div
-            className={`${compact ? 'text-[11px]' : 'text-xs'} mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[rgb(var(--color-text-500))]`}
+            className={`${compact ? 'text-[11px]' : 'text-xs'} mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-fact text-[rgb(var(--color-text-500))]`}
           >
             {managerName && (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-toolbar">
                 <UserAvatar
                   userId={identity?.managerUserId || ''}
                   userName={managerName}
@@ -152,7 +152,7 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
       </div>
 
       {counts && (
-        <div className={`flex shrink-0 items-start ${compact ? 'gap-3' : 'gap-5'}`}>
+        <div className="flex shrink-0 items-start gap-block">
           {counts.map((count) => (
             <div key={count.key} className="text-right">
               <div
@@ -162,7 +162,7 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
                 {count.value}
               </div>
               <div
-                className={`${compact ? 'text-[9px]' : 'text-[10px]'} mt-1 uppercase tracking-wide text-[rgb(var(--color-text-400))]`}
+                className={`${compact ? 'text-[9px]' : 'text-[10px]'} mt-title uppercase tracking-wide text-[rgb(var(--color-text-400))]`}
               >
                 {count.label}
               </div>

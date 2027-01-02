@@ -11,6 +11,7 @@
 
 import React, { useState, useCallback, useMemo } from 'react';
 import { Trash2 } from 'lucide-react';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   TypeCompatibility,
   getCompatibilityColor,
@@ -215,12 +216,13 @@ const ConnectionTooltip: React.FC<{
   x: number;
   y: number;
 }> = ({ connection, x, y }) => {
-  const label = getCompatibilityLabel(connection.compatibility);
+  const { t } = useTranslation('msp/workflows');
+  const label = getCompatibilityLabel(connection.compatibility, t);
 
   return (
     <foreignObject x={x + 10} y={y - 30} width="200" height="60">
       <div
-        className="bg-gray-900 text-white text-xs rounded px-2 py-1 shadow-lg"
+        className="bg-gray-900 text-white text-xs rounded px-inset-x py-fact shadow-lg"
         style={{ pointerEvents: 'none' }}
       >
         <div className="font-medium truncate">

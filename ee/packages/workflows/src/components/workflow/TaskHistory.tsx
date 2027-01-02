@@ -1,3 +1,4 @@
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -5,14 +6,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import type { TaskHistoryEntry } from '@alga-psa/workflows/persistence';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-
-// Simple Spinner component
-function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizeClass = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
-  return (
-    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-primary-500 ${sizeClass}`}></div>
-  );
-}
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 interface TaskHistoryProps {
   taskId: string;
@@ -155,7 +149,7 @@ export function TaskHistory({
     }
     
     return (
-      <Badge variant={variant} className="ml-2">
+      <Badge variant={variant} className="ml-toolbar">
         {status}
       </Badge>
     );
@@ -164,8 +158,8 @@ export function TaskHistory({
   // Render loading state
   if (loading) {
     return (
-      <div className={`flex justify-center items-center p-4 ${className}`}>
-        <Spinner size="md" />
+      <div className={`flex justify-center items-center p-empty ${className}`}>
+        <Spinner size="xs" />
       </div>
     );
   }
@@ -182,7 +176,7 @@ export function TaskHistory({
   // Render empty state
   if (history.length === 0) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskHistory.empty', { defaultValue: 'No history available for this task.' })}</p>
       </div>
     );
@@ -190,26 +184,26 @@ export function TaskHistory({
 
   return (
     <div className={className}>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {history.map((entry) => (
-          <Card key={entry.historyId} className="p-4">
+          <Card key={entry.historyId} className="p-card">
             <div className="flex justify-between items-start">
               <div>
                 <div className="flex items-center">
                   <span className="font-medium">{getActionLabel(entry.action)}</span>
                   {entry.toStatus && getStatusBadge(entry.toStatus)}
                 </div>
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-fact">
                   {t('taskHistory.byPrefix', { defaultValue: 'By:' })}{' '}
                   {entry.userId === 'system' ? t('taskHistory.system', { defaultValue: 'System' }) : entry.userId}
                 </p>
                 {entry.details && Object.keys(entry.details).length > 0 && (
-                  <div className="mt-2 text-sm">
+                  <div className="mt-head text-sm">
                     <details>
                       <summary className="cursor-pointer text-blue-600">{t('taskHistory.detailsLabel', { defaultValue: 'Details' })}</summary>
-                      <pre className="mt-2 bg-gray-50 p-2 rounded text-xs overflow-auto">
+                      <CodeBlock className="mt-head">
                         {JSON.stringify(entry.details, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     </details>
                   </div>
                 )}

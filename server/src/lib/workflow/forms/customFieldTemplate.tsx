@@ -36,7 +36,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
     console.log('CFT rendering root_algaClientDisplay (string type) as a styled header. Label:', label);
     // Render the label styled, but DO NOT render children (which is the gray duplicate)
     return (
-      <div className="mb-4 p-4 border border-gray-200 rounded-md">
+      <div className="mb-field p-tile border border-gray-200 rounded-md">
         {displayLabel && label && (
           <Label htmlFor={id} className="text-[rgb(var(--color-primary-600))] font-semibold">
             {label}
@@ -45,8 +45,8 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
           </Label>
         )}
         {/* No description or children for this specific header field to avoid duplication */}
-        {errors && <div className="text-red-500 text-sm mt-1">{errors}</div>}
-        {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
+        {errors && <div className="text-red-500 text-sm mt-label">{errors}</div>}
+        {help && <div className="text-gray-600 text-sm mt-fact">{help}</div>}
       </div>
     );
   }
@@ -58,10 +58,10 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
       // No outer mb-4, p-4, border here, as CustomTitleField provides its own margin
       // and we don't want double-padding for object/array sections.
       // The border-dashed was for debugging, can be removed or kept minimal.
-      <div className="my-2"> {/* Minimal wrapper */}
+      <div className="my-head"> {/* Minimal wrapper */}
         {children} {/* These are the properties of the object/array */}
-        {errors && <div className="text-red-500 text-sm mt-1">{errors}</div>}
-        {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
+        {errors && <div className="text-red-500 text-sm mt-fact">{errors}</div>}
+        {help && <div className="text-gray-600 text-sm mt-fact">{help}</div>}
       </div>
     );
   }
@@ -69,11 +69,11 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
   // Case 3: All other simple fields
   // console.log('CFT rendering simple field (ID:', id, ') with label, description, children.');
   return (
-    <div className="mb-4 p-4 border border-gray-200 rounded-md">
+    <div className="mb-field p-tile border border-gray-200 rounded-md">
       {displayLabel && label && (
         <Label htmlFor={id} className="text-[rgb(var(--color-primary-600))] font-semibold">
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-red-500 ml-toolbar">*</span>}
         </Label>
       )}
       {(() => {
@@ -84,7 +84,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
         if (isDisplayWidget || isRichTextViewerWidget) {
           if (description) {
             return (
-              <div className="text-sm text-gray-500 mt-1">
+              <div className="text-sm text-gray-500 mt-fact">
                 {description}
               </div>
             );
@@ -93,13 +93,13 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
         }
         if (formData?.[fieldKey] && schema.readOnly && fieldKey) {
           return (
-            <div className="text-sm text-gray-500 mt-1">
+            <div className="text-sm text-gray-500 mt-fact">
               {formData[fieldKey]}
             </div>
           );
         } else if (description) {
           return (
-            <div className="text-sm text-gray-500 mt-1">
+            <div className="text-sm text-gray-500 mt-fact">
               {description}
             </div>
           );
@@ -107,8 +107,8 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
         return null;
       })()}
       {children} {/* This is the actual input widget */}
-      {errors && <div className="text-red-500 text-sm mt-1">{errors}</div>}
-      {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
+      {errors && <div className="text-red-500 text-sm mt-title">{errors}</div>}
+      {help && <div className="text-gray-600 text-sm mt-fact">{help}</div>}
     </div>
   );
 };

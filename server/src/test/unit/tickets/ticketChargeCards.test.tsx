@@ -29,6 +29,7 @@ vi.mock('@alga-psa/tickets/components/ticket/TicketDataSourceContext', () => ({
 }));
 const t = (key: string) => key;
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t }),
   useFormatters: () => ({ formatCurrency: (value: number, currency: string) => `${currency} ${value}` }),
 }));
@@ -55,9 +56,9 @@ vi.mock('@alga-psa/ui/components', () => ({
   }) => <section><h2>{title}</h2>{addButton && <button id={addButton.id} onClick={addButton.onClick}>{addButton.label}</button>}{children}</section>,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, variant: _variant, size: _size, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  Button: ({ children, variant: _variant, size, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: string; size?: string;
-  }) => <button {...props}>{children}</button>,
+  }) => <button data-size={size} {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options, disabled }: {
@@ -165,8 +166,8 @@ describe('ticket fixed-fee service card', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'fixedFeeServices.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveAttribute('data-size', 'icon');
+    expect(remove).toHaveAttribute('data-size', 'icon');
     expect(screen.getAllByText('USD 50')).toHaveLength(2);
     expect(screen.getAllByText('EUR 10')).toHaveLength(3);
     const billedRow = screen.getByRole('row', { name: /Billed setup/ });
@@ -205,7 +206,7 @@ describe('ticket fixed-fee service card', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
     fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(state.fixedFees.updateTicketFixedFeeService).toHaveBeenCalledWith('fee-1', { quantity: 3, description: 'Revised' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -256,19 +257,24 @@ describe('shared fixed-fee/material edit dialog', () => {
     const onSave = vi.fn().mockResolvedValue({ actionError: 'The entry was already billed' });
     render(<TicketChargeEditDialog id="charge-edit" quantity={2} description="Initial" onClose={onClose} onSave={onSave} />);
     fireEvent.click(screen.getByRole('button', { name: 'fixedFeeServices.increaseQuantity' }));
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The entry was already billed');
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(3);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('3');
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('rejects fractional and zero quantities before submitting', async () => {
+  it('rejects empty, zero and too large quantities and cuts a typed fraction', async () => {
     const onSave = vi.fn();
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
-    for (const value of ['0', '1.5', '2147483648']) {
+    for (const value of ['', '0', '2147483648']) {
       fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
-      expect(screen.getByRole('button', { name: 'chargeEdit.save' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     }
+    for (const value of ['1', '1.', '1.5']) {
+      fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
+    }
+    fireEvent.blur(screen.getByLabelText('fixedFeeServices.quantity'));
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('1');
     expect(onSave).not.toHaveBeenCalled();
   });
 });
@@ -295,9 +301,9 @@ describe('ticket material editing controls', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'common:actions.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-1');
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-toolbar');
+    expect(edit).toHaveAttribute('data-size', 'icon');
+    expect(remove).toHaveAttribute('data-size', 'icon');
     expect(edit.id).not.toBe(remove.id);
   });
 
@@ -310,7 +316,7 @@ describe('ticket material editing controls', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
     fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised widget' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledWith(
       'material-1', { quantity: 3, description: 'Revised widget' },
     ));

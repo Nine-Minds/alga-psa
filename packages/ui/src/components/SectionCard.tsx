@@ -15,10 +15,10 @@ interface SectionCardProps {
 }
 
 /** One page section on the app's card surface: its heading (plus optional action) over its body. */
-export function SectionCard({ id, title, actions, bodyClassName = 'space-y-4', children }: SectionCardProps) {
+export function SectionCard({ id, title, actions, bodyClassName = 'space-y-field', children }: SectionCardProps) {
   return (
     <Card id={id}>
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{title}</h2>
           {actions}

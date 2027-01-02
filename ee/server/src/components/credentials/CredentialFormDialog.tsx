@@ -15,6 +15,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -330,20 +332,20 @@ export function CredentialFormDialog({
     }
   };
 
-  const cancelButton = (
-    <Button id="credential-form-cancel" variant="outline" onClick={requestClose} disabled={isSaving}>
-      {t('credentials.form.cancel')}
-    </Button>
-  );
-  const submitButton = (
-    <Button id="credential-form-submit" onClick={handleSubmit} disabled={isSaving}>
-      {isSaving ? t('credentials.form.saving') : t('credentials.form.save')}
-    </Button>
+  const actions = (
+    <FormActions
+      id="credential-form"
+      saveId="credential-form-submit"
+      mode={editing ? 'edit' : 'create'}
+      isSaving={isSaving}
+      onCancel={requestClose}
+      onSave={handleSubmit}
+    />
   );
 
   const body = (
-        <div className="space-y-4">
-          <div className="space-y-1">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-name">{t('credentials.form.name')}</Label>
             <Input
               id="credential-form-name"
@@ -354,7 +356,7 @@ export function CredentialFormDialog({
           </div>
 
           {!defaultClientId && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="credential-form-client">{t('credentials.form.client')}</Label>
               <ClientPicker
                 id="credential-form-client"
@@ -366,7 +368,7 @@ export function CredentialFormDialog({
             </div>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-username">{t('credentials.form.username')}</Label>
             <Input
               id="credential-form-username"
@@ -376,9 +378,9 @@ export function CredentialFormDialog({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Label htmlFor="credential-form-password">{t('credentials.form.password')}</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="credential-form-password"
                 type={passwordVisible ? 'text' : 'password'}
@@ -386,10 +388,10 @@ export function CredentialFormDialog({
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-              <Button id="credential-form-password-visibility" type="button" variant="ghost" size="sm" aria-label={t(passwordVisible ? 'credentials.form.passwordHide' : 'credentials.form.passwordShow')} onClick={() => setPasswordVisible((visible) => !visible)}>
+              <Button id="credential-form-password-visibility" type="button" variant="ghost" size="icon" aria-label={t(passwordVisible ? 'credentials.form.passwordHide' : 'credentials.form.passwordShow')} onClick={() => setPasswordVisible((visible) => !visible)}>
                 {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
-              <Button id="credential-form-password-copy" type="button" variant="ghost" size="sm" aria-label={t('credentials.form.passwordCopy')} disabled={!password} onClick={async () => { await navigator.clipboard?.writeText(password); setCopied(true); }}>
+              <Button id="credential-form-password-copy" type="button" variant="ghost" size="icon" aria-label={t('credentials.form.passwordCopy')} disabled={!password} onClick={async () => { await navigator.clipboard?.writeText(password); setCopied(true); }}>
                 <Copy className="h-4 w-4" />
               </Button>
               <Button
@@ -399,24 +401,24 @@ export function CredentialFormDialog({
                 size="sm"
                 onClick={() => setGeneratorOpen((open) => !open)}
               >
-                <Dice5 className="mr-1 h-3.5 w-3.5" />
+                <Dice5 className="h-3.5 w-3.5" />
                 {t('credentials.form.passwordGenerate')}
               </Button>
             </div>
             {generatorOpen && (
-              <div id="credential-form-generator" className="mt-2 space-y-2 rounded border p-3">
+              <div id="credential-form-generator" className="mt-head space-y-field rounded border p-tile">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="credential-form-generator-length">
                     {t('credentials.form.passwordGeneratorLength')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="credential-form-generator-length"
-                    type="number"
+                    className="w-20"
+                    maxDecimals={0}
                     min={8}
                     max={64}
-                    className="w-20"
                     value={genLength}
-                    onChange={(event) => setGenLength(Math.max(8, Math.min(64, Number(event.target.value) || 20)))}
+                    onChange={(value) => setGenLength(Math.max(8, Math.min(64, value ?? 20)))}
                   />
                 </div>
                 {(Object.keys(PASSWORD_SETS) as Array<keyof typeof PASSWORD_SETS>).map((key) => (
@@ -430,14 +432,14 @@ export function CredentialFormDialog({
                   disabled={!Object.values(genSets).some(Boolean) || genLength < Object.values(genSets).filter(Boolean).length}
                   onClick={() => { const selected = (Object.keys(genSets) as Array<keyof typeof PASSWORD_SETS>).filter((key) => genSets[key]); setPassword(generatePassword(genLength, selected)); setPasswordVisible(true); }}
                 >
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                  <RefreshCw className="h-3.5 w-3.5" />
                   {t('credentials.form.passwordGeneratorGenerate')}
                 </Button>
               </div>
             )}
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-otp">{t('credentials.form.otpSecret')}</Label>
             <Input
               id="credential-form-otp"
@@ -448,12 +450,12 @@ export function CredentialFormDialog({
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpLeadIn')}</p>
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSecretHelp')}</p>
             {otpError && <p id="credential-form-otp-error" className="text-xs text-[rgb(var(--badge-error-text))]">{t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`)}</p>}
-            {otpPreview && <div className="pt-2"><p className="mb-1 text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
-            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-2 pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
+            {otpPreview && <div className="pt-head"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
+            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-fact"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
             {otpCleared && <p id="credential-form-otp-removed" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpRemoved')}</p>}
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-url">{t('credentials.form.url')}</Label>
             <Input
               id="credential-form-url"
@@ -463,7 +465,7 @@ export function CredentialFormDialog({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-description">{t('credentials.form.description')}</Label>
             <TextArea
               id="credential-form-description"
@@ -474,11 +476,11 @@ export function CredentialFormDialog({
           </div>
 
           {!editing && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label>{t('credentials.form.destination')}</Label>
               {canUseHudu && (
                 <>
-                  <div className="flex gap-2">
+                  <div className="flex gap-toolbar">
                     <Button
                       id="credential-form-destination-alga"
                       type="button"
@@ -510,7 +512,7 @@ export function CredentialFormDialog({
           )}
 
           {editing ? (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label>{t('credentials.form.associations')}</Label>
               <p id="credential-form-associations-summary" className="text-xs text-gray-600">
                 {attachments.length > 0
@@ -522,7 +524,7 @@ export function CredentialFormDialog({
           ) : (
             entityType &&
             entityId && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label>{t('credentials.form.preAttached')}</Label>
                 <p id="credential-form-pre-attach" className="text-xs text-gray-600">
                   {t('credentials.form.preAttachedHelp', { entity: t(`credentials.form.entity.${entityType}`) })}
@@ -547,10 +549,7 @@ export function CredentialFormDialog({
     return (
       <div id="credential-form-inline">
         {body}
-        <div className="mt-4 flex justify-end gap-2">
-          {cancelButton}
-          {submitButton}
-        </div>
+        <div className="mt-block">{actions}</div>
         <ConfirmationDialog id="credential-form-discard" isOpen={discardOpen} onClose={() => setDiscardOpen(false)} onConfirm={() => { setDiscardOpen(false); onClose(); }} title={t('credentials.form.discardTitle')} message={t('credentials.form.discardMessage')} confirmLabel={t('credentials.form.discardConfirm')} cancelLabel={t('credentials.form.keepEditing')} />
       </div>
     );
@@ -564,12 +563,7 @@ export function CredentialFormDialog({
       onClose={requestClose}
       title={editing ? t('credentials.form.editTitle') : t('credentials.form.title')}
       className="max-w-lg"
-      footer={
-        <>
-          {cancelButton}
-          {submitButton}
-        </>
-      }
+      footer={actions}
     >
       {body}
       <ConfirmationDialog id="credential-form-discard" isOpen={discardOpen} onClose={() => setDiscardOpen(false)} onConfirm={() => { setDiscardOpen(false); onClose(); }} title={t('credentials.form.discardTitle')} message={t('credentials.form.discardMessage')} confirmLabel={t('credentials.form.discardConfirm')} cancelLabel={t('credentials.form.keepEditing')} />

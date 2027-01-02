@@ -6,11 +6,13 @@ import React, { useState, useEffect } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Trash2, Users, AlertCircle, Eye, EyeOff, Mail, KeyRound } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Trash2, Users, AlertCircle, Eye, EyeOff, Mail, KeyRound } from 'lucide-react';
 import type { StepProps } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getOnboardingLicenseUsage, getAvailableRoles, addSingleTeamMember } from '@alga-psa/onboarding/actions/onboarding-actions/onboardingActions';
 import { sendUserInvitation } from '@alga-psa/users/actions/user-actions/userInvitationActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -276,11 +278,11 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('teamMembersStep.header.title', {
-            defaultValue: 'Invite Team Members'
+            defaultValue: 'Invite team members'
           })}
         </h2>
         <p className="text-sm text-gray-600">
@@ -304,7 +306,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                     count: data.createdTeamMemberEmails.length
                   })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('teamMembersStep.created.users', {
                 defaultValue: 'Created users: {{users}}',
                 users: data.createdTeamMemberEmails.join(', ')
@@ -328,7 +330,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                     count: data.invitedTeamMemberEmails.length
                   })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('teamMembersStep.invited.users', {
                 defaultValue: 'Invited: {{users}}. They\'ll receive an email with a link to set their own password.',
                 users: data.invitedTeamMemberEmails.join(', ')
@@ -350,7 +352,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             <div className="font-medium">
               {licenseInfo.limit === Infinity
                 ? t('teamMembersStep.license.summary.noLimit', {
-                    defaultValue: 'Users: {{count}} (No limit)',
+                    defaultValue: 'Users: {{count}} (no limit)',
                     count: licenseInfo.current
                   })
                 : t('teamMembersStep.license.summary.limited', {
@@ -361,7 +363,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               }
             </div>
             {licenseInfo.message && (
-              <div className="text-xs mt-1">
+              <div className="text-xs mt-fact">
                 {licenseInfo.message}
               </div>
             )}
@@ -379,33 +381,33 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
         const isFormFilled = member.firstName && member.lastName && member.email;
 
         return (
-        <div key={index} className={`p-4 border rounded-lg space-y-4 ${
+        <div key={index} className={`p-tile border rounded-lg space-y-field ${
           isAlreadyHandled ? 'bg-gray-50 border-gray-300' : hasError ? 'border-red-300' : ''
         }`}>
           <div className="flex justify-between items-center">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <h3 className="font-medium">
                 {t('teamMembersStep.member.title', {
-                  defaultValue: 'Team Member {{index}}',
+                  defaultValue: 'Team member {{index}}',
                   index: index + 1
                 })}
               </h3>
               {isCreated && (
-                <span className="text-xs px-2 py-1 rounded-full bg-success/10 text-success">
+                <Badge className="bg-success/10 text-success border-transparent">
                   {t('teamMembersStep.member.createdBadge', {
                     defaultValue: 'Created'
                   })}
-                </span>
+                </Badge>
               )}
               {isInvited && (
-                <span className="text-xs px-2 py-1 rounded-full bg-success/10 text-success">
+                <Badge className="bg-success/10 text-success border-transparent">
                   {t('teamMembersStep.member.invitedBadge', {
                     defaultValue: 'Invited'
                   })}
-                </span>
+                </Badge>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               {!isAlreadyHandled && isFormFilled && (
                 <Button
                   id={`save-member-${index}`}
@@ -418,10 +420,10 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                   {isSaving
                     ? (inviteMode === 'email'
                         ? t('teamMembersStep.member.actions.sending', { defaultValue: 'Sending...' })
-                        : t('teamMembersStep.member.actions.saving', { defaultValue: 'Saving...' }))
+                        : t('common:actions.saving'))
                     : (inviteMode === 'email'
-                        ? t('teamMembersStep.member.actions.sendInvite', { defaultValue: 'Send Invite' })
-                        : t('teamMembersStep.member.actions.save', { defaultValue: 'Save' }))}
+                        ? t('teamMembersStep.member.actions.sendInvite', { defaultValue: 'Send invite' })
+                        : t('common:actions.save'))}
                 </Button>
               )}
               {data.teamMembers.length > 1 && (
@@ -429,7 +431,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                   id={`remove-member-${index}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => removeTeamMember(index)}
                   disabled={isSaving}
                 >
@@ -439,11 +441,11 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid gap-field md:grid-cols-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.firstName.label', {
-                  defaultValue: 'First Name'
+                  defaultValue: 'First name'
                 })}
               </Label>
               <Input
@@ -456,10 +458,10 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.lastName.label', {
-                  defaultValue: 'Last Name'
+                  defaultValue: 'Last name'
                 })}
               </Label>
               <Input
@@ -473,8 +475,8 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid gap-field md:grid-cols-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.email.label', {
                   defaultValue: 'Email'
@@ -492,7 +494,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.role.label', {
                   defaultValue: 'Role'
@@ -508,7 +510,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
           </div>
 
           {!isAlreadyHandled && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.setupMethod.label', {
                   defaultValue: 'How should they get access?'
@@ -556,35 +558,33 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
           )}
 
           {!isAlreadyHandled && inviteMode === 'password' && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>
                 {t('teamMembersStep.fields.password.label', {
-                  defaultValue: 'Temporary Password'
+                  defaultValue: 'Temporary password'
                 })}
               </Label>
-              <div className="relative">
-                <Input
-                  type={showPasswords[index] ? "text" : "password"}
-                  value={member.password || ''}
-                  onChange={(e) => updateTeamMember(index, 'password', e.target.value)}
-                  placeholder={t('teamMembersStep.fields.password.placeholder', {
-                    defaultValue: 'Set temporary password'
-                  })}
-                  className="pr-10"
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPasswords(prev => ({ ...prev, [index]: !prev[index] }))}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showPasswords[index] ? (
-                    <Eye className="h-4 w-4 text-gray-400" />
-                  ) : (
-                    <EyeOff className="h-4 w-4 text-gray-400" />
-                  )}
-                </button>
-              </div>
+              <Input
+                type={showPasswords[index] ? "text" : "password"}
+                value={member.password || ''}
+                onChange={(e) => updateTeamMember(index, 'password', e.target.value)}
+                placeholder={t('teamMembersStep.fields.password.placeholder', {
+                  defaultValue: 'Set temporary password'
+                })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswords(prev => ({ ...prev, [index]: !prev[index] }))}
+                  >
+                    {showPasswords[index] ? (
+                      <Eye className="h-4 w-4 text-gray-400" />
+                    ) : (
+                      <EyeOff className="h-4 w-4 text-gray-400" />
+                    )}
+                  </button>
+                }
+                autoComplete="new-password"
+              />
               <p className="text-xs text-gray-500">
                 {t('teamMembersStep.fields.password.help', {
                   defaultValue: 'The user will need to change this password on first login'
@@ -608,23 +608,17 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
         );
       })}
 
-      <Button
+      <CreateButton
         id="add-team-member"
         type="button"
         variant="outline"
         onClick={addTeamMember}
         disabled={hasUnsavedForm || (licenseInfo ? !licenseInfo.allowed : false)}
         className="w-full"
-      >
-        <Plus className="w-4 h-4 mr-2" />
-        {hasUnsavedForm
-          ? t('teamMembersStep.actions.saveCurrentFirst', {
-              defaultValue: 'Save Current Team Member First'
-            })
-          : t('teamMembersStep.actions.addAnother', {
-              defaultValue: 'Add Another Team Member'
-            })}
-      </Button>
+        label={hasUnsavedForm
+          ? t('teamMembersStep.actions.saveCurrentFirst', { defaultValue: 'Save current team member first' })
+          : t('teamMembersStep.actions.addAnother', { defaultValue: 'Add team member' })}
+      />
 
       {hasUnsavedForm && (
         <Alert variant="warning">
@@ -634,7 +628,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 defaultValue: 'Unsaved team member'
               })}
             </p>
-            <p className="text-xs mt-1">
+            <p className="text-xs mt-fact">
               {t('teamMembersStep.unsaved.description', {
                 defaultValue: 'Please save the current team member before adding a new one.'
               })}
@@ -651,7 +645,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 defaultValue: 'User limit reached'
               })}
             </p>
-            <p className="text-xs mt-1">
+            <p className="text-xs mt-fact">
               {t('teamMembersStep.limitReached.description', {
                 defaultValue: 'You\'ve reached the maximum number of users for your current plan. Contact support to increase your limit.'
               })}
@@ -668,7 +662,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
             })}
           </span>{' '}
           {t('teamMembersStep.optional.description', {
-            defaultValue: 'Nothing here is final — you can skip this step and invite, remove, or change team members anytime from Settings > Users.'
+            defaultValue: 'You can skip this step and invite or manage team members anytime from Settings > Users.'
           })}
         </AlertDescription>
       </Alert>

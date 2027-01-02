@@ -97,8 +97,8 @@ export function useDependencyGuard(input: DependencyGuardInput): {
             : t('dependencyGuard.conflictTitle', 'Dependency conflict')
         }
         message={
-          <div className="space-y-2">
-            <ul className="list-disc space-y-1 pl-5">
+          <div className="space-y-head">
+            <ul className="list-disc space-y-fact pl-indent">
               {listed.map((warning, index) => (
                 <li key={index}>{describe(warning)}</li>
               ))}

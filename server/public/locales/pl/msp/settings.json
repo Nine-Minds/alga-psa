@@ -3,10 +3,40 @@
     "unsavedChanges_one": "{{count}} niezapisana zmiana",
     "unsavedChanges_other": "{{count}} niezapisanych zmian",
     "unsavedChanges_few": "{{count}} niezapisane zmiany",
-    "unsavedChanges_many": "{{count}} niezapisanych zmian"
+    "unsavedChanges_many": "{{count}} niezapisanych zmian",
+    "loadError": "Nie udało się wczytać konfiguracji eskalacji",
+    "saveSuccess": "Zaktualizowano menedżerów eskalacji",
+    "saveError": "Nie udało się zapisać menedżerów eskalacji",
+    "columns": {
+      "board": "Tablica",
+      "levelManager": "Menedżer poziomu {{level}}"
+    },
+    "noManager": "Brak",
+    "title": "Menedżerowie eskalacji",
+    "description": "Skonfiguruj menedżerów eskalacji dla każdej tablicy. Gdy zgłoszenie osiągnie próg eskalacji, przypisany menedżer zostanie dodany do zgłoszenia i powiadomiony w aplikacji oraz e-mailem.",
+    "levels": {
+      "title": "Poziomy eskalacji:",
+      "label": "Poziom {{level}}:",
+      "trigger": "Zwykle uruchamiany po upływie {{percent}}% czasu SLA",
+      "triggerBreach": "Zwykle uruchamiany po upływie {{percent}}% czasu SLA (przekroczenie)",
+      "thresholdsHint": "Progi eskalacji można skonfigurować dla każdego priorytetu w celach poszczególnych polityk SLA."
+    },
+    "noBoards": "Nie znaleziono tablic. Najpierw utwórz tablicę, aby skonfigurować menedżerów eskalacji.",
+    "refresh": "Odśwież"
   },
-  "page": {
-    "title": "Ustawienia administratora"
+  "headings": {
+    "appearance": "Ustawienia wyglądu",
+    "clientPortal": "Ustawienia portalu klienta",
+    "language": "Ustawienia języka",
+    "tags": "Ustawienia tagów",
+    "projects": "Ustawienia projektu",
+    "assets": "Ustawienia zasobów",
+    "opportunities": "Ustawienia szans sprzedaży"
+  },
+  "headingDescriptions": {
+    "projects": "Konfiguracja numeracji projektów, statusów projektów i zadań oraz priorytetów zadań",
+    "assets": "Konfiguracja typów, statusów i numeracji zasobów oraz łączy dostępu zdalnego",
+    "opportunities": "Konfiguracja etapów i kroków, przypomnień o kontakcie, sugestii oraz numeracji szans sprzedaży"
   },
   "tabs": {
     "general": "Ogólne",
@@ -23,7 +53,7 @@
     "timeEntry": "Ewidencja czasu",
     "billing": "Rozliczenia",
     "secrets": "Sekrety",
-    "importExport": "Import/Eksport",
+    "importExport": "Import/eksport",
     "email": "E-mail",
     "integrations": "Integracje",
     "extensions": "Rozszerzenia",
@@ -48,7 +78,8 @@
     "description": "Zarządzaj nazwą organizacji i wybierz rekord klienta, który reprezentuje twoją firmę. Dane tego klienta pojawiają się na fakturach, ofertach oraz w komunikacji z klientami.",
     "fields": {
       "organizationName": {
-        "label": "Nazwa organizacji"
+        "label": "Nazwa organizacji",
+        "help": "Nazwa twojej organizacji w AlgaPSA: zespół widzi ją podczas logowania, a klienci widzą ją w wiadomościach e-mail, takich jak prośby o wypełnienie ankiety."
       },
       "defaultTimezone": {
         "label": "Domyślna strefa czasowa",
@@ -143,8 +174,6 @@
       }
     },
     "actions": {
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "retry": "Ponów"
     },
     "loading": "Ładowanie funkcji eksperymentalnych...",
@@ -173,14 +202,21 @@
       "noLimit": " (Bez limitu)",
       "ofLimit": " z {{limit}}",
       "addLicensePrompt": "Aby dodać nowego użytkownika, należy zakupić dodatkowe licencje",
-      "addLicense": "Dodaj licencję"
+      "addLicense": "Dodaj licencję",
+      "addLicenses": "Dodaj licencje",
+      "limitReached": "Wszystkie licencje użytkowników MSP są w użyciu.",
+      "invitationsHoldSeats_one": "{{count}} oczekujące zaproszenie zajmuje ostatnią wolną licencję, więc nie można wysłać nowego zaproszenia. Odwołaj je lub dodaj licencje.",
+      "invitationsHoldSeats_few": "{{count}} oczekujące zaproszenia zajmują pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_many": "{{count}} oczekujących zaproszeń zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_other": "{{count}} oczekującego zaproszenia zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "askAdmin": "Poproś administratora konta o dodanie licencji.",
+      "opensInNewTab": "Otwiera się w nowej karcie, więc wprowadzone tu dane pozostaną bez zmian."
     },
     "search": "Szukaj użytkowników",
     "filter": {
       "all": "Wszyscy użytkownicy",
       "active": "Aktywni użytkownicy",
-      "inactive": "Nieaktywni użytkownicy",
-      "selectStatus": "Wybierz status"
+      "inactive": "Nieaktywni użytkownicy"
     },
     "tabs": {
       "list": "Lista",
@@ -189,8 +225,8 @@
       "structureDescription": "Wizualizacja i zarządzanie hierarchią raportowania w organizacji."
     },
     "actions": {
-      "createNewUser": "Utwórz nowego użytkownika",
-      "createNewClientUser": "Utwórz nowego użytkownika portalu klienta",
+      "createNewUser": "Nowy użytkownik",
+      "createNewClientUser": "Nowy użytkownik portalu klienta",
       "copyPortalLink": "Kopiuj link logowania do portalu",
       "copying": "Kopiowanie...",
       "createUser": "Utwórz użytkownika",
@@ -302,7 +338,9 @@
         "revokeInvitation": "Nie udało się odwołać zaproszenia",
         "invitationNotFound": "Nie znaleziono zaproszenia lub zostało już użyte",
         "createContact": "Nie udało się utworzyć kontaktu: {{reason}}",
-        "unknown": "Nieznany błąd"
+        "unknown": "Nieznany błąd",
+        "validateDeletion": "Nie udało się sprawdzić możliwości usunięcia",
+        "deleteUser": "Nie udało się usunąć użytkownika"
       }
     },
     "invitations": {
@@ -352,6 +390,10 @@
         "close": "Zamknij",
         "unavailable": "Nie można sprawdzić efektywnego dostępu do tego zgłoszenia w tej edycji lub konfiguracji."
       }
+    },
+    "list": {
+      "unnamedClient": "Klient bez nazwy",
+      "thisUser": "ten użytkownik"
     }
   },
   "userDetails": {
@@ -391,7 +433,6 @@
       },
       "weeklyCapacity": {
         "label": "Tygodniowa wydajność (godziny)",
-        "placeholder": "np. 40",
         "help": "Używane tylko wtedy, gdy powyżej nie ustawiono godzin pracy."
       },
       "lastLogin": "Ostatnie logowanie",
@@ -409,13 +450,11 @@
       "addRole": "Dodaj rolę",
       "selectRoleToAdd": "Wybierz rolę do dodania",
       "removeRole": "Usuń",
-      "setPassword": "Ustaw hasło",
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany"
+      "setPassword": "Ustaw hasło"
     },
     "dialog": {
       "setPassword": {
-        "title": "Ustaw hasło użytkownika (Administrator)"
+        "title": "Ustaw hasło użytkownika (administrator)"
       }
     },
     "messages": {
@@ -444,7 +483,8 @@
         "invalidWorkSchedule": "Godziny pracy muszą być prawidłowymi przedziałami kończącymi się po rozpoczęciu."
       }
     },
-    "loading": "Ładowanie szczegółów użytkownika..."
+    "loading": "Ładowanie szczegółów użytkownika...",
+    "errorWithMessage": "Błąd: {{message}}"
   },
   "teams": {
     "title": "Zarządzanie zespołami",
@@ -453,7 +493,7 @@
     "emptyState": "Wybierz zespół, aby zarządzać członkami",
     "list": {
       "title": "Zespoły",
-      "addNewTeam": "Dodaj nowy zespół",
+      "addNewTeam": "Nowy zespół",
       "createTeam": "Utwórz zespół",
       "cancel": "Anuluj",
       "delete": "Usuń",
@@ -482,7 +522,6 @@
       },
       "actions": {
         "discard": "Odrzuć",
-        "saveChanges": "Zapisz zmiany",
         "saveName": "Zapisz nazwę",
         "saveDescription": "Zapisz opis",
         "cancel": "Anuluj",
@@ -513,12 +552,15 @@
         "deleteFailed": "Nie udało się usunąć zespołu",
         "updateName": "Nie udało się zaktualizować nazwy zespołu",
         "updateDescription": "Nie udało się zaktualizować opisu zespołu",
-        "saveChanges": "Nie udało się zapisać zmian. Spróbuj ponownie."
+        "saveChanges": "Nie udało się zapisać zmian. Spróbuj ponownie.",
+        "validateDeletion": "Nie udało się sprawdzić możliwości usunięcia zespołu."
       }
-    }
+    },
+    "thisTeam": "ten zespół"
   },
   "ticketing": {
     "title": "Ustawienia zgłoszeń",
+    "description": "Konfiguracja wyświetlania i numeracji zgłoszeń, tablic, priorytetów, kategorii, szablonów list kontrolnych oraz łączy do systemów zewnętrznych",
     "tabs": {
       "display": "Wyświetlanie",
       "ticketNumbering": "Numeracja zgłoszeń",
@@ -543,7 +585,6 @@
         },
         "initialValue": {
           "label": "Wartość początkowa",
-          "placeholder": "Wprowadź wartość",
           "help": "Ustaw numer początkowy dla sekwencji. Można go ustawić tylko raz."
         },
         "lastUsedNumber": {
@@ -554,10 +595,6 @@
           "label": "Podgląd następnego numeru zgłoszenia",
           "help": "To jest numer, który zostanie przypisany do następnego zgłoszenia"
         }
-      },
-      "actions": {
-        "saveChanges": "Zapisz zmiany",
-        "cancel": "Anuluj"
       },
       "dialog": {
         "title": "Aktualizacja ustawień numeracji zgłoszeń",
@@ -638,7 +675,7 @@
         "hiddenFromPortal": "Ukryta w portalu"
       },
       "actions": {
-        "addBoard": "Dodaj tablicę",
+        "addBoard": "Nowa tablica",
         "importStandard": "Importuj ze standardowych tablic",
         "edit": "Edytuj",
         "delete": "Usuń",
@@ -651,7 +688,6 @@
         "down": "W dół",
         "remove": "Usuń",
         "addStatus": "Dodaj status",
-        "back": "Powrót do Tablic",
         "changeBoardType": "Zmień typ tablicy"
       },
       "fields": {
@@ -665,7 +701,6 @@
         },
         "displayOrder": {
           "label": "Kolejność wyświetlania",
-          "placeholder": "Wprowadź kolejność wyświetlania",
           "help": "Kontroluje kolejność wyświetlania tablic na liście"
         },
         "inactive": "Oznacz jako nieaktywną",
@@ -692,7 +727,8 @@
           "label": "Polityka SLA",
           "placeholder": "Wybierz politykę SLA",
           "help": "Polityka SLA stosowana do zgłoszeń na tej tablicy",
-          "none": "Brak"
+          "none": "Brak",
+          "defaultOption": "{{name}} (domyślna)"
         },
         "ticketStatusSetup": {
           "label": "Konfiguracja statusów zgłoszeń",
@@ -721,6 +757,8 @@
           "portalSelectable": "Użytkownicy portalu klienta mogą wybrać ten status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Stosuj zasady ponownego otwierania do rozmów e-mail",
+          "emailConversationsHelp": "Działa tylko wtedy, gdy włączono ponowne otwieranie zamkniętych zgłoszeń po otrzymaniu odpowiedzi.",
           "enabledLabel": "Otwórz ponownie zamknięte zgłoszenia przy przychodzących odpowiedziach",
           "enabledHelp": "Dotyczy odpowiedzi w wątkach dopasowanych do już zamkniętych zgłoszeń na tej tablicy.",
           "cutoffHoursLabel": "Próg ponownego otwarcia (godziny)",
@@ -737,7 +775,11 @@
         },
         "clientPortalVisible": {
           "label": "Widoczna w portalu klienta",
-          "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup widoczności."
+          "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup kontaktów."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Udostępniaj nowe zgłoszenia domyślnej grupie kontaktów klienta",
+          "help": "Gdy wyłączone, nowe zgłoszenia na tej tablicy nie są udostępniane domyślnej grupie kontaktów klienta. Grupa wybrana w zgłoszeniu obowiązuje zawsze."
         },
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",
@@ -798,7 +840,11 @@
         "urgencyDescription": "Poziomy pilności określają, jak szybko problem wymaga rozwiązania",
         "priorityDescription": "Priorytet jest obliczany na podstawie wpływu i pilności",
         "categories": {
-          "serviceRequest": "Wniosek o usługę"
+          "serviceRequest": "Wniosek o usługę",
+          "hardware": "Sprzęt",
+          "software": "Oprogramowanie",
+          "network": "Sieć",
+          "security": "Bezpieczeństwo"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -829,6 +875,38 @@
             "low": "Niski (4)",
             "planning": "Planowanie (5)"
           }
+        },
+        "subcategories": {
+          "server": "Serwer",
+          "desktopLaptop": "Komputer stacjonarny/laptop",
+          "networkEquipment": "Urządzenia sieciowe",
+          "printer": "Drukarka",
+          "storage": "Pamięć masowa",
+          "mobileDevice": "Urządzenie mobilne",
+          "operatingSystem": "System operacyjny",
+          "businessApplication": "Aplikacja biznesowa",
+          "database": "Baza danych",
+          "emailCollaboration": "E-mail/współpraca",
+          "securitySoftware": "Oprogramowanie zabezpieczające",
+          "customApplication": "Aplikacja niestandardowa",
+          "connectivity": "Łączność",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Dostęp do internetu",
+          "lanWan": "LAN/WAN",
+          "firewall": "Zapora sieciowa",
+          "malwareVirus": "Złośliwe oprogramowanie/wirus",
+          "unauthorizedAccess": "Nieautoryzowany dostęp",
+          "dataBreach": "Naruszenie danych",
+          "phishingSpam": "Phishing/spam",
+          "policyViolation": "Naruszenie zasad",
+          "accountLockout": "Blokada konta",
+          "accessRequest": "Prośba o dostęp",
+          "newUserSetup": "Konfiguracja nowego użytkownika",
+          "softwareInstallation": "Instalacja oprogramowania",
+          "equipmentRequest": "Wniosek o sprzęt",
+          "informationRequest": "Prośba o informację",
+          "changeRequest": "Wniosek o zmianę"
         }
       },
       "messages": {
@@ -858,7 +936,9 @@
           "updateStatusFailed": "Nie udało się zaktualizować statusu tablicy",
           "updateDefaultFailed": "Nie udało się zaktualizować domyślnej tablicy",
           "hasEmailSenderRoute": "Nie można usunąć tablicy: ma własną trasę nadawcy wiadomości wychodzących. Najpierw usuń nadawcę zgłoszeń w edytorze tablicy.",
-          "referencedByAutomations": "Nie można usunąć tablicy: nadal wskazują na nią inne ustawienia. Najpierw przekieruj je na inną tablicę lub usuń."
+          "referencedByAutomations": "Nie można usunąć tablicy: nadal wskazują na nią inne ustawienia. Najpierw przekieruj je na inną tablicę lub usuń.",
+          "loadSendersFailed": "Nie udało się wczytać nadawców zgłoszeń.",
+          "cannotDelete": "Nie można usunąć tablicy"
         }
       },
       "closeRules": {
@@ -875,7 +955,7 @@
         "requiredFieldsLabel": "Wymagane pola przy zamknięciu",
         "requiredFieldsHelp": "Te pola zgłoszenia muszą być wypełnione, zanim zgłoszenie będzie mogło zostać zamknięte.",
         "autoCloseLabel": "Reguły automatycznego zamknięcia",
-        "autoCloseHelp": "Automatycznie zamykaj zgłoszenia, które pozostają w danym statusie bez aktywności. Opcjonalny e-mail ostrzegawczy jest wysyłany do kontaktu przed zamknięciem.",
+        "autoCloseHelp": "Automatycznie zamykaj zgłoszenia, które pozostają w danym statusie bez aktywności. Opcjonalny e-mail ostrzegawczy jest wysyłany do kontaktu i grupy kontaktów zgłoszenia przed zamknięciem.",
         "addAutoCloseRule": "Dodaj regułę",
         "triggerStatusLabel": "Gdy zgłoszenie ma status",
         "triggerStatusPlaceholder": "Wybierz status",
@@ -986,7 +1066,6 @@
           "notificationsChatChannelOpenIntegrationSettings": "Ustawienia → Integracje → Komunikacja",
           "notificationsChatChannelsPrivacyNote": "Powiadomienia kanałowe publikują podsumowanie zgłoszenia na współdzielonym kanale, którego członkostwem zarządza platforma czatu."
         },
-        "saveChanges": "Zapisz zmiany",
         "unsaved": "Niezapisane",
         "unsavedShort": "Niezapisane zmiany",
         "unsavedBanner": "Masz niezapisane zmiany. Kliknij „Zapisz zmiany”, aby je zastosować.",
@@ -998,10 +1077,10 @@
         "pinLabel": "Przypnij do ekranu zgłoszeń",
         "pinHelp": "Przypięte tablice mają stałą kartę na ekranie zgłoszeń. Nieprzypięte tablice pozostają dostępne z widoku \"Wszystkie zgłoszenia\" oraz z filtra tablic.",
         "savedView": "Zapisany widok",
-        "inheritsTenant": "Dziedziczy domyślne ustawienia organizacji",
+        "inheritsTenant": "Domyślny dla wszystkich",
         "openBoard": "Otwórz tę tablicę",
-        "resetToTenant": "Przywróć domyślny widok organizacji",
-        "arrangeNote": "Ustaw widok tej tablicy bezpośrednio na tablicy, a następnie zapisz go w menu \"Widok\".",
+        "resetToTenant": "Przywróć tej tablicy widok domyślny dla wszystkich",
+        "arrangeNote": "Ustaw widok tej tablicy bezpośrednio na tablicy, a następnie otwórz tam przycisk widoku i wybierz \"Zapisz jako domyślny dla tej tablicy\".",
         "preview": "Podgląd",
         "summary": {
           "openOnly": "Tylko otwarte",
@@ -1074,7 +1153,6 @@
         "projectTask": "Priorytety zadań projektu"
       },
       "alert": {
-        "header": "Zarządzanie priorytetami:",
         "description": "Utwórz niestandardowe priorytety dla swojej organizacji lub zaimportuj ze standardowych szablonów.",
         "itilNote": "Standardowych priorytetów ITIL nie można edytować ani usuwać.",
         "itilRemovableNote": "Standardowych priorytetów ITIL nie można edytować, ale można je usunąć, gdy żadna tablica nie używa priorytetów ITIL.",
@@ -1094,7 +1172,7 @@
         "projectTask": "Zadanie projektu"
       },
       "actions": {
-        "addPriority": "Dodaj priorytet",
+        "addPriority": "Nowy priorytet",
         "importStandard": "Importuj ze standardowych priorytetów",
         "openMenu": "Otwórz menu",
         "edit": "Edytuj",
@@ -1165,7 +1243,7 @@
         "inactive": "Nieaktywny"
       },
       "actions": {
-        "addTemplate": "Dodaj szablon",
+        "addTemplate": "Nowy szablon",
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
@@ -1278,9 +1356,7 @@
         "unknownClient": "Nieznany klient"
       },
       "filter": {
-        "client": "Klient",
-        "allClients": "Wszyscy klienci",
-        "clear": "Wyczyść filtr"
+        "client": "Klient"
       },
       "predicate": {
         "fields": {
@@ -1334,7 +1410,7 @@
     },
     "externalSystems": {
       "title": "Systemy zewnętrzne",
-      "subtitle": "Dodaj niestandardowe systemy zewnętrzne, aby zgłoszenia mogły odwoływać się do rekordów spoza wbudowanego katalogu.",
+      "subtitle": "Dodaj niestandardowe systemy zewnętrzne, aby zgłoszenia mogły odwoływać się do rekordów spoza wbudowanego katalogu. Zgłoszenia i projekty korzystają z tej samej listy.",
       "addButton": "Dodaj system",
       "builtInTitle": "Systemy wbudowane",
       "builtInSubtitle": "Dostępne dla każdej organizacji; ich adresy URL są generowane na podstawie szablonu systemu.",
@@ -1347,8 +1423,7 @@
       "actions": {
         "edit": "Edytuj",
         "delete": "Usuń",
-        "cancel": "Anuluj",
-        "save": "Zapisz"
+        "cancel": "Anuluj"
       },
       "fields": {
         "key": "Klucz",
@@ -1376,12 +1451,14 @@
   },
   "interactions": {
     "title": "Ustawienia interakcji",
+    "description": "Konfiguracja typów i statusów, których zespół używa podczas rejestrowania interakcji z klientami",
     "tabs": {
       "types": "Typy interakcji",
       "statuses": "Statusy interakcji"
     },
     "types": {
       "title": "Typy interakcji",
+      "description": "Rodzaje kontaktów z klientami, które zespół może rejestrować, takie jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
       "loading": "Ładowanie typów interakcji...",
       "table": {
         "name": "Nazwa",
@@ -1389,7 +1466,7 @@
         "actions": "Akcje"
       },
       "actions": {
-        "addType": "Dodaj typ interakcji",
+        "addType": "Nowy typ interakcji",
         "importStandard": "Importuj ze standardowych typów interakcji",
         "edit": "Edytuj",
         "delete": "Usuń",
@@ -1410,7 +1487,8 @@
           "skipItem": "Pomiń ten element",
           "importDifferentName": "Importuj z inną nazwą:",
           "importDifferentOrder": "Importuj z kolejnością {{order}}",
-          "resolve": "Importuj z rozwiązaniami"
+          "resolve": "Importuj z rozwiązaniami",
+          "summary": "Konflikt: {{reason}}"
         }
       },
       "messages": {
@@ -1433,7 +1511,7 @@
     },
     "statuses": {
       "title": "Statusy interakcji",
-      "alert": "Statusy interakcji: Śledzenie stanu interakcji z klientami, takich jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
+      "description": "Śledzenie stanu interakcji z klientami, takich jak rozmowy telefoniczne, wiadomości e-mail i spotkania.",
       "table": {
         "name": "Nazwa",
         "status": "Status",
@@ -1446,7 +1524,7 @@
         "openHelp": "Interakcje z tym statusem pozostaną otwarte"
       },
       "actions": {
-        "addStatus": "Dodaj status",
+        "addStatus": "Nowy status",
         "importStandard": "Importuj ze standardowych",
         "edit": "Edytuj",
         "delete": "Usuń"
@@ -1464,7 +1542,11 @@
           "skipped": "Pominięto {{count}} statusów ({{reason}})",
           "importFailed": "Nie udało się zaimportować statusów",
           "defaultRequired": "Jeden status musi pozostać domyślny — ustaw jako domyślny inny status.",
-          "closedCannotBeDefault": "Status zamknięty nie może być domyślny dla nowych interakcji."
+          "closedCannotBeDefault": "Status zamknięty nie może być domyślny dla nowych interakcji.",
+          "updateFailed": "Nie udało się zaktualizować statusu",
+          "updateDefaultFailed": "Nie udało się zaktualizować domyślnego statusu",
+          "deleteFailed": "Nie udało się usunąć statusu",
+          "skippedNames": "Pominięto: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1483,8 +1565,7 @@
           "placeholder": "np. 'Rozmowa wdrożeniowa z klientem', 'Prezentacja sprzedażowa', 'Przegląd projektu'"
         },
         "displayOrder": {
-          "label": "Kolejność wyświetlania:",
-          "placeholder": "np. 1, 2, 3..."
+          "label": "Kolejność wyświetlania:"
         },
         "icon": {
           "label": "Wybierz ikonę:"
@@ -1519,16 +1600,17 @@
       "appointmentsEnabled": "Spotkania są teraz dostępne w portalu klienta",
       "appointmentsDisabled": "Spotkania są teraz ukryte w portalu klienta",
       "updateFailed": "Nie udało się zaktualizować funkcji portalu klienta",
-      "invitationValidityLabel": "Okres ważności zaproszenia",
       "invitationValidityHelp": "Jak długo link z zaproszeniem do portalu klienta pozostaje użyteczny. Dotyczy zaproszeń wysyłanych od teraz; już wysłane zaproszenia zachowują okres, z którym zostały wysłane. Ponowne wysłanie zaproszenia przywraca mu pełny okres.",
-      "invitationValidityOption_one": "{{count}} dzień",
-      "invitationValidityOption_few": "{{count}} dni",
-      "invitationValidityOption_many": "{{count}} dni",
-      "invitationValidityOption_other": "{{count}} dnia",
-      "invitationValidityUpdated_one": "Nowe zaproszenia będą ważne {{count}} dzień",
-      "invitationValidityUpdated_few": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_many": "Nowe zaproszenia będą ważne {{count}} dni",
-      "invitationValidityUpdated_other": "Nowe zaproszenia będą ważne {{count}} dnia"
+      "reportsLabel": "Raporty",
+      "reportsHelp": "Pokazuje klientom sekcję Raporty z wybranymi raportami.",
+      "reportsPermissionHint": "Rola w portalu musi też mieć uprawnienie do każdego raportu (Bezpieczeństwo → Uprawnienia, widok Portal klienta). Godziny i saldo przedpłat wymagają również dostępu do rozliczeń.",
+      "warrantyReportLabel": "Wygaśnięcie gwarancji",
+      "auditReportLabel": "Audyty lokalizacji",
+      "serviceSummaryLabel": "Podsumowanie usług",
+      "serviceSummarySlaLabel": "Uwzględnij poziomy usług",
+      "serviceSummaryHoursLabel": "Uwzględnij godziny i saldo przedpłat",
+      "reportsUpdated": "Zaktualizowano ustawienia raportów portalu klienta",
+      "serviceSummaryTierHint": "Raport podsumowania usług jest częścią planu {{tierLabel}}. Przejdź na wyższy plan, aby udostępnić go w portalu klienta."
     },
     "branding": {
       "title": "Branding i wygląd",
@@ -1599,7 +1681,8 @@
       "warnings": {
         "expectSquare": "Ten obraz jest znacznie szerszy niż wyższy. To miejsce wypełnia przestrzenie kwadratowe — prawdopodobnie chodzi o miejsce na szerokie logo.",
         "expectWide": "Ten obraz jest niemal kwadratowy. Miejsce na szerokie logo oczekuje logo poziomego — znak kwadratowy należy do miejsca powyżej."
-      }
+      },
+      "saveFailed": "Nie udało się zapisać ustawień brandingu"
     },
     "dashboardPreview": {
       "title": "Twój portal klienta",
@@ -1634,7 +1717,8 @@
       "upcomingShort": "Nadchodzące",
       "upcomingVisits": "Nadchodzące wizyty",
       "welcomeBack": "Witaj ponownie",
-      "workspaceSection": "Obszar roboczy"
+      "workspaceSection": "Obszar roboczy",
+      "clientName": "Twój klient"
     },
     "signInPreview": {
       "portalTitle": "Portal klienta",
@@ -1667,7 +1751,9 @@
         "passwordPlaceholder": "Wprowadź hasło",
         "forgotPassword": "Nie pamiętasz hasła?",
         "mspStaffLogin": "Pracownik MSP? Zaloguj się tutaj →"
-      }
+      },
+      "clientLogoAlt": "Logo klienta",
+      "logoAlt": "Logotyp"
     },
     "domain": {
       "title": "Domena niestandardowa",
@@ -1770,7 +1856,24 @@
     },
     "yourCompanyName": "Nazwa Twojej firmy",
     "brandingPreviewMode": "Tryb motywu podglądu marki",
-    "brandingUpdated": "Ustawienia marki zaktualizowane"
+    "brandingUpdated": "Ustawienia marki zaktualizowane",
+    "notices": {
+      "severity": {
+        "info": "Informacja",
+        "warning": "Ostrzeżenie",
+        "critical": "Krytyczne"
+      },
+      "status": {
+        "live": "Aktywne",
+        "scheduled": "Zaplanowane",
+        "expired": "Wygasłe"
+      },
+      "audience": {
+        "all": "Wszyscy klienci",
+        "clients": "Wybrani klienci",
+        "tags": "Klienci z tagami"
+      }
+    }
   },
   "appearance": {
     "title": "Motyw",
@@ -1815,7 +1918,9 @@
       "custom": {
         "label": "Własny",
         "description": "Twoje własne kolory, edytowane poniżej."
-      }
+      },
+      "lightPreview": "{{pair}} – jasny",
+      "darkPreview": "{{pair}} – ciemny"
     },
     "custom": {
       "title": "Motyw własny",
@@ -1865,7 +1970,6 @@
         "cardTitle": "Drukarka w recepcji offline",
         "cardBody": "Przypisano do Dana Reyes",
         "cardMuted": "Zaktualizowano 2 godziny temu",
-        "primaryAction": "Zapisz",
         "secondaryAction": "Przypisz",
         "ghostAction": "Anuluj",
         "surface": "Ostatnia aktywność"
@@ -1929,6 +2033,11 @@
     "help": {
       "defaultLanguage": "Stosowany wszędzie, chyba że nadpisany przez osobistą preferencję użytkownika lub język skonfigurowany dla konkretnego klienta.",
       "availableLanguages": "Wybierz, spośród których języków mogą wybierać użytkownicy."
+    },
+    "messages": {
+      "defaultUpdated": "Domyślny język organizacji zmieniono na {{language}}",
+      "updateFailed": "Nie udało się zaktualizować ustawień języka organizacji",
+      "availableUpdateFailed": "Nie udało się zaktualizować dostępnych języków"
     }
   },
   "notifications": {
@@ -1998,8 +2107,6 @@
       },
       "loading": "Ładowanie ustawień powiadomień...",
       "loadError": "Nie udało się załadować ustawień",
-      "save": "Zapisz zmiany",
-      "saving": "Zapisywanie...",
       "saveError": "Nie udało się zapisać ustawień powiadomień"
     },
     "emailTemplatesUi": {
@@ -2039,15 +2146,11 @@
         "sending": "Wysyłanie...",
         "sendTest": "Wyślij testowy e-mail",
         "close": "Zamknij",
-        "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
-        "save": "Zapisz",
         "variableReference": "Wykaz zmiennych"
       },
       "description": "Każdy typ zdarzenia ma standardowy szablon, który można dostosować. Możesz użyć standardowego szablonu lub utworzyć wersję niestandardową.",
       "filter": {
-        "languages": "Języki",
-        "reset": "Resetuj"
+        "languages": "Języki"
       },
       "test": {
         "sentTo": "Testowy e-mail wysłany do {{recipient}}",
@@ -2077,7 +2180,8 @@
         "it": "Włoski",
         "pl": "Polski",
         "pt": "Portugalski",
-        "sv": "Szwedzki"
+        "sv": "Szwedzki",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -2109,7 +2213,6 @@
       },
       "actions": {
         "save": "Zapisz paletę",
-        "saving": "Zapisywanie...",
         "useSuggested": "Użyj sugerowanych kolorów",
         "adjust": "Dostosuj kolory pochodne",
         "apply": "Zastosuj do szablonów",
@@ -2220,8 +2323,6 @@
         "disableDefault": "Wyłącz domyślne",
         "enableDefault": "Włącz domyślne",
         "discardChanges": "Odrzuć zmiany",
-        "saving": "Zapisywanie...",
-        "saveChanges": "Zapisz zmiany",
         "cancel": "Anuluj"
       },
       "help": {
@@ -2264,8 +2365,6 @@
         "disableDefault": "Wyłącz domyślne",
         "enableDefault": "Włącz domyślne",
         "discardChanges": "Odrzuć zmiany",
-        "saving": "Zapisywanie...",
-        "saveChanges": "Zapisz zmiany",
         "cancel": "Anuluj",
         "resetToDefault": "Przywróć domyślne"
       },
@@ -2330,8 +2429,19 @@
           "sla": "SLA",
           "surveys": "Ankiety",
           "tickets": "Zgłoszenia",
-          "time": "Czas"
+          "time": "Czas",
+          "reports": "Raporty"
         }
+      },
+      "scheduledReport": {
+        "title": "Zaplanowany raport",
+        "recipientName": "Nazwa odbiorcy",
+        "scheduleName": "Nazwa harmonogramu",
+        "reportTitle": "Tytuł raportu",
+        "reportWindow": "Okres raportu",
+        "reportLink": "Link do bieżącego raportu dla odbiorców wewnętrznych",
+        "companyName": "Nazwa firmy",
+        "currentYear": "Bieżący rok"
       }
     }
   },
@@ -2344,7 +2454,7 @@
       "title": "Ustawienia okresów rozliczeniowych",
       "description": "Skonfiguruj okresy rozliczeniowe",
       "loading": "Ładowanie ustawień okresów rozliczeniowych...",
-      "addNew": "Dodaj nowe ustawienie okresu",
+      "addNew": "Nowe ustawienie okresu",
       "help": {
         "title": "Jak działają ustawienia okresów",
         "intro": "Możesz zdefiniować wiele aktywnych ustawień, aby tworzyć złożone cykle rozliczeniowe. Dzień końcowy to ostatni dzień wchodzący w skład okresu.",
@@ -2433,7 +2543,7 @@
       "title": "Okresy",
       "description": "Przeglądaj okresy wpisów czasu używane do rejestrowania czasu i zarządzaj nimi",
       "loading": "Wczytywanie okresów...",
-      "create": "Utwórz nowy okres",
+      "create": "Nowy okres",
       "openMenu": "Otwórz menu",
       "columns": {
         "startDate": "Data początkowa",
@@ -2484,7 +2594,7 @@
       "title": "Sekrety",
       "description": "Zarządzanie sekretami do użycia w workflow. Sekrety są szyfrowane i mogą być odwoływane za pomocą { $secret: \"SECRET_NAME\" }",
       "search": "Szukaj sekretów...",
-      "createSecret": "Utwórz sekret",
+      "createSecret": "Nowy sekret",
       "table": {
         "name": "Nazwa",
         "description": "Opis",
@@ -2500,20 +2610,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Utwórz sekret",
+      "createTitle": "Nowy sekret",
       "editTitle": "Edytuj sekret",
       "deleteTitle": "Usuń sekret",
       "fields": {
         "name": {
-          "label": "Nazwa *",
+          "label": "Nazwa",
           "placeholder": "MY_API_KEY",
           "help": "Używaj tylko wielkich liter, cyfr i znaków podkreślenia"
         },
         "value": {
-          "label": "Wartość *",
+          "label": "Wartość",
           "placeholder": "Wprowadź wartość sekretu",
           "editPlaceholder": "Wprowadź nową wartość, aby zaktualizować",
-          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość"
+          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość",
+          "show": "Pokaż wartość",
+          "hide": "Ukryj wartość"
         },
         "description": {
           "label": "Opis",
@@ -2530,10 +2642,7 @@
       },
       "actions": {
         "cancel": "Anuluj",
-        "create": "Utwórz sekret",
-        "update": "Zaktualizuj sekret",
         "delete": "Usuń sekret",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       }
     },
@@ -2547,17 +2656,17 @@
         "loadFailed": "Nie udało się załadować sekretów",
         "deleteFailed": "Nie udało się usunąć sekretu",
         "saveFailed": "Nie udało się zapisać sekretu",
-        "nameRequired": "Nazwa sekretu jest wymagana",
-        "valueRequired": "Wartość sekretu jest wymagana",
-        "noChanges": "Brak zmian do zapisania",
-        "fixValidation": "Popraw błędy walidacji"
+        "nameRequired": "Wpisz nazwę sekretu.",
+        "valueRequired": "Wpisz wartość sekretu.",
+        "noChanges": "Nic się nie zmieniło. Wpisz nową wartość lub opis albo anuluj."
       },
       "permissionDenied": "Nie masz uprawnień do wyświetlania sekretów."
     }
   },
   "importExport": {
+    "heading": "Ustawienia importu i eksportu",
     "title": "Import i eksport przestrzeni roboczej",
-    "description": "Konfiguracja importów, eksportów i zautomatyzowanych przepływów danych z jednego centrum sterowania.",
+    "description": "Konfiguracja importu i eksportu danych tej organizacji z jednego centrum sterowania.",
     "history": {
       "title": "Historia importu i eksportu",
       "description": "Przegląd wszystkich zadań importu i eksportu w jednym miejscu.",
@@ -2575,7 +2684,9 @@
     "tabs": {
       "assetImport": "Import zasobów",
       "assetExport": "Eksport zasobów",
-      "templatesAutomation": "Szablony i automatyzacja"
+      "templatesAutomation": "Szablony i automatyzacja",
+      "imports": "Importy",
+      "exports": "Eksporty"
     },
     "import": {
       "fields": {
@@ -2605,7 +2716,6 @@
         "startingImport": "Rozpoczynanie importu…",
         "refresh": "Odśwież",
         "refreshing": "Odświeżanie…",
-        "cancel": "Anuluj",
         "importSelected": "Importuj wybrane"
       },
       "preview": {
@@ -2626,7 +2736,329 @@
       }
     },
     "export": {
-      "comingSoon": "Narzędzia eksportu zasobów będą dostępne wkrótce. Planowane funkcje obejmują eksportowanie filtrowanych list zasobów, danych audytu i szablonów mapowania bezpośrednio do CSV/XLSX."
+      "home": {
+        "title": "Eksporty",
+        "description": "Wyeksportuj rekordy i pliki tego obszaru roboczego jako pakiet AMP, plik ZIP z CSV lub oba. Pobieranie wygasa po siedmiu dniach. Dane poufne są wykluczone. Aby przenieść się do nowego obszaru roboczego, dołącz pliki, a potem prześlij tam pakiet AMP {{version}} w sekcji Ustawienia > Import/eksport.",
+        "activeExplanation": "Jednocześnie działa jeden eksport. Poczekaj, aż obecny się zakończy, albo go anuluj.",
+        "progress": "{{entity}} · {{rows}} rekordów · {{files}} plików",
+        "progressPdfs": "Tworzenie plików PDF faktur: {{done}} z {{total}}",
+        "empty": {
+          "title": "Brak eksportów",
+          "amp": "AMP to zweryfikowane archiwum rekordów i plików. Administrator może zaimportować pakiet AMP {{version}} z plikami do nowego obszaru roboczego. Eksport informuje, co zostałoby pominięte.",
+          "csv": "Pakiet CSV to archiwum ZIP z jednym arkuszem kalkulacyjnym na typ rekordu, do czytania tych samych danych poza Algą.",
+          "docsLink": "Przeczytaj dokumentację pakietu AMP"
+        }
+      },
+      "columns": {
+        "started": "Rozpoczęto",
+        "startedBy": "Rozpoczął",
+        "formats": "Formaty",
+        "state": "Stan",
+        "size": "Rozmiar",
+        "expires": "Wygasa",
+        "actions": "Akcje",
+        "sha256": "SHA-256",
+        "downloadedAt": "Pobrano",
+        "downloadedBy": "Przez"
+      },
+      "states": {
+        "queued": "W kolejce",
+        "running": "W toku",
+        "completed": "Zakończony",
+        "failed": "Nieudany",
+        "cancelled": "Anulowany",
+        "expired": "Wygasły"
+      },
+      "formats": {
+        "amp": "Pakiet AMP",
+        "csv": "Pakiet CSV"
+      },
+      "actions": {
+        "new": "Nowy eksport",
+        "download": "Pobierz {{format}}",
+        "runAgain": "Uruchom ponownie"
+      },
+      "dialog": {
+        "title": "Nowy eksport",
+        "scope": "Ten eksport obejmuje cały portfel klientów tej organizacji: klientów, kontakty, zgłoszenia wraz z komentarzami, zasoby, projekty, dokumenty, artykuły bazy wiedzy, umowy, faktury, oferty, czas podlegający rozliczeniu oraz dziennik audytu z zapisanymi zmianami. Dane uwierzytelniające, sesje, połączenia z innymi systemami, dzienniki techniczne i osobiste ustawienia wyświetlania nigdy nie są dołączane, podobnie jak wpisy audytu dotyczące danych uwierzytelniających, haseł i logowania. Wszystkie inne pominięte rekordy lub dane biznesowe są wymienione w ukończonym eksporcie.",
+        "estimateTotals": "{{records}} rekordów · {{files}} plików · {{bytes}}",
+        "estimateMore": "i {{types}} więcej typów rekordów",
+        "recordsOnlyOffer": "Wyeksportuj tylko rekordy i eksport zmieści się w limitach. Pliki zostaną wymienione jako wykluczenie, aby nic nie przepadło bez śladu.",
+        "formatLabel": "Format",
+        "formatBoth": "Pakiet AMP i pakiet CSV",
+        "formatHelp": "Wybierz AMP {{version}} z plikami, aby zaimportować dane do nowego obszaru roboczego. CSV zawiera jeden arkusz na typ rekordu i nie można go ponownie zaimportować.",
+        "includeFilesLabel": "Dołącz pliki",
+        "includeFilesHelp": "Treść dokumentów i załączników wędruje razem z rekordami. Wyłącz tę opcję, aby wyeksportować tylko rekordy.",
+        "invoicePdfs": "Sfinalizowane faktury i noty kredytowe bez pliku PDF, który można potwierdzić jako wystawiony: {{number}}. Eksport utworzy plik PDF dla każdej z nich i oznaczy go jako utworzony na potrzeby eksportu, co wydłuży czas pracy.",
+        "start": "Rozpocznij eksport",
+        "starting": "Rozpoczynanie…"
+      },
+      "detail": {
+        "title": "Eksport z {{started}}",
+        "about": "Informacje o tym eksporcie",
+        "aboutDescription": "Kto go rozpoczął, co zawiera i jak długo można pobierać jego pliki.",
+        "startedBy": "Rozpoczął: {{name}}",
+        "formats": "Formaty: {{formats}}",
+        "withFiles": "z plikami",
+        "recordsOnly": "tylko rekordy",
+        "expires": "Pobieranie wygasa {{expires}}",
+        "expired": "Artefakty tego eksportu zostały usunięte; zapis tego, co wyeksportowano, pozostaje.",
+        "artifacts": "Artefakty",
+        "artifactsDescription": "Pliki utworzone przez ten eksport. Wartość SHA-256 pokazuje, czy pobrany plik jest kompletny i niezmieniony.",
+        "counts": "Wyeksportowane rekordy",
+        "countsDescription": "Ile rekordów każdego typu zawiera eksport.",
+        "exclusions": "Pominięte w tym eksporcie",
+        "exclusionsDescription": "Czego eksport nie zawiera i dlaczego.",
+        "downloads": "Historia pobrań",
+        "downloadsDescription": "Kto pobrał pliki tego eksportu i kiedy.",
+        "noDownloads": "Nikt jeszcze nie pobrał tego eksportu."
+      },
+      "invoicePdfs": {
+        "title": "Pliki PDF sfinalizowanych faktur i not kredytowych",
+        "description": "Skąd pochodzi plik PDF każdej sfinalizowanej faktury i noty kredytowej w tym eksporcie.",
+        "stored": "Plik PDF zapisany z fakturą, bez zmian",
+        "rendered": "Utworzony na potrzeby tego eksportu {{date}}, ponieważ żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego. Może się różnić od tego, co otrzymał klient, a nazwa pliku o tym informuje.",
+        "missing": "Brak pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć. Uruchom eksport ponownie, aby spróbować jeszcze raz.",
+        "missingList": "Bez pliku PDF",
+        "showAll": "Pokaż wszystkie ({{number}})",
+        "showFirst": "Pokaż tylko pierwsze {{number}}"
+      },
+      "exclusionReasons": {
+        "secret": "Sekrety, nigdy nie eksportowane",
+        "commercial": "Treści handlowe i wygenerowane przez rozliczenia",
+        "msp_private": "Prywatne dla obsługującego MSP",
+        "deferred": "Nie wchodzi w zakres tego eksportu",
+        "attachment_unreadable": "Nie udało się odczytać pliku"
+      },
+      "exclusionDetails": {
+        "CREDENTIALS": "Zawartość sejfu danych uwierzytelniających i sekrety połączeń nigdy nie są eksportowane.",
+        "PRODUCT_CATALOG": "Katalog produktów i cenniki dostawców nie są częścią tego eksportu.",
+        "PROVIDER_STATE": "Dane uwierzytelniające dostawców, powiązania i nagrania przechowywane tylko u dostawcy nigdy nie są eksportowane; połączenia trzeba autoryzować ponownie.",
+        "MSP_PRIVATE_STORES": "Prywatne magazyny rozmów i autoryzacje należące do obsługującego MSP nie są częścią tego eksportu.",
+        "CROSS_TENANT_STORES": "Magazyny rozmów, autoryzacje i stan dostawcy należące do innej organizacji nie są częścią tego eksportu; własna prywatna treść wątków tej organizacji jest w nim zawarta.",
+        "FILES_NOT_REQUESTED": "Ten eksport obejmował tylko rekordy, więc nie towarzyszy mu zawartość plików.",
+        "FILE_UNREADABLE": "Nie udało się odczytać pliku, plik się zmienił albo przekroczył limit rozmiaru.",
+        "CONVERSATION_FILE_PRIVATE": "Pominięto załącznik rozmowy prywatny dla obsługującego MSP.",
+        "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
+        "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
+        "PROTECTED_FILES_HELD_BACK": "Pliki z nazwanych konwersacji w zgłoszeniach ({{count}}): pakiet je zawiera, a import je wstrzymuje, ponieważ konwersacje nie są przenoszone.",
+        "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów rozliczeniowych. Pozostają w wyeksportowanym obszarze roboczym.",
+        "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie przechowuje niektórych szczegółów tego typu rekordów, więc zostały pominięte.",
+        "COMMERCIAL_TIME": "Pominięto {{count}} komercyjnych wpisów czasu.",
+        "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
+        "DOCUMENTS_COMMERCIAL": "Pominięto {{count}} dokumentów wygenerowanych przez rozliczenia lub z nimi powiązanych oraz zależną od nich treść.",
+        "DOCUMENTS_RESTRICTED": "Pominięto {{count}} dokumentów prywatnych, roboczych, komercyjnych lub niesklasyfikowanych oraz zależną od nich treść.",
+        "CREDIT_HISTORY_MISSING": "Brakuje historii przypisania środków. Popraw dane źródłowe i ponów eksport.",
+        "USAGE_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tej historii zużycia lub rozliczeń cyklicznych. Pozostaje ona w wyeksportowanym obszarze roboczym.",
+        "PRODUCT_ARTIFACTS": "Liczba wykluczonych plików eksportu lub migracji wynosi {{count}}.",
+        "MANAGED_ROLES": "Liczba pominiętych ról zarządzanych przez system: {{count}}. System docelowy utworzy je po skonfigurowaniu funkcji, która ich używa.",
+        "FOLDER_RULE_UNCLASSIFIED": "Pominięto regułę porządkowania treści komercyjnych lub niesklasyfikowanych.",
+        "THREAD_WITHOUT_ROOT": "Pominięto dane rozmów bez wyeksportowanej pierwszej wiadomości; same wiadomości są w eksporcie.",
+        "CONTENT_TOO_LARGE": "{{entity}}: pominięto {{count}} pól treści przekraczających rozmiar możliwy do przeniesienia. Same rekordy są w eksporcie.",
+        "TEXT_SHORTENED": "{{entity}}: skrócono {{count}} wartości, które były dłuższe, niż pozwala format. Same rekordy są w eksporcie.",
+        "PARENT_UNAVAILABLE": "{{entity}}: pominięto rekordy, których wymaganego rekordu nadrzędnego nie ma w tym eksporcie.",
+        "REFERENCE_CLEARED": "{{entity}}: powiązanie z „{{target}}” zostało wyczyszczone, ponieważ jego celu nie ma w tym eksporcie. Same rekordy są przenoszone.",
+        "RECORDS_NOT_CARRIED": "{{entity}}: poza zakresem tego eksportu. Te rekordy pozostają w wyeksportowanym obszarze roboczym.",
+        "DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone bez tych danych: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): w wyeksportowanym obszarze roboczym pozostają: {{fields}}.",
+        "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane” i już się nie powtarzają.",
+        "ARRIVES_CANCELLED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane”.",
+        "ARRIVES_ENDED": "{{entity}} ({{count}}): po imporcie mają stan „zakończone” i nie można do nich dołączyć.",
+        "ARRIVES_OFF": "{{entity}} ({{count}}): po imporcie są wyłączone.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): po imporcie ich zegar SLA jest wstrzymany.",
+        "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): są przechowywane tylko w dzienniku audytu i nie pojawiają się wśród zadań.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): są przechowywane jako historia wyeksportowanego obszaru roboczego, a nie jako zmiany dokonane w tym obszarze.",
+        "AUDIT_SECURITY_WITHHELD": "Wpisy dziennika audytu pominięte ze względów bezpieczeństwa, które nigdy nie są eksportowane ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Wpisy dziennika audytu, które pozostają w wyeksportowanym obszarze roboczym ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Wpisy dziennika audytu przenoszone bez części szczegółów ({{count}}): pominięto odwołania techniczne, zastąpione pozycje faktur i pola, których nazwa wskazuje na sekret.",
+        "INVOICE_PDFS_RENDERED": "Sfinalizowane faktury i noty kredytowe bez zapisanego pliku PDF, który udałoby się potwierdzić jako wystawiony ({{count}}): eksport zawiera plik utworzony na jego potrzeby, który może się różnić od tego, co otrzymał klient.",
+        "INVOICE_PDF_MISSING": "Sfinalizowana faktura lub nota kredytowa jest przenoszona bez pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć.",
+        "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
+        "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
+        "FOLDER_OWNER_UNAVAILABLE": "Liczba pominiętych folderów dokumentów, których rekord usunięto lub nie ma go w tym eksporcie: {{count}}."
+      },
+      "withheldAuditGroups": {
+        "credential_vault": "dostęp do sejfu danych uwierzytelniających i jego zmiany",
+        "sign_in": "hasła, logowanie i urządzenia mobilne",
+        "connection_secrets": "klucze, skrzynki pocztowe i połączenia z innymi systemami",
+        "agent_subscriptions": "subskrypcje zdarzeń agentów AI",
+        "payment_accounts": "metody płatności i konta u dostawców płatności",
+        "source_downloads": "pobrania plików importu",
+        "workflow_log": "konfiguracja i dziennik uruchomień workflow, z wyjątkiem zmian klientów i przekształconych ofert",
+        "service_requests": "przetwarzanie zgłoszeń usługowych",
+        "board_notifications": "reguły powiadomień tablic",
+        "portal_invitations": "usuwanie wygasłych zaproszeń do portalu",
+        "accounting_reads": "odczyty z systemu księgowego",
+        "shared_work": "praca współdzielona z inną organizacją",
+        "other": "inne operacje"
+      },
+      "uncarriedAreas": {
+        "contract_pricing": "Pakiety umowne, harmonogramy bloków i ceny jednostkowe",
+        "marketplace_pricing": "Reguły cenowe marketplace i powiązania ilości w umowach",
+        "marketplace_quantity_updates": "Dziennik zmian ilości pobranych z subskrypcji marketplace",
+        "discounts": "Rabaty",
+        "contract_templates": "Szablony umów i ustawienia wstępne",
+        "materials": "Materiały zgłoszeń i projektów",
+        "sales_orders": "Zamówienia sprzedaży",
+        "billing_layouts": "Układy faktur i ofert",
+        "billing_access": "Dostęp do profili rozliczeniowych w portalu",
+        "external_tax": "Zaimportowane zewnętrzne rekordy podatkowe",
+        "special_tax_rules": "Okresy zwolnienia, progi i złożone stawki podatkowe",
+        "usage_totals": "Sumy zużycia i wykorzystanie pakietów",
+        "purchasing": "Zamówienia zakupu i faktury dostawców",
+        "stock": "Stany magazynowe, ruchy magazynowe i zwroty",
+        "tags": "Tagi",
+        "opportunities": "Szanse sprzedaży",
+        "project_templates": "Szablony projektów i typy zadań",
+        "ticket_templates": "Szablony zgłoszeń",
+        "recurring_tickets": "Zgłoszenia cykliczne",
+        "ticket_followers": "Obserwatorzy, powiązania i grupy zgłoszeń",
+        "comment_time": "Powiązania komentarzy do zgłoszeń z wpisami czasu",
+        "ticket_conversations": "Nazwane konwersacje w zgłoszeniach",
+        "ticket_conversation_files": "Pliki w nazwanych konwersacjach w zgłoszeniach",
+        "board_rules": "Reguły zamykania, powiadamiania i eskalacji zgłoszeń",
+        "canned_responses": "Gotowe odpowiedzi",
+        "surveys": "Ankiety i odpowiedzi",
+        "service_requests": "Formularze i zgłoszone wnioski o usługę",
+        "client_relationships": "Lokalizacje kontaktów, odbiorcy kopii faktur, portfele klientów i aliasy klientów",
+        "portal_content": "Grupy kontaktów i powiadomienia w portalu klienta",
+        "asset_tracking": "Przypisania, wypożyczenia, grupy i audyty zasobów",
+        "software_licenses": "Licencje na oprogramowanie",
+        "custom_fields": "Definicje pól niestandardowych",
+        "suppliers": "Dostawcy i lokalizacje magazynowe",
+        "marketing": "Kampanie marketingowe i posty w mediach społecznościowych",
+        "call_records": "Rejestr połączeń i czatów",
+        "assistant_chats": "Rozmowy z asystentem AI",
+        "saved_views": "Raporty niestandardowe i zapisane widoki",
+        "report_schedules": "Zaplanowane raporty",
+        "report_runs": "Dziennik wcześniejszych uruchomień raportów",
+        "tax_provider_records": "Rekordy zewnętrznej usługi obliczania podatków",
+        "email_setup": "Szablony wiadomości e-mail i reguły poczty przychodzącej",
+        "email_senders": "Adresy nadawców e-mail i ich routing",
+        "notification_settings": "Ustawienia powiadomień",
+        "document_templates": "Szablony dokumentów",
+        "access_policies": "Zasady dostępu i poziomy zatwierdzania",
+        "time_sheet_notes": "Notatki do kart czasu pracy",
+        "shared_calendars": "Kalendarze i udostępnianie kalendarzy",
+        "technician_capacity": "Umiejętności i dostępność techników",
+        "workflow_data": "Harmonogramy workflow i zapisane dane",
+        "extensions": "Zainstalowane rozszerzenia i ich dane",
+        "monitoring_alerts": "Alerty monitorowania i reguły alertów",
+        "marketplace_renewals": "Reguły terminów odnowienia marketplace",
+        "webhooks": "Webhooki",
+        "price_list_drafts": "Ceny oczekujące w niedokończonych importach cenników"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Zawierają sekrety podpisu, które nigdy nie opuszczają obszaru roboczego.",
+        "extensions": "Rozszerzenie instaluje się osobno w każdym obszarze roboczym, a jego dane należą do tej instalacji.",
+        "monitoring_alerts": "Alerty i ich reguły należą do połączenia monitorującego, które w każdym obszarze roboczym tworzy się od nowa. Okna serwisowe jedynie wyciszają te alerty.",
+        "email_senders": "Adres jest weryfikowany dla jednego obszaru roboczego, a routing zależy od zweryfikowanych adresów.",
+        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia.",
+        "tax_provider_records": "Opisują dokumenty na koncie źródłowym w tej usłudze, a powtórzenie ich w innym miejscu mogłoby zatwierdzić lub unieważnić te dokumenty."
+      },
+      "uncarriedDetails": {
+        "notes": "notatki",
+        "account_manager": "opiekun klienta",
+        "profile": "dane profilu",
+        "automatic_invoicing": "automatyczne fakturowanie",
+        "routing": "polityka usług i wartości domyślne zgłoszeń przychodzących",
+        "due_date": "termin",
+        "start_date": "data rozpoczęcia",
+        "team": "przypisany zespół",
+        "classification": "podkategoria, ważność, pilność i wpływ",
+        "escalation": "eskalacja",
+        "service_timers": "czasy poziomu usług",
+        "bundle": "zgłoszenia zgrupowane i zduplikowane",
+        "response_state": "stan odpowiedzi",
+        "opened_closed_by": "kto otworzył i zamknął",
+        "resolution": "oznaczenie rozwiązania",
+        "scheduled_publication": "zaplanowana publikacja (nieopublikowane jeszcze komentarze po imporcie są anulowane)",
+        "purchase": "koszt i zamówienie zakupu",
+        "holder": "własność, posiadacz i daty audytu",
+        "number": "numer projektu",
+        "portal": "ustawienia portalu klienta",
+        "settings": "ustawienia wyświetlania i wartości domyślne",
+        "conditions": "warunki",
+        "opportunity": "powiązana szansa sprzedaży",
+        "invoice_numbering": "kto nadał numer faktury (numer wciąż oczekujący na Xero trafia jako zwykły numer faktury, z numerem tymczasowym, który miał)",
+        "additional_fields": "dodatkowe pola",
+        "billing_layout": "wybrany układ",
+        "contract_template": "źródłowy szablon umowy",
+        "refund_origin": "powiązanie ze zwrotem online",
+        "tax_provider": "dane zewnętrznej usługi obliczania podatku",
+        "prepaid_origin": "powiązanie z zakupem godzin przedpłaconych",
+        "pricing_snapshot": "zapisane wyliczenie ceny",
+        "adjustment_source": "powiązanie ze skorygowaną pozycją",
+        "sales_order_line": "powiązanie z zamówieniem sprzedaży",
+        "custom_field_values": "wartości pól niestandardowych",
+        "line_images": "obrazy",
+        "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
+        "record_links": "niektóre powiązania z innymi rekordami",
+        "unmatched_prices": "kwoty, które nie odpowiadają niczemu w swoim szablonie",
+        "signed_content": "nienaruszona treść podpisanych ofert",
+        "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
+        "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
+        "asset_holder": "kto je ma",
+        "inbound_defaults": "wartości domyślne zgłoszeń przychodzących",
+        "contact_group_sharing": "wybór, aby nie udostępniać nowych zgłoszeń domyślnej grupie kontaktów klienta (te tablice pojawią się z włączonym udostępnianiem)",
+        "calendar": "kalendarz, w którym się znajdują",
+        "document_template": "szablon dokumentu, z którego powstały",
+        "shared_audience": "udostępnianie działowi IT klienta (te dokumenty pojawią się jako widoczne tylko dla Twojego zespołu)",
+        "service_request": "warunek dotyczący wniosku o usługę",
+        "provider_offer_costs": "koszty wprowadzone ręcznie lub z pliku dla ofert połączonego dostawcy",
+        "provider_cost_calculations": "ceny obliczone na podstawie kosztów połączonego dostawcy",
+        "subscription_quantity_links": "powiązania pobierające ilość z subskrypcji dostawcy oraz ich problemy",
+        "open_marketplace_issues": "problemy, które są nadal otwarte",
+        "draft_invoice_evidence": "dane faktur, które nie są sfinalizowane",
+        "provider_renewal_rules": "reguły dla jednego połączenia, jednej subskrypcji lub oferty dostawcy"
+      },
+      "limits": {
+        "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
+        "attachmentBytes": "{{actual}} plik(ów) przekracza limit {{value}} bajtów na plik i zostanie wymieniony jako wykluczenie.",
+        "zipEntries": "Ta organizacja ma {{actual}} plików, więcej niż {{value}}, które może pomieścić jeden pakiet.",
+        "rowsPerEntity": "{{entity}} ma {{actual}} rekordów, więcej niż {{value}}, które jedna encja może zawierać w pakiecie.",
+        "rowsPerPackage": "Ta organizacja ma {{actual}} rekordów, więcej niż {{value}}, które może pomieścić jeden pakiet."
+      },
+      "failures": {
+        "limitRecords": "{{entity}} ma więcej rekordów niż {{value}}, które może pomieścić jeden pakiet, dlatego ten eksport został zatrzymany.",
+        "limitBytes": "Pliki tego eksportu przekroczyły {{value}}, które może pomieścić jeden pakiet. Wyeksportuj tylko rekordy i spróbuj ponownie.",
+        "limitFiles": "Ten eksport ma więcej plików niż {{value}}, które może pomieścić jeden pakiet.",
+        "artifactTooLarge": "{{format}} tego eksportu osiągnął {{size}}, więcej niż {{limit}}, które ta instalacja przechowuje w jednym pliku. Wyeksportuj tylko rekordy albo poproś administratora o zwiększenie limitu rozmiaru pliku w magazynie.",
+        "tooLarge": "Ten eksport wymaga około {{required}} pamięci, więcej niż {{available}}, które ta instalacja przeznacza na eksporty. Największą część stanowi: {{entity}}. Poproś administratora o zwiększenie limitu pamięci dla eksportów.",
+        "runnerLost": "Worker wykonujący ten eksport zgłosił błąd. Nic nie zostało zapisane; uruchom eksport ponownie.",
+        "noProgress": "Ten eksport nie zgłaszał postępu przez ponad {{minutes}} minut i został oznaczony jako nieudany. Uruchom go ponownie.",
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony, dlatego nie można uruchomić eksportu. Wznów lub potwierdź ten import w sekcji Ustawienia > Import/eksport > Importy, a potem ponownie rozpocznij eksport.",
+        "unknown": "Eksport nie udał się, zanim mógł zostać zapisany. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się ze wsparciem."
+      },
+      "errors": {
+        "load": "Nie udało się wczytać eksportów.",
+        "cancel": "Nie udało się anulować eksportu.",
+        "estimate": "Nie udało się wczytać szacunku eksportu.",
+        "start": "Nie udało się rozpocząć eksportu.",
+        "notFound": "Nie znaleziono eksportu.",
+        "slotTaken": "Dla tej organizacji już trwa eksport. Poczekaj na jego zakończenie albo najpierw go anuluj.",
+        "noFormat": "Wybierz co najmniej jeden format eksportu.",
+        "schedulingFailed": "Planowanie eksportu zakończyło się bez identyfikatora zadania.",
+        "cancelState": "Eksportu w stanie {{state}} nie można anulować.",
+        "downloadExpired": "Ten eksport wygasł. Uruchom nowy eksport, aby pobrać dane.",
+        "downloadPermission": "Nie masz już uprawnień do pobrania tego eksportu. Zaloguj się na uprawnione konto.",
+        "downloadSameOrigin": "Pobierz ten eksport z ustawień tej instalacji.",
+        "downloadNotReady": "Ten eksport nie jest jeszcze gotowy. Poczekaj na jego zakończenie i spróbuj ponownie.",
+        "downloadUnavailable": "Ten plik nie jest już dostępny do pobrania. Uruchom nowy eksport.",
+        "downloadFailed": "Nie udało się rozpocząć pobierania. Spróbuj ponownie. Jeśli problem będzie się powtarzał, skontaktuj się z administratorem."
+      },
+      "restore": {
+        "title": "Import do innego obszaru roboczego",
+        "description": "Czy ten eksport można ponownie zaimportować i czego nie uda się odzyskać.",
+        "noneText": "Ten eksport nie zawiera pakietu AMP, więc nie można go zaimportować. W tym celu uruchom eksport z pakietem AMP.",
+        "fullText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego i odzyskać wszystko oprócz danych logowania i połączeń.",
+        "partialText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego, ale nie wszystko wróci w niezmienionej postaci. Zachowaj ten obszar roboczy tak długo, jak go potrzebujesz.",
+        "switchedOff": "Po imporcie osoby są nieaktywne, workflow wstrzymane, a automatyczne fakturowanie wyłączone, dopóki administrator ich nie włączy.",
+        "full": "Można przywrócić",
+        "partial": "Można przywrócić częściowo",
+        "none": "Nie można przywrócić"
+      }
     },
     "templates": {
       "comingSoon": "Szablony mapowania i zaplanowane importy będą dostępne tutaj. Zapisuj mapowania kolumn, udostępniaj je zespołowi i konfiguruj powtarzające się zadania."
@@ -2635,7 +3067,6 @@
       "customFields": {
         "required": "wymagane",
         "title": "Pola dla {{name}}",
-        "mapping": "Mapowanie pól niestandardowych",
         "description": "Przypisz zachowane kolumny CSV do pól tego typu zasobu.",
         "empty": "Nie zachowano kolumn niestandardowych dla tego typu zasobu.",
         "samples_one": "{{sample}} · {{count}} rekord",
@@ -2655,7 +3086,6 @@
         }
       },
       "actions": {
-        "back": "Powrót do migracji",
         "upload": "Prześlij pakiet",
         "close": "Zamknij",
         "cancel": "Anuluj"
@@ -2671,6 +3101,12 @@
         "sizeMismatch": "Przesyłanie nie zostało ukończone. Spróbuj ponownie.",
         "noRecognizedHeaders": "Nie rozpoznano żadnej z kolumn tego arkusza. Sprawdź wiersz nagłówka i spróbuj ponownie.",
         "storageRejected": "Serwer odrzucił to przesłanie. Poproś administratora o sprawdzenie konfiguracji typów plików magazynu.",
+        "spreadsheetRowWidth": "Wiersz {{row}} ma {{actual}} kolumn, a wiersz nagłówka ma ich {{expected}}. Sprawdź, czy brakuje separatora lub czy jest o jeden za dużo.",
+        "spreadsheetMalformedQuotes": "Sprawdź cudzysłowy w wierszu {{row}}. Aby wstawić znak cudzysłowu w polu ujętym w cudzysłowy, wpisz go dwukrotnie.",
+        "spreadsheetNoHeader": "Arkusz nie ma wiersza nagłówka. Umieść nazwy kolumn w pierwszym wierszu.",
+        "spreadsheetUndetectableDelimiter": "Nie udało się rozpoznać separatora kolumn. Zapisz plik z przecinkami, średnikami lub tabulatorami między kolumnami.",
+        "spreadsheetUnreadableWorkbook": "Nie udało się otworzyć skoroszytu. Zapisz nową, niezabezpieczoną kopię XLSX i prześlij ją ponownie.",
+        "spreadsheetNoWorksheet": "Skoroszyt nie zawiera arkusza. Dodaj arkusz z nazwami kolumn w pierwszym wierszu.",
         "spreadsheetFailed": "Nie udało się zaimportować arkusza. Spróbuj ponownie.",
         "uploadFailed": "Nie udało się przesłać pakietu. Spróbuj ponownie.",
         "unknown": "Przesyłanie nie powiodło się. Spróbuj ponownie.",
@@ -2681,12 +3117,16 @@
         "jobNotFound": "Nie znaleziono zadania migracji w tle.",
         "priceBookInvalid": "Nie udało się utworzyć cennika. Sprawdź nazwę, czy data wejścia w życie to dziś lub później oraz czy nazwa nie jest już używana z inną datą.",
         "priceBookPermissionDenied": "Aby zaimportować cennik, potrzebujesz uprawnienia do przeglądania rozliczeń.",
-        "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
-        "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko sześciu wymienionych nazw plików CSV ConnectWise.",
-        "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
+        "catalogCreatePermissionDenied": "Aby wykonać ten import, potrzebujesz uprawnienia do tworzenia pozycji w katalogu.",
+        "pricesPermissionDenied": "Aby pobrać ceny, potrzebujesz uprawnienia do wyświetlania rozliczeń.",
+        "cwFilesInvalid": "Wybierz pliki CSV ConnectWise dla wybranych typów rekordów. Użyj nazw plików podanych w dokumentacji i sprawdź, czy żaden plik nie jest pusty.",
+        "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych nazw plików CSV ConnectWise.",
+        "haloFilesInvalid": "Wybierz razem niepuste pliki CSV z jednego pobrania z HaloPSA, z ich oryginalnymi nazwami.",
+        "haloFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko plików CSV zapisanych podczas pobrania z HaloPSA.",
+        "mspFilesInvalid": "Wybierz niepuste pliki MSP Manager o oryginalnych nazwach dla wybranych typów rekordów lub jeden skoroszyt XLSX z wymaganymi arkuszami.",
         "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
         "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
-        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko ośmiu wymienionych źródeł z oryginalnymi nazwami.",
+        "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych źródeł z oryginalnymi nazwami.",
         "sourceFilesUnknown": "Niektóre przesłane pliki nie są już dostępne: {{files}}. Wybierz pliki ponownie i powtórz przesyłanie.",
         "mspAccountInvalid": "Użyj od 1 do 80 liter, cyfr, kropek, podkreśleń lub łączników, zaczynając od litery lub cyfry.",
         "notAuthenticated": "Nie znaleziono uwierzytelnionego użytkownika.",
@@ -2722,7 +3162,16 @@
         "snipeItTokenMissing": "Wprowadź token API Snipe-IT, aby pobrać dane.",
         "snipeItAuthFailed": "Snipe-IT odrzucił token API. Sprawdź token i jego uprawnienia do odczytu.",
         "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
-        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API."
+        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
+        "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
+        "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu.",
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import.",
+        "csvEmpty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+        "csvNoHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+        "csvColumnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+        "csvUnclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+        "csvEncoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie.",
+        "spreadsheetMappingInvalid": "Nie udało się dopasować kolumn do pól. Sprawdź, czy każde wymagane pole ma kolumnę, i prześlij plik ponownie."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2741,6 +3190,8 @@
           "runFailed": "Nie udało się uruchomić kontroli wstępnej.",
           "startMigration": "Nie udało się rozpocząć migracji.",
           "downloadCsv": "Nie udało się pobrać pliku CSV z wynikami kontroli wstępnej.",
+          "downloadPrices": "Nie udało się pobrać cennika w formacie CSV.",
+          "downloadExclusions": "Nie udało się pobrać listy wykluczonych plików w formacie CSV.",
           "downloadJson": "Nie udało się pobrać pliku JSON z wynikami kontroli wstępnej.",
           "loadRecords": "Nie udało się załadować przygotowanych rekordów uzgadniania.",
           "resolveConflict": "Nie udało się zapisać rozwiązania konfliktu.",
@@ -2753,15 +3204,18 @@
         "plan": "Plan",
         "preflightedAt": "Kontrolę wstępną przeprowadzono {{timestamp}}",
         "downloadCsv": "Pobierz CSV",
+        "downloadPrices": "Pobierz cennik w formacie CSV",
+        "downloadExclusions": "Pobierz listę wykluczonych plików w formacie CSV",
         "downloadJson": "Pobierz JSON",
         "columns": {
           "entity": "Encja",
           "staged": "Przygotowane",
           "toCreate": "Do utworzenia",
           "matched": "Dopasowane",
-          "toSkip": "Do pominięcia (już zmigrowane)",
+          "toSkip": "Do pominięcia",
           "conflicts": "Konflikty",
-          "blocked": "Zablokowane"
+          "blocked": "Zablokowane",
+          "carried": "Przeniesione, nieutworzone"
         },
         "noStagedRecords": "Nie przygotowano żadnych rekordów z pakietu.",
         "blockingIssues": "Problemy blokujące ({{count}})",
@@ -2829,9 +3283,9 @@
           "phone": "Telefon",
           "client_since": "Klient od",
           "address_line2": "Adres linia 2",
-          "state_province": "Województwo / Region",
+          "state_province": "Województwo / region",
           "postal_code": "Kod pocztowy",
-          "role": "Rola / Stanowisko",
+          "role": "Rola / stanowisko",
           "work_phone": "Telefon służbowy",
           "mobile_phone": "Telefon komórkowy",
           "customAttribute": "Pole niestandardowe: {{name}}"
@@ -2904,9 +3358,9 @@
       "results": {
         "skippedSamePackage": "Pominięte rekordy zostały już zmigrowane przez poprzednie uruchomienie tego samego pakietu.",
         "skippedOtherPackage": "Pominięte rekordy dopasowano do encji utworzonych przez wcześniejszą migrację innego pakietu: {{packages}}.",
-        "skippedExistingEntity": "Pominięte rekordy dopasowano do istniejących encji.",
+        "skippedDetails": "Sprawdź pominięte rekordy w tabeli wyników.",
         "nothingImportedTitle": "Nic nie zaimportowano",
-        "nothingImportedBody": "To uruchomienie nie utworzyło żadnych nowych rekordów. Każdy wiersz odpowiadał czemuś, co już istniało, więc nic nie zmieniono.",
+        "nothingImportedBody": "To uruchomienie nie utworzyło żadnych nowych rekordów.",
         "claimedBySamePackage": "Już zmigrowane przez ten pakiet",
         "claimedByOtherPackage": "Już zmigrowane przez {{file}}",
         "claimedByExistingEntity": "Dopasowano do istniejącej encji",
@@ -2961,7 +3415,124 @@
           "ticketComments": "Komentarze do zgłoszeń"
         },
         "productsHint": "Ceny i koszty są odczytywane jako kwoty dziesiętne (np. 1,299.50) z kolumną waluty, jeśli istnieje, w przeciwnym razie z walutą organizacji. Ujemne, nienumeryczne lub zbyt dokładne kwoty są odrzucane i zgłaszane; wiersz jest mimo to importowany. Produkty są dopasowywane do istniejących według SKU; wiersze cennika dostawców odwołują się do produktu przez SKU i tworzą lub dopasowują dostawcę według nazwy.",
-        "headersHint": "Standardowe nagłówki są rozpoznawane automatycznie. Pozostałe kolumny można przypisać do niestandardowych pól typów zasobów podczas konfiguracji. Dla kontaktów akceptowane są typowe angielskie nazwy kolumn oznaczające nazwę, imię, nazwisko, adres e-mail, telefon, stanowisko i klienta; starsze angielskie nazwy kolumn oznaczające nazwę zasobu, typ zasobu i numer seryjny są zachowywane podczas przetwarzania AMP."
+        "headersHint": "Typowe angielskie i niemieckie nazwy kolumn są rozpoznawane automatycznie. W następnym kroku sprawdzisz, do którego pola trafia każda kolumna. Kolumny bez pola są zachowywane jako pola dodatkowe; w przypadku zasobów można je przypisać do niestandardowych pól typów zasobów podczas konfiguracji.",
+        "mapping": {
+          "title": "Dopasuj kolumny do pól",
+          "help": "Sprawdź, do którego pola trafia każda kolumna. Kolumny bez pola są zachowywane jako pola dodatkowe.",
+          "required": "Przed przesłaniem wybierz kolumnę dla każdego wymaganego pola. Nadal brakuje: {{fields}}.",
+          "oneOf": "jedno z tych: {{fields}}",
+          "sourceColumn": "Kolumna w pliku",
+          "sampleValues": "Przykładowe wartości",
+          "mapsTo": "Mapuj na",
+          "savedProposal": "Zapisane mapowanie",
+          "resetAutomatic": "Przywróć automatyczne mapowanie",
+          "extraField": "Zachowaj jako pole dodatkowe",
+          "links": "Arkusz zawiera tylko jeden rodzaj rekordów, więc tych powiązań nie można odnaleźć: {{fields}}. Import z wartościami w takiej kolumnie zostanie odrzucony.",
+          "shared": "Kilka kolumn trafia do tego samego pola: {{fields}}. Każdy rekord zachowuje tylko jedną z ich wartości.",
+          "amounts": "Tak zostaną odczytane pierwsze kwoty:",
+          "amountAmbiguous": "bez importu, ponieważ może oznaczać liczbę dziesiętną lub tysiące",
+          "amountNoCurrency": "bez importu, ponieważ brakuje waluty lub jest ona nieznana",
+          "amountUnusable": "bez importu, ponieważ nie jest to kwota, której można użyć",
+          "minorUnits": "Kwoty są odczytywane jako kwoty dziesiętne, a nie w groszach lub centach, także w tych kolumnach: {{columns}}.",
+          "priceZero": "Nowy produkt, którego ceny nie można odczytać, jest zapisywany z ceną 0.",
+          "tooLarge": "Kolumn plików większych niż {{megabytes}} MB nie można tu sprawdzić. Kolumny o znanych nazwach są dopasowywane automatycznie, a pozostałe są zachowywane jako pola dodatkowe.",
+          "reading": "Odczytywanie kolumn…"
+        },
+        "fields": {
+          "source_record_id": "Identyfikator w systemie źródłowym",
+          "created_at": "Data utworzenia",
+          "updated_at": "Data ostatniej zmiany",
+          "closed_at": "Data zamknięcia",
+          "name": "Nazwa",
+          "website": "Strona internetowa",
+          "phone": "Telefon",
+          "address_line1": "Adres linia 1",
+          "address_line2": "Adres linia 2",
+          "city": "Miejscowość",
+          "region": "Województwo / region",
+          "postal_code": "Kod pocztowy",
+          "country_code": "Kod kraju",
+          "full_name": "Imię i nazwisko",
+          "client_name": "Nazwa klienta",
+          "client_since": "Klient od",
+          "first_name": "Imię",
+          "last_name": "Nazwisko",
+          "email": "E-mail",
+          "job_title": "Stanowisko",
+          "title": "Tytuł",
+          "description": "Opis",
+          "status_name": "Status",
+          "priority_name": "Priorytet",
+          "category_name": "Kategoria",
+          "source_ticket_number": "Numer zgłoszenia w systemie źródłowym",
+          "body": "Treść komentarza",
+          "author_name": "Imię i nazwisko autora",
+          "author_organization": "Organizacja autora",
+          "is_internal": "Komentarz wewnętrzny (yes/no)",
+          "publication_state": "Stan publikacji (draft, scheduled, published, cancelled)",
+          "scheduled_at": "Zaplanowano na",
+          "published_at": "Data publikacji",
+          "asset_type_name": "Typ zasobu",
+          "asset_tag": "Tag zasobu",
+          "tag": "Tag zasobu (starszy format)",
+          "status": "Status",
+          "serial_number": "Numer seryjny",
+          "manufacturer": "Producent",
+          "model": "Model",
+          "purchase_date": "Data zakupu",
+          "warranty_ends_on": "Koniec gwarancji",
+          "assignee_external_identifier": "Przypisana osoba (identyfikator źródłowy)",
+          "sku": "SKU",
+          "unit_of_measure": "Jednostka miary",
+          "price_minor": "Cena (kwota)",
+          "price_currency": "Waluta ceny",
+          "cost_minor": "Koszt (kwota)",
+          "cost_currency": "Waluta kosztu",
+          "is_active": "Aktywny (yes/no)",
+          "vendor_name": "Nazwa dostawcy",
+          "product_sku": "SKU produktu",
+          "vendor_sku": "SKU dostawcy",
+          "unit_cost_minor": "Koszt jednostkowy (kwota)",
+          "lead_time_days": "Czas dostawy (dni)",
+          "is_preferred": "Preferowany dostawca (yes/no)",
+          "asset_prefix": "Prefiks zasobów",
+          "merged_at": "Data scalenia",
+          "address_line3": "Wiersz adresu 3",
+          "fax_extension": "Numer wewnętrzny faksu",
+          "phone_extension": "Numer wewnętrzny telefonu",
+          "work_arrangement": "Tryb pracy",
+          "client_admin": "Administrator klienta (tak/nie)",
+          "email_kind": "Typ adresu e-mail",
+          "due_at": "Termin",
+          "itil_impact": "Wpływ ITIL",
+          "itil_urgency": "Pilność ITIL",
+          "itil_priority_level": "Poziom priorytetu ITIL",
+          "escalated_at": "Data eskalacji",
+          "escalation_level": "Poziom eskalacji",
+          "response_state": "Stan odpowiedzi",
+          "state_changed_at": "Data zmiany stanu",
+          "sla_started_at": "Data rozpoczęcia SLA",
+          "sla_response_due_at": "Termin odpowiedzi SLA",
+          "sla_response_at": "Data odpowiedzi SLA",
+          "sla_response_met": "Odpowiedź SLA dotrzymana (tak/nie)",
+          "sla_resolution_due_at": "Termin rozwiązania SLA",
+          "sla_resolution_at": "Data rozwiązania SLA",
+          "sla_resolution_met": "Rozwiązanie SLA dotrzymane (tak/nie)",
+          "sla_paused_at": "Data wstrzymania SLA",
+          "sla_total_pause_minutes": "Łączna przerwa SLA (minuty)",
+          "purchase_cost_minor": "Koszt zakupu (kwota)",
+          "purchase_cost_currency": "Waluta zakupu",
+          "order_number": "Numer zamówienia",
+          "last_audited_at": "Data ostatniego audytu",
+          "audit_result": "Wynik audytu",
+          "location_text": "Lokalizacja (dowolny tekst)",
+          "merged_into_link": "Scalono z (identyfikator źródłowy)",
+          "manager_link": "Przełożony (identyfikator źródłowy)",
+          "organization_link": "Klient (identyfikator źródłowy)",
+          "ticket_link": "Zgłoszenie (identyfikator źródłowy)",
+          "parent_link": "Odpowiedź na komentarz (identyfikator źródłowy)",
+          "other_link": "Powiązanie z innym rekordem: {{column}}"
+        }
       },
       "configure": {
         "products": {
@@ -2998,9 +3569,6 @@
           "description": "Każda nazwa priorytetu w pakiecie musi być przypisana do priorytetu w tej organizacji.",
           "empty": "Zgłoszenia w pakiecie nie zawierają nazw priorytetów."
         },
-        "assets": {
-          "title": "Zasoby"
-        },
         "assetTypeMapping": {
           "title": "Mapowanie typów zasobów",
           "description": "Każda nazwa typu zasobu w pakiecie musi być przypisana do typu zasobu w tej organizacji.",
@@ -3013,7 +3581,6 @@
           "clearDefaultClient": "Wyczyść"
         },
         "saved": "Zapisano konfigurację. Uruchom kontrolę wstępną, aby sprawdzić ją względem przygotowanych rekordów.",
-        "saving": "Zapisywanie…",
         "save": "Zapisz konfigurację",
         "assetStatusMapping": {
           "title": "Mapowanie statusów zasobów",
@@ -3026,9 +3593,13 @@
           "description": "Opcjonalnie zmapuj dostawców źródłowych na istniejących dostawców. Pozostaw puste, aby automatycznie dopasować lub utworzyć według nazwy.",
           "empty": "Nie znaleziono dostawców źródłowych."
         },
+        "technicians": {
+          "title": "Technicy we wpisach czasu",
+          "description": "Przypisz każdego technika do aktywnego użytkownika MSP. Nieprzypisane wpisy zostaną pominięte. Importowany czas nigdy nie podlega rozliczeniu.",
+          "empty": "Brak techników do przypisania."
+        },
         "checkouts": {
           "title": "Wydania (personel MSP)",
-          "userMappingTitle": "Mapowanie użytkowników MSP",
           "userMappingDescription": "Potwierdź, który aktywny użytkownik MSP posiada dane wydanie personelu (dopasowane automatycznie po adresie e-mail, gdy to możliwe).",
           "userMappingEmpty": "Brak pracowników MSP w przygotowanych wydaniach."
         }
@@ -3083,21 +3654,32 @@
         "findings": "Co wykryła walidacja",
         "failureDetails": "Szczegóły błędu",
         "conversionNotes": "Co konwersja pominęła lub zmieniła",
-        "conversionNotesMore": "Nie pokazano kolejnych {{notes}}."
+        "conversionNotesMore": "Nie pokazano kolejnych {{notes}}.",
+        "steps": "Etapy migracji",
+        "stepsDescription": "Każdy etap otwiera się po ukończeniu poprzedniego. Wybierz otwarty etap, aby do niego przejść.",
+        "failed": "Przygotowanie nie powiodło się",
+        "failedDescription": "Nie udało się przygotować źródła do importu. Nic nie zaimportowano.",
+        "rejected": "Pakiet odrzucony",
+        "rejectedDescription": "Kontrola wykryła problemy w tym pakiecie."
       },
       "connectWise": {
-        "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane.",
-        "omissions": "Wpisy czasu, umowy, faktury, załączniki, dokumenty, tablice, technicy i reguły workflow nie są importowane. Przypisz statusy, priorytety i kategorie zgłoszeń podczas konfiguracji.",
+        "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane. Możesz też dołączyć products.csv, agreements.csv, time_entries.csv, attachments.csv.",
+        "omissions": "Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
         "source": "Źródło importu",
         "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
-        "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane.",
+        "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane. Możesz też dołączyć ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Możesz też wybrać jeden skoroszyt programu Excel, który zawiera je w osobnych arkuszach. Arkusze są rozpoznawane po nazwie, a jeśli mają ogólne nazwy, po kolumnach.",
-        "omissions": "Plik Users dostarcza tylko nazwy autorów; użytkownicy Alga nie są tworzeni. Wpisy czasu, załączniki, elementy bazy wiedzy (w tym dane logowania), pozycje usługowe, rachunki, faktury, projekty, kolejki i przypisania techników nie są importowane.",
+        "omissions": "Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
         "accountLabel": "Klucz konta źródłowego",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
+      },
+      "haloPsa": {
+        "instructions": "Wybierz razem pliki CSV z jednego pobrania z HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Zachowaj ich oryginalne nazwy. Daty, numery zgłoszeń, autorzy komentarzy i widoczność zostaną zachowane. Możesz też dołączyć Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
+        "omissions": "Pomijane są szanse sprzedaży, oferty, zamówienia, stany magazynowe, faktury, projekty, spotkania, artykuły bazy wiedzy, pola haseł oraz agenci i zespoły jako rekordy. Nieaktywni klienci, lokalizacje i kontakty są importowani jako aktywni.",
+        "accountHelp": "Używaj tego klucza przy każdym imporcie z tego samego konta HaloPSA. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "boardMapping": {
         "selectBoard": "Wybierz tablicę, aby zobaczyć jej dozwolone statusy, priorytety i kategorie.",
@@ -3115,15 +3697,24 @@
         "BOARD_STATUS_INVALID": "Wybrany status jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
         "BOARD_PRIORITY_INVALID": "Wybrany priorytet jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
         "BOARD_CATEGORY_INVALID": "Wybrana kategoria jest nieprawidłowa dla tablicy docelowej. Wybierz ją ponownie.",
+        "INTERACTION_TYPE_MISSING": "Przypisany typ interakcji nie istnieje już w tej organizacji.",
         "BOARD_SUBCATEGORY_INVALID": "Podkategoria musi należeć do wybranej kategorii na tablicy docelowej.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Nie można zachować źródłowych dat zgłoszenia: muszą być poprawne, nie mogą przypadać w przyszłości, data zamknięcia nie może być wcześniejsza niż data otwarcia, a obie daty muszą być zgodne ze zmapowanym statusem otwartym lub zamkniętym. Zamiast nich zostanie użyta bieżąca data i godzina.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Nie można zachować źródłowej daty komentarza: musi być poprawna, nie może przypadać w przyszłości ani być wcześniejsza niż data otwarcia zgłoszenia przyjęta podczas importu. Zamiast niej zostanie użyta bieżąca data i godzina.",
         "CONTACT_LOCATION_NOT_APPLIED": "Lokalizacja kontaktu {{locationId}} nie została zaimportowana. Kontakt zaimportowano bez niej.",
         "SOURCE_NUMBER_CONFLICT": "Numer zgłoszenia źródłowego koliduje z istniejącym powiązaniem. Zgłoszenie zostało zaimportowane bez tego numeru.",
         "PRODUCT_SKU_MATCHED": "Dopasowano istniejący produkt „{{productName}}” na podstawie SKU {{sku}}; nie został zmieniony.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "Częstotliwość rozliczeń „{{frequency}}” nie jest obsługiwana. W wersji roboczej umowy ustawiono rozliczenie miesięczne. Sprawdź ją przed aktywacją.",
+        "AMP_PERMISSION_DENIED": "Do wykonania tego importu potrzebujesz uprawnienia {{permission}}.",
+        "TIME_ENTRY_SCOPE_DENIED": "Nie możesz zarejestrować czasu pracy tego technika w tym zgłoszeniu.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Nie zaimportowano organizacji powiązanej z umową.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Nie zaimportowano zgłoszenia powiązanego z wpisem czasu.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Pominięto wpis czasu, ponieważ do technika nie przypisano aktywnego użytkownika MSP.",
+        "CATALOG_PRICES_DEFERRED": "Ceny pozostawiono do osobnej weryfikacji w cennikach.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Zastosowanie migracji wymaga bezpośredniego połączenia z PostgreSQL. Poproś administratora, aby ustawił DB_HOST_ADMIN i DB_PORT_ADMIN na PostgreSQL, a nie na PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Kontakt źródłowy nie został zaimportowany. Komentarz zachowuje nazwę autora ze źródła jako tekst.",
-        "COMMENT_AUTHOR_UNAVAILABLE": "Kontakt źródłowy nie został zaimportowany, a źródło nie zawiera nazwy autora. Komentarz nie ma przypisanego autora."
+        "COMMENT_AUTHOR_UNAVAILABLE": "Kontakt źródłowy nie został zaimportowany, a źródło nie zawiera nazwy autora. Komentarz nie ma przypisanego autora.",
+        "RECORD_CARRIED_NOT_APPLIED": "Rekordy rozliczeń są przenoszone jako odniesienie i nie są tworzone. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń."
       },
       "sourceHistory": {
         "title": "Historia w pakiecie źródłowym",
@@ -3137,19 +3728,28 @@
       "conversion": {
         "row": "Wiersz {{row}}",
         "invalidValue": "Nieprawidłowa wartość w kolumnie {{column}}; wartość została pominięta.",
+        "unsupportedBillingFrequency": "Częstotliwość rozliczeń „{{value}}” nie jest obsługiwana. W wersji roboczej umowy zostanie ustawione rozliczenie miesięczne.",
         "emptyRichText": "Tekst sformatowany nie zawiera czytelnej treści i został pominięty.",
         "richText": "Tekst sformatowany przekonwertowano na zwykły tekst. Formatowanie i obrazy osadzone nie są przenoszone.",
-        "noUsers": "Brak eksportu Users. Jako dane autora każdej notatki używana jest nazwa lub adres nadawcy.",
+        "attachmentUnavailable": "Zgłoszenie {{ticket}} — {{name}} ({{size}} B). Zawartość pliku niedostępna.",
         "emptyRow": "Pusty wiersz został pominięty.",
         "missingRequired": "Brak wymaganych pól: {{columns}}. Wiersz został pominięty.",
         "duplicate": "Powtórzony identyfikator rekordu źródłowego został pominięty.",
         "unmapped": "Kolumnę {{column}} zachowano jako wartość pola niestandardowego.",
         "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
         "referenceCleared": "Odwołanie {{column}} wskazuje na pominięty rekord. Odwołanie zostało usunięte.",
+        "referenceMissing": "Odwołanie {{column}} wskazuje {{value}}, którego nie ma w wyeksportowanych plikach. Odwołanie zostało usunięte.",
+        "inactiveAsActive": "Rekordy nieaktywne w źródle: {{count}}. Zostaną zaimportowane jako aktywne.",
+        "visibilityUnknown": "Źródło nie określa, czy klient widzi ten komentarz. Zostanie zaimportowany jako wewnętrzny.",
         "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
-        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
+        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
+        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}.",
+        "ambiguousValue": "Wartość w kolumnie {{column}} może oznaczać liczbę dziesiętną lub tysiące. Została pominięta.",
+        "encodingAssumed": "Plik CSV odczytano przy założeniu kodowania {{encoding}}.",
+        "fileFormat": "Sposób odczytania pliku CSV: kodowanie tekstu {{encoding}}, separator kolumn {{delimiter}}, separator dziesiętny {{decimalMark}}",
+        "tab": "tabulator"
       },
       "entities": {
         "organizations": "Organizacje",
@@ -3175,6 +3775,8 @@
         "work_reactions": "Reakcje na zadania",
         "time_periods": "Okresy",
         "time_sheets": "Arkusze czasu pracy",
+        "contracts": "Umowy",
+        "time_entries": "Wpisy czasu w zgłoszeniach",
         "time_records": "Wpisy czasu",
         "time_comments": "Komentarze do arkuszy czasu pracy",
         "calendar_entries": "Wpisy kalendarza",
@@ -3270,7 +3872,159 @@
         "checkouts": "Wydania",
         "licenses": "Licencje",
         "stock_locations": "Lokalizacje magazynowe",
-        "product_stock": "Stany magazynowe produktów"
+        "product_stock": "Stany magazynowe produktów",
+        "billing_contracts": "Umowy rozliczeniowe",
+        "client_contracts": "Umowy klientów",
+        "contract_lines": "Pozycje umowy",
+        "contract_line_services": "Usługi pozycji umowy",
+        "contract_line_service_configs": "Konfiguracja usług pozycji umowy",
+        "tax_regions": "Regiony podatkowe",
+        "tax_rates": "Stawki podatku",
+        "tax_rate_components": "Składniki stawki podatku",
+        "price_books": "Cenniki",
+        "service_prices": "Ceny usług",
+        "client_billing_cycles": "Cykle rozliczeniowe klientów",
+        "client_billing_settings": "Ustawienia rozliczeń klientów",
+        "invoices": "Faktury",
+        "invoice_charges": "Pozycje faktury",
+        "invoice_charge_details": "Szczegóły pozycji faktury",
+        "quotes": "Oferty",
+        "quote_items": "Pozycje oferty",
+        "external_identifiers": "Identyfikatory źródłowe",
+        "custom_field_values": "Wartości pól niestandardowych",
+        "package_diagnostics": "Uwagi do paczki",
+        "attachments": "Załączniki",
+        "exclusions": "Wykluczenia",
+        "protected_files": "Pliki z nazwanych konwersacji",
+        "billing_profiles": "Profile rozliczeniowe",
+        "invoice_payments": "Płatności faktur",
+        "financial_transactions": "Transakcje finansowe",
+        "credits": "Środki kredytowe",
+        "credit_allocations": "Przypisania środków kredytowych",
+        "client_tax_settings": "Ustawienia podatkowe klientów",
+        "client_tax_rates": "Stawki podatkowe klientów",
+        "recurring_periods": "Cykliczne okresy świadczenia usług",
+        "usage_records": "Rejestry zużycia",
+        "invoice_usage_links": "Powiązania faktur ze zużyciem",
+        "invoice_time_links": "Powiązania faktur z wpisami czasu",
+        "payment_terms": "Warunki płatności",
+        "units_of_measure": "Jednostki miary",
+        "service_mode_prices": "Ceny usług według trybu rozliczania",
+        "labor_cost_rates": "Stawki kosztów pracy",
+        "contract_price_schedules": "Harmonogramy cenowe umów",
+        "invoice_charge_fixed_details": "Szczegóły opłat stałych na fakturach",
+        "invoice_notes": "Notatki do faktur",
+        "quote_activities": "Aktywność ofert",
+        "quote_decisions": "Decyzje dotyczące ofert",
+        "hour_blocks": "Bloki godzin przedpłaconych",
+        "hour_block_allocations": "Wykorzystane godziny przedpłacone",
+        "hour_block_services": "Usługi objęte godzinami przedpłaconymi",
+        "hour_block_history": "Historia bloków godzin przedpłaconych",
+        "project_billing_configs": "Ustawienia rozliczeń projektów",
+        "project_billing_entries": "Kamienie milowe rozliczeń projektów",
+        "project_billing_caps": "Limity rozliczeń projektów",
+        "project_phase_rates": "Stawki faz projektu",
+        "ticket_fixed_fees": "Usługi o stałej opłacie w zgłoszeniach",
+        "suppliers": "Dostawcy",
+        "supplier_items": "Pozycje cennika dostawców",
+        "inventory_locations": "Lokalizacje magazynowe",
+        "inventory_settings": "Ustawienia magazynowe produktów",
+        "kit_components": "Składniki zestawów",
+        "inventory_levels": "Stany magazynowe",
+        "inventory_units": "Pozycje magazynowe z numerem seryjnym",
+        "inventory_movements": "Ruchy magazynowe",
+        "inventory_transfers": "Transfery magazynowe",
+        "inventory_transfer_lines": "Pozycje transferów magazynowych",
+        "inventory_counts": "Inwentaryzacje",
+        "inventory_count_lines": "Pozycje inwentaryzacji",
+        "returns": "Zwroty do dostawców (RMA)",
+        "return_events": "Historia zwrotów do dostawców",
+        "staging_lines": "Pozycje przygotowane dla projektów",
+        "staging_containers": "Pudełka przygotowane dla projektów",
+        "staging_container_items": "Zawartość pudełek",
+        "purchase_orders": "Zamówienia zakupu",
+        "purchase_order_lines": "Pozycje zamówień zakupu",
+        "purchase_order_costs": "Transport i inne koszty zakupu",
+        "supplier_bills": "Faktury dostawców",
+        "supplier_bill_lines": "Pozycje faktur dostawców",
+        "sales_orders": "Zamówienia sprzedaży",
+        "sales_order_lines": "Pozycje zamówień sprzedaży",
+        "ticket_materials": "Materiały zgłoszeń",
+        "project_materials": "Materiały projektów",
+        "invoice_layouts": "Układy faktur",
+        "invoice_layout_assignments": "Domyślne układy faktur",
+        "invoice_layout_sections": "Sekcje układów faktur",
+        "invoice_layout_blocks": "Bloki układów faktur",
+        "invoice_layout_rules": "Reguły układów faktur",
+        "quote_layouts": "Układy ofert",
+        "quote_layout_assignments": "Domyślne układy ofert",
+        "contract_buckets": "Pakiety godzin w umowach",
+        "contract_bucket_services": "Usługi korzystające z pakietów godzin",
+        "prepaid_block_terms": "Ustawienia bloków przedpłaconych",
+        "prepaid_block_issuances": "Zakupy bloków przedpłaconych",
+        "contract_service_defaults": "Domyślne ustawienia usług pozycji umowy",
+        "unit_pricing_revisions": "Zmiany ilości i ceny jednostkowej",
+        "assignment_unit_pricing_revisions": "Zmiany ilości i ceny jednostkowej dla jednego klienta",
+        "unit_pricing_revision_history": "Historia zmian ilości",
+        "unit_adjustments": "Korekty ilości w trakcie okresu",
+        "unit_adjustment_segments": "Etapy korekt w trakcie okresu",
+        "service_rate_tiers": "Progi stawek usług",
+        "usage_period_totals": "Sumy zużycia według okresów",
+        "usage_measurement_revisions": "Zmiany sposobu pomiaru zużycia",
+        "bucket_usage": "Wykorzystanie pakietów godzin",
+        "discounts": "Rabaty",
+        "contract_line_discounts": "Rabaty na pozycje umowy",
+        "contract_discount_assignments": "Rabaty na umowy",
+        "tax_holidays": "Okresy zwolnienia z podatku",
+        "tax_thresholds": "Progi podatkowe",
+        "tax_composites": "Części złożonych stawek podatku",
+        "external_tax_imports": "Zaimportowane zewnętrzne rekordy podatkowe",
+        "billing_profile_contacts": "Kontakty profili rozliczeniowych",
+        "portal_billing_profile_access": "Dostęp do profili rozliczeniowych w portalu",
+        "tags": "Tagi",
+        "tag_links": "Rekordy z tagami",
+        "tag_display_rules": "Reguły wyświetlania tagów",
+        "tag_references": "Ustawienia używające tagu",
+        "invoice_custom_fields": "Pola niestandardowe faktur",
+        "attribute_definitions": "Definicje atrybutów",
+        "contract_templates": "Szablony umów",
+        "contract_template_lines": "Pozycje szablonów umów",
+        "contract_template_line_terms": "Warunki rozliczeń pozycji szablonów",
+        "contract_template_line_services": "Usługi pozycji szablonu umowy",
+        "contract_template_service_configs": "Konfiguracja usług szablonu umowy",
+        "contract_template_service_fixed_configs": "Ustawienia opłat stałych usług szablonu",
+        "contract_template_service_hourly_configs": "Ustawienia godzinowe usług szablonu",
+        "contract_template_service_usage_configs": "Ustawienia zużycia usług szablonu",
+        "contract_template_service_bucket_configs": "Godziny wliczone w usługi szablonu",
+        "contract_template_line_fixed_configs": "Ustawienia opłat stałych pozycji szablonów",
+        "contract_template_buckets": "Pakiety godzin w szablonach umów",
+        "contract_template_bucket_services": "Usługi korzystające z pakietów godzin w szablonach",
+        "contract_template_prepaid_blocks": "Bloki przedpłacone w szablonach umów",
+        "contract_template_service_defaults": "Domyślne ustawienia usług szablonu umowy",
+        "contract_template_legacy_services": "Usługi starszych szablonów umów",
+        "contract_template_price_schedules": "Harmonogramy cenowe szablonów umów",
+        "contract_template_price_sets": "Inne waluty szablonów umów",
+        "contract_template_prices": "Ceny szablonów umów w innych walutach",
+        "contract_template_discount_copies": "Domyślne rabaty dodane już do umów",
+        "contract_line_presets": "Ustawienia wstępne pozycji umowy",
+        "contract_line_preset_services": "Usługi ustawień wstępnych pozycji umowy",
+        "contract_line_preset_fixed_configs": "Ustawienia opłat stałych w ustawieniach wstępnych pozycji umowy",
+        "contract_line_preset_prepaid_blocks": "Bloki przedpłacone w ustawieniach wstępnych pozycji umowy",
+        "marketplace_supplier_offers": "Oferty dostawców marketplace",
+        "marketplace_offer_costs": "Koszty ofert dostawców marketplace",
+        "marketplace_pricing_policies": "Zasady cenowe marketplace",
+        "marketplace_pricing_policy_versions": "Wersje zasad cenowych marketplace",
+        "marketplace_pricing_assignments": "Reguły cenowe marketplace produktów i umów",
+        "marketplace_pricing_decisions": "Obliczenia cen marketplace",
+        "marketplace_pricing_publications": "Opublikowane ceny marketplace",
+        "marketplace_quantity_links": "Powiązania ilości marketplace w umowach",
+        "marketplace_pricing_review_issues": "Problemy z cenami marketplace",
+        "marketplace_reconciliation_issues": "Problemy rozliczeniowe marketplace",
+        "marketplace_reconciliation_issue_events": "Historia problemów rozliczeniowych marketplace",
+        "marketplace_invoice_evidence": "Koszty i marże marketplace na fakturach",
+        "marketplace_invoice_evidence_segments": "Pozycje kosztów i marż marketplace na fakturach",
+        "marketplace_renewal_rules": "Reguły terminów odnowienia marketplace",
+        "audit_entries": "Wpisy dziennika audytu"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3290,7 +4044,8 @@
         "pending": "Oczekujące",
         "connecting": "Łączenie",
         "pull_review": "Gotowe do pobrania",
-        "pulling": "Pobieranie"
+        "pulling": "Pobieranie",
+        "transfer_review": "Gotowy do przeglądu"
       },
       "steps": {
         "inspect": "Sprawdź",
@@ -3307,8 +4062,7 @@
         "comment": "Komentarz",
         "asset": "Zasób",
         "product": "Produkt",
-        "vendor": "Dostawca",
-        "audit_logs": "Dzienniki audytu"
+        "vendor": "Dostawca"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Zgłoszenia są przygotowane, ale nie podano ich konfiguracji (tablica, mapowania statusów i priorytetów, domyślny klient zgłaszający).",
@@ -3326,9 +4080,31 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
-        "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
+        "CATALOG_PRICES_DEFERRED": "Pobierz przygotowane ceny i zaimportuj je w cennikach, aby sprawdzić ich datę wejścia w życie. Ta migracja pomija zmiany cen.",
+        "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
+        "PROTECTED_FILES_HELD_BACK": "Pliki z nazwanych konwersacji w zgłoszeniach są wstrzymywane. Konwersacje nie są częścią pakietu, więc pliki nie są importowane.",
+        "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
+        "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
+        "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
+        "AMP_29_REQUIRED": "Ta tabela wymaga AMP w wersji 2.9.0 lub nowszej.",
+        "AMP_210_REQUIRED": "Ta tabela wymaga AMP w wersji 2.10.0 lub nowszej.",
+        "AMP_211_REQUIRED": "Ta tabela wymaga AMP w wersji 2.11.0 lub nowszej.",
+        "AMP_212_REQUIRED": "Ta tabela wymaga AMP w wersji 2.12.0 lub nowszej.",
+        "AMP_213_REQUIRED": "Ta tabela wymaga AMP w wersji 2.13.0 lub nowszej.",
+        "AMP_214_REQUIRED": "Ta tabela wymaga AMP 2.14.0 lub nowszego.",
+        "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
+        "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
+        "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
+        "TIME_ENTRY_INTERVAL_INVALID": "Użyj prawidłowych znaczników czasu UTC we wpisie czasu. Koniec nie może poprzedzać początku.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Przed zastosowaniem importu przypisz każdą umowę do organizacji.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Przed zastosowaniem importu przypisz każdy wpis czasu do zgłoszenia.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Wpisy czasu bez przypisanego aktywnego użytkownika MSP zostaną pominięte.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Umowy są importowane jako nieaktywne wersje robocze i wymagają ręcznej aktywacji.",
+        "AMP_UNKNOWN_TABLE": "AMP nie rozpoznaje tabeli „{{table}}”.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
-        "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem."
+        "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
+        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Rekordy ze szczegółami, które przenosi tylko pełny import obszaru roboczego ({{entity}}): {{count}}. Rekordy zostaną zaimportowane bez nich, na przykład bez terminów, notatek lub czasów SLA."
       },
       "failures": {
         "memoryLimit": "Ten import wymagał więcej pamięci, niż może zająć jedna konwersja. Podziel eksport na mniejsze pliki i spróbuj ponownie.",
@@ -3341,10 +4117,14 @@
         "packageTooLarge": "Przekonwertowany pakiet jest większy, niż dopuszcza ta instalacja. Podziel eksport na mniejsze importy.",
         "sourceUnreadable": "Nie udało się odczytać jednego z przesłanych plików. Wyeksportuj go ponownie i spróbuj jeszcze raz.",
         "sourceMissing": "Przesłane pliki nie są już dostępne. Prześlij je ponownie.",
+        "spreadsheetUnreadableWorkbook": "Nie udało się otworzyć skoroszytu. Zapisz nową, niezabezpieczoną kopię XLSX i prześlij ją ponownie.",
+        "spreadsheetNoWorksheet": "Skoroszyt nie zawiera arkusza. Dodaj arkusz z nazwami kolumn w pierwszym wierszu.",
+        "spreadsheetUndetectableDelimiter": "Nie udało się rozpoznać separatora kolumn. Zapisz plik z przecinkami, średnikami lub tabulatorami między kolumnami.",
         "spreadsheetUnrecognized": "Nie rozpoznano żadnej kolumny w tym arkuszu. Sprawdź wiersz nagłówka i prześlij go ponownie.",
         "unsupportedFormat": "Ten pakiet używa starszego formatu AMP (zwykłego pliku SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
+        "transferHandoff": "Ten pakiet zawiera cały obszar roboczy i został przesłany, zanim można było tu importować takie pakiety. Prześlij go ponownie, aby go przejrzeć i zaimportować. Ten obszar roboczy pozostał bez zmian.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
         "unknown": "Nie udało się przygotować tego importu.",
         "sourceAuthFailed": "System źródłowy odrzucił te dane uwierzytelniające. Sprawdź je w źródle i zapisz połączenie ponownie.",
@@ -3358,7 +4138,12 @@
         "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
         "sourcePullIncomplete": "Części skopiowanych danych nie udało się już znaleźć, więc nie zostały zaimportowane. Spróbuj ponownie, aby skopiować je od początku.",
         "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
-        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
+        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone.",
+        "csvEmpty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+        "csvNoHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+        "csvColumnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+        "csvUnclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+        "csvEncoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie."
       },
       "pull": {
         "dialogTitle": "Rozpocznij migrację",
@@ -3376,7 +4161,8 @@
           "permission": {
             "generic": "Konto w systemie źródłowym z prawem odczytu danych przez jego API.",
             "mspmanager-odata": "Konto MSP Manager, którego rola ma uprawnienie „Read data via Public API”.",
-            "connectwise-psa-csv": "Logowanie SQL Server z prawem odczytu bazy ConnectWise oraz reguła zapory, która przepuszcza do niej tę instalację."
+            "connectwise-psa-csv": "Logowanie SQL Server z prawem odczytu bazy ConnectWise oraz reguła zapory, która przepuszcza do niej tę instalację.",
+            "halopsa-rest": "Aplikacja API HaloPSA, która używa identyfikatora i wpisu tajnego klienta, ma tylko uprawnienia do odczytu i jest powiązana z agentem widzącym wszystkich klientów i wszystkie zgłoszenia."
           },
           "addresses": "Źródło musi przyjmować połączenia z tych adresów:",
           "addressesNote": "To adresy, z których obecnie wychodzą importy. Mogą się zmienić po aktualizacji tej instalacji; jeśli kopiowanie zostanie odrzucone, zezwól na adres podany w komunikacie i spróbuj ponownie.",
@@ -3411,6 +4197,19 @@
             "encryptionMandatory": "Negocjowane",
             "trustServerCertificate": "Przyjmij certyfikat, którego ten serwer nie potrafi potwierdzić",
             "trustServerCertificateHelp": "Pozostaw wyłączone, chyba że baza używa certyfikatu niepodpisanego przez żaden urząd. Połączenie pozostaje zaszyfrowane w obu przypadkach, ale niezweryfikowany certyfikat nie potwierdza, który serwer odpowiedział."
+          },
+          "halopsa": {
+            "baseUrl": "Serwer zasobów",
+            "baseUrlHelp": "W HaloPSA w sekcji Config > Integrations > Halo API. Adres zwykle kończy się na /api.",
+            "authUrl": "Serwer autoryzacji",
+            "authUrlHelp": "Na tej samej stronie w HaloPSA. Adres zwykle kończy się na /auth.",
+            "tenant": "Organizacja (tenant)",
+            "tenantHelp": "Wymagany dla konta hostowanego przez HaloPSA. W przypadku własnego serwera zostaw puste.",
+            "clientId": "Identyfikator klienta",
+            "clientIdHelp": "Z aplikacji API w HaloPSA, która loguje się identyfikatorem i wpisem tajnym klienta. Nadaj jej tylko uprawnienia do odczytu.",
+            "clientSecret": "Wpis tajny klienta",
+            "scope": "Zakres",
+            "scopeHelp": "Zostaw bez zmian, chyba że HaloPSA odrzuca tę wartość."
           }
         },
         "section": {
@@ -3433,17 +4232,19 @@
           "pending": "Oczekuje",
           "pulling": "Kopiowanie",
           "stored": "Skopiowano",
-          "failed": "Niepowodzenie"
+          "failed": "Niepowodzenie",
+          "excluded": "Wykluczono przez operatora"
         },
         "options": {
           "sinceLabel": "Tylko rekordy zmienione od dnia",
-          "sinceHelp": "Pozostaw puste, aby przenieść wszystko. Klienci, lokalizacje, kontakty i zasoby zawsze przenoszone są w całości, aby żadne zgłoszenie nie dotarło bez nich.",
+          "sinceHelp": "Data filtruje tylko zgłoszenia oraz ich komentarze, wpisy czasu i załączniki.",
           "boardsLabel": "Tablice do pominięcia",
           "boardOption": "{{board}} ({{count}} zgłoszeń)",
           "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
           "since": "Rekordy zmienione od {{date}}",
-          "sinceNone": "Wszystko, co zawiera źródło",
-          "excluded": "Pominięte tablice: {{count}}"
+          "sinceNone": "Wszystkie daty",
+          "excluded": "Pominięte tablice: {{count}}",
+          "title": "Co skopiować"
         },
         "limit": {
           "entity": "{{feed}}: wybrano {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
@@ -3453,7 +4254,7 @@
           "adviceBoards": "Pomiń więcej tablic, aby wybór zmieścił się w limicie.",
           "adviceFixed": "Te rekordy są zawsze kopiowane w całości, więc żadna opcja tutaj ich nie zmniejszy. Tego źródła nie da się jeszcze zaimportować w jednym przebiegu: anuluj ten import i zapytaj wsparcie Alga o przeniesienie go etapami.",
           "unknown": "{{feed}}: źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
-          "unknownPackage": "Źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
+          "unknownPackage": "Wybrane źródła mogą wygenerować {{selected}} wierszy. Limit importu wynosi {{limit}} wierszy. Dokładna liczba zależy od skopiowanych rekordów.",
           "unknownAdvice": "Kopiowanie można rozpocząć. Jeśli przyjdzie więcej rekordów niż limit, przekształcenie je odrzuci i nic nie zostanie zaimportowane, więc węższy wybór jest bezpieczniejszy."
         },
         "unreadable": "Tego nie udało się odczytać tym połączeniem: {{feeds}}",
@@ -3505,6 +4306,31 @@
         "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje są importowane wraz z posiadaczami stanowisk; akcesoria, materiały eksploatacyjne i komponenty są importowane jako zapas w jednej lokalizacji magazynowej na każdą lokalizację Snipe-IT. Klucze produktów nigdy nie są pobierane.",
         "pulling": "Pobieranie ze Snipe-IT…",
         "connectSubmit": "Pobierz i rozpocznij import"
+      },
+      "selection": {
+        "title": "Typy rekordów do zaimportowania",
+        "preset": "Tylko zgłoszenia i wpisy czasu",
+        "attachments": "Załączniki",
+        "always": "Wymagane dla tego źródła",
+        "requiredBy": "Wymagane przez {{name}}",
+        "excluded": "{{name}} — Wykluczono przez operatora",
+        "excludedCount": "{{name}} — Wykluczono przez operatora ({{atSource}} w źródle)",
+        "leftOut": "Wykluczone typy — {{names}}",
+        "upload": "Prześlij pliki dla wybranych typów. Pliki dla wykluczonych typów można pominąć.",
+        "contractDrafts": "Umowy są importowane jako nieaktywne wersje robocze.",
+        "technicians": "Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu.",
+        "attachmentMetadata": "Metadane załączników wskazują pominięte pliki.",
+        "limit": "Wyklucz typy rekordów, aby ograniczyć wybór, a następnie odśwież liczniki.",
+        "connectWisePullComments": "Pominięcie komentarzy wyklucza z importu notatki, odpowiedzi i opisy zgłoszeń.",
+        "omit": {
+          "tickets": "Po pominięciu — Bez zgłoszeń i ich historii.",
+          "ticket_comments": "Po pominięciu — Bez notatek i odpowiedzi na zgłoszenia.",
+          "time_entries": "Po pominięciu — Bez czasu zarejestrowanego w zgłoszeniach.",
+          "attachments": "Po pominięciu — Bez listy nazw i rozmiarów załączników.",
+          "assets": "Po pominięciu — Bez zasobów i ich powiązań ze zgłoszeniami.",
+          "contracts": "Po pominięciu — Bez wersji roboczych umów i powiązań z pozycjami umów.",
+          "products": "Po pominięciu — Bez produktów i cen jednostkowych."
+        }
       }
     },
     "jobDetails": {
@@ -3557,7 +4383,245 @@
         "refreshHistory": "Nie udało się odświeżyć historii importu"
       }
     },
-    "selectJobHint": "Wybierz zadanie importu, aby sprawdzić jego wyniki."
+    "selectJobHint": "Wybierz zadanie importu, aby sprawdzić jego wyniki.",
+    "tenantImport": {
+      "actions": {
+        "recheck": "Sprawdź ponownie",
+        "start": "Rozpocznij import",
+        "pause": "Wstrzymaj",
+        "resume": "Wznów import",
+        "confirm": "Potwierdź import"
+      },
+      "checking": "Pakiet jest porównywany z tym obszarem roboczym. Nic jeszcze nie zostało zaimportowane.",
+      "blocked": {
+        "title": "Tego pakietu nie można zaimportować",
+        "description": "Nic nie zostało zaimportowane, a ten obszar roboczy pozostał bez zmian."
+      },
+      "notFresh": {
+        "title": "Ten obszar roboczy zawiera już własną pracę",
+        "description": "Pełny import wykonuje się do nowego obszaru roboczego. Użytkownicy, zespoły, klienci, kontakty i usługi dodane podczas konfiguracji mogą zostać. Usuń to, co wymieniono poniżej, i sprawdź ponownie albo użyj innego nowego obszaru roboczego."
+      },
+      "review": {
+        "intro": "Ten pakiet zawiera cały obszar roboczy, wyeksportowany {{date}}. Przeczytaj, co zawiera i co w nim pominięto, a potem rozpocznij import.",
+        "gaps": "Co nie zostanie przeniesione bez zmian",
+        "counts": "Co zostanie zaimportowane",
+        "people": "Osoby i dostęp",
+        "arriving": "Osoby, które pozostaną nieaktywne, dopóki ich nie aktywujesz: {{number}}.",
+        "matched": "Mają tu już konto, które pozostaje bez zmian i przejmuje ich zaimportowaną pracę: {{names}}.",
+        "activeElsewhere": "Nadal aktywne w innym obszarze roboczym. Dezaktywuj je tam, zanim aktywujesz je tutaj: {{names}}.",
+        "roles": "Te role otrzymają uprawnienia z wyeksportowanego obszaru roboczego, więc dostęp osób, które mają je tutaj, może się zmienić: {{names}}. Rola Admin i Twoje własne role mogą tylko zyskać uprawnienia.",
+        "portalRole": "{{name}} (portal klienta)",
+        "duplicates": "Możliwe duplikaty",
+        "duplicatesText": "Te nazwy już tu istnieją. Oba rekordy zostaną zachowane i nic nie zostanie scalone.",
+        "replaces": {
+          "title": "Rekordy tutaj, które import zastąpi lub zmieni",
+          "text": "W obszarze roboczym może być tylko jeden produkt z danym SKU lub kodem kreskowym oraz jeden dostawca lub jedna lokalizacja magazynowa o danej nazwie. Rekord, który staje się rekordem z pakietu, przejmuje wszystkie jego pola, także puste.",
+          "products": "Produkty: {{number}}. Zastąpione zostaną także ich ceny, ceny dostawców, ustawienia magazynowe i składniki zestawów.",
+          "pricing": "Produkty, które przejmują także ceny marketplace z pakietu: {{number}}. Ich własne reguły cenowe zostaną wyłączone, a ich własne oferty dostawców odłączone.",
+          "vendors": "Dostawcy: {{number}}. Zastąpione zostaną ich dane kontaktowe, warunki płatności, numer konta i notatki.",
+          "locations": "Lokalizacje magazynowe: {{number}}. Zastąpione zostaną ich typ, adres i przypisanie, a także to, czy są aktywne lub domyślne.",
+          "offers": "Oferty dostawców marketplace: {{number}}. Pakiet zawiera te same oferty, więc przejmą one z niego wartości, produkt i koszty. Inne koszty wprowadzone tutaj nie będą już uwzględniane. Oferty z cennika nie można zachować bez zmian.",
+          "byName": "„{{here}}” staje się „{{incoming}}”",
+          "bySku": "„{{here}}” staje się „{{incoming}}” (to samo SKU: {{value}})",
+          "byBarcode": "„{{here}}” staje się „{{incoming}}” (ten sam kod kreskowy: {{value}})",
+          "codes": "Produkty, które tracą tylko SKU lub kod kreskowy: {{number}}. Produkt z pakietu ma taki sam. Poza tym nic się w nich nie zmienia.",
+          "losesSku": "„{{here}}” traci SKU {{value}} na rzecz „{{incoming}}”",
+          "losesBarcode": "„{{here}}” traci kod kreskowy {{value}} na rzecz „{{incoming}}”",
+          "keep": "Aby zachować rekord bez zmian, zmień nazwę dostawcy lub lokalizacji magazynowej albo zmień SKU i kod kreskowy produktu lub usuń go. Następnie wybierz „Sprawdź ponownie”. Dezaktywacja rekordu nie wystarczy.",
+          "accept": "Zgadzam się, aby import zmienił wymienione wyżej rekordy. Ich obecnej zawartości nie będzie można przywrócić.",
+          "changed": "Import nie został rozpoczęty i nic nie zostało zaimportowane. Zastąpiłby teraz inne rekordy niż te, na które wyrażono zgodę. Przeczytaj listę ponownie."
+        },
+        "before": "Zanim zaczniesz",
+        "noUndo": "Importu nie można cofnąć. Jeśli się zatrzyma, możesz go wznowić i nic nie zostanie zaimportowane dwa razy.",
+        "hold": "Od rozpoczęcia do potwierdzenia wyniku ten obszar roboczy nie wysyła wiadomości e-mail i nie uruchamia zaplanowanych zadań, kluczy API ani webhooków. Wszystkie zalogowane osoby widzą komunikat.",
+        "ownCompany": "Firma, do której należy wyeksportowany obszar roboczy, pojawi się jako zwykły klient. Rekord Twojej firmy pozostanie.",
+        "reminders": "Po potwierdzeniu importu te aktywne workflow tego obszaru roboczego mogą działać na zaimportowanych rekordach, na przykład w dniu terminu zgłoszenia: {{names}}. Jeśli tego nie chcesz, najpierw je wstrzymaj.",
+        "accept": "Wiem, co nie zostanie przeniesione bez zmian, i akceptuję to. Import pozostanie oznaczony jako częściowy."
+      },
+      "running": "Trwa importowanie rekordów. Możesz opuścić tę stronę; import będzie trwał. Nie twórz ani nie zmieniaj rekordów, dopóki nie zostanie potwierdzony.",
+      "stopped": "Import zatrzymał się przed zakończeniem. To, co już zaimportowano, zostało zachowane. Wznów go: będzie kontynuowany od miejsca zatrzymania i nic nie zostanie zaimportowane dwa razy.",
+      "stop": {
+        "RECORDS_FAILED": "Niektórych rekordów nie udało się zaimportować. Poniżej podano je wraz z przyczyną.",
+        "NOT_RECONCILED": "Zaimportowane dane nie są zgodne z pakietem.",
+        "BLOCKED": "Ostatnie sprawdzenie przed importem wykazało, że tego pakietu nie można tu zaimportować:",
+        "INTERRUPTED": "Proces importu działający w tle został przerwany, na przykład z powodu ponownego uruchomienia serwera.",
+        "OTHER": "Import zatrzymał nieoczekiwany błąd. Jeśli po wznowieniu zatrzyma się ponownie, prześlij poniższe szczegóły techniczne do pomocy technicznej.",
+        "technical": "Szczegóły techniczne dla pomocy technicznej"
+      },
+      "failures": {
+        "DEPENDENCY": "rekord, do którego należy, nie został zaimportowany",
+        "DUPLICATE": "istnieje tu już rekord z tym samym numerem, nazwą lub inną unikatową wartością",
+        "MISSING_VALUE": "brakuje wartości, która jest tu wymagana",
+        "INVALID_VALUE": "zawiera wartość, która nie jest tu akceptowana",
+        "FILE": "nie udało się odczytać lub zapisać pliku",
+        "OTHER": "wystąpił nieoczekiwany błąd; zobacz szczegóły techniczne",
+        "title": "Rekordy jeszcze niezaimportowane",
+        "more": "Niewymienione tutaj: {{number}}"
+      },
+      "confirm": {
+        "intro": "Rekordy z pakietu porównano z tym obszarem roboczym; ich liczba, kwoty i powiązania są zgodne. Przejrzyj wynik, a potem go potwierdź, aby otworzyć obszar roboczy do normalnego użytku.",
+        "made": "Utworzone tutaj w trakcie importu",
+        "madeText": "Te rekordy nie pochodzą z pakietu. Zostają zachowane.",
+        "gaps": "Czego nie przeniesiono bez zmian",
+        "acceptedBy": "Zaakceptowane przez {{name}} dnia {{date}}.",
+        "counts": "Co zaimportowano",
+        "kept": "Zachowane sprzed importu"
+      },
+      "finished": {
+        "partial": "Ten obszar roboczy zaimportowano częściowo. Poniżej wymieniono to, co pominięto lub zmieniono.",
+        "complete": "Zaimportowano wszystko z wyeksportowanego obszaru roboczego. To, co jest jeszcze wyłączone, wymieniono w sekcji „Co dalej”.",
+        "confirmedBy": "Potwierdzone przez {{name}} dnia {{date}}."
+      },
+      "startDialog": {
+        "title": "Zaimportować ten obszar roboczy?",
+        "message": "Rekordy zostaną dodane do obszaru roboczego, w którym jesteś zalogowany. Tej operacji nie można cofnąć."
+      },
+      "pauseDialog": {
+        "title": "Wstrzymać import?",
+        "message": "Zatrzyma się po bieżących rekordach. Obszar roboczy pozostanie wstrzymany, dopóki nie wznowisz i nie potwierdzisz importu."
+      },
+      "gaps": {
+        "money": "Rozliczenia i pieniądze: sprawdź to przed wysłaniem następnej faktury",
+        "changed": "Anulowane, wstrzymane lub wyłączone po imporcie: skonfiguruj to ponownie, zanim ktoś zacznie na tym polegać",
+        "files": "Pliki",
+        "records": "Inne rekordy i szczegóły",
+        "unknown": "Podane także przez pakiet, jego własnymi słowami"
+      },
+      "progress": {
+        "records": "Rekordy",
+        "done": "Gotowe",
+        "total": "W pakiecie"
+      },
+      "money": {
+        "total": "Zafakturowano",
+        "tax": "W tym podatek",
+        "paid": "Zapłacono",
+        "credit": "Zastosowane środki kredytowe",
+        "outstanding": "Do zapłaty",
+        "title": "Sumy faktur, zgodne z pakietem",
+        "currency": "Waluta"
+      },
+      "commerce": {
+        "title": "Zapasy, zamówienia i materiały, zgodne z pakietem",
+        "stock": "Pozycje w magazynie: {{onHand}}. Zarezerwowane dla zamówień: {{reserved}}. Odłożone: {{held}}.",
+        "levelsOff": "Ilości magazynowe, które w eksportowanym obszarze roboczym nie zgadzały się z historią ruchów: {{number}}. Skopiowano je bez zmian. Aby je poprawić, otwórz zapas w module magazynowym i wybierz „Przebuduj pamięci podręczne zapasu”.",
+        "ordered": "Zamówienia zakupu",
+        "received": "W tym przyjęte",
+        "landedCosts": "Transport i inne koszty",
+        "billed": "Faktury dostawców",
+        "sold": "Zamówienia sprzedaży",
+        "soldInvoiced": "W tym zafakturowane",
+        "materialsBilled": "Materiały zafakturowane",
+        "materialsUnbilled": "Materiały niezafakturowane"
+      },
+      "contractUsage": {
+        "title": "Godziny w pakiecie i przedpłacone, zużycie i rabaty, zgodne z pakietem danych",
+        "buckets": "Godziny z pakietów we wszystkich okresach: wykorzystane {{used}}, nadwyżka {{overage}}, przeniesione {{rolledOver}}.",
+        "bucketsOff": "Okresy pakietów, które w eksportowanym obszarze roboczym nie zgadzały się z wpisami czasu i zużycia: {{number}}. Minione okresy pozostają takie, jak zostały skopiowane. Bieżący okres jest co noc przeliczany na podstawie jego wpisów.",
+        "prepaid": "Godziny przedpłacone: zakupione {{purchased}}, pozostałe {{remaining}}. Bloki oczekujące na zakup: {{scheduled}}.",
+        "usage": "Sumy zużycia: niezafakturowane {{recorded}}, zafakturowane {{billed}}.",
+        "discounts": "Rabaty: {{number}}."
+      },
+      "contractTemplates": {
+        "title": "Szablony umów i ustawienia wstępne",
+        "templates": "Szablony umów: {{total}} (opublikowane: {{published}}, wersje robocze: {{draft}}, zarchiwizowane: {{archived}}).",
+        "presets": "Ustawienia wstępne pozycji umowy: {{number}}.",
+        "contracts": "Umowy klientów powiązane z szablonem, z którego je utworzono: {{number}}.",
+        "currencies": "Inne waluty szablonów, w których tak jak w wyeksportowanym obszarze roboczym brakuje kwoty potrzebnej do nowej umowy: {{number}}. Uzupełnij ceny w szablonie, zanim użyjesz tej waluty.",
+        "discounts": "Domyślne rabaty na pozycję lub usługę usuniętą w wyeksportowanym obszarze roboczym: {{number}}. Popraw je w szablonie, zanim utworzysz z niego umowę."
+      },
+      "marketplacePricing": {
+        "title": "Ceny marketplace",
+        "policies": "Zasady cenowe: aktywne: {{active}}, zarchiwizowane: {{archived}}.",
+        "assignments": "Reguły cenowe produktów i umów: aktywne: {{on}}, oczekujące na dostawcę: {{held}}.",
+        "quantityLinks": "Powiązania ilości w umowach: aktywne: {{on}}, oczekujące na dostawcę: {{held}}.",
+        "waitsFor": "Reguły oczekujące na dostawcę zostały zaimportowane jako wyłączone, ponieważ wymagają jego ofert lub subskrypcji: {{names}}. Po połączeniu dostawcy tutaj ustaw ponownie ofertę lub subskrypcję w produkcie lub pozycji umowy.",
+        "history": "Obliczenia cen: {{calculations}}. Opublikowane ceny: {{publications}}. Faktury z kosztami i marżami: {{invoices}}.",
+        "disagreements": "Rekordy marketplace, które były ze sobą sprzeczne w wyeksportowanym obszarze roboczym: {{number}}. Skopiowano je bez zmian."
+      },
+      "adjustments": {
+        "title": "Zmienione, aby pasowało do tego obszaru roboczego",
+        "clients": "Klienci, których nazwa jest tu już zajęta, zostali zaimportowani z dopiskiem „(imported)”: {{names}}.",
+        "emails": "Adresy e-mail używane tu już przez inny kontakt pominięto w zaimportowanym kontakcie: {{names}}.",
+        "access": "Uprawnienia i przypisania ról, które nie mają tu zastosowania lub zmieniłyby istniejące konto, nie zostały przejęte: {{number}}.",
+        "tickets": "Zgłoszenia, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "projects": "Projekty, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "assetPrefixes": "Prefiksy zasobów używane tu już przez innego klienta pominięto w zaimportowanym kliencie: {{names}}.",
+        "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}.",
+        "workflowVersions": "Pominięto wersje workflowów, które już tu istnieją, ponieważ tutejsze workflowy zachowują własne: {{number}}.",
+        "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}.",
+        "timeSheets": "Arkusze czasu pracy, które już tu były, zachowują własny status, inny niż w pakiecie: {{names}}.",
+        "productPricing": "Produkty, które już tu były, przejmują ceny marketplace z pakietu. Ich własne reguły cenowe zostały wyłączone, a ich własne oferty dostawców odłączone: {{names}}.",
+        "offerCosts": "Oferty dostawców, które już tu były, przejmują koszty z pakietu. Inne koszty wprowadzone tutaj nie są już uwzględniane: {{names}}."
+      },
+      "next": {
+        "title": "Co dalej",
+        "users": "Aktywuj potrzebne osoby",
+        "usersText": "({{number}} dodano jako nieaktywne; aktywny użytkownik zajmuje licencję)",
+        "usersElsewhere": "Najpierw dezaktywuj te osoby w ich drugim obszarze roboczym: {{names}}.",
+        "integrations": "Połącz ponownie pocztę e-mail, kalendarz i inne integracje",
+        "workflows": "Sprawdź zaimportowane workflow i wznów te, których potrzebujesz",
+        "billing": "Sprawdź rozliczenia, a potem włącz ponownie automatyczne fakturowanie dla każdego klienta",
+        "schedule": "Zaplanuj ponownie nadchodzące wpisy kalendarza, spotkania i zebrania",
+        "rules": "Włącz potrzebne reguły list kontrolnych, konserwacji zasobów i okresów",
+        "clocks": "Sprawdź zgłoszenia, których zegar SLA jest po imporcie wstrzymany ({{number}}). Zegar rusza ponownie, gdy zgłoszenie przejdzie do statusu, który nie wstrzymuje SLA, albo gdy przestanie czekać na klienta, o ile nic innego go nie wstrzymuje"
+      },
+      "banner": {
+        "message": "Trwa tu import danych z innego obszaru roboczego. Dopóki administrator go nie potwierdzi, nie twórz ani nie zmieniaj rekordów. Wiadomości e-mail, zaplanowane zadania, klucze API i webhooki są wyłączone.",
+        "open": "Otwórz import"
+      },
+      "blockers": {
+        "unknown": "Pakiet nie pasuje do tego obszaru roboczego ({{code}}). Wyeksportuj obszar roboczy ponownie, a jeśli problem nie zniknie, skontaktuj się z pomocą techniczną.",
+        "TENANT_SUSPENDED": "Ten obszar roboczy jest wstrzymany lub inny pełny import nie został zakończony. Otwórz ten import na liście, aby go wznowić lub potwierdzić.",
+        "SOURCE_ALREADY_IMPORTED": "Ten obszar roboczy otrzymał już rekordy z tego samego źródła podczas wcześniejszego importu. Drugiego importu z tego źródła nie da się tu ukończyć, nawet jeśli te rekordy usunięto. Utwórz inny nowy obszar roboczy i zaimportuj tam pakiet.",
+        "TENANT_PRODUCT_UNSUPPORTED": "Ten obszar roboczy używa AlgaDesk. Pełny import wymaga obszaru roboczego z AlgaPSA.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Pakiet nie pochodzi z eksportu obszaru roboczego Alga. Wyeksportuj obszar roboczy ponownie w sekcji Ustawienia > Import/eksport > Eksporty.",
+        "TRANSFER_SOURCE_EQUALS_TARGET": "Pakiet wyeksportowano z tego samego obszaru roboczego. Zaloguj się do nowego obszaru roboczego i prześlij go tam.",
+        "TRANSFER_CAPABILITY_MISSING": "Pakiet utworzono w starszej wersji i brakuje w nim danych potrzebnych do pełnego importu. Zaktualizuj eksportowaną instalację, a potem wyeksportuj ponownie.",
+        "TRANSFER_DEFAULTS_MISSING": "W pakiecie brakuje ustawień rozliczeń klientów, lokalizacji lub kontaktów albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
+        "TRANSFER_PRINCIPAL_UNSUPPORTED": "Osoba w pakiecie nie ma obsługiwanego typu użytkownika, stanu aktywności lub kontaktu dla konta w portalu. Popraw tego użytkownika w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_TAX_OWNER": "Ustawienie podatkowe należy do profilu rozliczeniowego lub lokalizacji innego klienta. Popraw ustawienia podatkowe w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_PERIOD_INVOICE": "Cykliczne okresy rozliczeniowe i powiązane z nimi faktury nie są zgodne. Popraw je w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_PERIOD_UNSUPPORTED": "Cykliczny okres rozliczeniowy ma postać, której ta wersja nie odczytuje. Zaktualizuj obie instalacje do tej samej wersji, a potem wyeksportuj ponownie.",
+        "TRANSFER_USAGE_QUANTITY": "Rekord zużycia nie ma prawidłowej ilości. Popraw go w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_SNAPSHOT_INVALID": "Zapis podpisanej oferty nie zgadza się z tym, co podpisano. Prześlij eksport dokładnie w takiej postaci, w jakiej powstał. Jeśli błąd nadal występuje, zapis jest uszkodzony w eksportowanej przestrzeni roboczej.",
+        "TRANSFER_CREDIT_HISTORY": "Środki kredytowe i faktury, do których je zastosowano, nie zgadzają się. Popraw historię środków kredytowych w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_PRICING_MISSING": "W pakiecie brakuje cen usług z umowy albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
+        "TRANSFER_OWNER_MISSING": "{{entity}}: niektóre rekordy nie mają klienta, a tutaj każdy musi go mieć. Przypisz je do klienta w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_ROLE_RESERVED": "Rola w pakiecie używa nazwy zastrzeżonej dla systemu. Zmień jej nazwę w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_ENTITY_UNSUPPORTED": "{{entity}}: pełny import nie obejmuje tych rekordów. Wyeksportuj obszar roboczy ponownie w tej wersji.",
+        "TRANSFER_DOMAIN_MISSING": "{{entity}}: ta instalacja nie ma tego typu rekordu. Zaimportuj do instalacji o tej samej edycji i wersji.",
+        "TRANSFER_FIELDS_MISSING": "Ta instalacja jest starsza niż pakiet. Zaktualizuj ją, a potem sprawdź ponownie.",
+        "TRANSFER_LAYOUT_MISSING": "{{entity}}: niektóre używają standardowego układu dokumentu, którego ta instalacja nie ma. Zaktualizuj tę instalację albo wybierz inny układ w eksportowanym obszarze roboczym i wyeksportuj ponownie.",
+        "TRANSFER_STATEMENTS_UNREADABLE": "Pakiet zmieniono po eksporcie. Prześlij go dokładnie w takiej postaci, w jakiej został pobrany."
+      },
+      "errors": {
+        "PERMISSION_DENIED": "Aby zaimportować cały obszar roboczy, potrzebujesz uprawnień do zarządzania importami, użytkownikami, rolami i ustawieniami zabezpieczeń.",
+        "NOT_FOUND": "Nie znaleziono tego importu.",
+        "CHANGED": "Przegląd zmienił się od czasu jego otwarcia. Przeczytaj go ponownie, a potem rozpocznij import.",
+        "NOT_ACCEPTED": "Zanim rozpoczniesz import, zaakceptuj to, co nie zostanie przeniesione, i to, co zostanie tu zastąpione.",
+        "NOT_FRESH": "Od czasu przeglądu w tym obszarze roboczym utworzono rekordy. Wymieniono je poniżej.",
+        "ON_HOLD": "Nic nie zostało rozpoczęte, ponieważ ten obszar roboczy jest wstrzymany lub inny pełny import nie został zakończony. Najpierw zakończ tamten import, a potem sprawdź ten pakiet ponownie.",
+        "NOT_READY": "Import w międzyczasie postąpił. Jego bieżący stan widać poniżej.",
+        "NOT_RECONCILED": "Zaimportowane rekordy nie są już zgodne z pakietem, więc importu nie można potwierdzić. Cofnij zmiany wprowadzone w zaimportowanych rekordach, a potem potwierdź ponownie.",
+        "firstDifference": "Pierwsza różnica: {{record}}.",
+        "FAILED": "Coś poszło nie tak. Sprawdź stan poniżej, a potem spróbuj ponownie."
+      },
+      "stages": {
+        "checking": "Sprawdzanie",
+        "review": "Gotowy do przeglądu",
+        "not_fresh": "Obszar roboczy w użyciu",
+        "blocked": "Nie można zaimportować",
+        "failed": "Niepowodzenie",
+        "running": "Importowanie",
+        "stopped": "Zatrzymany",
+        "confirm": "Czeka na Twoje potwierdzenie",
+        "partial": "Zaimportowany częściowo",
+        "complete": "Zaimportowany"
+      },
+      "title": "Import obszaru roboczego",
+      "description": "Przeczytaj, co zostanie przeniesione, a co nie, rozpocznij import, a potem potwierdź wynik."
+    }
   },
   "email": {
     "title": "Konfiguracja e-mail",
@@ -3576,7 +4640,7 @@
     },
     "links": {
       "needLogs": "Potrzebujesz logów rozszerzenia?",
-      "debugConsole": "Otwórz konsolę debugowania Service Proxy Demo"
+      "debugConsole": "Otwórz konsolę debugowania Service proxy demo"
     },
     "loading": {
       "extensions": "Ładowanie rozszerzeń...",
@@ -3588,6 +4652,7 @@
     "upgradeDescription": "Zarządzanie zasadami jest funkcją Pro. Uaktualnij plan, aby uzyskać dostęp do zaawansowanych ustawień zasad.",
     "bundleLibrary": {
       "title": "Biblioteka pakietów autoryzacji",
+      "description": "Pakiet dodatkowo, poza uprawnieniami, ogranicza to, do czego mają dostęp role, zespoły, użytkownicy i klucze API.",
       "upgradeDescription": "Zaawansowane zarządzanie pakietami autoryzacji jest dostępne w Pro. Przejdź na Pro, aby skonfigurować pakiety ograniczające uprawnienia ról, zespołów, użytkowników i kluczy API.",
       "protectionsDescription": "Wbudowane zabezpieczenia autoryzacji pozostają aktywne nawet wtedy, gdy konfigurowalne zaawansowane mechanizmy kontroli są niedostępne w tej edycji lub planie."
     },
@@ -3619,7 +4684,7 @@
       "required": "Rola musi mieć dostęp do co najmniej jednego portalu"
     },
     "actions": {
-      "addRole": "Dodaj rolę",
+      "addRole": "Nowa rola",
       "createRole": "Utwórz rolę"
     },
     "createDialog": {
@@ -3756,15 +4821,13 @@
       "notConfigured": "Nieskonfigurowany"
     },
     "autoLink": {
-      "body": "Po włączeniu nowo dodani użytkownicy MSP mogą logować się przez Google lub Microsoft, używając swojego służbowego adresu Email. Nie będą musieli ręcznie łączyć swojego konta.",
+      "body": "Po włączeniu nowo dodani użytkownicy MSP mogą logować się przez Google lub Microsoft, używając swojego służbowego adresu email. Nie będą musieli ręcznie łączyć swojego konta.",
       "clientBody": "Po włączeniu pasujący użytkownicy portalu klienta są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "clientTitle": "Automatycznie łącz użytkowników portalu klienta",
-      "clientToggleLabel": "Przełącz automatyczne łączenie klientów",
       "description": "Włącz tę opcję, aby każde nowe konto pracownika było od razu powiązane z firmowym dostawcą SSO i nie wymagało logowania hasłem.",
-      "disabledInfo": "Włącz ten przełącznik, aby nowi i obecni pracownicy mogli pominąć proces „Połącz SSO”, gdy ich Email pasuje już do skonfigurowanego dostawcy. Każde automatyczne powiązanie nadal będzie rejestrowane.",
+      "disabledInfo": "Włącz ten przełącznik, aby nowi i obecni pracownicy mogli pominąć proces „Połącz SSO”, gdy ich email pasuje już do skonfigurowanego dostawcy. Każde automatyczne powiązanie nadal będzie rejestrowane.",
       "internalBody": "Po włączeniu pasujący użytkownicy MSP/wewnętrzni są automatycznie łączeni ze swoimi tożsamościami SSO podczas logowania.",
       "internalTitle": "Automatycznie łącz użytkowników wewnętrznych",
-      "internalToggleLabel": "Przełącz automatyczne łączenie użytkowników wewnętrznych",
       "title": "Automatyczne konfigurowanie SSO dla nowych użytkowników wewnętrznych",
       "toggleLabel": "Przełącz automatyczne dopasowywanie SSO"
     },
@@ -3788,8 +4851,7 @@
       "unlinkSelected": "Odłącz wybranych użytkowników",
       "actionPlaceholder": "Wybierz akcję masową SSO",
       "actionDescription": "Powiązanie dodaje dostawcę do każdego wybranego użytkownika. Odłączenie usuwa dostawcę, więc użytkownik wraca do logowania hasłem/TOTP, dopóki ponownie nie połączy konta.",
-      "searchLabel": "Znajdź użytkowników wewnętrznych",
-      "searchPlaceholder": "Szukaj po Email lub nazwisku",
+      "searchPlaceholder": "Szukaj po email lub nazwisku",
       "noneSelected": "Nie wybrano jeszcze żadnych użytkowników.",
       "selected_one": "Wybrano {{count}} użytkownika.",
       "selected_other": "Wybrano {{count}} użytkowników.",
@@ -3865,26 +4927,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Po włączeniu użytkownicy zarządzani przez inicjowanie obsługi Entra są dezaktywowani po odebraniu uprawnienia grupy dostępu.",
-      "deactivateLabel": "Przełącz dezaktywację po odebraniu uprawnienia",
       "deactivateTitle": "Dezaktywuj użytkowników zarządzanych przez Entra po odebraniu uprawnienia",
       "defaultRoleBody": "Używana dla nowo inicjowanych użytkowników portalu klienta w trybie wbudowanym, gdy mapowanie klienta nie zastępuje tej roli.",
-      "defaultRoleLabel": "Domyślna rola portalu klienta w obszarze roboczym MSP",
       "defaultRoleTitle": "Domyślna rola portalu klienta w obszarze roboczym MSP",
       "modeBody": "Wybierz, czy dostęp do portalu klienta z synchronizacji Entra ma być wyłączony, obsługiwany przez wbudowane tworzenie kont, czy przekazany workflow.",
       "modeBuiltIn": "Wbudowany",
       "modeDisabled": "Wyłączony",
-      "modeLabel": "Tryb inicjowania obsługi Entra dla portalu klienta",
       "modeTitle": "Tryb inicjowania obsługi Entra dla portalu klienta",
       "modeWorkflowManaged": "Zarządzany przez workflow",
       "workflowManagedInfo": "Tryb zarządzany przez workflow publikuje tylko zdarzenia dostępu z Entra. Wybrany workflow odpowiada za tworzenie użytkowników portalu klienta, przypisywanie ról, zaproszenia i zmiany w cyklu życia."
     },
     "proFeature": {
       "title": "Zbiorcze przypisywanie pojedynczego logowania",
+      "sectionDescription": "Połącz wielu użytkowników naraz z logowaniem przez Google lub Microsoft.",
       "description": "Ta funkcja jest dostępna w Pro. Przejdź na Pro, aby zarządzać przypisaniami SSO Google Workspace i Microsoft 365 bezpośrednio na stronie ustawień bezpieczeństwa."
     }
   },
   "profile": {
     "pageTitle": "Twój profil",
+    "pageDescription": "Zarządzaj danymi osobowymi, opcjami logowania i powiadomieniami.",
     "tabs": {
       "profile": "Profil",
       "security": "Bezpieczeństwo",
@@ -3912,9 +4973,6 @@
       "timeZone": {
         "label": "Strefa czasowa"
       }
-    },
-    "actions": {
-      "saveChanges": "Zapisz zmiany"
     },
     "notifications": {
       "title": "Preferencje powiadomień",
@@ -3967,7 +5025,9 @@
     "categoryHeading": "Integracje {{label}}",
     "loading": {
       "payments": "Ładowanie ustawień płatności...",
-      "hudu": "Ładowanie ustawień integracji z Hudu..."
+      "hudu": "Ładowanie ustawień integracji z Hudu...",
+      "salesbuildr": "Wczytywanie ustawień Salesbuildr...",
+      "marketplace": "Ładowanie stanu synchronizacji marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4004,6 +5064,14 @@
       "payments": {
         "label": "Płatności",
         "description": "Przyjmuj płatności online za faktury"
+      },
+      "salesQuoting": {
+        "label": "Sprzedaż i oferty",
+        "description": "Połącz narzędzia do ofert i sklepu internetowego z klientami, produktami i zapasami."
+      },
+      "marketplace": {
+        "label": "Rynek",
+        "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "items": {
@@ -4058,13 +5126,246 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Zapisuj rozmowy jako interakcje, rozpoznawaj dzwoniących i zamieniaj rozmowę w zgłoszenie"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Wysyłaj do Salesbuildr firmy, kontakty, produkty i zapasy, importuj zamówienia i utrzymuj zgodność szans sprzedaży po obu stronach."
+      },
+      "marketplace": {
+        "name": "Integracje marketplace",
+        "description": "Podłącz czytniki dystrybucji i zużycia, monitoruj stan i pokrycie synchronizacji oraz ponawiaj nieudane przebiegi."
       }
     },
     "addOnRequired": {
       "heading": "Funkcja {{featureName}} wymaga dodatku {{addOnName}}",
       "manageAddOns": "Zarządzaj dodatkami",
-      "entraDescription": "Kup dodatek Enterprise, aby aktywować Microsoft Entra Sync, w tym wykrywanie organizacji, mapowanie klientów, synchronizację kontaktów i workflow uzgadniania danych."
-    }
+      "entraDescription": "Kup dodatek Enterprise, aby aktywować Microsoft Entra sync, w tym wykrywanie organizacji, mapowanie klientów, synchronizację kontaktów i workflow uzgadniania danych."
+    },
+    "marketplace": {
+      "actions": {
+        "addConnection": "Dodaj połączenie",
+        "addSource": "Dodaj źródło",
+        "close": "Zamknij",
+        "disable": "Wyłącz",
+        "enable": "Włącz",
+        "inspect": "Sprawdź",
+        "refresh": "Odśwież",
+        "retry": "Ponów"
+      },
+      "addSourceDialog": {
+        "titleFor": "Dodaj źródło — {{connection}}",
+        "adding": "Dodawanie..."
+      },
+      "affectedBindingsLabel_few": "{{count}} powiązania objęte zmianą",
+      "affectedBindingsLabel_many": "{{count}} powiązań objętych zmianą",
+      "affectedBindingsLabel_one": "{{count}} powiązanie objęte zmianą",
+      "affectedBindingsLabel_other": "{{count}} powiązania objętego zmianą",
+      "badges": {
+        "fresh": "Aktualne",
+        "stale": "Nieaktualne",
+        "failure": "Błąd"
+      },
+      "bindingCount_few": "{{count}} powiązania",
+      "bindingCount_many": "{{count}} powiązań",
+      "bindingCount_one": "{{count}} powiązanie",
+      "bindingCount_other": "{{count}} powiązania",
+      "connectionStatus": {
+        "active": "Aktywne",
+        "disabled": "Wyłączone",
+        "error": "Błąd",
+        "pending_setup": "Oczekuje na konfigurację"
+      },
+      "coverageStatus": {
+        "complete": "Pełne",
+        "none": "Brak",
+        "partial": "Częściowe",
+        "unknown": "Nieznane"
+      },
+      "dateBasis": {
+        "source_effective": "Data obowiązywania ze źródła",
+        "first_observed": "Pierwsza obserwacja"
+      },
+      "description": "Konfiguruj czytniki dystrybucji i zużycia z referencjami sekretów organizacji, monitoruj pokrycie i aktualność, ponawiaj nieudane strony i przeglądaj obserwacje.",
+      "emptyConnections": "Dla tego obszaru roboczego nie skonfigurowano połączeń marketplace.",
+      "entityFamilies": {
+        "offer": "Oferta",
+        "subscription_term": "Okres subskrypcji",
+        "pool": "Pula",
+        "assignment": "Przypisanie",
+        "statement": "Zestawienie"
+      },
+      "errors": {
+        "inspectFailed": "Nie udało się sprawdzić szczegółów źródła marketplace.",
+        "loadFailed": "Nie udało się wczytać stanu synchronizacji marketplace.",
+        "createConnectionFailed": "Nie udało się utworzyć połączenia marketplace.",
+        "updateStatusFailed": "Nie udało się zaktualizować statusu połączenia.",
+        "addSourceFailed": "Nie udało się dodać strumienia źródłowego.",
+        "retryFailed": "Ponowienie nie powiodło się."
+      },
+      "examplePlaceholder": "np. {{example}}",
+      "failedPages_few": "{{count}} nieudane/przerwane strony",
+      "failedPages_many": "{{count}} nieudanych/przerwanych stron",
+      "failedPages_one": "{{count}} nieudana/przerwana strona",
+      "failedPages_other": "{{count}} nieudanej/przerwanej strony",
+      "feedModes": {
+        "snapshot": "Migawka",
+        "delta": "Zmiany"
+      },
+      "inspection": {
+        "affectedBindings": "Powiązania umów objęte zmianą",
+        "bindingColumns": {
+          "authority": "Źródło nadrzędne",
+          "client": "Klient",
+          "contract": "Umowa",
+          "link": "Link",
+          "product": "Produkt"
+        },
+        "description": "Co odczytało jedno źródło, przebieg po przebiegu: strony robocze, odrzucone wiersze i obserwacje oraz umowy, na które to wpływa.",
+        "loading": "Ładowanie historii przebiegów, stron roboczych i obserwacji...",
+        "noObservations": "Brak zapisanych obserwacji dla tego źródła.",
+        "noRuns": "Brak zarejestrowanych przebiegów pobierania dla tego źródła.",
+        "noStagedPages": "Brak zapisanych stron roboczych dla wybranego przebiegu.",
+        "observationColumns": {
+          "subject": "Pozycja",
+          "measure": "Miara",
+          "quantity": "Ilość / jednostka",
+          "unitAmount": "Kwota jednostkowa",
+          "status": "Status",
+          "effective": "Obowiązuje / zaobserwowano"
+        },
+        "observations": "Obserwacje w zakresie",
+        "observedAt": "Zaobserwowano: {{time}}",
+        "openContract": "Otwórz umowę",
+        "pages": {
+          "page": "Strona",
+          "status": "Status",
+          "completeness": "Kompletność",
+          "window": "Przedział czasu",
+          "records": "Rekordy",
+          "abortReason": "Powód przerwania / błędu",
+          "action": "Akcja",
+          "counts": "Zaakceptowano: {{accepted}} / usunięte duplikaty: {{deduplicated}} / odrzucono: {{rejected}}",
+          "retry": "Ponów stronę"
+        },
+        "rejections": {
+          "evidence": "Odniesienie do danych źródłowych",
+          "family": "Rodzina",
+          "field": "Pole",
+          "reason": "Powód"
+        },
+        "rowRejections": "Odrzucenia na poziomie wiersza",
+        "runHistory": "Historia przebiegów pobierania",
+        "runSummary_few": "{{count}} strony · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "runSummary_many": "{{count}} stron · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "runSummary_one": "{{count}} strona · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "runSummary_other": "{{count}} strony · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "stagedPages": "Strony robocze",
+        "title": "Inspekcja przebiegu źródła"
+      },
+      "lastSync": "Ostatnia udana synchronizacja: {{time}}",
+      "loading": "Ładowanie stanu synchronizacji źródeł marketplace...",
+      "never": "Nigdy",
+      "noPeriodCovered": "Nie objęto jeszcze żadnego okresu",
+      "noProviders": {
+        "description": "Nowe połączenia będzie można utworzyć po zarejestrowaniu adaptera dostawcy zakupów lub zużycia w rejestrze Enterprise. Istniejące połączenia i dane historyczne pozostają dostępne poniżej.",
+        "title": "Nie zarejestrowano jeszcze żadnych adapterów dostawców marketplace"
+      },
+      "noSources": "Brak źródeł pobierania skonfigurowanych dla tego połączenia.",
+      "notices": {
+        "connectionCreated": "Połączenie marketplace zostało utworzone.",
+        "connectionDisabled": "Połączenie wyłączone. Zapisane dane i historia zostały zachowane.",
+        "connectionEnabled": "Połączenie włączone.",
+        "retryCompleted": "Ponowienie zakończone statusem „{{status}}” (zaakceptowano {{accepted}} rekordów).",
+        "sourceCreated": "Strumień źródłowy dodany do połączenia."
+      },
+      "openIssuesLabel_few": "{{count}} otwarte problemy",
+      "openIssuesLabel_many": "{{count}} otwartych problemów",
+      "openIssuesLabel_one": "{{count}} otwarty problem",
+      "openIssuesLabel_other": "{{count}} otwartego problemu",
+      "pageStatus": {
+        "staged": "Robocza",
+        "committed": "Zatwierdzona",
+        "aborted": "Przerwana"
+      },
+      "proFeature": {
+        "description": "Stan synchronizacji źródeł marketplace i kanały subskrypcji wymagają Alga PSA Pro.",
+        "title": "Funkcja Enterprise Edition"
+      },
+      "providerUnregistered": "Adapter niezaładowany",
+      "quantityAuthority": {
+        "cost_only": "Tylko koszt",
+        "contracted": "Według umowy",
+        "procured": "Zakupione",
+        "assigned": "Przypisane"
+      },
+      "readOnlyNotice": "Masz dostęp tylko do odczytu stanu synchronizacji marketplace. Skontaktuj się z administratorem z uprawnieniami edycji ustawień, aby skonfigurować połączenia lub ponowić przebiegi.",
+      "readerKinds": {
+        "procurement": "Zakupy",
+        "consumption": "Zużycie"
+      },
+      "rejectedRows_few": "{{count}} odrzucone wiersze",
+      "rejectedRows_many": "{{count}} odrzuconych wierszy",
+      "rejectedRows_one": "{{count}} odrzucony wiersz",
+      "rejectedRows_other": "{{count}} odrzuconego wiersza",
+      "runStatus": {
+        "running": "W toku",
+        "completed": "Zakończony",
+        "failed_retryable": "Nieudany (można ponowić)",
+        "failed_auth": "Nieudany (uwierzytelnianie)",
+        "failed_validation": "Nieudany (walidacja)",
+        "failed_conflict": "Nieudany (konflikt)",
+        "interrupted": "Przerwany"
+      },
+      "secretRefsLabel": "Referencje sekretów: {{slots}}",
+      "setupDialog": {
+        "title": "Dodaj połączenie marketplace",
+        "create": "Utwórz połączenie",
+        "provider": "Dostawca",
+        "connectionName": "Nazwa połączenia",
+        "connectionNamePlaceholder": "np. Kanał głównego dystrybutora",
+        "secretRefsNotice": "Tylko nazwy referencji sekretów w obrębie organizacji — nigdy nie wklejaj jawnych kluczy API ani haseł.",
+        "optionalField": "{{label}} (opcjonalnie)",
+        "initialStream": "Opcjonalny początkowy strumień źródłowy"
+      },
+      "sourceFields": {
+        "stream": "Strumień",
+        "accountScope": "Zakres konta",
+        "providerNamespace": "Przestrzeń nazw dostawcy"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Połączenie nieaktywne",
+        "source_inactive": "Źródło nieaktywne",
+        "never_completed_authoritatively": "Nigdy w pełni nie zsynchronizowano",
+        "stale_window_exceeded": "Nie zsynchronizowano w dozwolonym czasie",
+        "explicit_stale_observation": "Oznaczone przez dostawcę jako nieaktualne"
+      },
+      "summary": {
+        "activeConnections": "Aktywne połączenia",
+        "affectedBindings": "Powiązania objęte zmianą",
+        "failingSources": "Błędne źródła",
+        "openIssues": "Otwarte problemy rozliczeniowe",
+        "providers": "Zarejestrowani dostawcy",
+        "staleSources": "Nieaktualne źródła"
+      },
+      "table": {
+        "actions": "Akcje",
+        "affected": "Elementy objęte zmianą",
+        "coverage": "Pokrycie i okres",
+        "health": "Stan i błędy",
+        "lastSync": "Ostatnia udana synchronizacja",
+        "source": "Źródło / strumień"
+      },
+      "title": "Stan synchronizacji źródeł marketplace",
+      "valueStatus": {
+        "present": "Obecne",
+        "explicitZero": "Jawne zero",
+        "missing": "Brak",
+        "unsupported": "Nieobsługiwane",
+        "stale": "Nieaktualne",
+        "removed": "Usunięte"
+      }
+    },
+    "heading": "Ustawienia integracji"
   },
   "orgChart": {
     "emptyState": "Brak dostępnych użytkowników.",
@@ -4097,9 +5398,7 @@
     },
     "filters": {
       "allResources": "Wszystkie zasoby",
-      "allRoles": "Wszystkie role",
-      "selectRole": "Wybierz rolę",
-      "filterByResource": "Filtruj według zasobu"
+      "allRoles": "Wszystkie role"
     },
     "columns": {
       "resource": "Zasób",
@@ -4111,14 +5410,11 @@
       "specialActions": "Akcje specjalne"
     },
     "actions": {
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany",
-      "saving": "Zapisywanie..."
+      "cancel": "Anuluj"
     },
     "confirm": {
       "title": "Potwierdź zmiany uprawnień",
-      "message": "Czy na pewno chcesz zapisać te zmiany uprawnień?",
-      "confirmLabel": "Zapisz zmiany"
+      "message": "Czy na pewno chcesz zapisać te zmiany uprawnień?"
     },
     "stats": {
       "empty": "Wybierz rolę lub zasób, aby wyświetlić uprawnienia",
@@ -4133,9 +5429,24 @@
       "fetchRoles": "Nie udało się pobrać ról",
       "fetchRolePermissions": "Nie udało się pobrać uprawnień roli",
       "savePermissions": "Nie udało się zapisać uprawnień"
+    },
+    "resources": {
+      "service_summary_report": "Raport podsumowania usług"
+    },
+    "descriptions": {
+      "service_summary_report": {
+        "read": "Wyświetlanie raportu podsumowania usług w portalu klienta"
+      }
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Panel",
+      "policies": "Polityki",
+      "businessHours": "Godziny pracy",
+      "pauseRules": "Reguły wstrzymywania",
+      "escalation": "Eskalacja"
+    },
     "messages": {
       "scheduleNotFound": "Nie znaleziono harmonogramu",
       "scheduleUpdated": "Harmonogram zaktualizowany pomyślnie",
@@ -4156,6 +5467,7 @@
         "title": "Zgłoszenia zagrożone"
       },
       "breachChart": {
+        "measured": "Zmierzone: {{count}}",
         "breachRate": "Wskaźnik przekroczeń",
         "empty": "Brak danych o przekroczeniach SLA",
         "title": "Przekroczenia według priorytetu"
@@ -4181,6 +5493,8 @@
         "responseSla": "SLA odpowiedzi"
       },
       "metrics": {
+        "responseMet": "Dotrzymane: {{count}}",
+        "responseBreached": "Przekroczone: {{count}}",
         "approachingBreach": "zgłoszenia zbliżające się do przekroczenia SLA",
         "atRisk": "Zagrożone",
         "currentlyPaused": "Obecnie wstrzymane",
@@ -4198,6 +5512,11 @@
         "unassigned": "Nieprzypisane"
       },
       "trendChart": {
+        "ticketsByDay": "Zgłoszenia według dnia",
+        "ticketCount_few": "{{count}} zgłoszenia",
+        "ticketCount_many": "{{count}} zgłoszeń",
+        "ticketCount_one": "{{count}} zgłoszenie",
+        "ticketCount_other": "{{count}} zgłoszenia",
         "breaches": "Przekroczenia SLA",
         "compliance": "Zgodność",
         "compliancePercent": "Zgodność %",
@@ -4245,8 +5564,6 @@
         "modifiedCount_other": "{{count}} zmodyfikowanego statusu",
         "noUnsavedChanges": "Brak niezapisanych zmian",
         "resetChanges": "Zresetuj zmiany",
-        "saveChanges": "Zapisz zmiany",
-        "saving": "Zapisywanie...",
         "title": "Konfiguracja wstrzymywania według statusu",
         "modifiedCount_few": "{{count}} zmodyfikowane statusy",
         "modifiedCount_many": "{{count}} zmodyfikowanych statusów"
@@ -4254,12 +5571,6 @@
       "retry": "Spróbuj ponownie"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Anuluj",
-        "create": "Utwórz politykę",
-        "saveChanges": "Zapisz zmiany",
-        "saving": "Zapisywanie..."
-      },
       "basics": {
         "assignBoards": "Przypisz do tablic",
         "assignClients": "Przypisz do klientów",
@@ -4274,7 +5585,8 @@
         "searchBoards": "Szukaj tablic...",
         "searchClients": "Szukaj klientów...",
         "setAsDefault": "Ustaw jako politykę domyślną",
-        "title": "Informacje podstawowe"
+        "title": "Informacje podstawowe",
+        "groupDescription": "Nazwij politykę, wybierz godziny, w których liczony jest jej czas, oraz wskaż tablice i klientów, którzy z niej korzystają."
       },
       "errors": {
         "loadFailed": "Nie udało się wczytać danych",
@@ -4303,7 +5615,6 @@
         "level1": "Poziom 1 (%)",
         "level2": "Poziom 2 (%)",
         "level3": "Poziom 3 (%)",
-        "minutesPlaceholder": "Minuty",
         "minutesUnit": "minuty",
         "noTarget": "Brak celu",
         "notConfigured": "Nie skonfigurowano",
@@ -4358,7 +5669,9 @@
         "percentRange": "Wartość musi mieścić się w zakresie od 0 do 200",
         "policyNameRequired": "Nazwa polityki jest wymagana",
         "targetRequired": "Co najmniej jeden priorytet powinien mieć cel czasu odpowiedzi lub rozwiązania"
-      }
+      },
+      "editTitle": "Edytuj politykę SLA",
+      "createTitle": "Utwórz politykę SLA"
     },
     "policyList": {
       "actions": {
@@ -4368,7 +5681,7 @@
         "openMenu": "Otwórz menu",
         "setDefault": "Ustaw jako domyślną"
       },
-      "addPolicy": "Dodaj politykę",
+      "addPolicy": "Nowa polityka",
       "columns": {
         "actions": "Działania",
         "description": "Opis",
@@ -4396,7 +5709,7 @@
         "usageTickets_many": "{{count}} zgłoszeń"
       },
       "description": "Zarządzaj politykami umów o gwarantowanym poziomie usług, które określają cele czasu odpowiedzi i rozwiązania",
-      "empty": "Nie znaleziono polityk SLA. Kliknij \"Dodaj politykę\", aby utworzyć pierwszą.",
+      "empty": "Nie znaleziono polityk SLA. Kliknij \"Nowa polityka\", aby utworzyć pierwszą.",
       "errors": {
         "deleteFailed": "Nie udało się usunąć polityki. Spróbuj ponownie.",
         "loadFailed": "Nie udało się wczytać polityk SLA. Spróbuj ponownie.",
@@ -4468,11 +5781,9 @@
         "close": "Zamknij",
         "create": "Utwórz",
         "update": "Zaktualizuj",
-        "saving": "Zapisywanie...",
         "adding": "Dodawanie...",
         "createDefault": "Utwórz domyślny harmonogram",
-        "createCustom": "Utwórz niestandardowy harmonogram",
-        "addSchedule": "Dodaj harmonogram",
+        "addSchedule": "Nowy harmonogram",
         "addHoliday": "Dodaj dzień wolny"
       },
       "fields": {
@@ -4506,7 +5817,14 @@
         "addHoliday": "Nie udało się dodać dnia wolnego",
         "deleteHoliday": "Nie udało się usunąć dnia wolnego"
       }
-    }
+    },
+    "loading": {
+      "policies": "Wczytywanie polityk SLA...",
+      "businessHours": "Wczytywanie godzin pracy...",
+      "pauseRules": "Wczytywanie ustawień wstrzymywania...",
+      "escalation": "Wczytywanie ustawień eskalacji..."
+    },
+    "subtitle": "Skonfiguruj polityki umów o poziomie usług, godziny pracy i reguły wstrzymywania"
   },
   "clientPortalLanguage": {
     "title": "Język portalu klienta",
@@ -4543,11 +5861,10 @@
         "searchPlaceholder": "Szukaj typów zasobów…"
       },
       "actions": {
-        "addType": "Dodaj typ zasobu",
+        "addType": "Nowy typ zasobu",
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
-        "save": "Zapisz",
         "create": "Utwórz",
         "confirmDelete": "Usuń"
       },
@@ -4604,7 +5921,7 @@
           "date": "Data",
           "select": "Wybór",
           "url": "URL",
-          "boolean": "Tak / Nie"
+          "boolean": "Tak / nie"
         },
         "errors": {
           "invalidKey": "Klucz musi zaczynać się od małej litery i zawierać tylko małe litery, cyfry i podkreślenia.",
@@ -4625,7 +5942,12 @@
     "description": "Pozwól agentom AI logować się do AlgaPSA i działać z nadanymi im rolami.",
     "errors": {
       "load": "Nie udało się załadować ustawień MCP.",
-      "update": "Nie udało się zaktualizować ustawień MCP."
+      "update": "Nie udało się zaktualizować ustawień MCP.",
+      "notAvailable": "Ustawienia MCP nie są tutaj dostępne. Serwer MCP może być wyłączony.",
+      "sessionExpired": "Twoja sesja wygasła. Zaloguj się ponownie.",
+      "status": "Coś poszło nie tak ({{status}}).",
+      "popupBlocked": "Zablokowano wyskakujące okno — zezwól na wyskakujące okna w tej witrynie i spróbuj ponownie.",
+      "connectFailed": "Nie udało się połączyć."
     },
     "status": {
       "active": "Aktywny",
@@ -4663,7 +5985,8 @@
         "audienceWhy": "Tokeny wystawione przez dostawcę dla innych aplikacji nie będą tu akceptowane.",
         "subjectClaimHelp": "Pozostaw puste, chyba że dostawca zaleca inaczej.",
         "issuer": "Wystawca",
-        "jwksUri": "Adres URL kluczy podpisujących"
+        "jwksUri": "Adres URL kluczy podpisujących",
+        "subjectClaimPlaceholder": "azp (domyślnie)"
       },
       "actions": {
         "add": "Dodaj dostawcę"
@@ -4698,7 +6021,7 @@
         "hide": "Ukryj ręczne wprowadzanie"
       },
       "actions": {
-        "add": "Dodaj agenta",
+        "add": "Nowy agent",
         "change": "Zmień",
         "connectWith": "Połącz przez {{provider}}",
         "openMenu": "Otwórz działania agenta",
@@ -4764,13 +6087,19 @@
       "empty": "Brak połączonych klientów.",
       "meta": "{{host}} · połączono {{date}}",
       "disconnect": "Odłącz",
+      "serverUrl": {
+        "label": "Adres serwera MCP",
+        "help": "Dodaj ten adres w swojej aplikacji AI, aby ją połączyć.",
+        "copied": "Adres skopiowany",
+        "copyFailed": "Nie można skopiować adresu."
+      },
       "errors": {
         "load": "Nie udało się załadować połączeń.",
         "disconnect": "Nie udało się rozłączyć."
       },
       "dialog": {
         "title": "Odłącz klienta",
-        "message": "Czy chcesz odłączyć klienta „{{name}}”? Natychmiast utraci dostęp i przed ponownym połączeniem będzie wymagać ponownej autoryzacji.",
+        "message": "Odłączyć klienta „{{name}}”? Natychmiast straci dostęp, a jego subskrypcje zdarzeń zostaną usunięte. Ponowne połączenie wymaga ponownej autoryzacji.",
         "confirm": "Odłącz",
         "cancel": "Anuluj"
       }
@@ -4803,6 +6132,43 @@
       "errors": {
         "load": "Nie udało się wczytać dozwolonych hostów pobierania.",
         "save": "Nie udało się zapisać zmiany."
+      }
+    },
+    "events": {
+      "title": "Powiadomienia o zdarzeniach",
+      "description": "Włącz tę opcję, aby klienty MCP mogły otrzymywać powiadomienia o zdarzeniach zgłoszeń pod własnym adresem URL wywołania zwrotnego. Ten adres znajduje się poza AlgaPSA.",
+      "switch": "Zezwalaj na powiadomienia o zdarzeniach",
+      "active": "Aktywne subskrypcje: {{total}}",
+      "view": "Wyświetl subskrypcje",
+      "errors": {
+        "load": "Nie udało się załadować ustawienia powiadomień o zdarzeniach.",
+        "save": "Nie udało się zmienić ustawienia powiadomień o zdarzeniach."
+      },
+      "disableDialog": {
+        "title": "Wyłącz powiadomienia o zdarzeniach",
+        "message": "Wszystkie subskrypcje MCP w tym obszarze roboczym zostaną wstrzymane. Ponowne włączenie powiadomień ich nie wznowi, podobnie jak odnowienie przez klienta. Administrator musi wznowić każdą z nich albo klient musi anulować subskrypcję i zasubskrybować ponownie.",
+        "confirm": "Wyłącz"
+      }
+    },
+    "subscriptions": {
+      "title": "Twoje subskrypcje zdarzeń",
+      "description": "Zdarzenia zgłoszeń, które Twoje klienty MCP otrzymują w Twoim imieniu. Aby ponownie uruchomić wstrzymaną subskrypcję, anuluj ją w kliencie i zasubskrybuj ponownie.",
+      "expires": "Wygasa {{date}}",
+      "pause": "Wstrzymaj",
+      "stop": "Zatrzymaj",
+      "status": {
+        "active": "Aktywna",
+        "paused": "Wstrzymana",
+        "expired": "Wygasła"
+      },
+      "errors": {
+        "load": "Nie udało się załadować Twoich subskrypcji zdarzeń.",
+        "change": "Nie udało się zmienić subskrypcji."
+      },
+      "stopDialog": {
+        "title": "Zatrzymaj subskrypcję",
+        "message": "Czy zatrzymać „{{event}}”? Klient nie będzie otrzymywać zdarzeń, dopóki nie zasubskrybuje ich ponownie.",
+        "confirm": "Zatrzymaj"
       }
     }
   },
@@ -4904,6 +6270,7 @@
       "missingFieldNamed": "Brakuje wymaganego pola roli użytkownika: {{field}}.",
       "nameRequired": "Nazwa roli jest wymagana.",
       "builtInRename": "Nie można zmieniać nazw wbudowanych ról.",
+      "builtInReserved": "Nazwy wbudowanych ról są zarezerwowane.",
       "duplicateName": "Rola o nazwie „{{name}}” już istnieje dla tego portalu.",
       "lastMspAdmin": "Organizacja musi zachować co najmniej jednego aktywnego użytkownika z rolą MSP Admin.",
       "lastRole": "Użytkownik musi zachować co najmniej jedną rolę. Najpierw przypisz inną rolę, a potem usuń tę.",
@@ -4988,7 +6355,6 @@
     }
   },
   "common": {
-    "saving": "Zapisywanie…",
     "cancel": "Anuluj"
   },
   "loginPolicy": {
@@ -5179,7 +6545,8 @@
     },
     "errors": {
       "saveFailed": "Nie udało się zapisać ustawień"
-    }
+    },
+    "updateFailed": "Nie udało się zaktualizować domyślnego języka portalu klienta"
   },
   "enums": {
     "locale": {
@@ -5251,7 +6618,6 @@
       "editTitle": "Edytuj podmiot usługi",
       "createTitle": "Nowy podmiot usługi",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "name": "Nazwa",
       "description": "Opis",
       "roles": "Role",
@@ -5363,7 +6729,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Wróć do ustawień e-mail",
       "title": "Dostawcy poczty e-mail i tożsamości",
       "description": "Zarejestruj własną aplikację Google lub Microsoft do obsługi przychodzących wiadomości e-mail i logowania pracowników. Te poświadczenia należą do Twojego obszaru roboczego."
     }
@@ -5373,6 +6738,7 @@
       "title": "Numeracja zasobów",
       "description": "Jedna sekwencja dla całej organizacji jest formatowana z prefiksem każdego klienta. Podgląd i drukowanie nie przydzielają numerów. Porzucone wydane numery pozostawiają luki i nigdy nie są ponownie używane.",
       "clientPrefixes": "Prefiksy klientów",
+      "clientPrefixesHelp": "Prefiks na początku nowych numerów zasobów klienta. Klienci bez prefiksu otrzymują numery bez prefiksu klienta.",
       "prefixSaved": "Zapisano prefiks klienta",
       "uniquenessEnabled": "Unikalność etykiet zasobów jest aktywna",
       "legacyAudit": "Audyt istniejących etykiet",

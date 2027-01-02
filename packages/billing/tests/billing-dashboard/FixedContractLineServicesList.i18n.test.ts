@@ -27,15 +27,15 @@ describe('FixedContractLineServicesList i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/FixedContractLineServicesList.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('contractLineServices.table.serviceName', { defaultValue: 'Service Name' })");
+    expect(source).toContain("t('contractLineServices.table.serviceName', { defaultValue: 'Service name' })");
     expect(source).toContain("t('contractLineServices.table.category', { defaultValue: 'Category' })");
-    expect(source).toContain("t('contractLineServices.table.billingMethod', { defaultValue: 'Billing Method' })");
+    expect(source).toContain("t('contractLineServices.table.billingMethod', { defaultValue: 'Billing method' })");
     expect(source).toContain("t('contractLineServices.table.quantity', { defaultValue: 'Quantity' })");
-    expect(source).toContain("t('contractLineServices.table.defaultRate', { defaultValue: 'Default Rate' })");
+    expect(source).toContain("t('contractLineServices.table.defaultRate', { defaultValue: 'Default rate' })");
     expect(source).toContain("t('contractLineServices.table.actions', { defaultValue: 'Actions' })");
-    expect(source).toContain("t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed Price' })");
+    expect(source).toContain("t('contractLineServices.billingMethods.fixed', { defaultValue: 'Fixed price' })");
     expect(source).toContain("t('contractLineServices.billingMethods.hourly', { defaultValue: 'Hourly' })");
-    expect(source).toContain("t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage Based' })");
+    expect(source).toContain("t('contractLineServices.billingMethods.usageBased', { defaultValue: 'Usage based' })");
     expect(source).toContain("t('contractLineServices.badges.product', { defaultValue: 'Product' })");
     expect(source).toContain("t('contractLineServices.badges.service', { defaultValue: 'Service' })");
   });
@@ -46,14 +46,14 @@ describe('FixedContractLineServicesList i18n wiring contract', () => {
       '../../../../server/public/locales/xx/msp/billing.json'
     );
 
-    expect(source).toContain("t('contractLineServices.addSection.title', { defaultValue: 'Add Services to Contract Line' })");
-    expect(source).toContain("t('contractLineServices.actions.editQuantity', { defaultValue: 'Edit Quantity' })");
+    expect(source).toContain("t('contractLineServices.addSection.title', { defaultValue: 'Add services to contract line' })");
+    expect(source).toContain("t('contractLineServices.actions.editQuantity', { defaultValue: 'Edit quantity' })");
     expect(source).toContain("t('contractLineServices.actions.remove', { defaultValue: 'Remove' })");
     expect(source).toContain("t('contractLineServices.states.loading', { defaultValue: 'Loading services...' })");
     expect(source).toContain("t('contractLineServices.errors.loadData', { defaultValue: 'Failed to load services data' })");
     expect(source).toContain("t('contractLineServices.errors.addServices', { defaultValue: 'Failed to add services' })");
     expect(source).toContain("t('contractLineServices.errors.removeService', { defaultValue: 'Failed to remove service' })");
-    expect(source).toContain("t('contractLineServices.unknownService', { defaultValue: 'Unknown Service' })");
+    expect(source).toContain("t('contractLineServices.unknownService', { defaultValue: 'Unknown service' })");
     expect(source).toContain("t('common.openMenu', { defaultValue: 'Open menu' })");
     expect(source).toContain("t('common.notAvailable', { defaultValue: 'N/A' })");
 

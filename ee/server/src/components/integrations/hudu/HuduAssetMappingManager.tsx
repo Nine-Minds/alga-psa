@@ -493,13 +493,13 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
     return (
       <Card id="hudu-asset-mapping-manager">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-toolbar">
             <HardDrive className="h-5 w-5" />
             {t('integrations.hudu.assets.title', { defaultValue: 'Assets' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
+          <div className="flex items-center justify-center py-empty text-muted-foreground">
             {t('integrations.hudu.assets.loading', { defaultValue: 'Loading asset mappings...' })}
           </div>
         </CardContent>
@@ -510,9 +510,9 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
   return (
     <Card id="hudu-asset-mapping-manager">
       <CardHeader>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-block">
           <div>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-toolbar">
               <HardDrive className="h-5 w-5" />
               {t('integrations.hudu.assets.title', { defaultValue: 'Assets' })}
             </CardTitle>
@@ -522,7 +522,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               })}
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {canCreateAssets && (
               <Button
                 id="hudu-asset-import-all-btn"
@@ -531,7 +531,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                 onClick={() => void handleImportAll()}
                 disabled={isBusy || unmatchedCount === 0}
               >
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="h-4 w-4" />
                 {isImportingAll
                   ? t('integrations.hudu.assets.buttons.importingAll', { defaultValue: 'Importing...' })
                   : t('integrations.hudu.assets.buttons.importAll', { defaultValue: 'Import all unmatched' })}
@@ -545,7 +545,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                 onClick={handleSync}
                 disabled={isBusy}
               >
-                <RefreshCw className={`mr-2 h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
                 {isSyncing
                   ? t('integrations.hudu.assets.buttons.syncing', { defaultValue: 'Syncing...' })
                   : t('integrations.hudu.assets.buttons.sync', { defaultValue: 'Sync from Hudu' })}
@@ -554,7 +554,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {successMessage && (
           <Alert id="hudu-asset-mapping-success" variant="success">
             <AlertDescription>{successMessage}</AlertDescription>
@@ -570,7 +570,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
         {syncSummary && (
           <div
             id="hudu-asset-sync-summary"
-            className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground"
+            className="rounded-md border bg-muted/30 p-inset text-sm text-muted-foreground"
           >
             <span>
               {t('integrations.hudu.assets.sync.summary', {
@@ -600,7 +600,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
         {bulkSummary && (
           <div
             id="hudu-asset-import-summary"
-            className="rounded-md border bg-muted/30 px-3 py-2 text-sm text-muted-foreground"
+            className="rounded-md border bg-muted/30 p-inset text-sm text-muted-foreground"
           >
             <span>
               {t('integrations.hudu.assets.import.summary', {
@@ -611,7 +611,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               })}
             </span>
             {bulkSummary.failed.length > 0 && (
-              <ul className="mt-1 list-disc pl-4 text-xs">
+              <ul className="mt-fact list-disc pl-indent text-xs">
                 {bulkSummary.failed.map((failure) => (
                   <li key={failure.huduAssetId} id={`hudu-asset-import-failure-${failure.huduAssetId}`}>
                     {rows.find((row) => row.hudu_asset_id === failure.huduAssetId)?.hudu_asset_name ??
@@ -626,28 +626,28 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
         )}
 
         {/* Summary */}
-        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-          <span id="hudu-asset-count-mapped" className="flex items-center gap-1">
+        <div className="flex flex-wrap gap-block text-sm text-muted-foreground">
+          <span id="hudu-asset-count-mapped" className="flex items-center gap-toolbar">
             <Link2 className="h-4 w-4 text-green-500" />
             {mappedCount} {t('integrations.hudu.assets.counters.mapped', { defaultValue: 'mapped' })}
           </span>
-          <span id="hudu-asset-count-suggested" className="flex items-center gap-1">
+          <span id="hudu-asset-count-suggested" className="flex items-center gap-toolbar">
             <Sparkles className="h-4 w-4 text-blue-500" />
             {suggestedCount} {t('integrations.hudu.assets.counters.suggested', { defaultValue: 'suggested' })}
           </span>
-          <span id="hudu-asset-count-unmapped" className="flex items-center gap-1">
+          <span id="hudu-asset-count-unmapped" className="flex items-center gap-toolbar">
             <Link2Off className="h-4 w-4 text-amber-500" />
             {unmappedCount} {t('integrations.hudu.assets.counters.unmapped', { defaultValue: 'unmapped' })}
           </span>
-          <span id="hudu-asset-count-total" className="flex items-center gap-1">
+          <span id="hudu-asset-count-total" className="flex items-center gap-toolbar">
             {rows.length} {t('integrations.hudu.assets.counters.total', { defaultValue: 'total' })}
           </span>
         </div>
 
         {rows.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center">
+          <div className="rounded-lg border border-dashed p-empty text-center">
             <HardDrive className="mx-auto h-10 w-10 text-muted-foreground/50" />
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-head text-sm text-muted-foreground">
               {t('integrations.hudu.assets.empty', { defaultValue: 'No Hudu assets for this company.' })}
             </p>
           </div>
@@ -656,17 +656,17 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/50">
-                  <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.assets.table.huduAsset', { defaultValue: 'Hudu Asset' })}
+                  <th className="px-tile-x py-list-row text-left text-sm font-medium">
+                    {t('integrations.hudu.assets.table.huduAsset', { defaultValue: 'Hudu asset' })}
                   </th>
-                  <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.assets.table.algaAsset', { defaultValue: 'AlgaPSA Asset' })}
+                  <th className="px-tile-x py-list-row text-left text-sm font-medium">
+                    {t('integrations.hudu.assets.table.algaAsset', { defaultValue: 'AlgaPSA asset' })}
                   </th>
-                  <th className="px-4 py-3 text-center text-sm font-medium w-32">
+                  <th className="px-tile-x py-list-row text-center text-sm font-medium w-32">
                     {t('integrations.hudu.assets.table.status', { defaultValue: 'Status' })}
                   </th>
                   {canCreateAssets && (
-                    <th className="px-4 py-3 text-center text-sm font-medium w-28">
+                    <th className="px-tile-x py-list-row text-center text-sm font-medium w-28">
                       {t('integrations.hudu.assets.table.actions', { defaultValue: 'Actions' })}
                     </th>
                   )}
@@ -697,14 +697,14 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                     .join(' · ');
                   return (
                     <tr key={row.hudu_asset_id} className="border-b last:border-b-0 hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                      <td className="px-tile-x py-list-row">
                         {row.url ? (
                           <a
                             id={`hudu-asset-link-${row.hudu_asset_id}`}
                             href={row.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                            className="inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                           >
                             {row.hudu_asset_name}
                             <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -736,8 +736,8 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className={`flex items-center gap-1 ${isBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                      <td className="px-tile-x py-list-row">
+                        <div className={`flex items-center gap-toolbar ${isBusy ? 'pointer-events-none opacity-60' : ''}`}>
                           <CustomSelect
                             id={`hudu-asset-picker-${row.hudu_asset_id}`}
                             options={selectOptions}
@@ -754,7 +754,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                             <Button
                               id={`hudu-asset-row-action-${row.hudu_asset_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               disabled={isBusy}
                               title={
                                 hasPendingEntry
@@ -782,7 +782,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                         {status === 'suggested' && row.suggestion && (
                           <div
                             id={`hudu-asset-suggestion-${row.hudu_asset_id}`}
-                            className="mt-1 text-xs text-muted-foreground"
+                            className="mt-help text-xs text-muted-foreground"
                           >
                             {t('integrations.hudu.assets.suggestion.label', { defaultValue: 'Suggested' })}:{' '}
                             {suggestionSourceLabel(row.suggestion.source)} (
@@ -790,8 +790,8 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="flex items-center justify-center gap-1">
+                      <td className="px-tile-x py-list-row text-center">
+                        <div className="flex items-center justify-center gap-toolbar">
                           {status === 'pending' ? (
                             <Badge id={`hudu-asset-status-${row.hudu_asset_id}`} variant="secondary">
                               {t('integrations.hudu.assets.status.pending', { defaultValue: 'Pending' })}
@@ -817,7 +817,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                         </div>
                       </td>
                       {canCreateAssets && (
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-tile-x py-list-row text-center">
                           {importable && (
                             <Button
                               id={`hudu-asset-import-${row.hudu_asset_id}`}
@@ -826,7 +826,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                               disabled={isBusy}
                               onClick={() => void handleImportRow(row)}
                             >
-                              <Download className="mr-2 h-4 w-4" />
+                              <Download className="h-4 w-4" />
                               {importingRowId === row.hudu_asset_id
                                 ? t('integrations.hudu.assets.buttons.importing', { defaultValue: 'Importing...' })
                                 : t('integrations.hudu.assets.buttons.import', { defaultValue: 'Import' })}
@@ -843,7 +843,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
         )}
 
         {canUpdateAssets && dirtyCount > 0 && (
-          <div id="hudu-asset-mapping-save-bar" className="flex items-center justify-end gap-3 border-t pt-4">
+          <div id="hudu-asset-mapping-save-bar" className="flex items-center justify-end gap-toolbar border-t pt-block">
             <span className="text-sm text-muted-foreground">
               {t('integrations.hudu.assets.pendingSummary', {
                 defaultValue: 'Unsaved changes: {{total}}',
@@ -869,12 +869,12 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
             >
               {isSaving ? (
                 <>
-                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t('integrations.hudu.assets.buttons.saving', { defaultValue: 'Saving...' })}
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  {t('common:actions.saving')}
                 </>
               ) : (
                 <>
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="h-4 w-4" />
                   {t('integrations.hudu.assets.buttons.save', { defaultValue: 'Save mappings' })}
                 </>
               )}

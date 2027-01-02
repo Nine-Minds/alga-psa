@@ -29,6 +29,10 @@ import { buildTenantPortalSlug } from '@shared/utils/tenantSlug';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 import { filterRecipientsWhoCanReadProject } from '../../notifications/projectNotificationAudience';
+import { deliverUserMentionEmails, prefetchMentionRecipients, renderMentionComment } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, individualMentionIds } from '../../notifications/mentionRecipients';
+import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { normalizeRecipientEmail } from './watcherRecipients';
 
 /**
  * Get the base URL from NEXTAUTH_URL environment variable
@@ -340,12 +344,13 @@ async function fetchTaskResourceEmails(
  * @param params - Same params as sendEventEmail
  * @param subtypeName - Name of the notification subtype (e.g., "Project Created")
  * @param recipientUserId - Optional user ID for preference checking (only for internal users)
+ * @returns whether a message went out or was queued for retry
  */
 async function sendNotificationIfEnabled(
   params: Omit<SendEmailParams, 'mailClass'>,
   subtypeName: string,
   recipientUserId?: string
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { knex } = await createTenantKnex();
     const scopedDb = tenantDb(knex, params.tenantId);
@@ -359,7 +364,7 @@ async function sendNotificationIfEnabled(
         recipient: params.to,
         subtypeName
       });
-      return;
+      return false;
     }
 
     // 2. Look up notification subtype ID
@@ -374,7 +379,7 @@ async function sendNotificationIfEnabled(
       });
       // Continue anyway to avoid breaking existing functionality
       await sendEventEmail({ ...params, mailClass: 'project' });
-      return;
+      return true;
     }
 
     // 3. Check tenant-specific subtype setting
@@ -389,7 +394,7 @@ async function sendNotificationIfEnabled(
         tenantId: params.tenantId,
         recipient: params.to
       });
-      return;
+      return false;
     }
 
     // 4. Check tenant-specific category setting
@@ -404,7 +409,7 @@ async function sendNotificationIfEnabled(
         tenantId: params.tenantId,
         recipient: params.to
       });
-      return;
+      return false;
     }
 
     // 5. For internal users, check user preferences and rate limiting
@@ -423,7 +428,7 @@ async function sendNotificationIfEnabled(
           subtypeName,
           recipient: params.to
         });
-        return;
+        return false;
       }
 
       // Rate limiting is now centralized in TenantEmailService.sendEmail()
@@ -457,6 +462,7 @@ async function sendNotificationIfEnabled(
       }
     }
 
+    return true;
   } catch (error) {
     const isEmailProviderError =
       typeof error === 'object' &&
@@ -471,7 +477,7 @@ async function sendNotificationIfEnabled(
         recipient: params.to,
         tenantId: params.tenantId
       });
-      return;
+      return false;
     }
 
     if (isEmailProviderError && (error as any).isRetryable === true) {
@@ -490,7 +496,7 @@ async function sendNotificationIfEnabled(
           recipient: params.to,
           tenantId: params.tenantId
         });
-        return;
+        return true;
       }
     }
 
@@ -1475,9 +1481,9 @@ async function handleProjectTaskAssigned(event: ProjectTaskAssignedEvent): Promi
 }
 
 /**
- * Handle task comment added events
+ * Handle task comment added events. Returns the addresses the comment's email reached.
  */
-async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<void> {
+async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<Set<string> | undefined> {
   const { payload } = event;
   const { tenantId, taskId, projectId, userId, commentContent } = payload;
 
@@ -1598,6 +1604,7 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
     ));
 
     // Send email to each assignee (excluding the comment author)
+    const reachedEmails = new Set<string>();
     for (const assignee of assignees) {
       if (assignee.user_id === userId || !admittedAssigneeIds.has(assignee.user_id)) {
         continue;
@@ -1605,7 +1612,7 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
       const planned = recipients?.find((r) => r.principalId === assignee.user_id);
       if (recipients && !planned) continue;
 
-      await sendNotificationIfEnabled({
+      const sent = await sendNotificationIfEnabled({
         tenantId,
         to: assignee.email,
         subject: `New Comment on Task: ${task.task_name}`,
@@ -1614,8 +1621,10 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
         replyContext,
         ...(planned ? { delivery: taskCommentDelivery(payload.taskCommentId, planned) } : {}),
       }, 'Task Comment Added', assignee.user_id);
+      if (sent) reachedEmails.add(normalizeRecipientEmail(assignee.email));
     }
 
+    return reachedEmails;
   } catch (error) {
     logger.error('[ProjectEmailSubscriber] Error handling task comment added event:', {
       error,
@@ -1626,7 +1635,67 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
   }
 }
 
-export const projectEmailSubscriberTestHarness = { handleTaskCommentAdded };
+/**
+ * Emails the internal users mentioned by name in a new task comment (`@everyone` is in-app only),
+ * except those its standard email already reached. Best-effort: a failure is logged and never
+ * reaches the event handler, because a rethrow would redeliver the event and repeat those emails.
+ */
+async function sendTaskCommentMentionEmails(
+  event: TaskCommentAddedEvent,
+  reachedEmails: ReadonlySet<string>,
+): Promise<void> {
+  const { tenantId, taskId, userId, taskCommentId, commentContent } = event.payload;
+  try {
+    const mentionedIds = individualMentionIds(extractMentionUserIds(commentContent)).filter((id) => id !== userId);
+    if (mentionedIds.length === 0) return;
+
+    const { knex: db } = await createTenantKnex(tenantId);
+    const scopedDb = tenantDb(db, tenantId);
+    const taskQuery = scopedDb.table('project_tasks as t')
+      .select({ task_id: 't.task_id', task_name: 't.task_name', phase_id: 't.phase_id', project_name: 'p.project_name', project_id: 'p.project_id' });
+    scopedDb.tenantJoin(taskQuery, 'project_phases as ph', 'ph.phase_id', 't.phase_id', { type: 'left' });
+    scopedDb.tenantJoin(taskQuery, 'projects as p', 'p.project_id', 'ph.project_id', {
+      type: 'left',
+      rootTenantColumn: 'ph.tenant',
+    });
+    const task = await taskQuery.where('t.task_id', taskId).first();
+    if (!task) {
+      logger.warn('[ProjectEmailSubscriber] Skipping mention emails; task not found', { eventId: event.id, tenantId, taskId });
+      return;
+    }
+
+    const batch = await prefetchMentionRecipients(db, tenantId, mentionedIds);
+    const unreachedIds = mentionedIds.filter((id) => {
+      const target = batch.forUser(id);
+      return target && !reachedEmails.has(normalizeRecipientEmail(target.email));
+    });
+    // Same project-read admission as the in-app mention.
+    const recipients = await filterRecipientsWhoCanReadProject(db, tenantId, task.project_id, unreachedIds);
+    if (recipients.length === 0) return;
+
+    const author = await scopedDb.table('users').select('first_name', 'last_name').where({ user_id: userId }).first();
+    const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
+      type: 'project_task',
+      projectId: task.project_id,
+      taskId,
+      phaseId: task.phase_id,
+      taskCommentId,
+    });
+    await deliverUserMentionEmails(db, tenantId, recipients, {
+      authorName: author ? `${author.first_name} ${author.last_name}` : 'Someone',
+      entityType: 'task comment',
+      entityName: task.task_name,
+      contextName: task.project_name,
+      url: internalUrl,
+      mailClass: 'project',
+      entityId: task.task_id,
+    }, batch, await renderMentionComment(db, tenantId, commentContent));
+  } catch (error) {
+    logger.error('[ProjectEmailSubscriber] Mention emails failed', { eventId: event.id, tenantId, taskId, error });
+  }
+}
+
+export const projectEmailSubscriberTestHarness = { handleTaskCommentAdded, handleProjectEvent };
 
 /**
  * Handle all project events
@@ -1665,9 +1734,12 @@ async function handleProjectEvent(event: BaseEvent): Promise<void> {
     case 'PROJECT_TASK_ASSIGNED':
       await handleProjectTaskAssigned(validatedEvent as ProjectTaskAssignedEvent);
       break;
-    case 'TASK_COMMENT_ADDED':
-      await handleTaskCommentAdded(validatedEvent as TaskCommentAddedEvent);
+    case 'TASK_COMMENT_ADDED': {
+      const commentEvent = validatedEvent as TaskCommentAddedEvent;
+      const reachedEmails = await handleTaskCommentAdded(commentEvent);
+      if (reachedEmails) await sendTaskCommentMentionEmails(commentEvent, reachedEmails);
       break;
+    }
     case 'PROJECT_MILESTONE_READY':
       await handleProjectBillingNotificationEmail(validatedEvent as ProjectMilestoneReadyEvent);
       break;

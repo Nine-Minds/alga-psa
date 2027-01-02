@@ -144,11 +144,11 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
   const renderCogsHeaderCells = () =>
     showCogs ? (
       <>
-        <th className="text-right py-2">
-          {t('contractItems.columns.salesOrder', { defaultValue: 'Sales Order' })}
+        <th className="text-right py-list-row">
+          {t('contractItems.columns.salesOrder', { defaultValue: 'Sales order' })}
         </th>
-        <th className="text-right py-2">
-          {t('contractItems.columns.cogsMargin', { defaultValue: 'COGS / Margin' })}
+        <th className="text-right py-list-row">
+          {t('contractItems.columns.cogsMargin', { defaultValue: 'COGS / margin' })}
         </th>
       </>
     ) : null;
@@ -176,7 +176,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
           {cogs && cogs.cogs_total != null ? (
             <span>
               {formatCurrency(cogs.cogs_total / 100, tenantCurrency)}
-              {marginPct ? <span className="ml-1 text-muted-foreground">· {marginPct}</span> : null}
+              {marginPct ? <span className="ml-toolbar text-muted-foreground">· {marginPct}</span> : null}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -198,8 +198,8 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
 
   const renderItemRow = (item: IInvoiceCharge, index: number) => (
     <tr key={index} className="border-t">
-      <td className="py-2">
-        <div className="flex items-center gap-2">
+      <td className="py-list-row">
+        <div className="flex items-center gap-toolbar">
           <span>{item.description}</span>
           {item.service_item_kind === 'product' ? (
             <Badge variant="secondary">
@@ -218,7 +218,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
           profileName={profileNamesById.get(item.billing_profile_id ?? '') ?? null}
           contractName={item.contract_name ?? null}
           isSegmented={isSegmented}
-          className="mt-1"
+          className="mt-fact"
         />
       </td>
       <td className="text-right">{item.quantity}</td>
@@ -232,16 +232,16 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
     <table className="w-full">
       <thead className="text-sm text-muted-foreground">
         <tr>
-          <th className="text-left py-2">
+          <th className="text-left py-list-row">
             {t('contractItems.columns.description', { defaultValue: 'Description' })}
           </th>
-          <th className="text-right py-2">
+          <th className="text-right py-list-row">
             {t('contractItems.columns.quantity', { defaultValue: 'Quantity' })}
           </th>
-          <th className="text-right py-2">
+          <th className="text-right py-list-row">
             {t('contractItems.columns.rate', { defaultValue: 'Rate' })}
           </th>
-          <th className="text-right py-2">
+          <th className="text-right py-list-row">
             {t('contractItems.columns.amount', { defaultValue: 'Amount' })}
           </th>
           {renderCogsHeaderCells()}
@@ -257,7 +257,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
   // locations — ensures the MSP detail view matches the quote/contract UX.
   if (useLocationGrouping) {
     return (
-      <div className="space-y-6" id="invoice-items-by-location">
+      <div className="space-y-block" id="invoice-items-by-location">
         {locationGroups.map((group) => {
           const subtotal = group.items.reduce(
             (sum, item) => sum + (Number(item.total_price) || 0),
@@ -269,12 +269,12 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
               id={`invoice-items-location-group-${group.key}`}
               className="overflow-hidden rounded-md border border-border"
             >
-              <div className="flex flex-col gap-2 border-b border-border bg-muted/40 px-4 py-3 md:flex-row md:items-start md:justify-between">
+              <div className="flex flex-col gap-toolbar border-b border-border bg-muted/40 px-tile-x py-tile-y md:flex-row md:items-start md:justify-between">
                 <div>
                   <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {tLocation('invoices.locations.groupHeading', { defaultValue: 'Location' })}
                   </div>
-                  <div className="mt-1">
+                  <div className="mt-title">
                     <LocationAddress
                       location={group.location}
                       showName
@@ -288,10 +288,10 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
                     {tLocation('invoices.locations.subtotal', { defaultValue: 'Location subtotal' })}
                   </div>
-                  <div className="mt-1 font-semibold">{formatCurrency(subtotal / 100, tenantCurrency)}</div>
+                  <div className="mt-label font-semibold">{formatCurrency(subtotal / 100, tenantCurrency)}</div>
                 </div>
               </div>
-              <div className="overflow-x-auto p-4">
+              <div className="overflow-x-auto p-card">
                 {renderItemsTable(group.items)}
               </div>
             </div>
@@ -323,29 +323,29 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
   });
 
   return (
-    <div className="space-y-6" id="invoice-items-by-contract">
+    <div className="space-y-block" id="invoice-items-by-contract">
       {Object.keys(groupedItems).map((contractId) => {
         const contract = groupedItems[contractId];
         return (
           <div
             key={contractId}
             id={`invoice-items-contract-${contractId}`}
-            className="border rounded-md p-4"
+            className="border rounded-md p-tile"
           >
-            <h3 className="text-lg font-medium mb-2">{contract.contractName}</h3>
+            <h3 className="text-lg font-medium mb-head">{contract.contractName}</h3>
             <table className="w-full">
               <thead className="text-sm text-muted-foreground">
                 <tr>
-                  <th className="text-left py-2">
+                  <th className="text-left py-list-row">
                     {t('contractItems.columns.description', { defaultValue: 'Description' })}
                   </th>
-                  <th className="text-right py-2">
+                  <th className="text-right py-list-row">
                     {t('contractItems.columns.quantity', { defaultValue: 'Quantity' })}
                   </th>
-                  <th className="text-right py-2">
+                  <th className="text-right py-list-row">
                     {t('contractItems.columns.rate', { defaultValue: 'Rate' })}
                   </th>
-                  <th className="text-right py-2">
+                  <th className="text-right py-list-row">
                     {t('contractItems.columns.amount', { defaultValue: 'Amount' })}
                   </th>
                   {renderCogsHeaderCells()}
@@ -354,8 +354,8 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
               <tbody className="text-sm">
                 {contract.items.map((item, i) => renderItemRow(item, i))}
                 <tr className="border-t font-medium">
-                  <td colSpan={3} className="py-2 text-right">
-                    {t('contractItems.labels.contractSubtotal', { defaultValue: 'Contract Subtotal:' })}
+                  <td colSpan={3} className="py-list-row text-right">
+                    {t('contractItems.labels.contractSubtotal', { defaultValue: 'Contract subtotal:' })}
                   </td>
                   <td className="text-right">{formatCurrency(contract.subtotal / 100, tenantCurrency)}</td>
                   {showCogs ? <><td /><td /></> : null}
@@ -367,23 +367,23 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
       })}
 
       {nonContractItems.length > 0 && (
-        <div className="border rounded-md p-4" id="invoice-items-non-contract">
-          <h3 className="text-lg font-medium mb-2">
-            {t('contractItems.labels.otherItems', { defaultValue: 'Other Items' })}
+        <div className="border rounded-md p-tile" id="invoice-items-non-contract">
+          <h3 className="text-lg font-medium mb-head">
+            {t('contractItems.labels.otherItems', { defaultValue: 'Other items' })}
           </h3>
           <table className="w-full">
             <thead className="text-sm text-muted-foreground">
               <tr>
-                <th className="text-left py-2">
+                <th className="text-left py-list-row">
                   {t('contractItems.columns.description', { defaultValue: 'Description' })}
                 </th>
-                <th className="text-right py-2">
+                <th className="text-right py-list-row">
                   {t('contractItems.columns.quantity', { defaultValue: 'Quantity' })}
                 </th>
-                <th className="text-right py-2">
+                <th className="text-right py-list-row">
                   {t('contractItems.columns.rate', { defaultValue: 'Rate' })}
                 </th>
-                <th className="text-right py-2">
+                <th className="text-right py-list-row">
                   {t('contractItems.columns.amount', { defaultValue: 'Amount' })}
                 </th>
                 {renderCogsHeaderCells()}
@@ -392,8 +392,8 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
             <tbody className="text-sm">
               {nonContractItems.map((item, i) => renderItemRow(item, i))}
               <tr className="border-t font-medium">
-                <td colSpan={3} className="py-2 text-right">
-                  {t('contractItems.labels.otherItemsSubtotal', { defaultValue: 'Other Items Subtotal:' })}
+                <td colSpan={3} className="py-list-row text-right">
+                  {t('contractItems.labels.otherItemsSubtotal', { defaultValue: 'Other items subtotal:' })}
                 </td>
                 <td className="text-right">
                   {formatCurrency(nonContractItems.reduce((sum, item) => sum + item.total_price, 0) / 100, tenantCurrency)}

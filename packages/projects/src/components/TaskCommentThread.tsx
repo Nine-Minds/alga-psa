@@ -8,10 +8,12 @@ import { TaskCommentForm } from './TaskCommentForm';
 import { createTaskComment, getTaskComments } from '../actions/projectTaskCommentActions';
 import { toggleTaskCommentReaction, getTaskCommentsReactionsBatch } from '../actions/projectTaskCommentReactionActions';
 import { IProjectTaskCommentWithUser, IAggregatedReaction } from '@alga-psa/types';
+import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { getCurrentUser, getCurrentUserAvatarUrl } from '@alga-psa/user-composition/actions';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useTranslation } from 'react-i18next';
 import CommentThreadDrawer from '@alga-psa/ui/components/CommentThreadDrawer';
 import { CommentThreadList, HybridThreadNode, buildCommentThreadGroups } from '@alga-psa/ui/components';
@@ -37,12 +39,15 @@ interface TaskCommentThreadProps {
   taskId: string;
   projectId: string;
   onCommentCountChange?: (taskId: string, count: number) => void;
+  /** The links of the task; those on a comment are shown on it. */
+  externalLinks?: readonly IProjectExternalLinkView[];
 }
 
 export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
   taskId,
   projectId,
-  onCommentCountChange
+  onCommentCountChange,
+  externalLinks,
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
   const [comments, setComments] = useState<IProjectTaskCommentWithUser[]>([]);
@@ -276,6 +281,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
         reactions={reactionsMap[comment.taskCommentId] || []}
         onToggleReaction={handleToggleReaction}
         userNames={reactionUserNames}
+        externalLinks={externalLinks?.filter((link) =>
+          link.entity_type === 'project_task_comment' && link.entity_id === comment.taskCommentId)}
       />
       {replyingToCommentId === comment.taskCommentId && (
         <div className="inline-reply-composer">
@@ -296,11 +303,11 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
   return (
     <div
       {...withDataAutomationId({ id: `task-comment-thread-${taskId}` })}
-      className="space-y-4"
+      className="space-y-field"
     >
       {/* Header with Sort Button */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-toolbar">
           <h3
             {...withDataAutomationId({ id: 'task-comments-title' })}
             className="text-lg font-semibold text-gray-900"
@@ -310,23 +317,24 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
           <Badge
             {...withDataAutomationId({ id: 'task-comments-internal-badge' })}
             variant="secondary"
-            className="flex items-center gap-1"
+            className="flex items-center"
           >
             <Lock className="h-3 w-3" />
-            {t('comments.internalOnly', 'Internal Only')}
+            {t('comments.internalOnly', 'Internal only')}
           </Badge>
         </div>
-        <div className="flex items-center gap-2">
-          <button
+        <div className="flex items-center gap-toolbar">
+          <Button
             {...withDataAutomationId({ id: 'task-comments-sort-toggle' })}
             onClick={toggleCommentOrder}
-            className="flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-700 px-3 py-1 rounded hover:bg-gray-100"
+            variant="ghost"
+            size="sm"
           >
             <ArrowUpDown className="w-4 h-4" />
             <span>{reverseOrder ? t('comments.newestFirst', 'Newest first') : t('comments.oldestFirst', 'Oldest first')}</span>
-          </button>
+          </Button>
           {!showEditor && !threadUnknown && (
-            <Button
+            <CreateButton
               id="task-comments-add-button"
               type="button"
               onClick={(e) => {
@@ -334,9 +342,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
                 e.stopPropagation();
                 setShowEditor(true);
               }}
-            >
-              {t('comments.addComment', 'Add Comment')}
-            </Button>
+              label={t('comments.addComment', 'Add comment')}
+            />
           )}
         </div>
       </div>
@@ -347,9 +354,9 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {showEditor && (
         <div
           {...withDataAutomationId({ id: 'task-comment-form-container' })}
-          className="border rounded-lg p-4 bg-gray-50"
+          className="border rounded-lg p-tile bg-gray-50"
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-toolbar">
             <div className="flex-shrink-0">
               <UserAvatar
                 {...withDataAutomationId({ id: 'task-comment-current-user-avatar' })}
@@ -377,7 +384,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {isLoading && (
         <div
           {...withDataAutomationId({ id: 'task-comments-loading' })}
-          className="text-center py-8 text-gray-500"
+          className="text-center py-empty text-gray-500"
         >
           {t('comments.loading', 'Loading...')}
         </div>
@@ -390,8 +397,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {!isLoading && loadError && (
         <div
           className={threadUnknown
-            ? 'flex flex-col items-center gap-3 py-8'
-            : 'flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2'}
+            ? 'flex flex-col items-center gap-field py-tile-y'
+            : 'flex items-center justify-between gap-field rounded-lg border border-red-200 bg-red-50 px-tile-x py-list-row'}
         >
           <p
             role="alert"
@@ -420,7 +427,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {!isLoading && !threadUnknown && comments.length === 0 && (
         <div
           {...withDataAutomationId({ id: 'task-comments-empty' })}
-          className="text-center py-8 text-gray-500"
+          className="text-center py-empty text-gray-500"
         >
           {t('comments.empty', 'No comments yet. Be the first to comment!')}
         </div>
@@ -430,7 +437,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {!isLoading && !threadUnknown && comments.length > 0 && (
         <div
           {...withDataAutomationId({ id: 'task-comments-list' })}
-          className="space-y-3"
+          className="space-y-block"
         >
           <CommentThreadList<IProjectTaskCommentWithUser>
             comments={comments}

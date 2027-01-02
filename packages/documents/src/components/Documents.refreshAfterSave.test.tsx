@@ -77,6 +77,10 @@ vi.mock('../actions/documentBlockContentActions', () => ({
   createBlockDocument: vi.fn().mockResolvedValue({ document_id: 'doc-1', content_id: 'content-1' }),
 }));
 
+vi.mock('../actions/documentPermissionActions', () => ({
+  getDocumentPermissions: vi.fn().mockResolvedValue({ canEdit: true }),
+}));
+
 vi.mock('../actions/collaborativeEditingActions', () => ({
   syncCollabSnapshot: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -112,7 +116,17 @@ let mockFallbackUnsaved = false;
 let mockFallbackContent: Record<string, any> | null = null;
 
 vi.mock('./CollaborativeEditor', () => ({
-  CollaborativeEditor: function CollaborativeEditorMock(props: { onConnectionStatusChange?: (status: string) => void }) {
+  CollaborativeEditor: function CollaborativeEditorMock(props: { onConnectionStatusChange?: (status: string) => void; editorRef?: { current: unknown } }) {
+    React.useEffect(() => {
+      if (!props.editorRef) return;
+      props.editorRef.current = {
+        getJSON: () => ({ type: 'doc', content: [] }),
+        loadedCleanly: () => true,
+        // A room that never reported a connection cannot have synced.
+        hasSynced: () => mockCollabStatus !== null,
+        hasUnsavedEdits: () => false,
+      };
+    }, [props.editorRef]);
     React.useEffect(() => {
       if (mockCollabStatus) {
         props.onConnectionStatusChange?.(mockCollabStatus);
@@ -147,6 +161,8 @@ vi.mock('./DocumentViewer', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
     isOpen ? <div data-testid="drawer">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -192,7 +208,7 @@ const NEW_DOC = {
   user_id: 'user-1', order_number: 0, created_by: 'user-1', type_name: 'text/plain', tenant: 'tenant-1',
 };
 const EXISTING_DOC = { ...NEW_DOC, document_id: 'doc-1', document_name: 'Runbook' };
-const entityProps = { id: 'documents', gridColumns: 3, userId: 'user-1', entityId: 'entity-1', entityType: 'asset' as const, isLoading: false };
+const entityProps = { id: 'documents', userId: 'user-1', entityId: 'entity-1', entityType: 'asset' as const, isLoading: false };
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 
 describe('Documents list refresh after drawer save', () => {
@@ -231,6 +247,14 @@ describe('Documents list refresh after drawer save', () => {
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
   }
 
+  async function openForEditing() {
+    fireEvent.click(screen.getByTestId('doc-card'));
+    // Promises only, so it also works under fake timers.
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await act(async () => {});
+  }
+
   it('shows a new document in the list after saving via the collaborative snapshot path', async () => {
     const onDocumentCreated = vi.fn();
     render(<Documents {...entityProps} documents={[]} onDocumentCreated={onDocumentCreated} />);
@@ -242,13 +266,24 @@ describe('Documents list refresh after drawer save', () => {
 
     await waitFor(() => expect(syncCollabSnapshot).toHaveBeenCalledWith('new-doc-1'));
     await waitFor(() => expect(getDocumentsByEntity).toHaveBeenCalled());
-    expect(await screen.findByText('Untitled Document')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('doc-card')).toHaveTextContent('Untitled Document'));
     expect(onDocumentCreated).toHaveBeenCalled();
+    expect(await screen.findByRole('heading', { name: 'Untitled Document' })).toBeInTheDocument();
+    expect(screen.getByTestId('viewer')).toBeInTheDocument();
+  });
+
+  it('does not delete a saved new document when its reading view is closed', async () => {
+    render(<Documents {...entityProps} documents={[]} />);
+    await startNewDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+
     await waitFor(() => expect(screen.queryByTestId('drawer')).not.toBeInTheDocument());
     expect(deleteDocument).not.toHaveBeenCalled();
   });
 
-  it('still closes the drawer when the refetch fails after a successful save', async () => {
+  it('still shows the saved document when the refetch fails after a successful save', async () => {
     render(<Documents {...entityProps} documents={[]} />);
     await startNewDocument();
     asMock(getDocumentsByEntity).mockReset().mockRejectedValue(new Error('boom'));
@@ -256,7 +291,8 @@ describe('Documents list refresh after drawer save', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByTestId('drawer')).not.toBeInTheDocument());
+    expect(await screen.findByRole('heading', { name: 'Untitled Document' })).toBeInTheDocument();
+    expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
     expect(getDocumentsByEntity).toHaveBeenCalled();
   });
 
@@ -267,17 +303,18 @@ describe('Documents list refresh after drawer save', () => {
     vi.useFakeTimers();
     try {
       render(<Documents {...entityProps} documents={[EXISTING_DOC]} />);
-      fireEvent.click(screen.getByTestId('doc-card'));
+      await openForEditing();
       await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
       expect(screen.getByTestId('fallback-editor')).toBeInTheDocument();
       await act(async () => { await Promise.resolve(); });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
       await act(async () => { await vi.advanceTimersByTimeAsync(100); });
 
       expect(updateBlockContent).toHaveBeenCalled();
       expect(getDocumentsByEntity).toHaveBeenCalled();
-      expect(screen.queryByTestId('drawer')).not.toBeInTheDocument();
+      expect(screen.getByTestId('viewer')).toBeInTheDocument();
+      expect(screen.queryByTestId('fallback-editor')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -285,16 +322,32 @@ describe('Documents list refresh after drawer save', () => {
 
   it('refetches after renaming an existing document', async () => {
     render(<Documents {...entityProps} documents={[EXISTING_DOC]} />);
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateDocument).toHaveBeenCalledExactlyOnceWith('doc-1', { document_name: 'Renamed' }));
     expect(vi.mocked(syncCollabSnapshot).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(updateDocument).mock.invocationCallOrder[0]);
     await waitFor(() => expect(getDocumentsByEntity).toHaveBeenCalled());
+    expect(await screen.findByRole('heading', { name: 'Renamed' })).toBeInTheDocument();
+  });
+
+  it('reopens a renamed document under its new name', async () => {
+    const renamed = { ...EXISTING_DOC, document_name: 'Renamed' };
+    asMock(getDocumentsByEntity).mockResolvedValue({ documents: [renamed], totalCount: 1, totalPages: 1 });
+    render(<Documents {...entityProps} documents={[EXISTING_DOC]} />);
+    await openForEditing();
+    fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('drawer')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('doc-card'));
+
+    expect(await screen.findByRole('heading', { name: 'Renamed' })).toBeInTheDocument();
   });
 
   it('refetches after the pre-created document is deleted on cancel, delete first', async () => {
@@ -313,7 +366,7 @@ describe('Documents list refresh after drawer save', () => {
   });
 
   it('bumps the folder tree after a save in folder mode', async () => {
-    render(<Documents id="documents" gridColumns={3} userId="user-1" documents={[]} isLoading={false} />);
+    render(<Documents id="documents" userId="user-1" documents={[]} isLoading={false} />);
     await waitFor(() => expect(mockTreeMounts).toBeGreaterThan(0));
     await startNewDocument();
     await waitFor(() => expect(mockTreeMounts).toBeGreaterThan(1)); // bumped on pre-create

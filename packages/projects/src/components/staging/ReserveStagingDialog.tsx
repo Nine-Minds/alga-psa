@@ -3,14 +3,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
+import {
+  hasStockConflictCounts,
+  isStockConflictResult,
+  type StockConflictResult,
+} from '@alga-psa/inventory/lib/stockConflict';
 import type { IServicePrice } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
@@ -20,7 +26,7 @@ import {
   listProjectStagingUnits,
   reserveProjectStaging,
 } from '../../actions/stagingActions';
-import type { StagingTaskOption } from './stagingTypes';
+import { stagingTaskLabel, type StagingTaskOption } from './stagingTypes';
 
 const NO_TASK = '__none__';
 
@@ -53,7 +59,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
 
   const [productId, setProductId] = useState('');
   const [productLabel, setProductLabel] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState<number | undefined>(1);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [locationId, setLocationId] = useState('');
   const [units, setUnits] = useState<Array<{ unit_id: string; serial_number: string; location_name: string | null }>>([]);
@@ -142,7 +148,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
       setError(st('selectProduct', 'Choose a product.'));
       return;
     }
-    if (!Number.isFinite(requested) || requested < 1) {
+    if (requested === undefined || requested < 1) {
       setError(st('quantityMin', 'Quantity must be at least 1.'));
       return;
     }
@@ -177,21 +183,28 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
 
   const conflictMessage = conflict
     ? conflict.reason === 'on_hand'
-      ? st('conflictOnHand', 'Only {{onHand}} on hand, {{requested}} requested. Nothing was reserved.', conflict as never)
-      : st(
-        'conflictFree',
-        'Only {{free}} free: {{reserved}} reserved and {{held}} on hard hold for sales orders or projects. You asked for {{requested}}. Nothing was reserved.',
-        { ...conflict, free: Math.max(0, conflict.free) } as never,
-      )
+      ? hasStockConflictCounts(conflict)
+        ? st('conflictOnHand', 'Only {{onHand}} on hand, {{requested}} requested. Nothing was reserved.', conflict as never)
+        : st('conflictOnHandRedacted', 'Not enough stock is available. Nothing was reserved.')
+      : hasStockConflictCounts(conflict)
+        ? st(
+            'conflictFree',
+            'Only {{free}} free: {{reserved}} reserved and {{held}} on hard hold for sales orders or projects. You asked for {{requested}}. Nothing was reserved.',
+            { ...conflict, free: Math.max(0, conflict.free) } as never,
+          )
+        : st(
+            'conflictFreeRedacted',
+            'Not enough free stock is available because stock is reserved or on hard hold. Nothing was reserved.',
+          )
     : null;
 
   return (
     <Dialog id="staging-reserve-dialog" isOpen={isOpen} onClose={onClose} title={st('title', 'Reserve stock')}>
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Reserving holds stock for this project without using it up. Stock is used, and billed, only when you install it.')}
         </p>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-reserve-product">{st('product', 'Product')}</Label>
           <AsyncSearchableSelect
             id="staging-reserve-product"
@@ -222,7 +235,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         {productId && availability?.track_stock && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="staging-reserve-location">{st('location', 'Reserve from')}</Label>
             <CustomSelect
               id="staging-reserve-location"
@@ -244,9 +257,9 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         {serialized && canReadInventory && units.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <Label>{st('units', 'Units (optional: leave empty to take the oldest)')}</Label>
-            <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-1">
+            <div className="max-h-40 overflow-y-auto rounded border p-inset space-y-fact">
               {units.map((unit) => (
                 <Checkbox
                   key={unit.unit_id}
@@ -268,25 +281,25 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
           <p className="text-xs text-muted-foreground">{st('noUnitPicker', 'You cannot see stock units, so the oldest units are taken.')}</p>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-field">
+          <div className="space-y-label">
             <Label htmlFor="staging-reserve-quantity">{st('quantity', 'Quantity')}</Label>
-            <Input
+            <NumericInput
               id="staging-reserve-quantity"
-              type="number"
+              maxDecimals={0}
               min={1}
               value={serialized && pickedUnits.size > 0 ? pickedUnits.size : quantity}
               disabled={serialized && pickedUnits.size > 0}
-              onChange={(event) => setQuantity(Math.floor(Number(event.target.value)))}
+              onChange={setQuantity}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="staging-reserve-task">{st('task', 'Task')}</Label>
             <CustomSelect
               id="staging-reserve-task"
               options={[
                 { value: NO_TASK, label: st('noTask', 'No task') },
-                ...tasks.map((task) => ({ value: task.task_id, label: `${task.phase_name}: ${task.task_name}` })),
+                ...tasks.map((task) => ({ value: task.task_id, label: stagingTaskLabel(task, t('taskList.hiddenName', 'Task name hidden')) })),
               ]}
               value={taskId}
               onValueChange={setTaskId}
@@ -295,8 +308,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         </div>
 
         {productId && (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="staging-reserve-currency">{st('currency', 'Currency')}</Label>
               <CustomSelect
                 id="staging-reserve-currency"
@@ -310,15 +323,14 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
                 placeholder={st('currencyPlaceholder', 'Tenant default')}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="staging-reserve-rate">{st('rate', 'Planned rate (per unit)')}</Label>
-              <Input
+              <CurrencyInput
                 id="staging-reserve-rate"
-                type="number"
+                currencyCode={currency || undefined}
                 min={0}
-                step="0.01"
-                value={(rate / 100).toFixed(2)}
-                onChange={(event) => setRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
+                value={fromMinorUnits(rate, undefined, currency || undefined)}
+                onChange={(amount) => setRate(toMinorUnits(amount ?? 0, undefined, currency || undefined))}
               />
             </div>
           </div>
@@ -340,7 +352,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-reserve-submit" onClick={handleReserve} disabled={isSaving || !productId}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Reserve')}
         </Button>
       </DialogFooter>

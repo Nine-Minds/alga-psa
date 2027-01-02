@@ -23,6 +23,14 @@ class FakeQuery {
     return this;
   }
 
+  whereNotNull() {
+    return this;
+  }
+
+  whereIn() {
+    return this;
+  }
+
   leftJoin() {
     return this;
   }
@@ -87,6 +95,10 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
+}));
+
+vi.mock('@alga-psa/shared/billingClients/bundledServiceRateRule', () => ({
+  listIgnoredBundledServiceRates: async () => new Map(),
 }));
 
 vi.mock('../src/lib/authHelpers', () => ({

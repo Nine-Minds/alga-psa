@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dia
 import { Button } from '@alga-psa/ui/components/Button';
 import type { IComment } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import {
   formatCommentMetadataJson,
   summarizeCommentMetadataForDebug,
@@ -49,9 +50,9 @@ export function CommentMetadataDebugModal({
       draggable={false}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <section aria-label={t('debug.summary', 'Summary')}>
-            <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+            <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-title">
               {t('debug.summary', 'Summary')}
             </h3>
             {summaryRows.length === 0 ? (
@@ -59,11 +60,11 @@ export function CommentMetadataDebugModal({
                 {t('debug.noPrioritizedFields', 'No prioritized fields present.')}
               </p>
             ) : (
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+              <dl className="grid grid-cols-1 gap-x-field gap-y-fact text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
                 {summaryRows.map((row) => (
                   <React.Fragment key={row.label}>
                     <dt className="text-[rgb(var(--color-text-500))] break-words">{row.label}</dt>
-                    <dd className="font-mono text-xs text-[rgb(var(--color-text-900))] break-words">
+                    <dd className="font-identifier text-xs text-[rgb(var(--color-text-900))] break-words">
                       {row.value}
                     </dd>
                   </React.Fragment>
@@ -72,7 +73,7 @@ export function CommentMetadataDebugModal({
             )}
           </section>
           <section aria-label={t('debug.rawMetadata', 'Raw metadata')}>
-            <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center justify-between gap-toolbar mb-head">
               <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                 {t('debug.rawJson', 'Raw JSON')}
               </h3>
@@ -90,12 +91,12 @@ export function CommentMetadataDebugModal({
                     : t('debug.copy', 'Copy')}
               </Button>
             </div>
-            <pre
-              className="max-h-64 overflow-auto rounded-md border border-[rgb(var(--color-border-200))] bg-gray-50 p-3 text-xs font-mono whitespace-pre-wrap break-words dark:bg-[rgb(var(--color-border-100))]"
+            <CodeBlock
+              className="max-h-64"
               tabIndex={0}
             >
               {jsonText}
-            </pre>
+            </CodeBlock>
           </section>
         </div>
       </DialogContent>

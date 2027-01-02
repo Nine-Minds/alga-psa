@@ -11,14 +11,14 @@
 import type { NextRequest } from 'next/server';
 import type { TaskQueryParams } from '@shared/workflow/persistence/taskInboxInterfaces';
 import { listWorkflowTasksForApi } from '@alga-psa/user-activities/server/workflow-task-actions';
-import { runWithTenant } from '@/lib/db';
 import { createPaginatedResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
 import { listWorkflowTasksQuerySchema } from '@/lib/api/schemas/workflowTaskSchemas';
-import { resolveWorkflowTaskAuthContext, classifyWorkflowTaskError } from './utils';
+import { resolveWorkflowTaskAuthContext, runWithWorkflowTaskAuth, classifyWorkflowTaskError } from './utils';
 
 export async function GET(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveWorkflowTaskAuthContext(req);
+    const auth = await resolveWorkflowTaskAuthContext(req);
+    const { tenant, user, viaPrincipalUserId } = auth;
     const query = listWorkflowTasksQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams.entries()),
     );
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       params.status = query.status as unknown as TaskQueryParams['status'];
     }
 
-    const result = await runWithTenant(tenant, () => listWorkflowTasksForApi(user, tenant, params));
+    const result = await runWithWorkflowTaskAuth(auth, () => listWorkflowTasksForApi(user, tenant, params, viaPrincipalUserId));
 
     return createPaginatedResponse(result.tasks, result.total, result.page, result.pageSize);
   } catch (error) {

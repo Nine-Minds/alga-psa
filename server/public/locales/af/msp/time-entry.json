@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Bekyk",
-      "back": "Terug",
-      "save": "Stoor inskrywing",
-      "saveGeneric": "Stoor",
-      "saving": "Stoor tans…",
       "cancel": "Kanselleer",
       "reset": "Stel terug",
       "delete": "Skrap",
@@ -18,7 +14,6 @@
       "select": "Kies",
       "getStarted": "Begin",
       "addItem": "Voeg item by",
-      "addEntry": "Inskrywing",
       "addComment": "Voeg opmerking by",
       "adding": "Voeg tans by…",
       "approve": "Keur goed",
@@ -154,7 +149,8 @@
       "durationSameDay": "Die tydinskrywing moet op dieselfde dag eindig.",
       "endSameDay": "Die begin- en eindtyd moet op dieselfde dag val.",
       "invalidTimeRange": "Voer ’n geldige begin- en eindtyd in.",
-      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie."
+      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie.",
+      "servicesLoadFailed": "Die dienste kon nie gelaai word nie. Maak dit toe en probeer weer."
     },
     "serviceSource": {
       "task": "Verstekdiens van die taak",
@@ -168,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Skep ad hoc-inskrywing"
+      "createAdHocEntry": "Voeg ad hoc-inskrywing by"
     },
     "placeholders": {
       "search": "Soek werkitems…",
@@ -321,13 +317,20 @@
     },
     "reverseApproval": {
       "reason": "Goedkeuring deur bestuurder teruggetrek",
-      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}"
+      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}",
+      "unknownError": "Onbekende fout",
+      "confirmNamed": "Is u seker u wil die goedkeuring van {{name}} se tydstaat terugtrek?",
+      "confirm": "Is u seker u wil die goedkeuring van hierdie tydstaat terugtrek?"
     },
     "bulk": {
       "actionBar": {
         "selectedCount": "{{count}} gekies",
         "clear": "Maak seleksie skoon"
       }
+    },
+    "errors": {
+      "actionFailed": "Hierdie handeling kon nie voltooi word nie. Probeer asseblief weer.",
+      "ownSheetSkipped": "U eie tydstaat is oorgeslaan; 'n ander goedkeurder moet dit goedkeur."
     }
   },
   "workItemDrawer": {
@@ -468,12 +471,16 @@
       "removeEntriesFirst": "Verwyder die tydinskrywings voordat u hierdie tydstaat verwyder.",
       "onlyApprovedReopenable": "Slegs goedgekeurde tydstate kan heropen word.",
       "invoicedCannotReopen": "Hierdie tydstaat bevat tyd wat reeds gefaktureer is en kan nie heropen word nie.",
-      "notEditable": "Hierdie tydstaat is gesluit. Kies ’n konseptydstaat of ’n tydstaat waarvoor wysigings versoek is."
+      "notEditable": "Hierdie tydstaat is gesluit. Kies ’n konseptydstaat of ’n tydstaat waarvoor wysigings versoek is.",
+      "selfApprovalDenied": "Goedkeurders kan nie hul eie tydinskrywings goedkeur nie.",
+      "approveSubjectDenied": "U is nie gemagtig om hierdie gebruiker se tyd goed te keur nie."
     },
     "timeEntry": {
       "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "serviceRequired": "Kies ’n diens voordat u hierdie tydinskrywing stoor.",
+      "operationalNoBilling": "U tyd word sonder ’n diens of faktureringsbesonderhede aangeteken. Verfris en probeer weer.",
       "alreadyInvoiced": "Hierdie tydinskrywing is reeds gefaktureer en kan nie gewysig word nie.",
+      "notEditable": "Hierdie inskrywing is reeds ingedien of goedgekeur en is nie vir veranderinge teruggestuur nie, dus kan dit nie verander word nie.",
       "workItemTypeUnsupported": "Die gekose tipe werkitem word nie vir tydinskrywings ondersteun nie.",
       "bucketUpdateFailed": "Die urepoel se verbruik kon nie vir hierdie tydinskrywing bygewerk word nie. Verfris en probeer weer.",
       "wrongTimeSheet": "Hierdie tydinskrywing hoort nie op die gekose tydstaat nie.",
@@ -602,5 +609,16 @@
     "reflectionLabel": "Tydstaatbestuur",
     "delegationDisabledPrefix": "Tydinskrywing namens ander gebruikers is tans gedeaktiveer. Aktiveer die funksievlag",
     "delegationDisabledSuffix": "om ander gebruikers se tydstate te wysig."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Die tydinskrywing kon nie gestoor word nie. Probeer weer.",
+    "deleteFailed": "Die tydinskrywing kon nie geskrap word nie. Probeer weer.",
+    "addTitle": "Voeg nuwe tydinskrywing vir {{name}} by",
+    "editTitle": "Wysig tydinskrywing vir {{name}}",
+    "viewTitle": "Wys tydinskrywing vir {{name}}",
+    "deleteConfirm": "Is u seker u wil hierdie tydinskrywing skrap?",
+    "discardTitle": "Verwerp wysigings",
+    "discardConfirm": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil dit verwerp?",
+    "discard": "Verwerp"
   }
 }

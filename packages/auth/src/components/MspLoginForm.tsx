@@ -66,7 +66,7 @@ export default function MspLoginForm({
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'msp-login-form',
     type: 'form',
-    label: 'MSP Login'
+    label: 'MSP login'
   });
 
   const persistRememberedEmail = async () => {
@@ -134,8 +134,8 @@ export default function MspLoginForm({
         // attempt, so the captcha challenge is left alone.
         onError({
           type: 'error',
-          title: t('signIn.errors.ssoRequiredTitle', 'Single Sign-On Required'),
-          message: t('signIn.errors.ssoRequiredMessage', 'Your organization requires single sign-on. Use one of the single sign-on options below to sign in.')
+          title: t('signIn.errors.ssoRequiredTitle', 'Single sign-on required'),
+          message: t('signIn.errors.ssoRequiredMessage', 'Your organization requires single sign-on. Use one of the single sign-on options to sign in.')
         });
       } else if (result?.code === 'CAPTCHA_REQUIRED') {
         await captcha.requireCaptcha();
@@ -143,7 +143,7 @@ export default function MspLoginForm({
       } else if (result?.code === 'RATE_LIMITED') {
         onError({
           type: 'error',
-          title: t('signIn.errors.rateLimitedTitle', 'Too Many Attempts'),
+          title: t('signIn.errors.rateLimitedTitle', 'Too many attempts'),
           message: t('signIn.errors.rateLimitedMessage', 'Too many failed sign-in attempts. Please wait a few minutes before trying again.')
         });
       } else if (result?.code === 'TENANT_REQUIRED') {
@@ -158,7 +158,7 @@ export default function MspLoginForm({
         }
         onError({
           type: 'error',
-          title: t('signIn.errors.failedTitle', 'Sign-in Failed'),
+          title: t('signIn.errors.failedTitle', 'Sign-in failed'),
           message: t('signIn.errors.failedMessage', 'Invalid email or password. Please try again.')
         });
       } else if (result?.url) {
@@ -180,13 +180,13 @@ export default function MspLoginForm({
   return (
     <>
     <form 
-      className="mt-8 space-y-6" 
+      className="mt-block space-y-field" 
       onSubmit={handleSubmit}
       method="POST"
       {...withDataAutomationId({ id: 'msp-login-form' })}
     >
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="msp-email-field">{t('signIn.form.emailLabel', 'Email')}</Label>
           <Input
             type="email"
@@ -204,7 +204,7 @@ export default function MspLoginForm({
             autoComplete="email"
           />
         </div>
-        <div className="space-y-2 relative">
+        <div className="space-y-label relative">
           <Label htmlFor="msp-password-field">{t('signIn.form.passwordLabel', 'Password')}</Label>
           <div className="relative">
             <Input
@@ -217,21 +217,23 @@ export default function MspLoginForm({
               required
               className="w-full"
               autoComplete="current-password"
+              trailingAdornment={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-bare"
+                  className="hover:bg-transparent"
+                  onClick={() => setShowPassword(!showPassword)}
+                  id="msp-toggle-password-visibility"
+                >
+                  {showPassword ? (
+                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                  ) : (
+                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                  )}
+                </Button>
+              }
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-transparent"
-              onClick={() => setShowPassword(!showPassword)}
-              id="msp-toggle-password-visibility"
-            >
-              {showPassword ? (
-                <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-              ) : (
-                <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-              )}
-            </Button>
           </div>
         </div>
         <Checkbox
@@ -259,7 +261,7 @@ export default function MspLoginForm({
               )}
             </p>
             {linksRequested ? (
-              <p className="mt-2" id="msp-send-org-links-confirmation" role="status">
+              <p className="mt-fact" id="msp-send-org-links-confirmation" role="status">
                 {linksRetryAfterMinutes !== null
                   ? t('signIn.tenantRequired.rateLimited', {
                       count: linksRetryAfterMinutes,
@@ -277,7 +279,7 @@ export default function MspLoginForm({
               id="msp-send-org-links-button"
               variant="outline"
               size="sm"
-              className="mt-2"
+              className="mt-head"
               disabled={linksRequested || isSendingLinks || !email}
               onClick={handleSendOrgLinks}
             >
@@ -296,7 +298,7 @@ export default function MspLoginForm({
         />
       )}
 
-        <div className="text-sm text-right space-y-1">
+        <div className="text-sm text-right space-y-fact">
           <div>
             <Link href={tenantSlug ? `/auth/msp/forgot-password?tenant=${encodeURIComponent(tenantSlug)}` : '/auth/msp/forgot-password'}
             className="font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-400))]"

@@ -5,7 +5,6 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertReco
 vi.mock('../src/lib/timeEntryAuthorization', () => ({
   authorizeTimeEntryMutation: vi.fn(async () => ({ allowed: true, reasons: [] })),
   assertTimeEntryWorkItemAccess: vi.fn(async () => ({})),
-  canStaffTicketOnTimeEntry: vi.fn(async () => true),
   canStaffProjectTaskOnTimeEntry: vi.fn(async () => true),
 }));
 import { ZodError } from 'zod';
@@ -19,6 +18,7 @@ const computeWorkDateFieldsMock = vi.fn();
 const createTimeEntryChangeRequestRecordMock = vi.fn();
 const fetchTimeEntryChangeRequestsForEntryIdsFromDbMock = vi.fn();
 const markTimeEntryChangeRequestsHandledMock = vi.fn();
+const runTimeSheetTransitionMock = vi.fn();
 const resolveContractLineSelectionMock = vi.fn(async () => ({
   selectedContractLineId: null,
   decision: 'ambiguous_or_unresolved' as const,
@@ -41,6 +41,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  withTransaction: (knex: any, callback: (trx: any) => unknown) => knex.transaction(callback),
   resolveUserTimeZone: (...args: any[]) => resolveUserTimeZoneMock(...args),
   computeWorkDateFields: (...args: any[]) => computeWorkDateFieldsMock(...args),
   truncateToMinute: (value: string | Date) =>
@@ -65,6 +66,13 @@ vi.mock('../src/actions/timeEntryDelegationAuth', () => ({
   assertCanActOnBehalf: (...args: any[]) => assertCanActOnBehalfMock(...args),
 }));
 
+// The row-locked lifecycle engine is exercised against PostgreSQL in
+// timeSheetService.createUpdate.integration.test.ts; this fake DB only checks the hand-off.
+vi.mock('../src/lib/timeSheetApprovalTransition', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  runTimeSheetTransition: (...args: any[]) => runTimeSheetTransitionMock(...args),
+}));
+
 vi.mock('../src/lib/contractLineDisambiguation', () => ({
   resolveContractLineSelection: (...args: any[]) => resolveContractLineSelectionMock(...args),
 }));
@@ -86,6 +94,7 @@ vi.mock('../src/actions/timeEntryChangeRequestActions', () => ({
 
 type DbStubConfig = {
   existingEntry: Record<string, any>;
+  scheduleTitle?: string;
   updatedEntry?: Record<string, any>;
   timeSheetStatus?: string;
   initialBillableDuration?: number;
@@ -98,7 +107,7 @@ function createDbStub(config: DbStubConfig) {
   };
 
   const db: any = (table: string) => {
-    const state: { criteria?: Record<string, any>; selectColumns?: string[] } = {};
+    const state: { criteria?: Record<string, any>; selectColumns?: string[]; forUpdate?: boolean } = {};
 
     const builder: any = {
       where(criteria: Record<string, any>) {
@@ -106,6 +115,7 @@ function createDbStub(config: DbStubConfig) {
         return builder;
       },
       forUpdate() {
+        state.forUpdate = true;
         return builder;
       },
       select(...columns: string[]) {
@@ -118,6 +128,13 @@ function createDbStub(config: DbStubConfig) {
         }
 
         if (table === 'time_entries') {
+          if (state.forUpdate) {
+            return Promise.resolve({
+              ...config.existingEntry,
+              approval_status: config.existingEntry.approval_status ?? 'DRAFT',
+              billable_duration: config.initialBillableDuration ?? 0,
+            });
+          }
           if (state.selectColumns?.includes('billable_duration')) {
             return Promise.resolve({ billable_duration: config.initialBillableDuration ?? 0 });
           }
@@ -135,6 +152,9 @@ function createDbStub(config: DbStubConfig) {
         }
         if (table === 'tickets') {
           return Promise.resolve({ client_id: 'client-1' });
+        }
+        if (table === 'schedule_entries') {
+          return Promise.resolve(config.scheduleTitle ? { title: config.scheduleTitle } : undefined);
         }
 
         throw new Error(`Unexpected first() call for table ${table}`);
@@ -287,6 +307,7 @@ describe('time entry change-request action integration', () => {
       work_timezone: 'America/New_York',
     }));
     fetchTimeEntryChangeRequestsForEntryIdsFromDbMock.mockResolvedValue(new Map());
+    runTimeSheetTransitionMock.mockResolvedValue(undefined);
   });
 
   it('T003/T025: requesting changes creates a change-request record and keeps creating new records across review cycles', async () => {
@@ -322,8 +343,19 @@ describe('time entry change-request action integration', () => {
       },
     );
 
-    expect(calls.entryUpdates).toHaveLength(2);
-    expect(calls.sheetUpdates).toHaveLength(2);
+    // Each review cycle goes through the lifecycle engine for the entry's parent sheet; the action
+    // itself writes neither the entry nor the sheet.
+    expect(runTimeSheetTransitionMock).toHaveBeenCalledTimes(2);
+    expect(runTimeSheetTransitionMock).toHaveBeenCalledWith(expect.objectContaining({
+      knex: db,
+      tenant: 'tenant-1',
+      timeSheetId: 'sheet-1',
+      operation: 'requestEntryChanges',
+      entryIds: ['entry-1'],
+      actor: expect.objectContaining({ userId: 'manager-1' }),
+    }));
+    expect(calls.entryUpdates).toHaveLength(0);
+    expect(calls.sheetUpdates).toHaveLength(0);
     expect(createTimeEntryChangeRequestRecordMock).toHaveBeenCalledTimes(2);
     expect(createTimeEntryChangeRequestRecordMock).toHaveBeenNthCalledWith(1, db, {
       tenant: 'tenant-1',
@@ -417,7 +449,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Updated notes',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         service_id: 'service-1',
       },
     );
@@ -480,7 +511,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Updated notes',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         service_id: 'service-1',
       },
     );
@@ -541,7 +571,6 @@ describe('time entry change-request action integration', () => {
           billable_duration: 60,
           notes: `${scenario.label} update`,
           user_id: 'user-1',
-          approval_status: 'DRAFT',
           service_id: 'service-1',
         },
       );
@@ -570,9 +599,26 @@ describe('time entry change-request action integration', () => {
       billable_duration: 0,
       notes: 'Updated notes',
       user_id: 'user-1',
-      approval_status: 'DRAFT',
       tenant: 'tenant-1',
     })).toThrowError(ZodError);
+  });
+
+  it.each([
+    [undefined, 'Ad hoc entry'],
+    ['Main Office Visit', 'Main Office Visit'],
+  ] as const)('uses sentence case only for the fallback when the schedule title is %s', async (scheduleTitle, expected) => {
+    const date = new Date('2026-03-10T09:00:00Z');
+    const { db } = createDbStub({
+      scheduleTitle,
+      existingEntry: {
+        user_id: 'user-1', work_item_type: 'ad_hoc', work_item_id: 'schedule-1',
+        start_time: date, end_time: date, created_at: date, updated_at: date,
+      },
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: db });
+    const { getTimeEntryById } = await import('../src/actions/timeEntryCrudActions');
+    const result = await (getTimeEntryById as any)({ user_id: 'user-1' }, { tenant: 'tenant-1' }, 'entry-1');
+    expect(result.workItem.name).toBe(expected);
   });
 
   it('T012: fetchTimeEntriesForTimeSheet returns entry-level feedback alongside entry data', async () => {
@@ -629,7 +675,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 60,
         notes: 'Should not persist',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         created_at: '2026-03-10T09:00:00.000Z',
         updated_at: '2026-03-10T09:00:00.000Z',
         service_id: 'service-1',
@@ -668,7 +713,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Should not persist',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         created_at: '2026-03-10T09:00:00.000Z',
         updated_at: '2026-03-10T09:00:00.000Z',
         service_id: 'service-1',

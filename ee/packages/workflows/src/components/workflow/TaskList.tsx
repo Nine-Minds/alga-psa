@@ -2,20 +2,13 @@ import { useState, useEffect } from 'react';
 import { getUserTasks, claimTask, unclaimTask } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import type { TaskDetails, TaskQueryParams } from '@alga-psa/workflows/persistence';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useRouter } from 'next/navigation';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-
-// Simple Spinner component
-function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizeClass = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
-  return (
-    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-primary-500 ${sizeClass}`}></div>
-  );
-}
 
 // Simple Pagination component
 function Pagination({
@@ -29,7 +22,7 @@ function Pagination({
 }) {
   const { t } = useTranslation('msp/workflows');
   return (
-    <div className="flex items-center space-x-2">
+    <div className="flex items-center space-x-toolbar">
       <Button
         id="prev-page"
         variant="outline"
@@ -134,7 +127,8 @@ export function TaskList({
       ));
     } catch (err) {
       setError(t('taskList.errors.claimFailed', {
-        defaultValue: 'Failed to claim task. Please try again.',
+        defaultValue: 'Failed to claim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error claiming task:', err);
     } finally {
@@ -156,7 +150,8 @@ export function TaskList({
       ));
     } catch (err) {
       setError(t('taskList.errors.unclaimFailed', {
-        defaultValue: 'Failed to unclaim task. Please try again.',
+        defaultValue: 'Failed to unclaim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error unclaiming task:', err);
     } finally {
@@ -196,7 +191,7 @@ export function TaskList({
     }
     
     return (
-      <Badge variant={variant} className="ml-2">
+      <Badge variant={variant} className="ml-toolbar">
         {priority}
       </Badge>
     );
@@ -265,7 +260,7 @@ export function TaskList({
           }}
           disabled={isActionDisabled}
         >
-          {isThisTaskInProgress ? <Spinner size="sm" /> : t('taskList.actions.claim', { defaultValue: 'Claim' })}
+          {isThisTaskInProgress ? <Spinner size="button" /> : t('taskList.actions.claim', { defaultValue: 'Claim' })}
         </Button>
       );
     }
@@ -282,7 +277,7 @@ export function TaskList({
           }}
           disabled={isActionDisabled}
         >
-          {isThisTaskInProgress ? <Spinner size="sm" /> : t('taskList.actions.unclaim', { defaultValue: 'Unclaim' })}
+          {isThisTaskInProgress ? <Spinner size="button" /> : t('taskList.actions.unclaim', { defaultValue: 'Unclaim' })}
         </Button>
       );
     }
@@ -293,7 +288,7 @@ export function TaskList({
   // Render empty state
   if (!loading && tasks.length === 0) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskList.empty', { defaultValue: 'No tasks found' })}</p>
       </div>
     );
@@ -302,22 +297,22 @@ export function TaskList({
   return (
     <div className={className}>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       
       {loading ? (
-        <div className="flex justify-center p-8">
-          <Spinner size="lg" />
+        <div className="flex justify-center p-empty">
+          <Spinner size="sm" />
         </div>
       ) : (
         <>
-          <div className={`space-y-3 ${embedded ? 'max-h-[400px] overflow-y-auto' : ''}`}>
+          <div className={`space-y-block ${embedded ? 'max-h-[400px] overflow-y-auto' : ''}`}>
             {tasks.map((task) => (
               <Card
                 key={task.taskId}
-                className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
+                className="p-card cursor-pointer hover:bg-gray-50 transition-colors"
                 onClick={() => handleTaskSelect(task.taskId)}
               >
                 <div className="flex justify-between items-start">
@@ -327,9 +322,9 @@ export function TaskList({
                       {renderPriorityBadge(task.priority)}
                     </div>
                     {task.description && (
-                      <p className="text-gray-600 mt-1 line-clamp-2">{task.description}</p>
+                      <p className="text-gray-600 mt-fact line-clamp-2">{task.description}</p>
                     )}
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="mt-fact flex flex-wrap gap-toolbar">
                       {renderTaskStatus(task.status)}
                       {task.dueDate && (
                         <div className="text-sm text-gray-500">
@@ -347,7 +342,7 @@ export function TaskList({
           </div>
           
           {showPagination && totalPages > 1 && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-block flex justify-center">
               <Pagination
                 currentPage={filters.page || 1}
                 totalPages={totalPages}

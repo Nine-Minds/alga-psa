@@ -85,7 +85,7 @@ export function ServiceRequestAudienceEditor({ definitionId, initialAudience, re
   const tagPicker = (kind: 'client' | 'contact', chosen: string[], change: (ids: string[]) => void, id: string) => {
     const tags = tagsFor(kind);
     const names = tags.filter((tag) => chosen.includes(tag.tag_id)).map((tag) => tag.tag_text);
-    return <div className="flex flex-wrap items-center gap-2"><EntityTagBadges tags={tags.filter((tag) => chosen.includes(tag.tag_id))} maxBadges={tags.length} /><TagFilter id={id} tags={tags} selectedTags={names} onToggleTag={(name) => {
+    return <div className="flex flex-wrap items-center gap-toolbar"><EntityTagBadges tags={tags.filter((tag) => chosen.includes(tag.tag_id))} maxBadges={tags.length} /><TagFilter id={id} tags={tags} selectedTags={names} onToggleTag={(name) => {
       const tag = tags.find((item) => item.tag_text === name); if (!tag) return;
       change(chosen.includes(tag.tag_id) ? chosen.filter((item) => item !== tag.tag_id) : [...chosen, tag.tag_id]);
     }} onClearTags={() => change([])} triggerLabel={tx('chooseTags', 'Choose tags')} /></div>;
@@ -94,10 +94,10 @@ export function ServiceRequestAudienceEditor({ definitionId, initialAudience, re
     try { const result = await updateServiceRequestAudienceAction(definitionId, value); if (!result.success) throw new Error(result.message); setError(''); toast.success(tx('saved', 'Audience saved')); onSaved?.(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : tx('saveError', 'Could not save audience.')); }
   };
-  return <div id="service-request-audience-editor" className="space-y-3">
-    {!editorShape ? <div className="space-y-2"><p>{tx('convertedReadOnly', 'This migrated audience is preserved as a read-only policy.')}</p><Button id="audience-replace" onClick={() => update({ join: 'or', clauses: [] })}>{tx('replace', 'Replace with a new audience')}</Button></div> : <>
+  return <div id="service-request-audience-editor" className="space-y-field">
+    {!editorShape ? <div className="space-y-head"><p>{tx('convertedReadOnly', 'This migrated audience is preserved as a read-only policy.')}</p><Button id="audience-replace" onClick={() => update({ join: 'or', clauses: [] })}>{tx('replace', 'Replace with a new audience')}</Button></div> : <>
       <RadioGroup id="service-request-audience-mode" name="service-request-audience-mode" value={selected ? 'selected' : 'everyone'} disabled={disabled} onChange={(mode) => update(mode === 'selected' ? { join: 'or', clauses: [] } : { join: 'and', clauses: [] })} options={[{ value: 'everyone', label: tx('everyone', 'Everyone') }, { value: 'selected', label: tx('scoped', 'Selected clients and client users') }]} />
-      {selected && <div className="space-y-3">
+      {selected && <div className="space-y-field">
         <ClientPicker id="audience-client-picker" searchClients={searchClientsForPicker} selectedClientId={null} excludeIds={clientIds} disabled={disabled} onSelect={(id) => { if (id) add(clause('client.id', [id])); }} />
         <ContactPicker id="audience-contact-picker" contacts={contacts} value="" onValueChange={(id) => { if (id) add(clause('contact.id', [id])); }} />
         {(['client', 'contact'] as const).map((kind) => <div key={kind}><span>{kind === 'client' ? tx('clientTags', 'Client tags') : tx('contactTags', 'Contact tags')}</span>{tagPicker(kind, [], (ids) => { if (ids.length) add(clause(`${kind}.tags`, ids)); }, `audience-add-${kind}-tag`)}</div>)}
@@ -106,7 +106,7 @@ export function ServiceRequestAudienceEditor({ definitionId, initialAudience, re
           const group = base.path === 'contact.group.id' ? options?.groups.find((g) => ids.includes(g.group_id)) : undefined;
           const clientId = base.path === 'client.id' ? ids[0] : group?.client_id;
           const client = clients.find((item) => item.client_id === clientId);
-          return <div key={`${base.path}-${index}`} className="space-y-2 rounded border p-3">
+          return <div key={`${base.path}-${index}`} className="space-y-head rounded border p-tile">
             {clientId && <EntityChip kind="client" id={clientId} name={client?.client_name ?? tx('missingClient', 'Unavailable client')} tags={client?.displayTags} imageUrl={client?.logoUrl} />}
             {base.path === 'contact.id' && ids.map((id, contactIndex) => {
               const contact = contacts.find((item) => item.contact_name_id === id);

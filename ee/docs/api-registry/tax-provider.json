@@ -1,0 +1,64 @@
+{
+  "entries": [
+    {
+      "match": {
+        "method": "put",
+        "path": "/api/v1/financial/tax/provider-settings"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    },
+    {
+      "match": {
+        "method": "put",
+        "path": "/api/v1/clients/{id}/tax-provider"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    },
+    {
+      "match": {
+        "method": "put",
+        "path": "/api/v1/services/{id}/provider-tax-code"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "service"
+      }
+    },
+    {
+      "match": {
+        "method": "post",
+        "path": "/api/v1/financial/tax/avalara/test-connection"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    },
+    {
+      "match": {
+        "method": "post",
+        "path": "/api/v1/clients/{id}/tax-provider/address-check"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    },
+    {
+      "match": {
+        "method": "post",
+        "path": "/api/v1/clients/{id}/locations/{locationId}/address-check"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    }
+  ]
+}

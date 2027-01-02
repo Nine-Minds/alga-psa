@@ -232,13 +232,13 @@ const CountryPicker = ({
         onClick={toggleDropdown}
         disabled={disabled}
         variant="outline"
-        className={`inline-flex items-center justify-between rounded-lg p-2 h-10 text-sm font-medium ${
+        className={`justify-between rounded-lg ${
           buttonWidth === 'full' ? 'w-full' : 'w-fit min-w-[200px]'
         }`}
       >
         <div className="flex items-center gap-2 flex-1">
           {currentCountry && (
-            <span className="chip-neutral text-sm font-mono px-1 rounded">
+            <span className="chip-neutral text-sm font-identifier px-1 rounded">
               {currentCountry.code}
             </span>
           )}
@@ -271,10 +271,10 @@ const CountryPicker = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                  leadingAdornment={<Search className="h-4 w-4" />}
+                  className="w-full text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                   autoComplete="off"
                 />
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
               </div>
             </div>
             
@@ -299,7 +299,7 @@ const CountryPicker = ({
                     >
                       <span className="text-base">{getCountryFlag(country.code)}</span>
                       <span className="flex-1 truncate">{country.name}</span>
-                      <span className="chip-neutral text-xs font-mono px-1 rounded ml-2">
+                      <span className="chip-neutral text-xs font-identifier px-1 rounded ml-2">
                         {country.code}
                       </span>
                     </div>

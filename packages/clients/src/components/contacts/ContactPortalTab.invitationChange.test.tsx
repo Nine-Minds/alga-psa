@@ -84,14 +84,9 @@ vi.mock('../../actions/contact-actions/contactActions', () => ({
   updateContactPortalAdminStatus: vi.fn(),
   getUserByContactId: (...args: any[]) => getUserByContactIdMock(...args),
   getContactReportCount: async () => 0,
-  getClientPortalVisibilityBoardsByClient: async () => [],
-  getClientPortalVisibilityGroupById: vi.fn(),
   getClientPortalVisibilityGroupsForContact: async () => [],
-  getClientPortalVisibilityGroupAssignmentForContact: async () => null,
-  assignClientPortalVisibilityGroupToContact: vi.fn(),
-  createClientPortalVisibilityGroupForContact: vi.fn(),
-  updateClientPortalVisibilityGroupForContact: vi.fn(),
-  deleteClientPortalVisibilityGroupForContact: vi.fn(),
+  getContactGroupIdsForContact: async () => ({ group_ids: [] }),
+  setContactGroupsForContact: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/actions', () => ({
   assignRoleToUser: vi.fn(),
@@ -172,7 +167,7 @@ describe('ContactPortalTab invitation changes', () => {
       />
     );
 
-    fireEvent.click(await screen.findByText('Send Portal Invitation'));
+    fireEvent.click(await screen.findByText('Send portal invitation'));
 
     await waitFor(() => expect(onInvitationChanged).toHaveBeenCalled());
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ description: 'translated:contactPortalTab.toast.sendInviteSuccess' }));
@@ -207,7 +202,7 @@ describe('ContactPortalTab invitation changes', () => {
   it.each(['INVITATION_FAILED', undefined])('localizes send failures with code %s', async (errorCode) => {
     sendPortalInvitationMock.mockResolvedValue({ success: false, errorCode, error: 'Raw English failure' });
     render(<ContactPortalTab contact={contact} currentUserPermissions={permissions} />);
-    fireEvent.click(await screen.findByText('Send Portal Invitation'));
+    fireEvent.click(await screen.findByText('Send portal invitation'));
     await waitFor(() => expect(toastMock).toHaveBeenCalled());
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ description: 'translated:contactPortalTab.toast.sendInviteFailed' }));
   });
@@ -265,7 +260,7 @@ describe('ContactPortalTab invitations refused at use time', () => {
 
     render(<ContactPortalTab contact={contact} currentUserPermissions={permissions} />);
 
-    expect(await screen.findByText(/an address the contact no longer has/)).toBeInTheDocument();
+    expect(await screen.findByText(/sent to a previous main email/)).toBeInTheDocument();
     // Expired, not pending, so no live expiry is promised for a dead link — and
     // Resend (which replaces the dead link) is the offer, not Revoke.
     expect(screen.queryByText(/Expires:/)).not.toBeInTheDocument();

@@ -2,13 +2,14 @@
 
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
-import { currencyFractionDigits, getCurrencySymbol } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BillingTimingField } from './BillingTimingField';
 import {
@@ -63,10 +64,9 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
         ? Math.round(Number(line.custom_rate))
         : 0;
 
-  const digits = exactMinorUnits && currencyCode ? currencyFractionDigits(currencyCode) : 2;
-  const scale = 10 ** digits;
+  const scale = 10 ** (exactMinorUnits && currencyCode ? currencyFractionDigits(currencyCode) : 2);
 
-  const [rateInput, setRateInput] = useState<string>(() => (initialRateCents / scale).toFixed(digits));
+  const [rate, setRate] = useState(initialRateCents / scale);
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>(
     resolveEffectiveBillingTiming(line.contract_line_type, line.billing_timing)
   );
@@ -79,20 +79,10 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const currencySymbol = currencyCode ? getCurrencySymbol(currencyCode) : null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const dollars = Number.parseFloat(rateInput);
-    if (!Number.isFinite(dollars) || dollars < 0) {
-      setError(t('contractLineEdit.validation.validRateRequired', {
-        defaultValue: 'Please enter a valid rate (must be a non-negative number)',
-      }));
-      return;
-    }
-
-    const rateCents = Math.round(dollars * scale);
+    const rateCents = Math.round(rate * scale);
 
     setIsSaving(true);
     try {
@@ -120,36 +110,24 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
       isOpen={true}
       onClose={onClose}
       title={t('contractLineEdit.title', {
-        defaultValue: 'Edit Contract Line: {{name}}',
+        defaultValue: 'Edit contract line: {{name}}',
         name: line.contract_line_name ?? t('contractLineEdit.values.unnamedLine', { defaultValue: 'Unnamed line' }),
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button
-            id="cancel-edit-line-btn"
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSaving}
-          >
-            {t('contractLineEdit.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-edit-line-btn"
-            type="button"
-            onClick={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
-          >
-            {isSaving
-              ? t('contractLineEdit.actions.saving', { defaultValue: 'Saving...' })
-              : t('contractLineEdit.actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
-        </div>
+        <FormActions
+          id="edit-line"
+          cancelId="cancel-edit-line-btn"
+          saveId="save-edit-line-btn"
+          mode="edit"
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>
-        <form id="contract-line-edit-form" onSubmit={handleSubmit} className="space-y-6">
+        <form id="contract-line-edit-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -158,45 +136,18 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           )}
 
           {/* Custom Rate Section */}
-          <div className="space-y-4">
+          <div className="space-y-field">
             <h4 className="font-medium text-sm">{t('contractLineEdit.sections.pricing', { defaultValue: 'Pricing' })}</h4>
 
             <div>
               <Label htmlFor="contract-line-rate">{t('contractLineEdit.fields.rate', { defaultValue: 'Rate' })}</Label>
-              <div className="relative">
-                {currencySymbol && (
-                  <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                    {currencySymbol}
-                  </span>
-                )}
-                <Input
-                  id="contract-line-rate"
-                  type="text"
-                  inputMode="decimal"
-                  value={rateInput}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9.]/g, '');
-                    const decimalCount = (value.match(/\./g) || []).length;
-                    if (decimalCount <= 1) {
-                      setRateInput(value);
-                    }
-                  }}
-                  onBlur={() => {
-                    if (rateInput.trim() === '' || rateInput === '.') {
-                      setRateInput((0).toFixed(digits));
-                      return;
-                    }
-                    const dollars = Number.parseFloat(rateInput);
-                    if (!Number.isFinite(dollars) || dollars < 0) {
-                      setRateInput((0).toFixed(digits));
-                      return;
-                    }
-                    const minor = Math.round(dollars * scale);
-                    setRateInput((minor / scale).toFixed(digits));
-                  }}
-                  className={`${currencySymbol ? 'pl-10 ' : ''}[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                />
-              </div>
+              <CurrencyInput
+                id="contract-line-rate"
+                currencyCode={currencyCode ?? undefined}
+                min={0}
+                value={rate}
+                onChange={(value) => setRate(value ?? 0)}
+              />
             </div>
 
             <div>
@@ -212,7 +163,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
                   defaultValue: 'Printed on the invoice; defaults to the line name',
                 })}
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('contractLineEdit.fields.invoiceTextHelp', {
                   defaultValue: 'This text prints verbatim on the recurring invoice line.',
                 })}
@@ -230,7 +181,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
                   value={invoiceSubtitle}
                   onChange={(e) => setInvoiceSubtitle(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('contractLineEdit.fields.invoiceSubtitleHelp', {
                     defaultValue: 'A muted second line under the invoice line text.',
                   })}
@@ -240,9 +191,9 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           </div>
 
           {/* Billing Timing Section */}
-          <div className="space-y-4 border-t pt-4">
+          <div className="space-y-head border-t pt-field">
             <h4 className="font-medium text-sm">
-              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing Timing' })}
+              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing timing' })}
             </h4>
 
             <div>
@@ -258,7 +209,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
                 onChange={setBillingTiming}
                 hideHelp
               />
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-help">
                 {!isAdvanceTimingAllowedForLineType(line.contract_line_type)
                   ? t('billingTimingField.nonFixedHelp', {
                     defaultValue: 'Hourly and usage lines always bill in arrears, after the work happens.',
@@ -275,11 +226,11 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           </div>
 
           {isFixed && (
-            <div className="space-y-1 border-t pt-4">
+            <div className="space-y-fact border-t pt-field">
               <SwitchWithLabel
                 id="contract-line-enable-proration"
                 label={t('wizardFixed.proration.label', {
-                  defaultValue: 'Adjust for Partial Periods',
+                  defaultValue: 'Adjust for partial periods',
                 })}
                 checked={enableProration}
                 onCheckedChange={setEnableProration}

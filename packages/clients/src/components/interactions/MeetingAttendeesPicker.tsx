@@ -10,6 +10,8 @@ import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { GetUserAvatarUrlsBatch } from '@alga-psa/ui/components/UserPicker';
 import type { IContact } from '@alga-psa/types';
@@ -218,133 +220,134 @@ export function MeetingAttendeesPicker({
       return <ContactAvatar contactId={row.contactId} contactName={row.name ?? row.emailAddress} avatarUrl={row.avatarUrl ?? null} size="sm" />;
     }
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800">
+      <span className="flex h-control w-control shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800">
         <Mail className="h-4 w-4" />
       </span>
     );
   };
 
   return (
-    <div className="space-y-3" id={id}>
-      <div className="space-y-1">
-        <label className="text-sm font-medium">
-          {label ?? t('interactions.quickAdd.teams.attendees.label', { defaultValue: 'Attendees' })}
-        </label>
-        <p className="text-xs text-muted-foreground">
-          {t('interactions.quickAdd.teams.attendees.helper', {
-            defaultValue: 'Attendees receive a Teams calendar invite from the meeting organizer.',
-          })}
-        </p>
-      </div>
+    <div id={id}>
+      <FormField
+        label={label ?? t('interactions.quickAdd.teams.attendees.label', { defaultValue: 'Attendees' })}
+        help={t('interactions.quickAdd.teams.attendees.helper', {
+          defaultValue: 'Attendees receive a Teams calendar invite from the meeting organizer.',
+        })}
+      >
+        <FormFieldBoundary>
+          <div className="space-y-field">
+            <Tabs value={mode} onValueChange={(value) => { setMode(value as AddMode); setError(''); }}>
+              <TabsList className="gap-0">
+                <TabsTrigger value="contact" className="text-sm">
+                  {t('interactions.quickAdd.teams.attendees.tabs.contacts', { defaultValue: 'Contacts' })}
+                </TabsTrigger>
+                <TabsTrigger value="internal-user" className="text-sm">
+                  {t('interactions.quickAdd.teams.attendees.tabs.users', { defaultValue: 'Users' })}
+                </TabsTrigger>
+                <TabsTrigger value="email" className="text-sm">
+                  {t('interactions.quickAdd.teams.attendees.tabs.email', { defaultValue: 'Email' })}
+                </TabsTrigger>
+              </TabsList>
 
-      <Tabs value={mode} onValueChange={(value) => { setMode(value as AddMode); setError(''); }}>
-        <TabsList className="gap-0">
-          <TabsTrigger value="contact" className="px-3 py-1 text-sm">
-            {t('interactions.quickAdd.teams.attendees.tabs.contacts', { defaultValue: 'Contacts' })}
-          </TabsTrigger>
-          <TabsTrigger value="internal-user" className="px-3 py-1 text-sm">
-            {t('interactions.quickAdd.teams.attendees.tabs.users', { defaultValue: 'Users' })}
-          </TabsTrigger>
-          <TabsTrigger value="email" className="px-3 py-1 text-sm">
-            {t('interactions.quickAdd.teams.attendees.tabs.email', { defaultValue: 'Email' })}
-          </TabsTrigger>
-        </TabsList>
+              <div className="mt-head">
+                {mode === 'contact' && (
+                  <MultiContactPicker
+                    id={`${id}-contact-picker`}
+                    contacts={contacts}
+                    values={selectedContactIds}
+                    onValuesChange={(next) => { setSelectedContactIds(next); setError(''); }}
+                    clientId={clientId ?? undefined}
+                    placeholder={t('interactions.quickAdd.teams.attendees.addContact', { defaultValue: 'Select contacts...' })}
+                  />
+                )}
 
-        <div className="mt-2">
-          {mode === 'contact' && (
-            <MultiContactPicker
-              id={`${id}-contact-picker`}
-              contacts={contacts}
-              values={selectedContactIds}
-              onValuesChange={(next) => { setSelectedContactIds(next); setError(''); }}
-              clientId={clientId ?? undefined}
-              placeholder={t('interactions.quickAdd.teams.attendees.addContact', { defaultValue: 'Select contacts...' })}
-            />
-          )}
+                {mode === 'internal-user' && (
+                  <MultiUserPicker
+                    id={`${id}-user-picker`}
+                    values={selectedUserIds}
+                    onValuesChange={(next) => { setSelectedUserIds(next); setError(''); }}
+                    users={users}
+                    getUserAvatarUrlsBatch={getUserAvatarUrlsBatch}
+                    placeholder={t('interactions.quickAdd.teams.attendees.addUser', { defaultValue: 'Select internal users...' })}
+                  />
+                )}
 
-          {mode === 'internal-user' && (
-            <MultiUserPicker
-              id={`${id}-user-picker`}
-              values={selectedUserIds}
-              onValuesChange={(next) => { setSelectedUserIds(next); setError(''); }}
-              users={users}
-              getUserAvatarUrlsBatch={getUserAvatarUrlsBatch}
-              placeholder={t('interactions.quickAdd.teams.attendees.addUser', { defaultValue: 'Select internal users...' })}
-            />
-          )}
-
-          {mode === 'email' && (
-            <div className="flex items-center gap-2">
-              <Input
-                id={`${id}-custom-email-input`}
-                type="email"
-                value={emailInput}
-                onChange={(event) => { setEmailInput(event.target.value); if (error) setError(''); }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    handleAddEmail();
-                  }
-                }}
-                placeholder={t('interactions.quickAdd.teams.attendees.emailPlaceholder', { defaultValue: 'name@example.com' })}
-              />
-              <Button
-                id={`${id}-add-email`}
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleAddEmail}
-                disabled={!emailInput.trim()}
-                className="flex-shrink-0"
-              >
-                {t('interactions.quickAdd.teams.attendees.add', { defaultValue: 'Add' })}
-              </Button>
-            </div>
-          )}
-        </div>
-      </Tabs>
-
-      {error && <p className="text-xs text-red-600">{error}</p>}
-
-      {displayRows.length === 0 ? (
-        <p className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('interactions.quickAdd.teams.attendees.empty', { defaultValue: 'No attendees added yet.' })}
-        </p>
-      ) : (
-        <div className="space-y-1">
-          {displayRows.map((row) => {
-            const badge = badgeFor(row.source);
-            return (
-              <div key={row.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]">
-                {renderAvatar(row)}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-sm text-[rgb(var(--color-text-900))]">
-                      {row.name || row.emailAddress}
-                    </span>
-                    <Badge variant={badge.variant} size="sm">{badge.label}</Badge>
+                {mode === 'email' && (
+                  <div className="flex items-start gap-toolbar">
+                    <Input
+                      id={`${id}-custom-email-input`}
+                      type="email"
+                      aria-label={t('interactions.quickAdd.teams.attendees.tabs.email', { defaultValue: 'Email' })}
+                      error={error}
+                      value={emailInput}
+                      onChange={(event) => { setEmailInput(event.target.value); if (error) setError(''); }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          handleAddEmail();
+                        }
+                      }}
+                      placeholder={t('interactions.quickAdd.teams.attendees.emailPlaceholder', { defaultValue: 'name@example.com' })}
+                    />
+                    <Button
+                      id={`${id}-add-email`}
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      onClick={handleAddEmail}
+                      disabled={!emailInput.trim()}
+                      className="flex-shrink-0"
+                    >
+                      {t('interactions.quickAdd.teams.attendees.add', { defaultValue: 'Add' })}
+                    </Button>
                   </div>
-                  {row.name && (
-                    <span className="block truncate text-xs text-[rgb(var(--color-text-400))]">{row.emailAddress}</span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  id={`${id}-remove-${row.key}`}
-                  aria-label={t('interactions.quickAdd.teams.attendees.remove', {
-                    defaultValue: 'Remove {{name}}',
-                    name: row.name || row.emailAddress,
-                  })}
-                  onClick={() => handleRemove(row)}
-                  className="text-gray-500 hover:text-gray-800"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                )}
               </div>
-            );
-          })}
-        </div>
-      )}
+            </Tabs>
+
+            {displayRows.length === 0 ? (
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('interactions.quickAdd.teams.attendees.empty', { defaultValue: 'No attendees added yet.' })}
+              </p>
+            ) : (
+              <div className="space-y-fact">
+                {displayRows.map((row) => {
+                  const badge = badgeFor(row.source);
+                  return (
+                    <div key={row.key} className="flex items-center gap-toolbar rounded-md p-inset hover:bg-[rgb(var(--color-border-50))]">
+                      {renderAvatar(row)}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-toolbar">
+                          <span className="truncate text-sm text-[rgb(var(--color-text-900))]">
+                            {row.name || row.emailAddress}
+                          </span>
+                          <Badge variant={badge.variant} size="sm">{badge.label}</Badge>
+                        </div>
+                        {row.name && (
+                          <span className="block truncate text-xs text-[rgb(var(--color-text-400))]">{row.emailAddress}</span>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="icon"
+                        size="icon-bare"
+                        id={`${id}-remove-${row.key}`}
+                        aria-label={t('interactions.quickAdd.teams.attendees.remove', {
+                          defaultValue: 'Remove {{name}}',
+                          name: row.name || row.emailAddress,
+                        })}
+                        onClick={() => handleRemove(row)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </FormFieldBoundary>
+      </FormField>
     </div>
   );
 }

@@ -16,7 +16,7 @@ import {
   isoDateSchema,
   paginationQuerySchema
 } from './common';
-import { approvalStatusSchema, workItemTypeSchema } from './timeEntry';
+import { approvalStatusSchema, instantInputSchema, workItemTypeSchema } from './timeEntry';
 
 // Time period frequency schema
 // Time periods are half-open [start_date, end_date).
@@ -41,13 +41,15 @@ export const timePeriodDateSchema = isoDateSchema;
 
 export const timePeriodFrequencySchema = z.enum(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom']);
 
-// Create time sheet schema
+// Create and update strip unknown properties, including legacy scalar notes.
 export const createTimeSheetSchema = z.object({
   period_id: uuidSchema,
   user_id: uuidSchema.optional() // Optional for creating for other users
 });
 
 // Update time sheet schema
+// A supplied approval_status is a *request* for a guarded lifecycle transition (never a column write);
+// unknown properties, including legacy scalar notes, are stripped.
 export const updateTimeSheetSchema = z.object({
   approval_status: approvalStatusSchema.optional(),
   change_reason: z.string().min(1).optional(),
@@ -63,10 +65,10 @@ export const timeSheetFilterSchema = baseFilterSchema.extend({
   user_id: uuidSchema.optional(),
   period_id: uuidSchema.optional(),
   approval_status: approvalStatusSchema.optional(),
-  submitted_from: z.string().datetime().optional(),
-  submitted_to: z.string().datetime().optional(),
-  approved_from: z.string().datetime().optional(),
-  approved_to: z.string().datetime().optional(),
+  submitted_from: instantInputSchema.optional(),
+  submitted_to: instantInputSchema.optional(),
+  approved_from: instantInputSchema.optional(),
+  approved_to: instantInputSchema.optional(),
   approved_by: uuidSchema.optional(),
   has_entries: booleanTransform.optional(),
   period_start_from: dateSchema.optional(),
@@ -92,7 +94,7 @@ const queryStringArray = <T extends z.ZodTypeAny>(item: T) =>
   }, z.array(item).optional());
 
 // Time sheet response schema.
-// time_sheets has exactly these columns (no notes, created_at or updated_at); the rest are joined/computed.
+// Persisted API fields exclude the legacy notes column retained for rolling upgrades.
 export const timeSheetResponseSchema = z.object({
   id: uuidSchema,
   period_id: uuidSchema,
@@ -101,6 +103,10 @@ export const timeSheetResponseSchema = z.object({
   submitted_at: z.string().datetime().nullable(),
   approved_at: z.string().datetime().nullable(),
   approved_by: uuidSchema.nullable(),
+  reversal_reason: z.string().nullable().optional(),
+  reversed_at: z.string().datetime().nullable().optional(),
+  reversed_by: uuidSchema.nullable().optional(),
+  approved_via_principal_id: uuidSchema.nullable().optional(),
   tenant: uuidSchema,
   
   // Computed/joined fields
@@ -351,6 +357,10 @@ export const reverseApprovalSchema = z.object({
   reversal_reason: z.string().min(1, 'Reversal reason is required')
 });
 
+export const rejectTimeSheetSchema = z.object({
+  notes: z.string().min(1, 'Rejection notes are required')
+}).strict();
+
 // Time sheet statistics
 export const timeSheetStatsResponseSchema = z.object({
   total_time_sheets: z.number(),
@@ -386,6 +396,9 @@ export const timeSheetSearchRowSchema = z.object({
   submitted_at: z.string().datetime().nullable(),
   approved_at: z.string().datetime().nullable(),
   approved_by: uuidSchema.nullable(),
+  reversal_reason: z.string().nullable().optional(),
+  reversed_at: z.string().datetime().nullable().optional(),
+  reversed_by: uuidSchema.nullable().optional(),
   user_name: z.string(),
   time_entries: z.array(timeSheetEntryRowSchema).optional(),
 });

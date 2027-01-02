@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
+  AMP_FORMAT_SERIES,
   AMP_FORMAT_VERSION,
   type AmpAssetRecord,
   type AmpCheckoutHolderKind,
@@ -76,7 +77,7 @@ const CONNECTOR_VERSION = '1.0.0';
 export const snipeItDescriptor: AmpConnectorDescriptor = {
   name: CONNECTOR_NAME,
   version: CONNECTOR_VERSION,
-  supportedAmpVersions: '2.1.x',
+  supportedAmpVersions: AMP_FORMAT_SERIES,
   sourceSystem: SOURCE_SYSTEM,
   sourceSystemVersions: 'Snipe-IT REST API v1 (/api/v1/*)',
   entityCoverage: {

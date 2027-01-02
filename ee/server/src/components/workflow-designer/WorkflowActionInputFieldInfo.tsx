@@ -3,6 +3,7 @@
 import React from 'react';
 
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import type { TFunction } from 'i18next';
 import { humanizeWorkflowFieldName } from './workflowFieldNames';
 import type { ActionInputField } from './mapping';
@@ -59,10 +60,10 @@ export const WorkflowActionInputFieldInfo: React.FC<{
 
   return (
     <div className="min-w-0 w-full">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <div className="flex flex-wrap items-center gap-x-toolbar gap-y-title">
         {/* A plain-language name first, the input's own name after it for people who know it. */}
         <span className="text-sm text-gray-700">{humanizeWorkflowFieldName(field.name)}</span>
-        <code className="text-[11px] text-gray-400">{field.name}</code>
+        <Code className="text-[11px] text-gray-400">{field.name}</Code>
         {field.required && (
           <span
             className={`text-[11px] font-medium uppercase tracking-wide ${
@@ -78,28 +79,28 @@ export const WorkflowActionInputFieldInfo: React.FC<{
         <span className="text-xs text-gray-400">{field.type}</span>
       </div>
       {compact && compactHint && (
-        <p className="mt-0.5 truncate text-[11px] text-gray-500" title={compactHint}>
+        <p className="mt-title truncate text-[11px] text-gray-500" title={compactHint}>
           {compactHint}
         </p>
       )}
       {!compact && field.description && (
-        <p className="mt-0.5 text-[11px] text-gray-500">{field.description}</p>
+        <p className="mt-title text-[11px] text-gray-500">{field.description}</p>
       )}
       {!compact && constraintHints.map((hint) => (
-        <p key={hint} className="mt-0.5 text-[11px] text-gray-500">
+        <p key={hint} className="mt-title text-[11px] text-gray-500">
           {hint}
         </p>
       ))}
       {!compact && field.default !== undefined && (
-        <p className="mt-0.5 text-[11px] text-gray-500">
+        <p className="mt-title text-[11px] text-gray-500">
           {t('actionInputFieldInfo.defaultPrefix', { defaultValue: 'Default:' })}{' '}
-          <code className="rounded bg-gray-100 px-1 py-0.5 text-gray-700">{String(field.default)}</code>
+          <Code boxed>{String(field.default)}</Code>
         </p>
       )}
       {!compact && field.examples && field.examples.length > 0 && (
-        <p className="mt-0.5 text-[11px] text-gray-500">
+        <p className="mt-title text-[11px] text-gray-500">
           {t('actionInputFieldInfo.examplePrefix', { defaultValue: 'Example:' })}{' '}
-          <code className="rounded bg-gray-100 px-1 py-0.5 text-gray-700">{String(field.examples[0])}</code>
+          <Code boxed>{String(field.examples[0])}</Code>
         </p>
       )}
     </div>

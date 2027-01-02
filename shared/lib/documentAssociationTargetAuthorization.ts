@@ -11,17 +11,18 @@ import { narrowQueryToReadable } from '@alga-psa/authorization/operationScope';
 import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
 import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/authorization/ticketReadAuthorization';
 import { createClientRelationshipSqlAdapter, createContactRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
-import { canAccessAttachmentTicket } from './ticketCommentAttachments';
+import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { authorizeAndRedactDocumentsForAction } from './documentAuthorization';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { lockProductForDocuments } from './productDocuments';
 
-type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote';
+type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote' | 'product';
 type AssociationTargetEntity = AssociationSearchEntity | 'invoice' | 'sales_order' | 'user' | 'team' | 'tenant' | 'document';
 type TargetAction = 'read' | 'create' | 'update';
 
 type SearchScope = (query: Knex.QueryBuilder, conn: Knex.Transaction, tenant: string, user: IUser, alias: string) => Promise<void>;
-type TargetCheck = (conn: Knex.Transaction, tenant: string, user: IUser, entityId: string, action: TargetAction) => Promise<boolean>;
+type TargetCheck = (conn: Knex.Transaction, tenant: string, user: IUser, entityId: string, action: TargetAction, options?: { ticketCommentDraft?: boolean }) => Promise<boolean>;
 type AssociationOwnerInput = { entity_id: string; entity_type: string };
 
 interface AssociationTargetAdapter {
@@ -187,6 +188,7 @@ async function ticketScope(query: Knex.QueryBuilder, conn: Knex.Transaction, ten
     applyTicketVisibilityFilter(query, visibility, {
       boardColumn: `${alias}.board_id`,
       contactColumn: `${alias}.contact_name_id`,
+      contactGroupColumn: `${alias}.contact_group_id`,
     });
   } catch {
     // Visibility metadata failures must narrow search to no tickets.
@@ -326,12 +328,14 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
       await ticketScope(query, conn, tenant, user, alias);
       await narrowToKernelReadable(query, conn, tenant, user, 'ticket', alias);
     },
-    assertTarget: async (conn, tenant, user, id, action) => {
+    assertTarget: async (conn, tenant, user, id, action, options) => {
       if (!await hasTargetPermission(user, 'ticket', action, conn)) return false;
       const row = await dbTable(conn, tenant, 'tickets').select('client_id').where({ ticket_id: id }).first();
       if (!row || !await clientOwns(conn, tenant, user, row.client_id)) return false;
       if (isMspPrincipalUserType(user.user_type)) return isKernelReadable(conn, tenant, user, 'ticket', id);
-      return canAccessAttachmentTicket(conn, tenant, user.user_id, id);
+      return action === 'update' && options?.ticketCommentDraft === true
+        ? canWriteTicket(conn, tenant, user.user_id, id, { allowServiceRequestSubmissionLink: true })
+        : canReadTicket(conn, tenant, user.user_id, id);
     },
   },
   asset: {
@@ -405,6 +409,20 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
       return row?.client_id;
     }),
   },
+  // Catalog products belong to no client: portal users never reach them, as a search result or as a target.
+  product: {
+    permissionResource: 'service',
+    scopeSearch: async (query, _conn, _tenant, user, alias) => {
+      query.where(`${alias}.item_kind`, 'product');
+      if (!isMspPrincipalUserType(user.user_type)) query.whereRaw('1 = 0');
+    },
+    assertTarget: async (conn, tenant, user, id, action) => {
+      if (!isMspPrincipalUserType(user.user_type) || !await hasTargetPermission(user, 'service', action, conn)) return false;
+      if (action !== 'read') return lockProductForDocuments(conn, tenant, id);
+      return Boolean(await dbTable(conn, tenant, 'service_catalog')
+        .where({ service_id: id, item_kind: 'product' }).first('service_id'));
+    },
+  },
   invoice: {
     permissionResource: 'invoice',
     assertTarget: (conn, tenant, user, id, action) => assertOwnedRecord(conn, tenant, user, action, 'invoice', async () => {
@@ -451,7 +469,7 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
 
 /** Entity types a document can be associated with from the documents screens (the upload and filter pickers). */
 export const PICKABLE_ASSOCIATION_ENTITY_TYPES: readonly AssociationTargetEntity[] = Object.freeze([
-  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product',
 ]);
 
 /**
@@ -503,11 +521,12 @@ export async function assertAuthorizedAssociationTarget(
   entityType: string,
   entityId: string,
   action: TargetAction,
+  options?: { ticketCommentDraft?: boolean },
 ): Promise<boolean> {
   const adapter = adapters[entityType as AssociationTargetEntity];
   // Unknown target kinds fail closed for every principal; a document grant cannot
   // substitute for target authorization.
   if (!adapter || !entityId) return false;
   const principal = await resolveAssociationUser(conn, tenant, user);
-  return Boolean(principal && await adapter.assertTarget(conn, tenant, principal, entityId, action));
+  return Boolean(principal && await adapter.assertTarget(conn, tenant, principal, entityId, action, options));
 }

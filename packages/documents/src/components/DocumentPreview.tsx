@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { getDocumentPreview } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { TextPreview } from '@alga-psa/ui/components/Code';
 
 interface DocumentPreviewProps {
     document: IDocument;
@@ -119,7 +120,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
                             unknown, rather than asserting "0 pages" for a PDF whose
                             page count simply was not extracted. */}
                         {preview.pageCount != null && (
-                            <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-sm p-2 text-center">
+                            <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-sm p-inset text-center">
                                 {t('previewPane.pageCount', {
                                     defaultValue_one: '{{count}} page',
                                     defaultValue_other: '{{count}} pages',
@@ -132,7 +133,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
                     <div className="flex items-center justify-center h-full">
                         <div className="text-center">
                             <p className="text-[rgb(var(--color-text-600))] font-medium">
-                                {t('previewPane.pdfDocument', { defaultValue: 'PDF Document' })}
+                                {t('previewPane.pdfDocument', { defaultValue: 'PDF document' })}
                             </p>
                             {preview.pageCount != null && (
                                 <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -154,7 +155,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
     if ((mime === 'text/markdown' || document.document_name.endsWith('.md')) && preview?.content) {
         return (
             <div 
-                className={`h-48 p-4 bg-[rgb(var(--color-card))] rounded-md overflow-auto prose prose-sm max-w-none ${className}`}
+                className={`h-48 p-tile bg-[rgb(var(--color-card))] rounded-md overflow-auto prose prose-sm max-w-none ${className}`}
                 dangerouslySetInnerHTML={{ __html: preview.content }}
             />
         );
@@ -163,10 +164,10 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
     // Text preview (including JSON)
     if ((mime.startsWith('text/') || mime === 'application/json') && preview?.content) {
         return (
-            <div className={`h-48 p-4 bg-[rgb(var(--color-border-100))] rounded-md overflow-auto ${className}`}>
-                <pre className="text-sm whitespace-pre-wrap font-mono">
+            <div className={`h-48 p-tile bg-[rgb(var(--color-border-100))] rounded-md overflow-auto ${className}`}>
+                <TextPreview mimeType={mime} className="text-sm">
                     {preview.content}
-                </pre>
+                </TextPreview>
             </div>
         );
     }
@@ -184,8 +185,8 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
                     />
                     {/* Video play icon overlay */}
                     <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="bg-black bg-opacity-50 rounded-full p-4">
-                            <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-black bg-opacity-50">
+                            <svg className="w-control-lg h-control-lg text-white" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M8 5v14l11-7z"/>
                             </svg>
                         </div>
@@ -197,11 +198,11 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
         return (
             <div className={`flex items-center justify-center h-48 bg-gray-900 rounded-md ${className}`}>
                 <div className="text-center">
-                    <svg className="w-16 h-16 text-[rgb(var(--color-text-400))] mx-auto mb-2" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-16 h-16 text-[rgb(var(--color-text-400))] mx-auto mb-head" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z"/>
                     </svg>
                     <span className="text-[rgb(var(--color-text-400))]">
-                        {t('previewPane.videoFile', { defaultValue: 'Video File' })}
+                        {t('previewPane.videoFile', { defaultValue: 'Video file' })}
                     </span>
                 </div>
             </div>

@@ -1,3 +1,6 @@
+import { ALGAPAY_WITHDRAW_RETIRED_REPAYMENT } from './repaymentReleaseHandler';
+import { prepareAdjustmentAccounting } from '../accountingSync/algapayAccounting';
+import logger from '@alga-psa/core/logger';
 import {
   AlgaPayAuthError,
   AlgaPayConflictError,
@@ -59,7 +62,7 @@ import {
   type AlgaPayCommandHandler,
   type AlgaPayCommandHandlerContext,
   type AlgaPaySnapshotDiscrepancyInput,
-} from './syncRegistry';
+} from './syncRegistryCore';
 import type { AlgaPaySyncStore, AlgaPaySyncTx, AlgapayCommandEnqueueInput } from './syncStore';
 import {
   AlgaPayConnectionError,
@@ -135,9 +138,13 @@ export interface AlgaPaySyncEngineDeps {
     accessToken?: string,
     options?: { writerGeneration?: number; retry?: AlgaPayRetryConfig },
   ) => AlgaPayClient;
+  /** Local recovery for held initial publications, before remote dispatch. */
+  recoverInvoiceCredit?: (tenant: string, now: Date) => Promise<void>;
   outboxPolicy?: Partial<AlgaPayOutboxRetryPolicy>;
   pollerOptions?: Partial<AlgaPayEventPollerOptions>;
   snapshotOptions?: Partial<AlgaPaySnapshotRepairOptions>;
+  /** New collection admission and eligible zero-cash status rules. */
+  isCollectionEnabled?: (tenant: string) => Promise<boolean>;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
@@ -259,6 +266,7 @@ export async function enqueueAlgaPayCommandInTx(
     idempotencyKey: input.idempotencyKey.trim(),
     payload: input.payload,
     nextAttemptAt: input.nextAttemptAt,
+    initialStatus: input.initialStatus,
   });
 }
 
@@ -420,6 +428,7 @@ export class AlgaPaySyncEngine {
         now,
         limit: batchLimit,
         leaseCutoff,
+        lastWhenTiedOperations: this.registry.listCommandOperationsByCategory('read_reconcile'),
         ...(options.operations ? { operations: options.operations } : {}),
       }),
     );
@@ -747,6 +756,7 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
+      const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
       const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
         const ctx: AlgaPayCommandHandlerContext = {
           tenant,
@@ -755,7 +765,10 @@ export class AlgaPaySyncEngine {
           client,
           route,
           store: this.deps.store,
+          referenceConfig: this.deps.config,
           clock: this.clock,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
+          collectionEnabled,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
@@ -1163,7 +1176,12 @@ export class AlgaPaySyncEngine {
     discrepancy?: AlgaPaySnapshotDiscrepancyInput,
   ): Promise<void> {
     await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
-      await tx.updateCommand(tenant, connectionId, commandId, patch);
+      const command = await tx.updateCommand(tenant, connectionId, commandId, patch);
+      if (patch.status === 'failed' || patch.status === 'cancelled') {
+        await this.registry.getCommandHandler(command.operation)?.onAbandoned?.(
+          { tenant, connectionId, command, tx, clock: () => this.clock() },
+        );
+      }
       if (delegationId && delegationPatch && Object.keys(delegationPatch).length > 0) {
         await tx.updateDelegationReconciliation(tenant, connectionId, delegationId, delegationPatch);
       }
@@ -1352,7 +1370,13 @@ export class AlgaPaySyncEngine {
     nextCursor: string;
     anomalies: EventStreamAnomaly[];
   }> {
-    return this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
+    const afterCommitCallbacks: Array<() => Promise<void>> = [];
+
+    const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const accountingConnections = this.deps.store.rootKnex && events.some(event =>
+      event.type === 'refund.succeeded' && this.registry.resolveEventHandler(event.type))
+      ? await prepareAdjustmentAccounting(tenant) : undefined;
+    const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
       const conn = await tx.findById(tenant, connectionId);
@@ -1431,7 +1455,13 @@ export class AlgaPaySyncEngine {
             event,
             tx,
             clock: this.clock,
+            rootKnex: this.deps.store.rootKnex,
+            collectionEnabled,
+            accountingConnections,
             externalReferenceResolver: this.deps.externalReferenceResolver,
+            onAfterCommit: (callback) => {
+              afterCommitCallbacks.push(callback);
+            },
           });
           if (outcome && outcome.status === 'quarantined') {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'quarantined', null);
@@ -1565,6 +1595,9 @@ export class AlgaPaySyncEngine {
         anomalies: evaluation.anomalies,
       };
     });
+
+    await this.runAfterCommitCallbacks(afterCommitCallbacks, tenant, connectionId);
+    return outcome;
   }
 
   private async applyGenericDelegationEventUpdate(
@@ -1629,7 +1662,13 @@ export class AlgaPaySyncEngine {
     connectionId: string,
     snapshot: AlgaPayCompleteSnapshot,
   ): Promise<AlgaPaySnapshotRepairResult> {
-    return this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
+    const afterCommitCallbacks: Array<() => Promise<void>> = [];
+
+    const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const accountingConnections = this.deps.store.rootKnex && snapshot.reversals.some(reversal =>
+      reversal.kind === 'refund' && reversal.status.trim().toLowerCase() === 'succeeded')
+      ? await prepareAdjustmentAccounting(tenant) : undefined;
+    const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
       const conn = await tx.findById(tenant, connectionId);
@@ -1670,6 +1709,13 @@ export class AlgaPaySyncEngine {
           tx,
           clock: this.clock,
           recordDiscrepancy,
+          rootKnex: this.deps.store.rootKnex,
+          collectionEnabled,
+          accountingConnections,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
+          onAfterCommit: (callback) => {
+            afterCommitCallbacks.push(callback);
+          },
         });
       }
 
@@ -1709,6 +1755,27 @@ export class AlgaPaySyncEngine {
         discrepanciesRecorded: newDiscrepancies.length,
       };
     });
+
+    await this.runAfterCommitCallbacks(afterCommitCallbacks, tenant, connectionId);
+    return result;
+  }
+
+  private async runAfterCommitCallbacks(
+    callbacks: ReadonlyArray<() => Promise<void>>,
+    tenant: string,
+    connectionId: string,
+  ): Promise<void> {
+    for (const callback of callbacks) {
+      try {
+        await callback();
+      } catch (error) {
+        logger.error('[AlgaPaySyncEngine] Post-commit callback failed (ledger write already committed)', {
+          tenant,
+          connectionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
   }
 
   private async reconcileDelegationsFromSnapshot(
@@ -1725,7 +1792,31 @@ export class AlgaPaySyncEngine {
     const duplicateRequestIds = new Set<string>();
     const duplicateExternalRefs = new Set<string>();
 
+    const retiredRequests = new Map(delegations.flatMap(d =>
+      (d.coordination_state?.repayment_retired_request_ids ?? []).map(requestId => [requestId, d] as const)));
     for (const req of openRequests) {
+      const retiredOwner = retiredRequests.get(req.request_id);
+      if (retiredOwner) {
+        if (req.state !== 'paid' && req.state !== 'withdrawn') {
+          const updated = await tx.updateDelegationReconciliation(tenant, connectionId, retiredOwner.delegation_id, {
+            hosted_url: null,
+            coordination_state: {
+              ...retiredOwner.coordination_state,
+              reconciliation_required: true,
+              pending_action: 'reconciliation_required',
+              blocked_reason: 'retired_repayment_request_reopened',
+            },
+          });
+          Object.assign(retiredOwner, updated);
+          await tx.insertCommand(tenant, {
+            connectionId, delegationId: retiredOwner.delegation_id,
+            operation: ALGAPAY_WITHDRAW_RETIRED_REPAYMENT,
+            idempotencyKey: `retired-repayment:${req.request_id}:r${req.revision}`,
+            payload: { request_id: req.request_id },
+          });
+        }
+        continue;
+      }
       if (byRequestId.has(req.request_id)) {
         duplicateRequestIds.add(req.request_id);
         recordDiscrepancy({
@@ -2017,6 +2108,7 @@ export class AlgaPaySyncEngine {
       outboxLimit?: number;
     } = {},
   ): Promise<AlgaPayTenantSyncResult> {
+    await this.deps.recoverInvoiceCredit?.(tenant, this.clock());
     const connections = await this.deps.store.listConnections(tenant);
     const eligible = connections.filter(
       (c) =>

@@ -38,7 +38,7 @@ const STAR_SIZE_CLASSES = {
 export function RatingDisplay({ rating, type, scale, size = 'md', className }: RatingDisplayProps) {
   if (type === 'stars') {
     return (
-      <div className={cn('flex items-center justify-center gap-0.5 flex-wrap', className)}>
+      <div className={cn('flex items-center justify-center gap-title flex-wrap', className)}>
         {Array.from({ length: scale }, (_, index) => {
           const starRating = index + 1;
           const isFilled = starRating <= rating;
@@ -123,7 +123,7 @@ export function RatingButton({
             )
       }
       className={cn(
-        'flex flex-col items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 transition-all',
+        'flex flex-col items-center justify-center gap-head rounded-lg border-2 p-tile transition-all',
         'hover:border-primary hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
         selected
           ? 'border-primary bg-primary text-primary-foreground hover:bg-primary'

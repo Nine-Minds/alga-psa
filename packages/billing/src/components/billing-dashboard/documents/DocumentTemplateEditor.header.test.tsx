@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const saveDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@monaco-editor/react', () => ({
   Editor: () => <div data-automation-id="monaco-editor-mock" />,
 }));
@@ -51,6 +56,7 @@ const i18nStubs = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => i18nStubs.formatters,
+  useOptionalI18n: () => null,
   useTranslation: () => i18nStubs.translation,
 }));
 
@@ -120,17 +126,17 @@ describe('document layout editor header row', () => {
 
     expect(container.textContent).not.toContain('Layout Details');
     expect(container.textContent).not.toContain('using the visual editor');
-    expect(container.textContent).not.toContain('Last Updated');
+    expect(container.textContent).not.toContain('Last updated');
     expect(container.textContent).not.toContain('Created:');
   });
 
-  it('puts the header row and the Visual / Code tabs in one card', () => {
+  it('puts the heading row above one card with the fields and the Visual / Code tabs', () => {
     const { container } = renderEditor();
 
-    // The focus surface wraps the card; the card is still the only one.
-    const card = byId('document-template-editor-surface').firstElementChild as HTMLElement;
-    expect(card.className).toContain('card-elevated');
-    expect(card.contains(byId('document-template-editor-back'))).toBe(true);
+    const surface = byId('document-template-editor-surface');
+    const card = surface.querySelector('.card-elevated') as HTMLElement;
+    expect(surface.contains(byId('document-template-editor-back'))).toBe(true);
+    expect(card.contains(byId('document-template-editor-back'))).toBe(false);
     expect(card.contains(byId('document-template-name-input'))).toBe(true);
     expect(card.querySelector('[data-automation-id="document-template-editor-visual-tab"]')).not.toBeNull();
     expect(card.querySelector('[data-automation-id="document-template-editor-code-tab"]')).not.toBeNull();
@@ -160,7 +166,7 @@ describe('document layout editor header row', () => {
   it('names the document type in the back navigation and cancels with it', async () => {
     const { onCancel } = renderEditor({ documentType: 'sales-order' });
 
-    expect(byId('document-template-editor-back').textContent).toContain('Back to Sales Order Layouts');
+    expect(byId('document-template-editor-back').getAttribute('aria-label')).toBe('backTo.salesOrderLayouts');
 
     await userEvent.click(byId('document-template-editor-back'));
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -169,20 +175,19 @@ describe('document layout editor header row', () => {
   it('titles an existing layout with its name and follows the name as it is typed', async () => {
     const { container } = renderEditor();
 
-    expect(container.textContent).toContain('Edit Layout: Order Confirmation');
+    expect(container.textContent).toContain('Edit layout: Order Confirmation');
 
     const name = byId<HTMLInputElement>('document-template-name-input');
     await userEvent.clear(name);
     await userEvent.type(name, 'Renamed layout');
 
-    expect(container.textContent).toContain('Edit Layout: Renamed layout');
-    expect(container.querySelector('h2')!.className).toContain('truncate');
+    expect(container.textContent).toContain('Edit layout: Renamed layout');
   });
 
   it('titles a new layout with its document type', () => {
     const { container } = renderEditor({ template: { template_id: undefined, name: '' } });
 
-    expect(container.textContent).toContain('New Sales Order Layout');
+    expect(container.textContent).toContain('New Sales order layout');
   });
 
   it('keeps the name input in the header with its type-specific placeholder', async () => {
@@ -190,7 +195,7 @@ describe('document layout editor header row', () => {
 
     const name = byId<HTMLInputElement>('document-template-name-input');
     expect(name.value).toBe('Order Confirmation');
-    expect(name.placeholder).toBe('Sales Order Template');
+    expect(name.placeholder).toBe('Sales order template');
 
     await userEvent.type(name, '!');
     expect(byId<HTMLInputElement>('document-template-name-input').value).toBe('Order Confirmation!');
@@ -202,9 +207,11 @@ describe('document layout editor header row', () => {
     const version = byId<HTMLInputElement>('document-template-version-input');
     expect(version.value).toBe('2');
 
-    for (const typed of ['0', '-3', 'abc']) {
+    // The shared number field applies its bounds when it is left, and takes no minus sign here.
+    for (const [typed, kept] of [['0', '1'], ['abc', '1'], ['2.7', '2'], ['-3', '3']]) {
       fireEvent.change(version, { target: { value: typed } });
-      expect(byId<HTMLInputElement>('document-template-version-input').value).toBe('1');
+      fireEvent.blur(version);
+      expect(version.value).toBe(kept);
     }
   });
 
@@ -337,6 +344,6 @@ describe('document layout editor header row', () => {
     await waitFor(() => expect(byId('document-template-editor-error-alert')).not.toBeNull());
     const alert = byId('document-template-editor-error-alert');
     expect(alert.textContent).toContain('Layout name is taken');
-    expect(alert.closest('.p-6')!.contains(byId('document-template-editor-back'))).toBe(true);
+    expect(alert.closest('.p-card-header')!.contains(byId('document-template-name-input'))).toBe(true);
   });
 });

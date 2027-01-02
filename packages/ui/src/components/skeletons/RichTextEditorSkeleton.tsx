@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { Type, Bold, Italic, List, ListOrdered, Quote, Link, Image } from 'lucide-react';
 import { useTranslation } from '../../lib/i18n/client';
 
@@ -100,7 +101,7 @@ const RichTextEditorSkeleton = ({
         {/* Loading overlay */}
         <div className="absolute inset-0 bg-[rgb(var(--color-card))]/50 dark:bg-black/50 flex items-center justify-center">
           <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mb-2"></div>
+            <Spinner size="xs" className="mb-head" />
             <p className="text-gray-500 dark:text-[rgb(var(--color-text-400))] text-sm">{t('richTextEditorSkeleton.loading', 'Loading editor…')}</p>
           </div>
         </div>
@@ -108,7 +109,7 @@ const RichTextEditorSkeleton = ({
       
       {/* Footer/Status Bar */}
       <div className="border-t bg-[rgb(var(--color-border-50))] px-4 py-2 flex items-center justify-between text-xs text-gray-500 dark:text-[rgb(var(--color-text-600))]">
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-toolbar">
           <div className="h-3 skeleton-fill rounded w-16"></div>
           <div className="h-3 skeleton-fill rounded w-12"></div>
         </div>

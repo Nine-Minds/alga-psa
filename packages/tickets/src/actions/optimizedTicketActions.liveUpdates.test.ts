@@ -159,10 +159,6 @@ vi.mock('@alga-psa/event-bus', () => ({
   getEventBus: () => ({
     publish: vi.fn(),
   }),
-  getRedisClient: vi.fn(async () => ({
-    publish: publishRedisMock,
-    disconnect: disconnectRedisMock,
-  })),
   getRedisConfig: vi.fn(() => ({ prefix: 'alga-psa:' })),
 }));
 
@@ -286,7 +282,6 @@ vi.mock('./ticketBundleUtils', () => ({
 }));
 
 import {
-  resetTicketUpdatePublisherClientForTests,
   setTicketUpdateEventBusLoaderForTests,
 } from '../lib/liveUpdates';
 
@@ -419,6 +414,7 @@ function buildTrx(params: {
   const commentRow: Record<string, any> = { comment_id: 'comment-1', ticket_id: 'ticket-1', note: '', publish_state: 'published' };
   const commentRowQuery: any = {
     whereNull: () => commentRowQuery,
+    whereRaw: () => commentRowQuery,
     forUpdate: () => commentRowQuery,
     first: async () => commentRow,
     update: async (row: Record<string, unknown>) => {
@@ -554,13 +550,12 @@ function buildTrx(params: {
 describe('updateTicketWithCache live updates', () => {
   beforeEach(async () => {
     currentLocale = 'en';
-    await resetTicketUpdatePublisherClientForTests();
     vi.clearAllMocks();
     auditLogInserts.length = 0;
     ticketUpdates.length = 0;
     afterCommitHooksQueue.length = 0;
     setTicketUpdateEventBusLoaderForTests(async () => ({
-      getRedisClient: vi.fn(async () => ({
+      getSharedRedisClient: vi.fn(async () => ({
         publish: publishRedisMock,
         disconnect: disconnectRedisMock,
       })),
@@ -606,6 +601,16 @@ describe('updateTicketWithCache live updates', () => {
       'alga-psa:ticket-updates:tenant-1:ticket-1',
       expect.stringContaining('"updatedFields":["status_id"]')
     );
+  });
+
+  it('preserves the event author fallback when the user has no name or username', async () => {
+    currentUser = { ...currentUser, first_name: '', last_name: '', username: '' };
+    const { updateTicketWithCache } = await import('./optimizedTicketActions');
+    expect(await updateTicketWithCache('ticket-1', { title: 'Updated title' })).toBe('success');
+    expect(JSON.parse(publishRedisMock.mock.calls[0][1]).updatedBy).toEqual({
+      userId: 'user-1',
+      displayName: 'Unknown User',
+    });
   });
 
   it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async (explicitTeam) => {

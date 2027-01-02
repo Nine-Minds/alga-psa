@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { IProjectTask } from '@alga-psa/types';
 
 vi.mock('react-i18next', () => ({
@@ -37,12 +37,13 @@ vi.mock('../TaskSelectionContext', () => ({
   useTaskSelection: () => ({ isSelected: () => false, toggleTask: vi.fn(), setTasksSelected: vi.fn(), selectedTaskIds: new Set() }),
 }));
 
+import { projectFamilyRow } from '../../lib/projectFamilyProjection';
 import TaskCard from '../TaskCard';
 
 afterEach(cleanup);
 
 const noop = () => undefined;
-function renderCard(dates: { start_date: Date | null; due_date: Date | null }, zoomLevel = 50) {
+function renderCard(fields: Partial<IProjectTask>, zoomLevel = 50, redactions: string[] = [], props: Partial<React.ComponentProps<typeof TaskCard>> = {}) {
   const task = {
     tenant: 't',
     task_id: 'task-1',
@@ -57,11 +58,11 @@ function renderCard(dates: { start_date: Date | null; due_date: Date | null }, z
     task_type_key: 'task',
     created_at: new Date(),
     updated_at: new Date(),
-    ...dates,
+    ...fields,
   } as IProjectTask;
   return render(
     <TaskCard
-      task={task}
+      task={projectFamilyRow('task', task, redactions)}
       users={[]}
       zoomLevel={zoomLevel}
       onTaskSelected={noop}
@@ -72,6 +73,7 @@ function renderCard(dates: { start_date: Date | null; due_date: Date | null }, z
       onDuplicateTaskClick={noop}
       onEditTaskClick={noop}
       onDeleteTaskClick={noop}
+      {...props}
     />,
   ).container.textContent ?? '';
 }
@@ -109,4 +111,37 @@ describe('TaskCard dates', () => {
     cleanup();
     expect(renderCard({ start_date: START, due_date: null }, 20)).not.toContain('Starts:');
   });
+});
+
+it('renders rich task descriptions for unrestricted readers and omits both formats after redaction', () => {
+  const fields = {
+    description: 'Plain fallback',
+    description_rich_text: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Protected rollout' }] }]),
+  };
+  expect(renderCard(fields)).toContain('Protected rollout');
+  const projected = renderCard(fields, 50, ['tasks.description']);
+  expect(projected).toContain('Rack the switch');
+  expect(projected).not.toContain('Protected rollout');
+  expect(projected).not.toContain('Plain fallback');
+});
+
+it('shows the outside key and status of the task, and opens the record without opening the task', () => {
+  const link = {
+    link_id: 'l1', system: 'jira', external_id: 'OPS-42', realm: 'acme.atlassian.net', title: null, external_status: 'To Do',
+    display: { label: 'Jira', icon: 'Kanban', href: 'https://acme.atlassian.net/browse/OPS-42' },
+  };
+  const onTaskSelected = vi.fn();
+  const text = renderCard({}, 50, [], { externalLinks: [link, { ...link, link_id: 'l2' }], onTaskSelected });
+  // The site would push the key out of sight on a card; the hover title names it.
+  expect(text).toContain('Jira · OPS-42');
+  expect(text).not.toContain('acme.atlassian.net');
+  expect(text).toContain('To Do');
+  expect(text).toContain('+1');
+  const chip = document.getElementById('task-card-task-1-external-link-l1') as HTMLAnchorElement;
+  expect(chip.href).toBe(link.display.href);
+  expect(chip.title).toBe('Jira · acme.atlassian.net/OPS-42 · To Do');
+  expect([chip.target, chip.rel]).toEqual(['_blank', 'noopener noreferrer']);
+  chip.addEventListener('click', (event) => event.preventDefault());
+  fireEvent.click(chip);
+  expect(onTaskSelected).not.toHaveBeenCalled();
 });

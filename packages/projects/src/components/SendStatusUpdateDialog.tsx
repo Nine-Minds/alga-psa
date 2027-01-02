@@ -5,6 +5,7 @@ import { AlertCircle, Building, CheckCircle, Loader2, Mail, User } from 'lucide-
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   getErrorMessage,
   handleError,
@@ -89,11 +90,11 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
   const recipientSourceLabel = (source: ProjectStatusUpdateRecipient['recipientSource']) => {
     switch (source) {
       case 'project_contact':
-        return t('statusUpdate.recipientSource.projectContact', 'Project Contact');
+        return t('statusUpdate.recipientSource.projectContact', 'Project contact');
       case 'client_location':
-        return t('statusUpdate.recipientSource.clientEmail', 'Client Email');
+        return t('statusUpdate.recipientSource.clientEmail', 'Client email');
       default:
-        return t('statusUpdate.recipientSource.none', 'No Email Found');
+        return t('statusUpdate.recipientSource.none', 'No email found');
     }
   };
 
@@ -132,11 +133,11 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('statusUpdate.title', 'Send Status Update')}
+      title={t('statusUpdate.title', 'Send status update')}
       id="send-status-update-dialog"
       className="max-w-2xl"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="send-status-update-cancel" variant="outline" onClick={onClose} disabled={sending}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -147,13 +148,13 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 {t('statusUpdate.sending', 'Sending status update...')}
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-2" />
-                {t('statusUpdate.send', 'Send Update')}
+                <Mail className="h-4 w-4" />
+                {t('statusUpdate.send', 'Send update')}
               </>
             )}
           </Button>
@@ -161,17 +162,17 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
       )}
     >
       {loading ? (
-        <div className="flex items-center justify-center py-12">
+        <div className="flex items-center justify-center py-empty">
           <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
-          <span className="ml-3 text-muted-foreground">
+          <span className="ml-block text-muted-foreground">
             {t('statusUpdate.loading', 'Loading recipient information...')}
           </span>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-field">
           {error && (
-            <div className="border border-destructive/30 bg-destructive/10 rounded-lg p-4">
-              <div className="flex items-center gap-2 text-sm text-destructive">
+            <div className="border border-destructive/30 bg-destructive/10 rounded-lg p-tile">
+              <div className="flex items-center gap-toolbar text-sm text-destructive">
                 <AlertCircle className="h-4 w-4" />
                 <span>{error}</span>
               </div>
@@ -181,27 +182,27 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           {recipient && (
             <>
               <div
-                className={`border rounded-lg p-4 ${
+                className={`border rounded-lg p-tile ${
                   recipient.recipientEmail
                     ? 'border-[rgb(var(--color-border-200))] bg-card'
                     : 'border-warning/30 bg-warning/10'
                 }`}
               >
-                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-label">
                   <Building className="h-4 w-4 text-muted-foreground" />
                   <span>{recipient.clientName}</span>
                 </div>
                 {recipient.recipientEmail ? (
-                  <div className="flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-toolbar text-sm">
                     <User className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{recipient.recipientName}</span>
                     <span className="text-muted-foreground">&lt;{recipient.recipientEmail}&gt;</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    <Badge variant="default-muted">
                       {recipientSourceLabel(recipient.recipientSource)}
-                    </span>
+                    </Badge>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 text-sm text-warning">
+                  <div className="flex items-center gap-toolbar text-sm text-warning">
                     <AlertCircle className="h-4 w-4" />
                     <span>
                       {t('statusUpdate.noRecipient', 'No email address is configured for this project’s client contact.')}
@@ -210,24 +211,24 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('statusUpdate.whatTheySee', 'Your customer will see:')}
                 </h3>
-                <ul className="space-y-1 text-sm text-muted-foreground">
+                <ul className="space-y-fact text-sm text-muted-foreground">
                   {visibilitySummary(recipient).map((item, index) => (
-                    <li key={index} className="flex items-start gap-1.5">
-                      <CheckCircle className="mt-0.5 h-4 w-4 text-primary-500" />
+                    <li key={index} className="flex items-start gap-toolbar">
+                      <CheckCircle className="mt-title h-4 w-4 text-primary-500" />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <TextArea
                   id="send-status-update-message"
-                  label={t('statusUpdate.additionalMessage', 'Additional Message')}
+                  label={t('statusUpdate.additionalMessage', 'Additional message')}
                   value={customMessage}
                   onChange={(e) => setCustomMessage(e.target.value)}
                   placeholder={t('statusUpdate.additionalMessagePlaceholder', 'Add a personal note to include in the update...')}
@@ -235,9 +236,9 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                 />
               </div>
 
-              <div className="text-sm text-muted-foreground bg-muted rounded-lg p-3">
-                <p className="flex items-start gap-2">
-                  <Mail className="h-4 w-4 mt-0.5 text-primary-500" />
+              <div className="text-sm text-muted-foreground bg-muted rounded-lg p-tile">
+                <p className="flex items-start gap-toolbar">
+                  <Mail className="h-4 w-4 mt-title text-primary-500" />
                   <span>
                     {t('statusUpdate.preview', 'The update will be sent from {{fromEmail}} on behalf of {{companyName}}.', {
                       fromEmail: recipient.fromEmail,

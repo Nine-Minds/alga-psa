@@ -10,10 +10,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
   CheckCircle,
@@ -22,6 +20,13 @@ import {
   Unplug,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+} from '@alga-psa/ui/components/SettingsSection';
 import {
   getPaymentConfigAction,
   connectStripeAction,
@@ -125,7 +130,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe connect failed:', result.error);
-        toast.error(t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.connect', { defaultValue: 'Failed to connect Stripe' }));
       }
     } catch (error) {
       console.error('Stripe connect error:', error);
@@ -146,7 +153,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe disconnect failed:', result.error);
-        toast.error(t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.disconnect', { defaultValue: 'Failed to disconnect Stripe' }));
       }
     } catch (error) {
       console.error('Stripe disconnect error:', error);
@@ -165,7 +174,8 @@ export const StripeConnectionSettings: React.FC = () => {
         toast.success(result.data?.status || t('integrations.stripe.toasts.connectionSuccess', { defaultValue: 'Connection successful!' }));
       } else {
         console.error('Stripe test failed:', result.error);
-        toast.error(t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }));
       }
     } catch (error) {
       console.error('Stripe test error:', error);
@@ -185,7 +195,9 @@ export const StripeConnectionSettings: React.FC = () => {
         await loadConfig();
       } else {
         console.error('Stripe webhook retry failed:', result.error);
-        toast.error(t('integrations.stripe.errors.configureWebhook', { defaultValue: 'Failed to configure webhook' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) ||
+          t('integrations.stripe.errors.configureWebhook', { defaultValue: 'Failed to configure webhook' }));
       }
     } catch (error) {
       console.error('Stripe webhook retry error:', error);
@@ -197,202 +209,192 @@ export const StripeConnectionSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-12">
-          <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t('integrations.stripe.title', { defaultValue: 'Stripe payments' })}
+        description={t('integrations.stripe.description', { defaultValue: 'Accept credit card payments for your invoices' })}
+      >
+        <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+      </SettingsSection>
     );
   }
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 rounded-lg">
-              <CreditCard className="h-5 w-5 text-indigo-600" />
-            </div>
-            <div>
-              <CardTitle>{t('integrations.stripe.title', { defaultValue: 'Stripe Payments' })}</CardTitle>
-              <CardDescription>
-                {t('integrations.stripe.description', { defaultValue: 'Accept credit card payments for your invoices' })}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {config?.is_enabled ? (
-            <div className="space-y-4">
-              {/* Connected Status */}
-              <Alert variant="success" showIcon={false}>
-                <AlertDescription>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle className="h-5 w-5 text-success" />
-                      <div>
-                        <p className="font-medium">{t('integrations.stripe.connected.title', { defaultValue: 'Stripe Connected' })}</p>
-                        <p className="text-sm">
-                          {t('integrations.stripe.connected.publishableKey', { defaultValue: 'Publishable key: {{key}}...', key: config.publishable_key?.slice(0, 12) })}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={handleTestConnection}
-                        disabled={testing}
-                        id="test-stripe-connection"
-                      >
-                        {testing ? (
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                        ) : (
-                          t('integrations.stripe.actions.testConnection', { defaultValue: 'Test Connection' })
-                        )}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setShowDisconnectDialog(true)}
-                        id="disconnect-stripe"
-                      >
-                        <Unplug className="h-4 w-4 mr-1" />
-                        {t('integrations.stripe.actions.disconnect', { defaultValue: 'Disconnect' })}
-                      </Button>
-                    </div>
-                  </div>
-                </AlertDescription>
-              </Alert>
+    <SettingsSections>
+      <SettingsSection
+        title={t('integrations.stripe.title', { defaultValue: 'Stripe payments' })}
+        description={t('integrations.stripe.description', { defaultValue: 'Accept credit card payments for your invoices' })}
+      >
+        {config?.is_enabled ? (
+          <div className="space-y-field">
+            {/* Connected Status */}
+            <Alert variant="success">
+              <AlertDescription>
+                <p className="font-medium">{t('integrations.stripe.connected.title', { defaultValue: 'Stripe connected' })}</p>
+                <p className="text-sm">
+                  {t('integrations.stripe.connected.publishableKey', { defaultValue: 'Publishable key: {{key}}...', key: config.publishable_key?.slice(0, 12) })}
+                </p>
+              </AlertDescription>
+            </Alert>
+            <SettingsRow>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleTestConnection}
+                disabled={testing}
+                id="test-stripe-connection"
+              >
+                {testing ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  t('integrations.stripe.actions.testConnection', { defaultValue: 'Test connection' })
+                )}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowDisconnectDialog(true)}
+                id="disconnect-stripe"
+              >
+                <Unplug className="h-4 w-4" />
+                {t('integrations.stripe.actions.disconnect', { defaultValue: 'Disconnect' })}
+              </Button>
+            </SettingsRow>
 
-              {/* Webhook Status */}
-              {config.webhook_status === 'enabled' ? (
-                <div className="space-y-3">
-                  <Label>{t('integrations.stripe.webhook.heading', { defaultValue: 'Webhook Configuration' })}</Label>
-                  <Alert variant="success" showIcon={false}>
-                    <AlertDescription>
-                      {config.webhook_events_out_of_date && (
-                        <p className="text-sm text-warning mb-2" role="status">
-                          {t('integrations.stripe.webhook.eventsOutOfDate', { defaultValue: 'Webhook events are out of date. Retry webhook configuration to update them.' })}
-                        </p>
-                      )}
-                      <div className="flex items-center gap-2 mb-2">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        <span className="font-medium">{t('integrations.stripe.webhook.configuredAutomatically', { defaultValue: 'Webhooks configured automatically' })}</span>
-                      </div>
-                      <p className="text-sm mb-2">
-                        {t('integrations.stripe.webhook.receiveNotifications', { defaultValue: 'AlgaPSA will receive payment notifications for:' })}
-                      </p>
-                      <ul className="text-sm list-disc list-inside space-y-1">
-                        {config.webhook_events?.map((event) => (
-                          <li key={event}>{event}</li>
-                        ))}
-                      </ul>
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              ) : (
-                <Alert variant="warning" showIcon={false}>
+            {/* Webhook Status */}
+            {config.webhook_status === 'enabled' ? (
+              <SettingsPart
+                title={t('integrations.stripe.webhook.heading', { defaultValue: 'Webhook configuration' })}
+              >
+                <Alert variant="success" showIcon={false}>
                   <AlertDescription>
-                    <p className="font-medium mb-2">{t('integrations.stripe.webhook.failedTitle', { defaultValue: 'Webhook configuration failed' })}</p>
-                    <p className="text-sm mb-3">
-                      {t('integrations.stripe.webhook.failedBody', { defaultValue: 'Automatic webhook configuration failed. Click retry to attempt configuration again.' })}
+                    {config.webhook_events_out_of_date && (
+                      <p className="text-sm text-warning mb-head" role="status">
+                        {t('integrations.stripe.webhook.eventsOutOfDate', { defaultValue: 'Webhook events are out of date. Retry webhook configuration to update them.' })}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-toolbar mb-head">
+                      <CheckCircle className="h-4 w-4 text-success" />
+                      <span className="font-medium">{t('integrations.stripe.webhook.configuredAutomatically', { defaultValue: 'Webhooks configured automatically' })}</span>
+                    </div>
+                    <p className="text-sm mb-head">
+                      {t('integrations.stripe.webhook.receiveNotifications', { defaultValue: 'AlgaPSA will receive payment notifications for:' })}
                     </p>
-                    <Button
-                      id="retry-webhook-config"
-                      variant="default"
-                      size="sm"
-                      onClick={handleRetryWebhook}
-                      disabled={retryingWebhook}
-                    >
-                      {retryingWebhook ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                          {t('integrations.stripe.webhook.configuring', { defaultValue: 'Configuring...' })}
-                        </>
-                      ) : (
-                        <>
-                          <RefreshCw className="h-4 w-4 mr-2" />
-                          {t('integrations.stripe.webhook.retry', { defaultValue: 'Retry Configuration' })}
-                        </>
-                      )}
-                    </Button>
+                    <ul className="text-sm list-disc list-inside space-y-fact">
+                      {config.webhook_events?.map((event) => (
+                        <li key={event}>{event}</li>
+                      ))}
+                    </ul>
                   </AlertDescription>
                 </Alert>
-              )}
-            </div>
-          ) : showConnectForm ? (
-            <form onSubmit={handleConnect} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="secretKey">{t('integrations.stripe.form.secretKeyLabel', { defaultValue: 'Secret Key' })}</Label>
-                <Input
-                  id="secretKey"
-                  type="password"
-                  placeholder={t('integrations.stripe.form.secretKeyPlaceholder', { defaultValue: 'sk_live_... or sk_test_...' })}
-                  value={secretKey}
-                  onChange={(e) => setSecretKey(e.target.value)}
-                  required
-                />
-                <p className="text-sm text-gray-500">
+              </SettingsPart>
+            ) : (
+              <Alert variant="warning" showIcon={false}>
+                <AlertDescription>
+                  <p className="font-medium mb-head">{t('integrations.stripe.webhook.failedTitle', { defaultValue: 'Webhook configuration failed' })}</p>
+                  <p className="text-sm mb-block">
+                    {t('integrations.stripe.webhook.failedBody', { defaultValue: 'Automatic webhook configuration failed. Click retry to attempt configuration again.' })}
+                  </p>
+                  <Button
+                    id="retry-webhook-config"
+                    variant="default"
+                    size="sm"
+                    onClick={handleRetryWebhook}
+                    disabled={retryingWebhook}
+                  >
+                    {retryingWebhook ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        {t('integrations.stripe.webhook.configuring', { defaultValue: 'Configuring...' })}
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4" />
+                        {t('integrations.stripe.webhook.retry', { defaultValue: 'Retry configuration' })}
+                      </>
+                    )}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+        ) : showConnectForm ? (
+          <form onSubmit={handleConnect} className="space-y-field">
+            <SettingsField
+              label={t('integrations.stripe.form.secretKeyLabel', { defaultValue: 'Secret key' })}
+              htmlFor="secretKey"
+              help={(
+                <>
                   {t('integrations.stripe.form.findKeyPrefix', { defaultValue: 'Find this in your' })}{' '}
                   <a
                     href="https://dashboard.stripe.com/apikeys"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-indigo-600 hover:underline"
+                    className="text-primary-600 hover:underline"
                   >
                     {t('integrations.stripe.form.dashboardLink', { defaultValue: 'Stripe Dashboard → API Keys' })}
                   </a>
-                </p>
-              </div>
+                </>
+              )}
+            >
+              <Input
+                id="secretKey"
+                type="password"
+                placeholder={t('integrations.stripe.form.secretKeyPlaceholder', { defaultValue: 'sk_live_... or sk_test_...' })}
+                value={secretKey}
+                onChange={(e) => setSecretKey(e.target.value)}
+                required
+              />
+            </SettingsField>
 
-              <div className="space-y-2">
-                <Label htmlFor="publishableKey">{t('integrations.stripe.form.publishableKeyLabel', { defaultValue: 'Publishable Key' })}</Label>
-                <Input
-                  id="publishableKey"
-                  type="text"
-                  placeholder={t('integrations.stripe.form.publishableKeyPlaceholder', { defaultValue: 'pk_live_... or pk_test_...' })}
-                  value={publishableKey}
-                  onChange={(e) => setPublishableKey(e.target.value)}
-                  required
-                />
-              </div>
+            <SettingsField
+              label={t('integrations.stripe.form.publishableKeyLabel', { defaultValue: 'Publishable key' })}
+              htmlFor="publishableKey"
+            >
+              <Input
+                id="publishableKey"
+                type="text"
+                placeholder={t('integrations.stripe.form.publishableKeyPlaceholder', { defaultValue: 'pk_live_... or pk_test_...' })}
+                value={publishableKey}
+                onChange={(e) => setPublishableKey(e.target.value)}
+                required
+              />
+            </SettingsField>
 
-              <div className="flex gap-2">
-                <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
-                  {connecting ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                      {t('integrations.stripe.actions.connecting', { defaultValue: 'Connecting...' })}
-                    </>
-                  ) : (
-                    t('integrations.stripe.actions.connect', { defaultValue: 'Connect Stripe' })
-                  )}
-                </Button>
-                <Button
-                  id="connect-stripe-cancel"
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowConnectForm(false)}
-                >
-                  {t('integrations.stripe.actions.cancel', { defaultValue: 'Cancel' })}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className="text-center py-8">
-              <CreditCard className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500 mb-4">
-                {t('integrations.stripe.empty.description', { defaultValue: 'Connect your Stripe account to accept online payments for invoices' })}
-              </p>
+            <SettingsRow>
+              <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
+                {connecting ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    {t('integrations.stripe.actions.connecting', { defaultValue: 'Connecting...' })}
+                  </>
+                ) : (
+                  t('integrations.stripe.actions.connect', { defaultValue: 'Connect Stripe' })
+                )}
+              </Button>
+              <Button
+                id="connect-stripe-cancel"
+                type="button"
+                variant="outline"
+                onClick={() => setShowConnectForm(false)}
+              >
+                {t('integrations.stripe.actions.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+            </SettingsRow>
+          </form>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {t('integrations.stripe.empty.description', { defaultValue: 'Connect your Stripe account to accept online payments for invoices' })}
+            </p>
+            <SettingsRow>
               <Button id="connect-stripe-button" onClick={() => setShowConnectForm(true)}>
-                <CreditCard className="h-4 w-4 mr-2" />
+                <CreditCard className="h-4 w-4" />
                 {t('integrations.stripe.actions.connect', { defaultValue: 'Connect Stripe' })}
               </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </SettingsRow>
+          </>
+        )}
+      </SettingsSection>
 
       {/* Tenant-wide migration of existing Stripe customers and saved cards (only while connected) */}
       {config?.is_enabled && <StripeCustomerImport />}
@@ -409,7 +411,7 @@ export const StripeConnectionSettings: React.FC = () => {
         isConfirming={disconnecting}
         id="disconnect-stripe-dialog"
       />
-    </>
+    </SettingsSections>
   );
 };
 

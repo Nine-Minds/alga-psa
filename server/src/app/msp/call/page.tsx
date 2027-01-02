@@ -43,7 +43,7 @@ import { QuickCallPartyPicker } from '@/components/telephony/QuickCallPartyPicke
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'msp/core');
-  return { title: t('telephony.quickCall.heading', { defaultValue: 'Log a call' }) };
+  return { title: t('telephony.quickCall.heading', { defaultValue: 'Log this call' }) };
 }
 
 export default async function QuickCallPage({
@@ -72,7 +72,7 @@ export default async function QuickCallPage({
     // The layout redirects an anonymous visitor to sign-in; this is only the
     // belt-and-braces path for a session that vanished mid-render.
     return (
-      <p id="quick-call-no-session" className="p-6 text-sm">
+      <p id="quick-call-no-session" className="text-sm">
         {t('telephony.quickCall.signInRequired', { defaultValue: 'Sign in to log this call.' })}
       </p>
     );
@@ -86,7 +86,7 @@ export default async function QuickCallPage({
   ]);
   if (!canCreateTicket) {
     return (
-      <p id="quick-call-forbidden" className="p-6 text-sm">
+      <p id="quick-call-forbidden" className="text-sm">
         {t('telephony.quickCall.noTicketPermission', {
           defaultValue: 'You do not have permission to create tickets.',
         })}

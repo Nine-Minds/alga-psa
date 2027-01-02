@@ -11,25 +11,35 @@ import type {
 } from '@alga-psa/types';
 import {
   ensureUtcMidnightIsoDate,
+  getBillingPeriodForDate,
+  withBillingCycle,
+  type BillingSchedule,
   type NormalizedBillingCycleAnchorSettings,
 } from './billingCycleAnchors';
+import type { HistoricalBillingCycleBoundary } from './clientCadenceServicePeriods';
 import { materializeClientCadenceServicePeriods } from './materializeClientCadenceServicePeriods';
 import { clipRecurringCandidatesToObligationBounds } from './clipRecurringCandidatesToObligationBounds';
 import { isRecurringLineExpectedInClientCadenceWindow } from './recurringTiming';
 import { whereLiveClientCadenceRecurringLine } from './liveClientCadenceRecurringLine';
 import { getClientBillingCycleAnchor } from './billingSchedule';
-import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
+import {
+  loadBilledClientCadenceRecurringPeriods,
+  type BilledClientCadenceRecurringPeriodRow,
+} from './billedClientCadenceRecurringPeriods';
+import { isBillingPeriodOf, loadLineCycleOverrides } from './billingProfileCadence';
 import { lockTenantBilling } from './billingMutationLock';
+import { getClientCadenceRateImpact } from './clientCadenceLineFrequency';
 import {
   backfillRecurringServicePeriods,
   type IRecurringServicePeriodBackfillPlan,
 } from './backfillRecurringServicePeriods';
 import { contractLineRecurringStreams, streamForChargeFamily } from './contractLineTimingRule';
-import { getClientCadenceRateImpact } from './clientCadenceLineFrequency';
+import type { ClientCadenceLineValue } from './clientCadencePeriodValue';
 
 type ClientCadenceRecurringObligationRow = {
   client_contract_line_id: string;
   contract_id: string;
+  client_contract_id: string;
   start_date: unknown;
   end_date: unknown;
   /** Authored line bounds, intersected with the assignment in the planner. */
@@ -147,7 +157,7 @@ function maxIsoDateOnly(left: ISO8601String, right: ISO8601String) {
  * assignment's start (lines have no effective date of their own) but cannot
  * reopen service already consumed by its CONTRACT: `billedBoundaryEnd` must be
  * the boundary of the contract the line belongs to
- * (loadClientCadenceContractBilledBoundaries).
+ * (ClientCadenceLineRules.billedBoundaryFor).
  *  - A line added to an already-billed contract starts at that contract's
  *    billed / draft-linked boundary, not at the assignment start (otherwise it
  *    would bill every period back to a years-old assignment).
@@ -178,7 +188,7 @@ export function isClientCadenceLineExpectedInWindow(input: {
   duePosition: DuePosition;
   assignmentStart: unknown;
   assignmentEnd?: unknown;
-  /** Boundary of the line's OWN contract (loadClientCadenceContractBilledBoundaries). */
+  /** Boundary of the line (ClientCadenceLineRules.billedBoundaryFor). */
   billedBoundaryEnd: ISO8601String | null;
   fallbackStart: ISO8601String;
   windowStart: string;
@@ -301,10 +311,38 @@ export function buildScheduleSourceRuleVersion(
   ].join('|');
 }
 
+function latestBilledEndBy(
+  billedRows: BilledClientCadenceRecurringPeriodRow[],
+  keyOf: (row: BilledClientCadenceRecurringPeriodRow) => string,
+): Map<string, ISO8601String> {
+  const boundaries = new Map<string, ISO8601String>();
+  for (const row of billedRows) {
+    const end = normalizeDateOnlyValue(row.service_period_end);
+    if (!end) {
+      continue;
+    }
+    const current = boundaries.get(keyOf(row));
+    if (!current || compareIsoDateOnly(end, current) > 0) {
+      boundaries.set(keyOf(row), end);
+    }
+  }
+  return boundaries;
+}
+
+export interface ClientCadenceLineRules {
+  /** The client's latest billed end, over every contract. Reporting only. */
+  clientBilledBoundaryEnd: ISO8601String | null;
+  /** The schedule the line bills on: the client's, on its billing profile's cycle. */
+  scheduleFor(contractLineId: string): BillingSchedule;
+  /** End of the service already billed (or on a draft invoice) that limits the line. */
+  billedBoundaryFor(line: { contractLineId: string; contractId: string }): ISO8601String | null;
+  /** False when the invoice window belongs to another profile's cycle. */
+  billsInWindow(contractLineId: string, windowStart: string, windowEnd: string): boolean;
+}
+
 /**
- * Last billed (or invoice-linked, including draft) client-cadence service-period
- * end for each of a client's contracts, keyed by contract_id (the client-owned
- * contract the lines belong to). Contracts with no billed history are absent.
+ * What each client-cadence line of a client bills on. Regeneration, gap
+ * discovery, the generation guard and operator repair all read it here.
  *
  * The "already billed" boundary is scoped to the CONTRACT/ASSIGNMENT:
  *  - invoice history on ANY line of a contract limits a line newly added to
@@ -313,44 +351,110 @@ export function buildScheduleSourceRuleVersion(
  *  - history on a DIFFERENT contract of the same client does not: a new
  *    contract starting mid-cycle keeps its first partial period even when
  *    another contract is already billed (e.g. in advance) through the cycle.
+ *
+ * When a billing profile sets its own cycle, one contract can hold a quarterly
+ * line next to a monthly one, and a quarter billed in advance must not hide the
+ * monthly line's next two months. The boundary is then the latest billed end of
+ * the contract's lines on the SAME cycle.
  */
-export async function loadClientCadenceContractBilledBoundaries(
+export async function loadClientCadenceLineRules(
+  trx: Knex | Knex.Transaction,
+  params: {
+    tenant: string;
+    clientId: string;
+    /** Defaults to the client's stored schedule. */
+    clientSchedule?: BillingSchedule;
+    /** This client's already loaded overrides (loadLineCycleOverridesByClient). */
+    cycleOverrides?: ReadonlyMap<string, BillingCycleType>;
+  },
+): Promise<ClientCadenceLineRules> {
+  const overrides = params.cycleOverrides ?? await loadLineCycleOverrides(trx, params.tenant, {
+    clientIds: [params.clientId],
+    clientBillingCycle: params.clientSchedule?.billingCycle,
+  });
+  const billedRows = await loadBilledClientCadenceRecurringPeriods(trx, params);
+  const byContract = latestBilledEndBy(billedRows, (row) => row.contract_id);
+  const clientBilledBoundaryEnd = [...byContract.values()]
+    .reduce<ISO8601String | null>((latest, end) => (latest ? maxIsoDateOnly(latest, end) : end), null);
+  const clientSchedule = params.clientSchedule
+    ?? (overrides.size > 0 ? await getClientBillingCycleAnchor(trx, params.tenant, params.clientId) : null);
+
+  if (overrides.size === 0) {
+    return {
+      clientBilledBoundaryEnd,
+      scheduleFor: () => {
+        if (!clientSchedule) throw new Error('The client schedule was not loaded.');
+        return clientSchedule;
+      },
+      billedBoundaryFor: (line) => byContract.get(line.contractId) ?? null,
+      billsInWindow: () => true,
+    };
+  }
+
+  const scheduleFor = (contractLineId: string) => withBillingCycle(clientSchedule!, overrides.get(contractLineId));
+  const cycleKey = (contractId: string, contractLineId: string) =>
+    `${contractId}|${scheduleFor(contractLineId).billingCycle}`;
+  const byLine = latestBilledEndBy(billedRows, (row) => row.contract_line_id);
+  const byCycle = latestBilledEndBy(billedRows, (row) => cycleKey(row.contract_id, row.contract_line_id));
+  const firstPeriodByLine = await loadFirstLivePeriodStarts(trx, params);
+  const today = `${new Date().toISOString().slice(0, 10)}T00:00:00Z` as ISO8601String;
+
+  return {
+    clientBilledBoundaryEnd,
+    scheduleFor,
+    billedBoundaryFor: ({ contractId, contractLineId }) => {
+      const own = byLine.get(contractLineId);
+      const sameCycle = byCycle.get(cycleKey(contractId, contractLineId));
+      if (own && sameCycle) return maxIsoDateOnly(own, sameCycle);
+      if (own || sameCycle) return own ?? sameCycle!;
+      const contractBoundary = byContract.get(contractId);
+      if (!contractBoundary) return null;
+      // Only lines on another cycle were billed so far. Keep the periods the
+      // line already has; a line with none starts in its own current period
+      // instead of reaching back over the contract's history.
+      const firstPeriodStart = firstPeriodByLine.get(contractLineId);
+      if (firstPeriodStart) return firstPeriodStart;
+      const { billingCycle, anchor } = scheduleFor(contractLineId);
+      const { periodStartDate } = getBillingPeriodForDate(today, billingCycle, anchor);
+      return compareIsoDateOnly(periodStartDate, contractBoundary) < 0 ? periodStartDate : contractBoundary;
+    },
+    billsInWindow: (contractLineId, windowStart, windowEnd) =>
+      isBillingPeriodOf(scheduleFor(contractLineId), windowStart, windowEnd),
+  };
+}
+
+/** The earliest live client-cadence period of each of the client's lines. */
+async function loadFirstLivePeriodStarts(
   trx: Knex | Knex.Transaction,
   params: { tenant: string; clientId: string },
 ): Promise<Map<string, ISO8601String>> {
-  const billedRows = await loadBilledClientCadenceRecurringPeriods(trx, params);
-
-  const boundaries = new Map<string, ISO8601String>();
-  for (const row of billedRows) {
-    const end = normalizeDateOnlyValue(row.service_period_end);
-    if (!end) {
-      continue;
-    }
-    const current = boundaries.get(row.contract_id);
-    if (!current || compareIsoDateOnly(end, current) > 0) {
-      boundaries.set(row.contract_id, end);
-    }
-  }
-  return boundaries;
+  const db = tenantDb(trx, params.tenant);
+  const query = db.table('recurring_service_periods as rsp');
+  db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_line_id', 'rsp.obligation_id');
+  db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
+  const rows = await query
+    .where('rsp.cadence_owner', 'client')
+    .where('ct.owner_client_id', params.clientId)
+    .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
+    .groupBy('rsp.obligation_id')
+    .select('rsp.obligation_id')
+    .min({ first_start: 'rsp.service_period_start' }) as Array<{ obligation_id: string; first_start: unknown }>;
+  return new Map(rows.map((row) => [row.obligation_id, normalizeDateOnlyValue(row.first_start)!]));
 }
 
 /**
- * Client-wide latest billed end across every contract. Only for "is there billed
- * history in the affected range?" reporting; it must never gate what a
- * particular line may generate (use the contract boundary for that).
+ * A line whose cycle changed can be billed through a day inside its new
+ * period. The first new period then starts at that day, so the generator treats
+ * it as a boundary; service that is already billed is never reopened.
  */
-export async function loadClientBilledLedgerBoundary(
-  trx: Knex | Knex.Transaction,
-  params: { tenant: string; clientId: string },
-) {
-  const boundaries = await loadClientCadenceContractBilledBoundaries(trx, params);
-  let latest: ISO8601String | null = null;
-  for (const end of boundaries.values()) {
-    if (!latest || compareIsoDateOnly(end, latest) > 0) {
-      latest = end;
-    }
-  }
-  return latest;
+export function billedHistoryBefore(
+  regenerationStart: ISO8601String,
+  billedBoundaryEnd: ISO8601String | null,
+): HistoricalBillingCycleBoundary[] | undefined {
+  if (!billedBoundaryEnd || compareIsoDateOnly(regenerationStart, billedBoundaryEnd) !== 0) return undefined;
+  const dayBefore = new Date(ensureUtcMidnightIsoDate(billedBoundaryEnd));
+  dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+  return [{ start: dayBefore.toISOString() as ISO8601String, end: billedBoundaryEnd }];
 }
 
 async function loadClientCadenceRecurringObligations(
@@ -368,6 +472,7 @@ async function loadClientCadenceRecurringObligations(
     .select(
       'cl.contract_line_id as client_contract_line_id',
       'cl.contract_id as contract_id',
+      'cc.client_contract_id',
       'cc.start_date',
       'cc.end_date',
       'cl.start_date as line_start_date',
@@ -461,6 +566,7 @@ type ClientCadenceScheduleChangeParams = ClientCadenceServicePeriodReplenishment
 
 type ClientCadenceObligationRegenerationPlan = {
   obligationId: string;
+  assignmentId: string;
   scheduleKey: string;
   regenerationStart: ISO8601String;
   plan: IRecurringServicePeriodBackfillPlan;
@@ -470,6 +576,8 @@ type ClientCadenceRegenerationComputation = {
   /** Client-wide, reporting only (preview). Per-line boundaries drive generation. */
   billedBoundaryEnd: ISO8601String | null;
   obligationPlans: ClientCadenceObligationRegenerationPlan[];
+  /** The schedule each line was planned on. */
+  scheduleFor: ClientCadenceLineRules['scheduleFor'];
 };
 
 /**
@@ -480,21 +588,22 @@ type ClientCadenceRegenerationComputation = {
  */
 async function computeClientCadenceRegeneration(
   trx: Knex.Transaction,
-  params: ClientCadenceScheduleChangeParams,
+  params: ClientCadenceScheduleChangeParams & {
+    /** Which cycle each line bills on, when that is what changes (default: as stored). */
+    cycleOverrides?: ReadonlyMap<string, BillingCycleType>;
+    /** Only these lines. */
+    contractLineIds?: ReadonlySet<string>;
+  },
 ): Promise<ClientCadenceRegenerationComputation> {
-  const billedBoundaryByContract = await loadClientCadenceContractBilledBoundaries(trx, params);
-  let clientBilledBoundaryEnd: ISO8601String | null = null;
-  for (const end of billedBoundaryByContract.values()) {
-    if (!clientBilledBoundaryEnd || compareIsoDateOnly(end, clientBilledBoundaryEnd) > 0) {
-      clientBilledBoundaryEnd = end;
-    }
-  }
-  const obligations = await loadClientCadenceRecurringObligations(trx, params);
+  const lineRules = await loadClientCadenceLineRules(trx, {
+    tenant: params.tenant,
+    clientId: params.clientId,
+    clientSchedule: { billingCycle: params.billingCycle, anchor: params.anchor },
+    cycleOverrides: params.cycleOverrides,
+  });
+  const obligations = (await loadClientCadenceRecurringObligations(trx, params))
+    .filter((row) => !params.contractLineIds || params.contractLineIds.has(row.client_contract_line_id));
   const materializedAt = new Date().toISOString();
-  const sourceRuleVersion = buildScheduleSourceRuleVersion(
-    params.billingCycle,
-    params.anchor,
-  );
   const sourceRunKey = `client-schedule-change:${params.clientId}:${materializedAt}`;
 
   const obligationPlans: ClientCadenceObligationRegenerationPlan[] = [];
@@ -502,7 +611,12 @@ async function computeClientCadenceRegeneration(
   for (const obligation of obligations) {
     // Scoped to the line's contract: another contract's invoices must not
     // suppress this line's periods; its own contract's ledger still limits it.
-    const billedBoundaryEnd = billedBoundaryByContract.get(obligation.contract_id) ?? null;
+    const billedBoundaryEnd = lineRules.billedBoundaryFor({
+      contractLineId: obligation.client_contract_line_id,
+      contractId: obligation.contract_id,
+    });
+    const lineSchedule = lineRules.scheduleFor(obligation.client_contract_line_id);
+    const sourceRuleVersion = buildScheduleSourceRuleVersion(lineSchedule.billingCycle, lineSchedule.anchor);
     const assignmentStart =
       normalizeDateOnlyValue(obligation.start_date) ?? ensureUtcMidnightIsoDate(materializedAt);
     const lineStart = normalizeDateOnlyValue(obligation.line_start_date);
@@ -544,7 +658,7 @@ async function computeClientCadenceRegeneration(
       const materialized = materializeClientCadenceServicePeriods({
         asOf: regenerationStart,
         materializedAt,
-        billingCycle: params.billingCycle,
+        billingCycle: lineSchedule.billingCycle,
         sourceObligation: {
           tenant: params.tenant,
           obligationId: obligation.client_contract_line_id,
@@ -553,7 +667,8 @@ async function computeClientCadenceRegeneration(
         duePosition,
         sourceRuleVersion,
         sourceRunKey,
-        anchorSettings: params.anchor,
+        anchorSettings: lineSchedule.anchor,
+        historicalCycles: billedHistoryBefore(regenerationStart, billedBoundaryEnd),
         recordIdFactory: recurringServicePeriodRecordIdFactory,
       });
 
@@ -577,6 +692,7 @@ async function computeClientCadenceRegeneration(
 
       obligationPlans.push({
         obligationId: obligation.client_contract_line_id,
+        assignmentId: obligation.client_contract_id,
         scheduleKey: materialized.scheduleKey,
         regenerationStart,
         plan,
@@ -605,6 +721,7 @@ async function computeClientCadenceRegeneration(
       });
       obligationPlans.push({
         obligationId: obligation.client_contract_line_id,
+        assignmentId: obligation.client_contract_id,
         scheduleKey: vanishedBlockRecords[0].scheduleKey,
         regenerationStart,
         plan,
@@ -612,7 +729,11 @@ async function computeClientCadenceRegeneration(
     }
   }
 
-  return { billedBoundaryEnd: clientBilledBoundaryEnd, obligationPlans };
+  return {
+    billedBoundaryEnd: lineRules.clientBilledBoundaryEnd,
+    obligationPlans,
+    scheduleFor: lineRules.scheduleFor,
+  };
 }
 
 export async function replenishClientCadenceServicePeriods(
@@ -647,45 +768,66 @@ export type ClientCadenceChangePreview = {
   regenerationStart: ISO8601String | null;
   billedPeriodsInRange: boolean;
   affectedScheduleKeys: string[];
-  /**
-   * Contract lines that invoice on this client's billing schedule AND carry a
-   * per-period rate. Their rate does NOT scale with the cycle, so this is how
-   * many lines change what they bill per month.
-   *
-   * Includes cadence-issued prepaid blocks on Hourly lines. Consumption-only
-   * hourly/usage rates are not per-period fees and do not enter this count, and
-   * neither does dormant configuration: only lines the engine considers live
-   * (assignment, contract and line active) will charge anything per period.
-   */
-  clientCadenceLineCount: number;
-  /** An example of the non-scaling per-period rate, for the confirmation copy. */
-  exampleLinePeriodCents: number | null;
+  lineValues: ClientCadenceLineValue[];
+  requiresAcknowledgement: boolean;
 };
 
-/**
- * Dry-run impact of changing a client's cadence: how many unbilled service
- * periods would be regenerated, across how many lines, from what date, whether
- * billed periods sit in the affected range, and how many contract lines bill per
- * client period (their rate does not scale with the cycle). Writes nothing.
- */
+type AffectedPeriod = { start: ISO8601String; end: ISO8601String };
+
+export type ClientCadenceValueProjectionInput = {
+  tenant: string;
+  clientId: string;
+  /** Each line's schedule before and after: the client's, on its billing profile's cycle. */
+  currentScheduleFor(contractLineId: string): BillingSchedule;
+  proposedScheduleFor(contractLineId: string): BillingSchedule;
+  /** Changed coverage keyed by obligation, then by client contract assignment. */
+  affectedPeriods: ReadonlyMap<string, ReadonlyMap<string, readonly AffectedPeriod[]>>;
+  transitionRecords: IRecurringServicePeriodRecord[];
+};
+
+/** Dry-run the existing regeneration plan and attach the billing caller's read-only projection. */
 export async function previewClientCadenceScheduleChange(
   trx: Knex.Transaction,
   params: ClientCadenceScheduleChangeParams,
+  projectValues: (input: ClientCadenceValueProjectionInput) => Promise<ClientCadenceLineValue[]>,
 ): Promise<ClientCadenceChangePreview> {
-  const { billedBoundaryEnd, obligationPlans } = await computeClientCadenceRegeneration(trx, params);
+  const { billedBoundaryEnd, obligationPlans, scheduleFor } = await computeClientCadenceRegeneration(trx, params);
 
   let unbilledPeriodsToRegenerate = 0;
-  let linesAffected = 0;
+  const affectedPeriods = new Map<string, Map<string, AffectedPeriod[]>>();
   let regenerationStart: ISO8601String | null = null;
   const affectedScheduleKeys = new Set<string>();
+  const transitionRecords: IRecurringServicePeriodRecord[] = [];
 
   for (const obligationPlan of obligationPlans) {
-    const inserts =
-      obligationPlan.plan.backfilledRecords.length + obligationPlan.plan.realignedRecords.length;
+    const insertedRecords = [
+      ...obligationPlan.plan.backfilledRecords,
+      ...obligationPlan.plan.realignedRecords,
+    ];
+    const inserts = insertedRecords.length;
+    const lineSchedule = scheduleFor(obligationPlan.obligationId);
+    for (const record of insertedRecords) {
+      const { start, end } = record.servicePeriod;
+      if (!isBillingPeriodOf(lineSchedule, start, end)
+        || record.activityWindow
+        || record.timingMetadata?.renewal_proration_start
+        || record.timingMetadata?.renewal_proration_end) {
+        transitionRecords.push(record);
+      }
+    }
     const changed = inserts + obligationPlan.plan.supersededRecords.length;
 
     if (changed > 0) {
-      linesAffected += 1;
+      const assignments = affectedPeriods.get(obligationPlan.obligationId) ?? new Map<string, AffectedPeriod[]>();
+      const periods = assignments.get(obligationPlan.assignmentId) ?? [];
+      for (const record of [...insertedRecords, ...obligationPlan.plan.supersededRecords]) {
+        periods.push({
+          start: maxIsoDateOnly(record.activityWindow?.start ?? record.servicePeriod.start, obligationPlan.regenerationStart),
+          end: record.activityWindow?.end ?? record.servicePeriod.end,
+        });
+      }
+      assignments.set(obligationPlan.assignmentId, periods);
+      affectedPeriods.set(obligationPlan.obligationId, assignments);
       affectedScheduleKeys.add(obligationPlan.scheduleKey);
     }
     unbilledPeriodsToRegenerate += inserts;
@@ -698,19 +840,84 @@ export async function previewClientCadenceScheduleChange(
     }
   }
 
-  const rateImpact = await getClientCadenceRateImpact(trx, {
+  const current = await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
+  // Looked up apart from the plan's: which lines override the client's cycle
+  // depends on the client cycle they are compared with.
+  const currentOverrides = await loadLineCycleOverrides(trx, params.tenant, { clientIds: [params.clientId] });
+  const lineValues = await projectValues({
     tenant: params.tenant,
     clientId: params.clientId,
+    currentScheduleFor: (contractLineId) => withBillingCycle(current, currentOverrides.get(contractLineId)),
+    proposedScheduleFor: scheduleFor,
+    affectedPeriods,
+    transitionRecords,
   });
 
   return {
     billingCycle: params.billingCycle,
     unbilledPeriodsToRegenerate,
-    linesAffected,
+    linesAffected: affectedPeriods.size,
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
-    ...rateImpact,
+    lineValues,
+    requiresAcknowledgement: lineValues.some((line) => line.requiresAcknowledgement),
+  };
+}
+
+export type LineCadenceMovePreview = {
+  /** Live lines that move to another cycle. */
+  linesAffected: number;
+  /** Those among them that charge a per-period rate, which does not scale with the cycle. */
+  clientCadenceLineCount: number;
+  exampleLinePeriodCents: number | null;
+  /**
+   * The lines whose first new period is cut short by service already billed,
+   * and the earliest such period, [start, end). It still charges the full rate.
+   */
+  shortFirstPeriod: { lineCount: number; start: ISO8601String; end: ISO8601String } | null;
+};
+
+/**
+ * Dry-run impact of moving single lines to other cycles (`cycleOverrides`)
+ * while the client's own schedule stays as it is, or is replaced by
+ * `clientSchedule` when the client is merged into another. Writes nothing.
+ */
+export async function previewLineCadenceMove(
+  trx: Knex.Transaction,
+  params: {
+    tenant: string;
+    clientId: string;
+    contractLineIds: ReadonlySet<string>;
+    cycleOverrides: ReadonlyMap<string, BillingCycleType>;
+    clientSchedule?: BillingSchedule;
+  },
+): Promise<LineCadenceMovePreview> {
+  const clientSchedule = params.clientSchedule
+    ?? await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
+  const { obligationPlans } = await computeClientCadenceRegeneration(trx, { ...params, ...clientSchedule });
+
+  const movedLineIds = new Set(obligationPlans.map((entry) => entry.obligationId));
+  const shortPeriods = new Map<string, { start: ISO8601String; end: ISO8601String }>();
+  for (const { obligationId, plan } of obligationPlans) {
+    const [first] = [...plan.backfilledRecords, ...plan.realignedRecords]
+      // An hourly or usage line charges what was worked, however long the period is.
+      .filter((record) => !['hourly', 'usage'].includes(record.sourceObligation.chargeFamily))
+      .map((record) => record.servicePeriod)
+      .sort((left, right) => compareIsoDateOnly(left.start, right.start));
+    const schedule = withBillingCycle(clientSchedule, params.cycleOverrides.get(obligationId));
+    if (first && !isBillingPeriodOf(schedule, first.start, first.end)) shortPeriods.set(obligationId, first);
+  }
+  const [earliest] = [...shortPeriods.values()].sort((left, right) => compareIsoDateOnly(left.start, right.start));
+
+  return {
+    linesAffected: movedLineIds.size,
+    ...await getClientCadenceRateImpact(trx, {
+      tenant: params.tenant, clientId: params.clientId, contractLineIds: movedLineIds,
+    }),
+    shortFirstPeriod: earliest
+      ? { lineCount: shortPeriods.size, start: earliest.start, end: earliest.end }
+      : null,
   };
 }
 

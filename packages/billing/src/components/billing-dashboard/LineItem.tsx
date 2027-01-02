@@ -2,9 +2,12 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import type { SelectOption as SearchableSelectOption } from '@alga-psa/ui/components/SearchableSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { ServicePicker } from './contracts/ServicePicker';
 import { DiscountType } from '@alga-psa/types';
 import { formatCurrency } from '@alga-psa/core';
@@ -13,7 +16,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Extend SelectOption to include rate
 export interface ServiceOption extends SearchableSelectOption {
-  rate?: number; // default_rate in cents
+  rate?: number; // catalog rate in cents; undefined when the service has no price for this currency
   tax_rate_id?: string | null; // Add tax_rate_id
 }
 
@@ -22,6 +25,8 @@ export interface EditableItem { // Add export
   quantity: number;
   description: string;
   rate: number; // unit_price in cents
+  /** Set when the picked service has no catalog price; cleared once a rate is entered. */
+  needs_price?: boolean;
   // tax_rate_id?: string | null; // Removed from item state
   // is_taxable removed; derived directly from selectedService.tax_rate_id
   item_id?: string;
@@ -132,7 +137,6 @@ export const LineItem: React.FC<LineItemProps> = ({
   const toMinor = (major: number) => toMinorUnits(major, undefined, currencyCode);
   const toMajor = (minor: number) => fromMinorUnits(minor, undefined, currencyCode);
   const toMajorText = (minor: number) => toMajor(minor).toFixed(minorDigits);
-  const amountStep = minorDigits === 0 ? '1' : toMajor(1).toFixed(minorDigits);
   // Internal state for editing
   const [editState, setEditState] = useState<EditableItem>(() => ({
     ...item,
@@ -146,12 +150,6 @@ export const LineItem: React.FC<LineItemProps> = ({
   const showsAccountingSystemTax = delegatesTax && editState.tax_rate_id === undefined && !editState.is_discount;
   const editStateRef = useRef(editState);
   
-  // Track raw discount amount input for display purposes
-  const [discountAmountInput, setDiscountAmountInput] = useState<string>(
-    item.is_discount && item.discount_type === 'fixed'
-      ? toMajorText(Math.abs(item.rate))
-      : toMajorText(0)
-  );
   const [isSearchHighlighted, setIsSearchHighlighted] = useState(false);
   const itemDomId = item.item_id ? `item-${item.item_id}` : `item-${index}`;
 
@@ -194,11 +192,6 @@ export const LineItem: React.FC<LineItemProps> = ({
     };
     editStateRef.current = nextEditState;
     setEditState(nextEditState);
-    
-    // Reset discount amount input
-    if (item.is_discount && item.discount_type === 'fixed') {
-      setDiscountAmountInput(toMajorText(Math.abs(item.rate)));
-    }
   }, [itemSyncKey, item]);
 
   useEffect(() => {
@@ -244,7 +237,7 @@ export const LineItem: React.FC<LineItemProps> = ({
     },
     {
       value: 'fixed',
-      label: t('lineItem.options.fixedAmount', { defaultValue: 'Fixed Amount' }),
+      label: t('lineItem.options.fixedAmount', { defaultValue: 'Fixed amount' }),
     },
   ];
 
@@ -276,11 +269,8 @@ export const LineItem: React.FC<LineItemProps> = ({
               // For invoice-level discounts, use a nominal value
               // Read the percentage as an amount in the invoice currency
               newState.rate = -toMinor(Math.abs(prev.discount_percentage));
-              // Update display value
-              setDiscountAmountInput(toMajorText(Math.abs(newState.rate)));
             } else {
               newState.rate = -toMinor(10); // Default to 10 in the invoice currency
-              setDiscountAmountInput(toMajorText(Math.abs(newState.rate)));
             }
             // Clear the percentage for fixed discounts
             newState.discount_percentage = undefined;
@@ -290,7 +280,8 @@ export const LineItem: React.FC<LineItemProps> = ({
           newState.service_id = value as string;
           const service = serviceOptions.find(s => s.value === value) as ServiceOption;
           if (service) {
-            newState.rate = service.rate ?? 0; // Use service rate, default 0
+            newState.rate = service.rate ?? 0;
+            newState.needs_price = service.rate === undefined;
             newState.description = service.label.toString();
             // Seed the tax treatment from the service default; the operator can
             // still override it below. Under tax delegation a service without a
@@ -300,6 +291,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             newState.tax_rate_id = service.tax_rate_id ?? (delegatesTax ? undefined : null);
           } else {
             newState.tax_rate_id = null;
+            newState.needs_price = false;
           }
         }
           break;
@@ -309,6 +301,7 @@ export const LineItem: React.FC<LineItemProps> = ({
         case 'rate': {
           const numericValue = value as number;
           newState.rate = newState.is_discount ? -Math.abs(numericValue) : numericValue;
+          newState.needs_price = false;
           break;
         }
         case 'discount_percentage':
@@ -361,7 +354,7 @@ export const LineItem: React.FC<LineItemProps> = ({
       <div
         id={itemDomId}
         onClick={onToggleExpand}
-        className={`p-3 border rounded-lg mb-2 cursor-pointer hover:bg-muted flex justify-between items-center ${
+        className={`p-tile border rounded-lg mb-head cursor-pointer hover:bg-muted flex justify-between items-center ${
           editState.isRemoved ? 'opacity-50 bg-muted' : ''
         } ${editState.is_discount ? 'border-primary/30 bg-primary/10' : ''} ${
           isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
@@ -374,17 +367,17 @@ export const LineItem: React.FC<LineItemProps> = ({
                 {isQuantityCredit
                   ? t('lineItem.collapsed.credit', { defaultValue: 'Credit' })
                   : editState.applies_to_item_id
-                    ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item Discount' })
-                    : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice Discount' })}
+                    ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item discount' })
+                    : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice discount' })}
               </span>
-              <span className="mx-2 text-muted-foreground">|</span>
+              <span className="mx-toolbar text-muted-foreground">|</span>
               <span className="text-muted-foreground">
                 {editState.discount_type === 'percentage'
                   ? `${editState.discount_percentage}%`
                   : `${currencySymbol}${toMajorText(Math.abs(subtotal))}`}
                 {editState.applies_to_item_id && (
                   <>
-                    <span className="mx-2 text-muted-foreground">|</span>
+                    <span className="mx-toolbar text-muted-foreground">|</span>
                     <span>
                       {t('lineItem.collapsed.appliedTo', {
                         defaultValue: 'Applied to: {{description}}',
@@ -398,24 +391,24 @@ export const LineItem: React.FC<LineItemProps> = ({
           ) : (
             <>
               <span className="font-medium">
-                {selectedService?.label || t('lineItem.collapsed.selectService', { defaultValue: 'Select Service' })}
+                {selectedService?.label || t('lineItem.collapsed.selectService', { defaultValue: 'Select service' })}
               </span>
               {/* Reflect the effective per-line tax treatment, which can differ
                   from the selected service's default (an explicit override or a
                   freeform line with its own chosen rate). */}
               {(!!editState.tax_rate_id || !delegatesTax || editState.tax_rate_id === null || editState.tax_treatment === 'non_taxable') && (
-                <span className="text-xs text-muted-foreground ml-1">
+                <span className="text-xs text-muted-foreground ml-toolbar">
                   {!!editState.tax_rate_id
                     ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
-                    : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-Taxable)' })}
+                    : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-taxable)' })}
                 </span>
               )}
-              <span className="mx-2 text-muted-foreground">|</span>
+              <span className="mx-toolbar text-muted-foreground">|</span>
               <span className="text-muted-foreground">{editState.description}</span>
             </>
           )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-block">
           {!editState.is_discount && (
             <span className="text-muted-foreground">{editState.quantity} × {currencySymbol}{toMajorText(editState.rate)}</span>
           )}
@@ -425,7 +418,7 @@ export const LineItem: React.FC<LineItemProps> = ({
               : `${currencySymbol}${toMajorText(Math.abs(subtotal))}`}
           </span>
           {editState.discount_type === 'percentage' && (
-            <span className="text-sm text-muted-foreground ml-1">
+            <span className="text-sm text-muted-foreground ml-toolbar">
               {t('lineItem.collapsed.calculatedOnSave', { defaultValue: '(calculated on save)' })}
             </span>
           )}
@@ -435,13 +428,13 @@ export const LineItem: React.FC<LineItemProps> = ({
   }
 
   return (
-    <div id={itemDomId} className={`p-4 border rounded-lg space-y-3 mb-2 ${
+    <div id={itemDomId} className={`p-tile border rounded-lg space-y-field mb-field ${
       editState.isRemoved ? 'opacity-50 bg-muted' : ''
     } ${editState.is_discount ? 'border-primary/30 bg-primary/10' : ''} ${
       isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
     }`}>
       <div className="flex justify-between items-center">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <h3 className="text-sm font-medium">
             {isQuantityCredit
               ? t('lineItem.expanded.credit', { defaultValue: 'Credit' })
@@ -453,17 +446,17 @@ export const LineItem: React.FC<LineItemProps> = ({
                   })}
           </h3>
           {editState.isRemoved && (
-            <span className="text-xs text-destructive bg-destructive/10 px-2 py-1 rounded">
+            <Badge className="text-destructive bg-destructive/10 border-transparent">
               {t('lineItem.expanded.markedForRemoval', { defaultValue: 'Marked for removal' })}
-            </span>
+            </Badge>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id='collapse-line-item-button'
             type="button"
             onClick={handleCollapse}
-            disabled={!editState.isRemoved && !editState.is_discount && editState.rate >= 0 && !editState.service_id}
+            disabled={!editState.isRemoved && !editState.is_discount && ((editState.rate >= 0 && !editState.service_id) || Boolean(editState.needs_price))}
             variant="secondary"
             size="sm"
           >
@@ -483,14 +476,14 @@ export const LineItem: React.FC<LineItemProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-field">
         {!editState.is_discount ? (
           // Regular line item fields
           <>
             <div>
               <label
                 htmlFor={`service-select-${item.item_id ?? index}`}
-                className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
               >
                 {t('lineItem.fields.service', { defaultValue: 'Service' })}
               </label>
@@ -506,16 +499,14 @@ export const LineItem: React.FC<LineItemProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.quantity', { defaultValue: 'Quantity' })}
               </label>
-              <Input
+              <NumericInput
                 id='quantity-input'
-                type="number"
-                min="0.01"
-                step="0.01"
+                min={0}
                 value={editState.quantity}
-                onChange={(e) => handleLocalChange('quantity', parseFloat(e.target.value) || 0)}
+                onChange={(quantity) => handleLocalChange('quantity', quantity ?? 0)}
                 className="w-full"
                 disabled={editState.isRemoved}
               />
@@ -526,37 +517,34 @@ export const LineItem: React.FC<LineItemProps> = ({
           // fixed discount-like row, but stays quantity-editable.
           <>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.quantity', { defaultValue: 'Quantity' })}
               </label>
-              <Input
+              <NumericInput
                 id='quantity-input'
-                type="number"
-                min="0.01"
-                step="0.01"
+                min={0}
                 value={editState.quantity}
-                onChange={(e) => handleLocalChange('quantity', parseFloat(e.target.value) || 0)}
+                onChange={(quantity) => handleLocalChange('quantity', quantity ?? 0)}
                 className="w-full"
                 disabled={editState.isRemoved}
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.creditUnit', {
                   defaultValue: 'Unit credit ({{currencySymbol}})',
                   currencySymbol,
                 })}
               </label>
-              <Input
+              <CurrencyInput
                 id='credit-unit-input'
-                type="number"
-                min="0"
-                step={amountStep}
-                value={creditUnitInMajorUnits}
-                onChange={(e) => handleLocalChange('rate', toMinor(parseFloat(e.target.value) || 0))}
                 className="w-full"
                 disabled={editState.isRemoved}
+                currencyCode={currencyCode}
+                min={0}
+                value={creditUnitInMajorUnits}
+                onChange={(amount) => handleLocalChange('rate', toMinor(amount ?? 0))}
               />
             </div>
           </>
@@ -564,8 +552,8 @@ export const LineItem: React.FC<LineItemProps> = ({
           // Discount fields
           <>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('lineItem.fields.discountType', { defaultValue: 'Discount Type' })}
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
+                {t('lineItem.fields.discountType', { defaultValue: 'Discount type' })}
               </label>
               <CustomSelect
                 id='discount-type-select'
@@ -578,7 +566,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {editState.discount_type === 'percentage'
                   ? t('lineItem.fields.percentage', { defaultValue: 'Percentage' })
                   : t('lineItem.fields.amount', {
@@ -586,55 +574,35 @@ export const LineItem: React.FC<LineItemProps> = ({
                       currencySymbol,
                     })}
               </label>
-              <Input
-                id='discount-value-input'
-                type={editState.discount_type === 'percentage' ? 'number' : 'text'} // Change to text for fixed amount
-                inputMode={editState.discount_type === 'percentage' ? undefined : 'decimal'} // Hint for mobile keyboards
-                min={editState.discount_type === 'percentage' ? "0" : undefined} // Keep min for percentage
-                step={editState.discount_type === 'percentage' ? '1' : undefined} // Remove step for text input
-                max={editState.discount_type === 'percentage' ? '100' : undefined} // Keep max for percentage
-                value={editState.discount_type === 'percentage'
-                  ? editState.discount_percentage || 0
-                  : discountAmountInput} // Use raw input value for display
-                onChange={(e) => {
-                  const rawValue = e.target.value;
-                  if (editState.discount_type === 'percentage') {
-                    // Keep existing percentage logic
-                    const percentage = parseFloat(rawValue) || 0;
-                    handleLocalChange('discount_percentage', Math.min(Math.max(percentage, 0), 100));
+              {editState.discount_type === 'percentage' ? (
+                <NumericInput
+                  id='discount-value-input'
+                  className="w-full"
+                  maxDecimals={4}
+                  min={0}
+                  max={100}
+                  value={editState.discount_percentage || 0}
+                  onChange={(percentage) => {
+                    handleLocalChange('discount_percentage', Math.min(percentage ?? 0, 100));
                     handleLocalChange('rate', 0); // Rate is 0 for percentage
-                  } else {
-                    // Handle fixed amount as text input
-                    // Allow only numbers and a single decimal point
-                    const sanitizedValue = rawValue.replace(/[^0-9.]/g, '');
-                    
-                    // Handle multiple decimal points by keeping only the first one
-                    const parts = sanitizedValue.split('.');
-                    let validValue = sanitizedValue;
-                    if (parts.length > 2) {
-                      validValue = parts[0] + '.' + parts.slice(1).join('');
-                    }
-                    
-                    // Store the sanitized value for display
-                    setDiscountAmountInput(validValue);
-                    
-                    // Update the rate value (stored as negative minor units)
-                    if (validValue === '' || validValue === '.') {
-                      handleLocalChange('rate', 0);
-                    } else {
-                      const majorValue = parseFloat(validValue);
-                      if (!isNaN(majorValue)) {
-                        handleLocalChange('rate', -Math.abs(toMinor(majorValue)));
-                      }
-                    }
-                    
-                    // Clear discount_percentage when using fixed amount
+                  }}
+                  disabled={editState.isRemoved}
+                />
+              ) : (
+                <CurrencyInput
+                  id='discount-value-input'
+                  className="w-full"
+                  currencyCode={currencyCode}
+                  min={0}
+                  value={toMajor(Math.abs(editState.rate))}
+                  onChange={(amount) => {
+                    // Stored as negative minor units
+                    handleLocalChange('rate', -toMinor(amount ?? 0));
                     handleLocalChange('discount_percentage', undefined);
-                  }
-                }}
-                className="w-full"
-                disabled={editState.isRemoved}
-              />
+                  }}
+                  disabled={editState.isRemoved}
+                />
+              )}
             </div>
           </>
         )}
@@ -642,10 +610,10 @@ export const LineItem: React.FC<LineItemProps> = ({
         {editState.is_discount ? (
           <>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {isQuantityCredit
                   ? t('lineItem.fields.description', { defaultValue: 'Description' })
-                  : t('lineItem.fields.discountDescription', { defaultValue: 'Discount Description' })}
+                  : t('lineItem.fields.discountDescription', { defaultValue: 'Discount description' })}
               </label>
               <Input
                 id='discount-description-input'
@@ -657,15 +625,15 @@ export const LineItem: React.FC<LineItemProps> = ({
                 placeholder={isQuantityCredit
                   ? t('lineItem.placeholders.creditDescription', { defaultValue: 'e.g., Goodwill credit' })
                   : t('lineItem.placeholders.discountDescription', {
-                      defaultValue: 'e.g., Early Payment Discount',
+                      defaultValue: 'e.g., Early payment discount',
                     })}
               />
             </div>
 
             {!isQuantityCredit && invoiceItems && invoiceItems.length > 0 && (
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                  {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply Discount To' })}
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
+                  {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply discount to' })}
                 </label>
                 <CustomSelect
                   id='applies-to-item-select'
@@ -677,7 +645,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                   options={[
                     {
                       value: 'INVOICE',
-                      label: t('lineItem.fields.entireInvoice', { defaultValue: 'Entire Invoice' }),
+                      label: t('lineItem.fields.entireInvoice', { defaultValue: 'Entire invoice' }),
                     },
                     ...invoiceItems.map(item => ({
                       value: item.item_id,
@@ -693,26 +661,26 @@ export const LineItem: React.FC<LineItemProps> = ({
         ) : (
           <>
             <div className="col-span-1">
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.rate', {
                   defaultValue: 'Rate ({{currencySymbol}})',
                   currencySymbol,
                 })}
               </label>
-              <Input
+              <CurrencyInput
                 id='rate-input'
-                type="number"
-                step={amountStep}
-                value={rateInMajorUnits}
-                onChange={(e) => handleLocalChange('rate', toMinor(parseFloat(e.target.value) || 0))}
-                 className="w-full"
-                 disabled={editState.isRemoved}
-               />
+                className="w-full"
+                disabled={editState.isRemoved}
+                currencyCode={currencyCode}
+                value={editState.needs_price ? undefined : rateInMajorUnits}
+                onChange={(rate) => handleLocalChange('rate', toMinor(rate ?? 0))}
+              />
+               {editState.needs_price && !editState.isRemoved && <p className="text-sm text-destructive">{t('lineItem.errors.priceRequired', { defaultValue: 'This item has no catalog price. Enter a rate before saving.' })}</p>}
              </div>
 
              {taxRateOptions && taxRateOptions.length > 0 && (
                <div className="col-span-1">
-                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                    {t('lineItem.fields.taxTreatment', { defaultValue: 'Tax treatment' })}
                  </label>
                  <CustomSelect
@@ -740,7 +708,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
              {locationOptions && locationOptions.length > 0 && (
               <div className="col-span-1">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('lineItem.fields.location', { defaultValue: 'Location' })}
                 </label>
                 <CustomSelect
@@ -762,7 +730,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
             {billingProfileOptions && billingProfileOptions.length > 0 && (
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('lineItem.fields.billingProfile', { defaultValue: 'Billing profile' })}
                 </label>
                 <CustomSelect
@@ -787,7 +755,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
       {!editState.is_discount && (
         <div>
-          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
             {t('lineItem.fields.description', { defaultValue: 'Description' })}
           </label>
           <Input
@@ -799,8 +767,8 @@ export const LineItem: React.FC<LineItemProps> = ({
             disabled={editState.isRemoved}
           />
           {editState.isRemoved && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              This item will be removed when you save changes
+            <p className="mt-help text-xs text-muted-foreground">
+              {t('lineItem.hints.removed', { defaultValue: 'This item will be removed when you save changes' })}
             </p>
           )}
         </div>
@@ -813,10 +781,10 @@ export const LineItem: React.FC<LineItemProps> = ({
               {isQuantityCredit
                 ? t('lineItem.summary.credit', { defaultValue: 'Credit' })
                 : editState.discount_type === 'percentage'
-                  ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage Discount' })
-                  : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed Discount' })}
+                  ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage discount' })
+                  : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed discount' })}
             </span>
-            <span className="mx-2">|</span>
+            <span className="mx-toolbar">|</span>
             <span>
               {editState.discount_type === 'percentage'
                 ? editState.applies_to_item_id
@@ -835,7 +803,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                   })}
               {editState.applies_to_item_id && (
                 <>
-                  <span className="mx-2">|</span>
+                  <span className="mx-toolbar">|</span>
                   <span className="text-muted-foreground">
                     {t('lineItem.summary.appliedTo', {
                       defaultValue: 'Applied to: {{description}}',

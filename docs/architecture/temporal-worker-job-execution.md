@@ -159,10 +159,10 @@ of those ten slots for as long as the conversion takes.
 
 ## Build gotchas seen here
 
-- **`cron-parser@4` is CJS with no statically-detectable named exports.** A
-  `import { parseExpression } from 'cron-parser'` works under the Next.js bundler
-  but fails as a built ESM bundle (the worker). Use
-  `import cronParser from 'cron-parser'; const { parseExpression } = cronParser;`.
+- **Parse workflow cron expressions with `parseCronExpression`**
+  (`ee/packages/workflows/src/lib/parseCronExpression.ts`), not with `cron-parser`
+  directly. `cron-parser@5` accepts Jenkins-style `H` fields and resolves them to a
+  random time on each parse; the wrapper rejects them.
 - **`tsup` only emits the files listed in `entry`.** If a package declares an
   `exports` subpath, that subpath's file must be a `tsup` entry or the dist won't
   exist (e.g. `@alga-psa/jobs` must list `src/lib/jobs/jobHandlerRegistry.ts` and
@@ -235,12 +235,14 @@ live under `@alga-psa/jobs/handlers/migrationApplyHandler` and
 callers. Neither `migration_apply` nor the removed `migration_stage` is in the
 forwarded-handler set. Remaining forwarding covers RMM/Huntress, accounting,
 Hudu, Teams/telephony/3CX, invoice delivery, document previews, scheduled comment
-publication/recovery and quote finalization/notifications.
+publication/recovery and quote finalization/notifications. `tenant_export` itself is
+native too, but its worker asks the server for invoice PDFs, ten at a time
+(`tenant-export-invoice-pdfs`), because only the server has a browser.
 
 The activity heartbeats every 30 seconds, has a two-minute heartbeat timeout,
 four hours per attempt and three attempts. Its Temporal-only
-`workflowExecutionTimeoutMs` budget is 13 hours; the shared `timeoutMs` stays
-at one hour so Community pg-boss expiry is unchanged.
+`workflowExecutionTimeoutMs` budget is 13 hours; the shared `timeoutMs`, which
+is the Community pg-boss expiry, is four hours.
 Activity cancellation or a lost database session interrupts the dedicated lock
 session, leaving the migration applying for retry. Each committed target write
 and identity ledger entry shares a transaction; redelivery skips those records.

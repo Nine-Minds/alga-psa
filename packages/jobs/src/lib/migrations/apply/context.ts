@@ -2,11 +2,18 @@ import type { Knex } from 'knex';
 import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { seatSubjects } from '../technicianUserMapping';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
+import { loadBaseline } from '../tenantImportFreshness';
+import { ownRows } from '../ownRows';
+import { tenantImportScope } from '../types';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
-import type { AssetTypeField } from '@alga-psa/types';
+import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
 import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
+
+/** Records named by a code or a word instead of an id, and the packaged field it is in. The UUID-only ledger keeps a surrogate for them. */
+export const NATURAL_KEYS: Partial<Record<AmpEntityType, string>> = { tax_regions: 'code', attribute_definitions: 'name' };
 
 /**
  * Shared state for one application run. Reference resolution goes through the
@@ -35,6 +42,60 @@ export class ApplierContext {
     readonly sourceSystem?: string | null
   ) {}
 
+  private baseline: Map<string, Set<string>> | undefined;
+  private readonly baselineRows = new Map<string, Record<string, any>[]>();
+
+  /** Who admitted this run into their own tenant; undefined for any other import. */
+  get admittedBy(): string | undefined {
+    return tenantImportScope(this.targetPolicies)?.admittedBy;
+  }
+
+  private replacedRows: Map<string, string> | undefined;
+
+  /** The row here that this packaged product, vendor, stock location or supplier offer replaces, when the admin agreed to it. */
+  replacedRow(entity: string, packageRecordId: string): string | undefined {
+    this.replacedRows ??= new Map(tenantImportScope(this.targetPolicies)?.replaces?.records.map(row => [`${row.entity}:${row.packageRecordId}`, row.id]));
+    return this.replacedRows.get(`${entity}:${packageRecordId}`);
+  }
+
+  private codeLosers: Set<string> | undefined;
+
+  /** Whether a product here may lose a code to a packaged one: it is replaced itself, or the admin agreed to this. */
+  mayLoseCode(serviceId: string): boolean {
+    const { records = [], codes = [] } = tenantImportScope(this.targetPolicies)?.replaces ?? {};
+    this.codeLosers ??= new Set([...records, ...codes].map(row => row.id));
+    return this.codeLosers.has(serviceId);
+  }
+
+  /** Whether a tenant admin's import found this row in the tenant when it started. */
+  async wasThereBefore(trx: Knex, table: string, id: string): Promise<boolean> {
+    if (!this.admittedBy) return false;
+    this.baseline ??= new Map(Object.entries(await loadBaseline(trx, this.tenant, this.migrationJobId)).map(([name, ids]) => [name, new Set(ids)]));
+    return Boolean(this.baseline.get(table)?.has(id));
+  }
+
+  /** The rows of a settings table that were there before, read once: an import only ever adds to them. */
+  async rowsFromBefore(trx: Knex, table: string, key: string): Promise<Record<string, any>[]> {
+    const known = this.baselineRows.get(table);
+    if (known) return known;
+    const rows: Record<string, any>[] = [];
+    for (const row of await ownRows(tenantDb(trx, this.tenant), table)) {
+      if (await this.wasThereBefore(trx, table, String(row[key]))) rows.push(row);
+    }
+    this.baselineRows.set(table, rows);
+    return rows;
+  }
+
+  private readonly tableColumns = new Map<string, Promise<Record<string, Knex.ColumnInfo>>>();
+
+  /** The columns of a table here, read once per run. */
+  columns(trx: Knex, table: string): Promise<Record<string, Knex.ColumnInfo>> {
+    let columns = this.tableColumns.get(table);
+    // A builder runs again whenever it is awaited; a promise does not.
+    if (!columns) this.tableColumns.set(table, columns = Promise.resolve(trx(table).columnInfo() as unknown as Promise<Record<string, Knex.ColumnInfo>>));
+    return columns;
+  }
+
   private actor: Awaited<ReturnType<typeof getUserWithRoles>> | undefined;
 
   /**
@@ -43,13 +104,19 @@ export class ApplierContext {
    * permission may have changed, or the job may have been scheduled by other
    * means. Throws when the actor lacks it.
    */
-  async requirePermission(trx: Knex.Transaction, resource: string, action: string): Promise<void> {
+  async requirePermission(trx: Knex.Transaction, resource: string, action: string) {
     if (this.actor === undefined) {
       this.actor = await getUserWithRoles(this.actorUserId, this.tenant);
     }
-    if (!this.actor || !(await hasPermission(this.actor, resource, action, trx))) {
+    const historyWrite = action === 'create' && (resource === 'billing' || resource === 'time_entry');
+    if (!this.actor || this.actor.is_inactive
+      || (historyWrite && (this.actor.tenant !== this.tenant || !isMspPrincipalUserType(this.actor.user_type)
+        || await seatSubjects(tenantDb(trx, this.tenant)).where({ user_id: this.actorUserId }).first()))
+      || !(await hasPermission(this.actor, resource, action, trx))) {
+      if (historyWrite || resource === 'vendor') throw new Error(`AMP_PERMISSION_DENIED:${resource}:${action}`);
       throw new Error(`Permission denied: ${resource}:${action} is required to apply this import.`);
     }
+    return this.actor;
   }
 
   /**
@@ -140,7 +207,10 @@ export class ApplierContext {
       entityType,
       sourceRecordId: staged.source_record_id,
     });
-    const targetId = mapping?.targetEntityId ?? null;
+    const naturalKey = NATURAL_KEYS[entityType];
+    const targetId = mapping && naturalKey
+      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload)[naturalKey]
+      : mapping?.targetEntityId ?? null;
     this.referenceCache.set(cacheKey, targetId);
     return targetId;
   }

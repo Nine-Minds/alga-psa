@@ -11,7 +11,9 @@ import {
   INVENTORY_HAS_NO_PLAN_FLOOR,
   isUnrestrictedOnly,
   REPORT_CATALOG,
+  reportScopeResources,
   type ReportId,
+  type ReportScopeResource,
 } from './reportCatalog';
 
 /** An internal user holding every permission the catalog asks for, on the top tier. */
@@ -21,7 +23,7 @@ function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubj
     product: 'psa',
     tier: 'pro',
     grantedPermissions: new Set(catalogPermissions().map(permissionKey)),
-    clientScopeNarrowed: false,
+    narrowedResources: new Set<ReportScopeResource>(),
     ...overrides,
   };
 }
@@ -111,7 +113,7 @@ describe('accessibleReports', () => {
   });
 
   it('never offers an unrestricted-only report to a client-restricted viewer', () => {
-    const narrowed = accessibleReports(REPORT_CATALOG, subject({ clientScopeNarrowed: true }));
+    const narrowed = accessibleReports(REPORT_CATALOG, subject({ narrowedResources: new Set(['client']) }));
     const unrestrictedOnly = REPORT_CATALOG.filter(isUnrestrictedOnly).map((entry) => entry.id);
 
     expect(unrestrictedOnly.length).toBeGreaterThan(0);
@@ -132,7 +134,7 @@ describe('accessibleReports', () => {
     expect(reportRefusalFor(entry, subject({ grantedPermissions: withoutPermission('billing') }))).toBe(
       'permission',
     );
-    expect(reportRefusalFor(entry, subject({ clientScopeNarrowed: true }))).toBe('client_scope');
+    expect(reportRefusalFor(entry, subject({ narrowedResources: new Set(['client']) }))).toBe('client_scope');
     expect(reportRefusalFor(entry, subject())).toBeNull();
   });
 
@@ -145,6 +147,84 @@ describe('accessibleReports', () => {
       `${entry.titleDefault} ${entry.descriptionDefault}`.toLowerCase().includes('margin'),
     );
     expect(matches.map((entry) => entry.id)).not.toContain('inventory-margin');
+  });
+});
+
+/**
+ * AR aging, SLA breach rate and inventory value each require a pair of permissions, so each has two
+ * ways to be hidden. Both have to work: a report listed to someone its data action will refuse is the
+ * failure the catalog exists to prevent.
+ */
+describe('the three paired-permission reports are hidden when either half is missing', () => {
+  const PAIRS: ReadonlyArray<[ReportId, string, string]> = [
+    ['ar-aging', 'reports', 'billing'],
+    ['sla-breach', 'reports', 'ticket'],
+    ['inventory-value', 'reports', 'inventory'],
+  ];
+
+  it.each(PAIRS)('%s is hidden without %s:read', (reportId, missing) => {
+    const visible = accessibleReports(REPORT_CATALOG, subject({ grantedPermissions: withoutPermission(missing) }));
+    expect(idsOf(visible)).not.toContain(reportId);
+    expect(reportRefusalFor(findReport(reportId)!, subject({ grantedPermissions: withoutPermission(missing) }))).toBe(
+      'permission',
+    );
+  });
+
+  it.each(PAIRS)('%s is hidden without its domain permission', (reportId, _reports, domain) => {
+    const narrowed = subject({ grantedPermissions: withoutPermission(domain) });
+    expect(idsOf(accessibleReports(REPORT_CATALOG, narrowed))).not.toContain(reportId);
+    expect(reportRefusalFor(findReport(reportId)!, narrowed)).toBe('permission');
+  });
+
+  it.each(PAIRS)('%s is listed when both halves are held', (reportId) => {
+    expect(idsOf(accessibleReports(REPORT_CATALOG, subject()))).toContain(reportId);
+  });
+
+  it('refuses all three for a portal user holding every permission', () => {
+    for (const [reportId] of PAIRS) {
+      expect(reportRefusalFor(findReport(reportId)!, subject({ userType: 'client' })), reportId).toBe('not_internal');
+    }
+  });
+
+  it('keeps all three reports off Essentials', () => {
+    const belowFloor = subject({ tier: 'essentials' });
+    expect(reportRefusalFor(findReport('ar-aging')!, belowFloor)).toBe('tier');
+    expect(reportRefusalFor(findReport('sla-breach')!, belowFloor)).toBe('tier');
+    expect(reportRefusalFor(findReport('inventory-value')!, belowFloor)).toBe('tier');
+    expect(reportRefusalFor(findReport('inventory-value')!, subject({ tier: 'solo' }))).toBeNull();
+  });
+
+  it('refuses inventory value for a client-restricted viewer, and narrows the other two instead', () => {
+    const restricted = subject({ narrowedResources: new Set(['client']) });
+    // MSP-owned stock has no client to attribute a shelf to, so a partial valuation is not offered.
+    expect(reportRefusalFor(findReport('inventory-value')!, restricted)).toBe('client_scope');
+    // Invoices and tickets are client-owned, so these two narrow to the viewer's clients and stay listed.
+    expect(reportRefusalFor(findReport('ar-aging')!, restricted)).toBeNull();
+    expect(reportRefusalFor(findReport('sla-breach')!, restricted)).toBeNull();
+  });
+});
+
+describe('a billing-restricted viewer', () => {
+  const restricted = () => subject({ narrowedResources: new Set<ReportScopeResource>(['billing']) });
+
+  it('loses the unrestricted-only billing reports and keeps every other one', () => {
+    const hidden = REPORT_CATALOG.filter((entry) => reportRefusalFor(entry, restricted()) !== null);
+    expect(idsOf(hidden)).toEqual(['profitability', 'deferred-revenue']);
+    expect(reportRefusalFor(findReport('inventory-margin')!, restricted())).toBeNull();
+  });
+});
+
+describe('reportScopeResources', () => {
+  const BILLING: ReportId[] = [
+    'contract-reports',
+    'profitability',
+    'spend-by-billing-profile',
+    'deferred-revenue',
+    'ar-aging',
+  ];
+
+  it.each(REPORT_CATALOG.map((entry) => [entry.id, entry] as const))('scopes %s', (id, entry) => {
+    expect(reportScopeResources(entry)).toEqual(BILLING.includes(id) ? ['client', 'billing'] : ['client']);
   });
 });
 
@@ -188,7 +268,7 @@ describe('report catalog shape', () => {
     }
   });
 
-  it('leaves the inventory reports without a plan floor, so the list, the route and the action agree', () => {
+  it('leaves the pre-existing inventory reports without a plan floor, so the list, the route and the action agree', () => {
     // These three have had pages of their own in the Inventory sidebar since before the hub, and nothing
     // in the app gates inventory on the plan. A floor would therefore contradict itself now that one entry
     // drives all three enforcement points: `/msp/inventory/margin` would load and its action refuse, or

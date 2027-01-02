@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { toast } from 'react-hot-toast';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ActionSchemaReference } from '../ActionSchemaReference';
 
@@ -18,6 +19,7 @@ const action = {
     properties: {
       summary: {
         type: 'string',
+        maxLength: 120,
         description: 'Ticket summary',
       },
     },
@@ -86,11 +88,22 @@ describe('ActionSchemaReference', () => {
     fireEvent.click(screen.getByRole('button', { name: /Input Schema/i }));
     fireEvent.click(screen.getByRole('button', { name: /Output Schema/i }));
 
-    expect(screen.getByText('Input Schema')).toBeInTheDocument();
-    expect(screen.getByText('Output Schema')).toBeInTheDocument();
+    expect(screen.getByText('Input schema')).toBeInTheDocument();
+    expect(screen.getByText('Output schema')).toBeInTheDocument();
     expect(screen.getByText('summary')).toBeInTheDocument();
     expect(screen.getByText('ticket_id')).toBeInTheDocument();
     expect(screen.getAllByText(/vars\.ticketResult/)).toHaveLength(2);
+  });
+
+  it('marks the schema type as code without styling the constraint hint', () => {
+    render(<ActionSchemaReference action={action} saveAs="ticketResult" />);
+    fireEvent.click(screen.getByRole('button', { name: 'View schema details' }));
+    fireEvent.click(screen.getByRole('button', { name: /Input Schema/i }));
+
+    const type = screen.getByText('string');
+    expect(type).toHaveClass('font-code');
+    fireEvent.mouseEnter(type);
+    expect(screen.getByText(/Max length/).closest('.font-code')).toBeNull();
   });
 
   it('T239: transform action descriptions explain the resulting output shape', () => {
@@ -134,5 +147,30 @@ describe('ActionSchemaReference', () => {
     expect(screen.getByText('category')).toBeInTheDocument();
     expect(screen.queryByText('ticket_id')).not.toBeInTheDocument();
     expect(screen.getAllByText(/vars\.classificationResult/)).toHaveLength(2);
+  });
+
+  it('copies all paths and reports the count without replacing them on the clipboard', () => {
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const success = vi.spyOn(toast, 'success').mockReturnValue('toast');
+
+    render(
+      <ActionSchemaReference
+        action={transformAction}
+        saveAs="splitText"
+        onCopyPath={(path) => navigator.clipboard.writeText(path)}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'View schema details' }));
+    fireEvent.click(screen.getByRole('button', { name: /Input Schema/i }));
+    fireEvent.click(screen.getByTitle('Copy all field paths'));
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toMatch(/text\}\n.*delimiter\}$/);
+    expect(success).toHaveBeenCalledWith('2 paths copied', { duration: 1500 });
+
+    success.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

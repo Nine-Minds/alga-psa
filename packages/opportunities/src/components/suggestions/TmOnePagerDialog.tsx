@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { PrintableRegion } from '@alga-psa/ui/components/PrintableRegion';
@@ -53,9 +53,9 @@ export function TmOnePagerDialog({
       {!data ? (
         <Skeleton className="h-48 w-full" />
       ) : (
-        <div className="space-y-4 pt-1">
+        <div className="space-y-block">
           <PrintableRegion title={t('opportunities.onePager.printTitle', '{{client}} — support spend, trailing 12 months', { client: data.client_name })}>
-            <p className="mb-3 text-sm text-[rgb(var(--color-text-700))]">
+            <p className="mb-block text-sm text-[rgb(var(--color-text-700))]">
               {t(
                 'opportunities.onePager.summary',
                 '{{client}} paid {{total}} for hourly support in the last 12 months. That is {{avg}} per month on average.',
@@ -69,10 +69,10 @@ export function TmOnePagerDialog({
             <table className="w-full border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                  <th className="py-1.5 pr-4 font-semibold text-[rgb(var(--color-text-700))]">
+                  <th className="py-list-row pr-cell-x font-semibold text-[rgb(var(--color-text-700))]">
                     {t('opportunities.onePager.month', 'Month')}
                   </th>
-                  <th className="py-1.5 text-right font-semibold text-[rgb(var(--color-text-700))]">
+                  <th className="py-list-row text-right font-semibold text-[rgb(var(--color-text-700))]">
                     {t('opportunities.onePager.billed', 'Billed')}
                   </th>
                 </tr>
@@ -80,24 +80,24 @@ export function TmOnePagerDialog({
               <tbody>
                 {data.monthly_totals.map((bucket) => (
                   <tr key={bucket.month} className="border-b border-[rgb(var(--color-border-100,241_245_249))] last:border-b-0">
-                    <td className="py-1 pr-4 font-mono text-[12px] text-[rgb(var(--color-text-500))]">{bucket.month}</td>
-                    <td className="py-1 text-right tabular-nums text-[rgb(var(--color-text-900))]">
+                    <td className="py-list-row pr-cell-x tabular-nums text-[12px] text-[rgb(var(--color-text-500))]">{bucket.month}</td>
+                    <td className="py-list-row text-right tabular-nums text-[rgb(var(--color-text-900))]">
                       {fmt(bucket.total_cents)}
                     </td>
                   </tr>
                 ))}
                 <tr>
-                  <td className="py-1.5 pr-4 font-semibold text-[rgb(var(--color-text-900))]">
+                  <td className="py-list-row pr-cell-x font-semibold text-[rgb(var(--color-text-900))]">
                     {t('opportunities.onePager.average', 'Monthly average')}
                   </td>
-                  <td className="py-1.5 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                  <td className="py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                     {fmt(data.monthly_avg_cents)}
                   </td>
                 </tr>
               </tbody>
             </table>
           </PrintableRegion>
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <PrintButton id="opportunity-tm-onepager-print" size="sm" variant="outline" />
             <Button
               id="opportunity-tm-onepager-accept"
@@ -106,7 +106,7 @@ export function TmOnePagerDialog({
             >
               {t('opportunities.suggestions.accept', 'Create opportunity')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       )}
     </Dialog>

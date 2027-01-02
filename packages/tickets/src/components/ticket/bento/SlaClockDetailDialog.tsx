@@ -191,7 +191,7 @@ function eventDetailText(
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <div id={id} className="grid grid-cols-[10rem_1fr] gap-2 py-1 text-sm">
+    <div id={id} className="grid grid-cols-[10rem_1fr] gap-toolbar py-fact text-sm">
       <dt className="text-[rgb(var(--color-text-500))]">{label}</dt>
       <dd className="text-[rgb(var(--color-text-800))] min-w-0 break-words">{children}</dd>
     </div>
@@ -200,8 +200,8 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="mt-4 first:mt-0">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-1">{title}</h3>
+    <section id={id} className="mt-block first:mt-0">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-fact">{title}</h3>
       {children}
     </section>
   );
@@ -231,7 +231,7 @@ function ScheduleSummary({
   return (
     <div>
       <div>{schedule.schedule_name}</div>
-      <ul className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+      <ul className="mt-fact text-xs text-[rgb(var(--color-text-600))]">
         {days.map(({ day, text }) => (
           <li key={day}>
             {weekdayName(locale, day)} {text}
@@ -239,7 +239,7 @@ function ScheduleSummary({
         ))}
       </ul>
       {schedule.holidays.length > 0 ? (
-        <div className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+        <div className="mt-fact text-xs text-[rgb(var(--color-text-600))]">
           {t('bento.sla.detail.schedule.holidays', 'Holidays excluded: {{dates}}', {
             dates: schedule.holidays
               .map((holiday) => `${holiday.holiday_date} ${holiday.holiday_name}`)
@@ -293,12 +293,12 @@ export function SlaClockAccount({
       </p>
 
       {discrepancies.length > 0 ? (
-        <Alert id={`${id}-discrepancies`} variant="warning" className="mt-3">
+        <Alert id={`${id}-discrepancies`} variant="warning" className="mt-block">
           <AlertDescription>
             <div className="font-medium">
               {t('bento.sla.detail.discrepanciesTitle', 'The ticket and its recorded events disagree')}
             </div>
-            <ul className="list-disc pl-4 mt-1">
+            <ul className="list-disc pl-indent mt-fact">
               {discrepancies.map((item, index) => (
                 <li key={`${item.kind}-${index}`} data-discrepancy={item.kind}>
                   {describeDiscrepancy(item, t, formatInstant)}
@@ -310,10 +310,10 @@ export function SlaClockAccount({
       ) : null}
 
       {gaps.length > 0 ? (
-        <Alert id={`${id}-gaps`} variant="info" className="mt-3">
+        <Alert id={`${id}-gaps`} variant="info" className="mt-block">
           <AlertDescription>
             <div className="font-medium">{t('bento.sla.detail.gapsTitle', 'Missing historical evidence')}</div>
-            <ul className="list-disc pl-4 mt-1">
+            <ul className="list-disc pl-indent mt-fact">
               {gaps.map((gap) => (
                 <li key={gap} data-gap={gap}>
                   {t(`bento.sla.detail.gap.${gap}`, GAP_LABELS[gap])}
@@ -402,7 +402,7 @@ export function SlaClockAccount({
         ) : (
           <ul className="text-sm text-[rgb(var(--color-text-800))]">
             {account.pauses.map((pause, index) => (
-              <li key={`${pause.pausedAt}-${index}`} className="py-0.5">
+              <li key={`${pause.pausedAt}-${index}`} className="py-title">
                 {pause.resumedAt
                   ? t('bento.sla.detail.pause.closed', 'Paused {{from}}, resumed {{to}}', {
                       from: formatInstant(pause.pausedAt),
@@ -430,7 +430,7 @@ export function SlaClockAccount({
             {events.map((event) => {
               const detail = eventDetailText(event, phase, t, formatInstant);
               return (
-                <li key={event.id} data-event-type={event.type} className="grid grid-cols-[10rem_1fr] gap-2 py-1">
+                <li key={event.id} data-event-type={event.type} className="grid grid-cols-[10rem_1fr] gap-toolbar py-fact">
                   <span className="text-[rgb(var(--color-text-500))]">{formatInstant(event.at)}</span>
                   <span className="text-[rgb(var(--color-text-800))] min-w-0 break-words">
                     {t(`bento.sla.detail.event.${event.type}`, EVENT_LABELS[event.type] ?? event.type)}
@@ -501,7 +501,7 @@ export function SlaClockDetailDialog({ id, ticketId, phase, isOpen, onClose }: S
       <DialogContent>
         {state.status === 'loading' ? (
           <LoadingIndicator
-            className="py-6 justify-center"
+            className="py-empty justify-center"
             spinnerProps={{ size: 'sm' }}
             text={t('bento.sla.detail.loading', 'Loading the recorded evidence…')}
           />

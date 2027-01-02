@@ -47,7 +47,7 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
     ? invoiceCurrency.toUpperCase()
     : null;
   const currencyNotice = staleCurrency && (
-    <p id="project-billing-currency-mismatch" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+    <p id="project-billing-currency-mismatch" className="mt-head text-xs text-amber-700 dark:text-amber-300">
       {t(
         'billing.budget.currencyStale',
         'Amounts here are in {{projectCurrency}}, but this project\'s invoices bill in {{invoiceCurrency}}, so a budget cap counted here is not applied.',
@@ -70,9 +70,9 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
     ];
 
     return (
-      <Card id="project-billing-budget-card" className="p-4">
+      <Card id="project-billing-budget-card" className="p-card">
         <h3 className="text-sm font-bold text-[rgb(var(--color-text-900))]">{t('billing.budget.title', 'Budget vs actual')}</h3>
-        <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
           {t('billing.budget.fixedHint', '{{total}} fixed fee · {{mode}} invoices', {
             total: money(total, currency ?? undefined),
             mode: config.invoice_mode === 'standalone'
@@ -81,15 +81,15 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
           })}
         </p>
 
-        <div className="my-3 flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--color-border-100))]">
+        <div className="my-block flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--color-border-100))]">
           {segments.filter((s) => s.key !== 'remaining' && s.cents > 0).map((s) => (
             <div key={s.key} className={s.barClass} style={{ width: `${pct(s.cents, total)}%` }} />
           ))}
         </div>
 
-        <dl className="flex flex-col gap-1.5 text-[13px]">
+        <dl className="flex flex-col gap-fact text-[13px]">
           {segments.map((s) => (
-            <div key={s.key} className="flex items-center gap-2">
+            <div key={s.key} className="flex items-center gap-toolbar">
               <span className={`h-2 w-2 rounded-sm ${s.swatchClass}`} />
               <dt className="text-[rgb(var(--color-text-600))]">{s.label}</dt>
               <dd className="ml-auto font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
@@ -110,9 +110,9 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
   const thresholds = config.cap_notify_thresholds ?? [];
 
   return (
-    <Card id="project-billing-budget-card" className="p-4">
+    <Card id="project-billing-budget-card" className="p-card">
       <h3 className="text-sm font-bold text-[rgb(var(--color-text-900))]">{t('billing.budget.title', 'Budget vs actual')}</h3>
-      <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+      <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
         {cap == null
           ? t('billing.budget.tmNoCapHint', 'Time & materials · no budget cap')
           : config.cap_behavior === 'hard_cap'
@@ -122,7 +122,7 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
 
       {cap != null && cap > 0 ? (
         <>
-          <div className="relative my-3 h-2.5 rounded-full bg-[rgb(var(--color-border-100))]">
+          <div className="relative my-block h-2.5 rounded-full bg-[rgb(var(--color-border-100))]">
             <div
               className={`h-full rounded-full ${billed >= cap ? 'bg-red-500' : 'bg-[rgb(var(--color-primary-500))]'}`}
               style={{ width: `${pct(billed, cap)}%` }}
@@ -136,15 +136,15 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
               />
             ))}
           </div>
-          <dl className="flex flex-col gap-1.5 text-[13px]">
-            <div className="flex items-center gap-2">
+          <dl className="flex flex-col gap-fact text-[13px]">
+            <div className="flex items-center gap-toolbar">
               <span className="h-2 w-2 rounded-sm bg-[rgb(var(--color-primary-500))]" />
               <dt className="text-[rgb(var(--color-text-600))]">{t('billing.budget.billed', 'Billed to date')}</dt>
               <dd className="ml-auto font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                 {money(billed, currency ?? undefined)} · {pct(billed, cap).toFixed(0)}%
               </dd>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span className="h-2 w-2 rounded-sm bg-[rgb(var(--color-border-300))]" />
               <dt className="text-[rgb(var(--color-text-600))]">{t('billing.budget.capRemaining', 'Cap remaining')}</dt>
               <dd className="ml-auto font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
@@ -154,7 +154,7 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
           </dl>
         </>
       ) : (
-        <dl className="mt-3 text-[13px]">
+        <dl className="mt-block text-[13px]">
           <div className="flex items-center justify-between">
             <dt className="text-[rgb(var(--color-text-600))]">{t('billing.budget.billed', 'Billed to date')}</dt>
             <dd className="font-semibold tabular-nums text-[rgb(var(--color-text-900))]">{money(billed, currency ?? undefined)}</dd>
@@ -163,7 +163,7 @@ export default function BudgetVsActualCard({ config, rollup, capUsage, invoiceCu
       )}
 
       {writtenDown > 0 && (
-        <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+        <p className="mt-head text-xs text-red-600 dark:text-red-400">
           {t('billing.budget.writtenDown', 'Written down past cap: {{amount}}', { amount: money(writtenDown, currency ?? undefined) })}
         </p>
       )}

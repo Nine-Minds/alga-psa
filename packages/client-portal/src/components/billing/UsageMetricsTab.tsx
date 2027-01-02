@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useMemo, useState } from 'react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -15,6 +16,7 @@ import type { ClientUsageMetricResult } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import BucketUsageHistoryChart from './BucketUsageHistoryChart';
+import { unnamedPoolLabel } from './bucketUsageMeter';
 import {
   csvFilename,
   downloadCsv,
@@ -60,9 +62,17 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   formatDate
 }) => {
   const { t } = useTranslation('client-portal');
+  const { t: billingT } = useTranslation('features/billing');
   // Keep action/permission errors out of screen, CSV and print row consumers.
   const usageMetrics = useMemo(() => Array.isArray(usageMetricsResult) ? usageMetricsResult : [], [usageMetricsResult]);
-  const bucketUsageHistory = useMemo(() => Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : [], [bucketUsageHistoryResult]);
+  // Named once here so the chart, the printed table and the CSV agree.
+  const bucketUsageHistory = useMemo(
+    () => (Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : []).map((pool) => ({
+      ...pool,
+      service_name: pool.service_name || unnamedPoolLabel(pool, billingT)
+    })),
+    [bucketUsageHistoryResult, billingT]
+  );
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
@@ -100,16 +110,21 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   const usageMetricsColumns: ColumnDefinition<ClientUsageMetricResult>[] = useMemo(() => [
     {
       title: t('billing.columns.service', { defaultValue: 'Service' }),
-      dataIndex: 'service_name'
+      dataIndex: 'service_name',
+      kind: 'name',
     },
     {
-      title: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+      title: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       dataIndex: 'unit_of_measure',
+      kind: 'text',
+      keep: 2,
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('billing.usageMetrics.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'total_quantity',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => value.toFixed(2)
     }
   ], [t]);
@@ -122,7 +137,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     },
     {
       key: 'unit_of_measure',
-      header: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+      header: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       render: (row) => row.unit_of_measure || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
@@ -184,20 +199,19 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
 
   // Memoize the date filter card to prevent unnecessary re-renders
   const dateFilterCard = useMemo(() => (
-    <Card id="usage-date-filter-card" className="mb-6">
+    <Card id="usage-date-filter-card" className="mb-block">
       <CardHeader>
-        <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date Range' })}</CardTitle>
+        <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date range' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap gap-field">
           <div className="flex flex-col">
-            <label htmlFor="usage-start-date" className="text-sm font-medium text-gray-500 mb-1">
-              {t('billing.filters.startDate', { defaultValue: 'Start Date' })}
+            <label htmlFor="usage-start-date" className="text-sm font-medium text-gray-500 mb-label">
+              {t('billing.filters.startDate', { defaultValue: 'Start date' })}
             </label>
             <DatePicker
               id="usage-start-date"
-              label={t('billing.filters.startDate', { defaultValue: 'Start Date' })}
-              placeholder={t('billing.filters.startDate', { defaultValue: 'Start Date' })}
+              label={t('billing.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.startDate)}
@@ -210,13 +224,12 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             />
           </div>
           <div className="flex flex-col">
-            <label htmlFor="usage-end-date" className="text-sm font-medium text-gray-500 mb-1">
-              {t('billing.filters.endDate', { defaultValue: 'End Date' })}
+            <label htmlFor="usage-end-date" className="text-sm font-medium text-gray-500 mb-label">
+              {t('billing.filters.endDate', { defaultValue: 'End date' })}
             </label>
             <DatePicker
               id="usage-end-date"
-              label={t('billing.filters.endDate', { defaultValue: 'End Date' })}
-              placeholder={t('billing.filters.endDate', { defaultValue: 'End Date' })}
+              label={t('billing.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.endDate)}
@@ -228,13 +241,13 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
               }
             />
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             <Button
               id="apply-usage-filter-button"
               variant="outline"
               className="mb-0"
             >
-              {t('billing.filters.apply', { defaultValue: 'Apply Filter' })}
+              {t('billing.filters.apply', { defaultValue: 'Apply filter' })}
             </Button>
             <Button
               id="export-usage-metrics-csv-button"
@@ -246,7 +259,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
               }
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-2" />
+              <Download className="h-4 w-4" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton
@@ -270,22 +283,22 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   ]);
 
   return (
-    <div id="usage-metrics-content" className="py-4 space-y-6">
+    <div id="usage-metrics-content" className="space-y-block">
       {/* Bucket Usage History Section */}
       {bucketUsageHistory.length > 0 && (
         <div>
-          <div className="flex items-center mb-4">
-            <Clock className="h-5 w-5 text-blue-600 mr-2" />
-            <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket Hours Usage History' })}</h3>
+          <div className="flex items-center mb-head">
+            <Clock className="h-5 w-5 text-blue-600 mr-toolbar" />
+            <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}</h3>
           </div>
           {isBucketHistoryLoading ? (
-            <div className="grid gap-6 md:grid-cols-2">
+            <CardColumns wide>
               {[...Array(2)].map((_, i) => (
                 <Skeleton key={i} className="h-64 w-full" />
               ))}
-            </div>
+            </CardColumns>
           ) : (
-            <div className="grid gap-6 md:grid-cols-2">
+            <CardColumns wide>
               {bucketUsageHistory.map((service) => (
                 <BucketUsageHistoryChart
                   key={service.service_id}
@@ -293,33 +306,33 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
                   historyData={service.history}
                 />
               ))}
-            </div>
+            </CardColumns>
           )}
         </div>
       )}
 
       {/* Usage Metrics Table Section */}
       <div>
-        <div className="flex items-center mb-4">
-          <BarChart className="h-5 w-5 text-blue-600 mr-2" />
-          <h3 className="text-lg font-medium">{t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })}</h3>
+        <div className="flex items-center mb-head">
+          <BarChart className="h-5 w-5 text-blue-600 mr-toolbar" />
+          <h3 className="text-lg font-medium">{t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}</h3>
         </div>
         {dateFilterCard}
 
         {isUsageMetricsLoading ? (
-          <div id="usage-metrics-loading-skeleton" className="space-y-3">
-            <Skeleton className="h-10 w-full" />
+          <div id="usage-metrics-loading-skeleton" className="space-y-block">
+            <Skeleton className="h-control w-full" />
             {[...Array(5)].map((_, i) => (
               <Skeleton key={i} className="h-16 w-full" />
             ))}
           </div>
         ) : usageMetrics.length === 0 ? (
-          <Card id="usage-metrics-empty-state" className="p-6">
-            <div className="flex items-center justify-center py-8">
+          <Card id="usage-metrics-empty-state" className="p-card">
+            <div className="flex items-center justify-center py-empty">
               <div className="text-center">
                 <BarChart className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-lg font-medium text-gray-900">{t('billing.usageMetrics.empty.title', { defaultValue: 'No usage metrics available' })}</h3>
-                <p className="mt-1 text-sm text-gray-500">
+                <h3 className="mt-head text-lg font-medium text-gray-900">{t('billing.usageMetrics.empty.title', { defaultValue: 'No usage metrics available' })}</h3>
+                <p className="mt-title text-sm text-gray-500">
                   {t('billing.usageMetrics.empty.description', { defaultValue: 'There are no usage metrics recorded for the selected date range.' })}
                 </p>
               </div>
@@ -344,14 +357,14 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
           printer can actually reproduce. */}
       <div className="app-print-root app-print-only">
         <PrintableDetailHeader
-          title={t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })}
+          title={t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}
           fields={[
             { label: t('billing.export.client', { defaultValue: 'Client' }), value: clientName },
-            { label: t('billing.export.dateRange', { defaultValue: 'Date Range' }), value: rangeLabel }
+            { label: t('billing.export.dateRange', { defaultValue: 'Date range' }), value: rangeLabel }
           ]}
         />
         <PrintableTable
-          title={t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })}
+          title={t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}
           rows={usageMetrics}
           columns={usageMetricsPrintColumns}
           getRowKey={(row) => row.service_id}
@@ -359,7 +372,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
         />
         {bucketHistoryPrintRows.length > 0 && (
           <PrintableTable
-            title={t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket Hours Usage History' })}
+            title={t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}
             rows={bucketHistoryPrintRows}
             columns={bucketHistoryPrintColumns}
             getRowKey={(row) => row.key}

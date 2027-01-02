@@ -4,9 +4,10 @@
  * narrowed SQL; a contact with no client is hidden from a narrowed subject. Real authorization kernel and real
  * bundle service; only the session seam (withAuth), the DB handle and the coarse RBAC grant are stood in for.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import {
@@ -23,11 +24,22 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   createTenantKnex: vi.fn(async () => ({ knex: ref.knex, tenant: ref.tenant })),
   getConnection: vi.fn(async () => ref.knex),
 }));
+// The REST service resolves its connection from this path.
+vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/tenant')>()),
+  createTenantKnex: vi.fn(async () => ({ knex: ref.knex, tenant: ref.tenant })),
+}));
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
   // The coarse grant, also for actions that answer several permissions from one roles load.
+  ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
+}));
+
+// Ticket updates read the coarse grant from this path.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   ...(await import('../../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)),
 }));
 
@@ -45,7 +57,13 @@ import { searchClientsForPicker } from '../../../../../packages/clients/src/acti
 import { getContactByContactNameId, getContactByEmail, getContactsEligibleForInvitation }
   from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
+import * as contactGroups from '../../../../../packages/clients/src/actions/contactGroupActions';
+import * as portalGroups from '../../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
+import { addTicket } from '../../../../../packages/tickets/src/actions/ticketActions';
+import { updateTicketWithCache } from '../../../../../packages/tickets/src/actions/optimizedTicketActions';
+import { TicketService } from '../../../lib/api/services/TicketService';
+import { handleApiError } from '../../../lib/api/middleware/apiMiddleware';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
 import {
@@ -177,6 +195,52 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect((await getClientById(clients.a))?.client_id).toBe(clients.a);
     }, HOOK_TIMEOUT);
 
+    it('manages contact groups of an in-scope client only; another client\'s group reads as not found', async () => {
+      const groupC = uuidv4();
+      await db('client_portal_visibility_groups').insert({ tenant, group_id: groupC, client_id: clients.c, name: 'Out of scope' });
+      const notFound = { messageKey: 'msp/contacts:errors.contact.groupNotFound' };
+      const noClient = { messageKey: 'msp/contacts:errors.contact.clientInvalid' };
+
+      asUser(restrictedId);
+      expect(await contactGroups.listClientContactGroups(clients.a)).toEqual({ groups: [], canManage: true });
+      expect(await contactGroups.listClientContactGroups(clients.c)).toMatchObject(noClient);
+      expect(await contactGroups.getClientContactGroupOptions(clients.c)).toMatchObject(noClient);
+      expect(await contactGroups.createClientContactGroup(clients.c, { name: 'Mine' })).toMatchObject(noClient);
+      expect(await contactGroups.updateClientContactGroup(groupC, { name: 'Renamed' })).toMatchObject(notFound);
+      expect(await contactGroups.getContactGroupDeleteImpact(groupC)).toMatchObject(notFound);
+      expect(await contactGroups.deleteClientContactGroup(groupC, { confirmed: true })).toMatchObject(notFound);
+      expect(await contactGroups.addContactToGroup(groupC, contacts.c1)).toMatchObject(notFound);
+      expect(await contactGroups.removeContactFromGroup(groupC, contacts.c1)).toMatchObject(notFound);
+
+      expect(await db('client_portal_visibility_groups').where({ tenant, client_id: clients.c }).select('name')).toEqual([{ name: 'Out of scope' }]);
+      asUser(unrestrictedId);
+      expect(await contactGroups.listClientContactGroups(clients.c)).toMatchObject({ groups: [{ group_id: groupC }] });
+    }, HOOK_TIMEOUT);
+
+    it('deleting a group counts the members outside the contact scope without naming them', async () => {
+      const contactOnlyId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Cora', last_name: 'Contacts' });
+      const bundle = await createAuthorizationBundle(db, { tenant, name: `contacts-of-a-${mark}`, actorUserId: adminId });
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+        resourceType: 'contact', action: 'read', templateKey: 'selected_clients',
+        config: { selectedClientIds: [clients.a] }, actorUserId: adminId,
+      });
+      await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: adminId });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: contactOnlyId, actorUserId: adminId });
+      const group = uuidv4();
+      await db('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: clients.b, name: 'Bravo group' });
+      await setContactGroups(db, tenant, contacts.b1, group);
+
+      const hidden = { members: [], hiddenMemberCount: 1 };
+      asUser(contactOnlyId);
+      expect(await contactGroups.getContactGroupDeleteImpact(group)).toMatchObject(hidden);
+      expect(await contactGroups.deleteClientContactGroup(group)).toMatchObject({ ok: false, code: 'CONFIRMATION_REQUIRED', usage: hidden });
+      expect(await portalGroups.getClientPortalVisibilityGroupDeleteImpact(group)).toMatchObject(hidden);
+      asUser(restrictedId);
+      expect(await contactGroups.getContactGroupDeleteImpact(group)).toMatchObject({ members: [{ contact_name_id: contacts.b1 }], hiddenMemberCount: 0 });
+      expect(await contactGroups.deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
+    }, HOOK_TIMEOUT);
+
     it('picker returns only the two clients, including the lookup-by-id path', async () => {
       asUser(restrictedId);
       const result = await searchClientsForPicker({ search: mark, status: 'all' });
@@ -261,6 +325,77 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(mineLocs(await ticketLookups.listTicketFilterLocations(clients.a))).toEqual([locations.a]);
     }, HOOK_TIMEOUT);
 
+    it('a ticket can only be shared with a contact group of a client in scope, on create and on update', async () => {
+      const ids = { board: uuidv4(), status: uuidv4(), priority: uuidv4(), groupA: uuidv4(), groupC: uuidv4() };
+      await db('boards').insert({ tenant, board_id: ids.board, board_name: `Board ${mark}`, is_default: true });
+      await db('statuses').insert({
+        tenant, status_id: ids.status, board_id: ids.board, name: 'New', status_type: 'ticket', item_type: 'ticket', order_number: 1, is_default: true, is_closed: false,
+      });
+      await db('priorities').insert({ tenant, priority_id: ids.priority, priority_name: 'Medium', item_type: 'ticket', order_number: 1, color: '#ccc', created_by: adminId });
+      await db('client_portal_visibility_groups').insert([
+        { tenant, group_id: ids.groupA, client_id: clients.a, name: `Group a ${mark}` },
+        { tenant, group_id: ids.groupC, client_id: clients.c, name: `Group c ${mark}` },
+      ]);
+      // Tests run in random order and others list the groups of these clients.
+      onTestFinished(async () => {
+        const groupIds = [ids.groupA, ids.groupC];
+        await db('tickets').where({ tenant }).whereIn('contact_group_id', groupIds).update({ contact_group_id: null });
+        await db('client_portal_visibility_groups').where({ tenant }).whereIn('group_id', groupIds).del();
+      });
+      const create = (client_id: string, contact_group_id: string) => {
+        const form = new FormData();
+        const fields = { title: 'Scoped', description: '', board_id: ids.board, status_id: ids.status, priority_id: ids.priority, client_id, contact_group_id };
+        for (const [key, value] of Object.entries(fields)) form.append(key, value);
+        return addTicket(form) as Promise<any>;
+      };
+      const unavailable = { messageKey: 'features/tickets:errors.action.contactGroupUnavailable' };
+      const groupOf = async (ticket_id: string) => (await db('tickets').where({ tenant, ticket_id }).first('contact_group_id')).contact_group_id;
+
+      asUser(unrestrictedId);
+      const ofC = (await create(clients.c, '')).ticket_id as string;
+      expect(await updateTicketWithCache(ofC, { contact_group_id: ids.groupC })).toBe('success');
+      expect(await updateTicketWithCache(ofC, { contact_group_id: null })).toBe('success');
+
+      asUser(restrictedId);
+      expect(await create(clients.c, ids.groupC)).toMatchObject(unavailable);
+      expect(await updateTicketWithCache(ofC, { contact_group_id: ids.groupC })).toMatchObject(unavailable);
+      expect(await groupOf(ofC)).toBeNull();
+      const ofA = (await create(clients.a, ids.groupA)).ticket_id as string;
+      expect(await groupOf(ofA)).toBe(ids.groupA);
+      expect(await updateTicketWithCache(ofA, { contact_group_id: null })).toBe('success');
+
+      // REST answers the same refusals with a 400 on the field.
+      const service = new TicketService();
+      const context = { tenant, userId: restrictedId, user: ref.user } as any;
+      const restCreate = (client_id: string, contact_group_id: string) => service.create({
+        title: 'Scoped REST', board_id: ids.board, status_id: ids.status, priority_id: ids.priority, client_id, contact_group_id,
+      } as any, context) as Promise<any>;
+      const restUpdate = (ticket_id: string, contact_group_id: string) => service.update(ticket_id, { contact_group_id } as any, context);
+      const refusal = async (run: Promise<unknown>) => {
+        const response = handleApiError(await run.then(() => { throw new Error('was not refused'); }, (error) => error));
+        return { status: response.status, details: (await response.json()).error.details };
+      };
+      const badGroup = { status: 400, details: [{ path: ['contact_group_id'] }] };
+      const written = await db('tickets').where({ tenant }).count('* as n').first();
+      expect(await refusal(restCreate(clients.c, ids.groupC))).toMatchObject(badGroup);
+      expect(await refusal(restCreate(clients.a, uuidv4()))).toMatchObject(badGroup);
+      expect(await db('tickets').where({ tenant }).count('* as n').first()).toEqual(written);
+      const restOfA = (await restCreate(clients.a, ids.groupA)).ticket_id as string;
+      for (const unavailableGroup of [ids.groupC, uuidv4()]) {
+        expect(await refusal(restUpdate(restOfA, unavailableGroup))).toMatchObject(badGroup);
+      }
+      expect(await groupOf(restOfA)).toBe(ids.groupA);
+      await db('tickets').where({ tenant, ticket_id: restOfA }).update({ contact_group_id: null });
+      await restUpdate(restOfA, ids.groupA);
+      expect(await groupOf(restOfA)).toBe(ids.groupA);
+
+      expect(await ticketLookups.listTicketContactGroupOptions(clients.c)).toEqual([]);
+      expect((await ticketLookups.listTicketContactGroupOptions(clients.a)).map((group) => group.group_id)).toContain(ids.groupA);
+      const offered = (await ticketLookups.listTicketFilterContactGroups()).map((group) => group.group_id);
+      expect(offered).toContain(ids.groupA);
+      expect(offered).not.toContain(ids.groupC);
+    }, HOOK_TIMEOUT);
+
     it('a user outside the bundle gets the unnarrowed answers', async () => {
       asUser(unrestrictedId);
       expect((await ticketLookups.searchClientsForPicker({ search: mark, status: 'all' })).total).toBe(3);
@@ -326,7 +461,7 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         () => getContactsByClientModel(db, plainTenant, plainClient, 'all'));
       await expectProbeOnly('getAllActiveContacts', () => ticketLookups.getAllActiveContacts(), () => getAllActiveContactsModel(db, plainTenant));
       await expectProbeOnly('searchClientsForPicker', () => ticketLookups.searchClientsForPicker({ search: mark, status: 'all' }), async () => {
-        const { clients: found } = await searchClientsForPickerModel(db, plainTenant, user, { search: mark, status: 'all' });
+        const { clients: found } = await searchClientsForPickerModel(db, plainTenant, user, { search: mark, status: 'all' }, { requireClientName: true });
         await attachDisplayTags(db, plainTenant, user, 'client', found, (c: { client_id: string }) => c.client_id);
       });
     }, HOOK_TIMEOUT);

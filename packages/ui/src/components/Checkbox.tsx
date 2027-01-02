@@ -1,13 +1,16 @@
 'use client';
 
-import React, { InputHTMLAttributes, useEffect, useRef } from 'react';
+import React, { InputHTMLAttributes, useEffect, useId, useRef } from 'react';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { cn } from '../lib/utils';
+import { useFormFieldControl } from './FormFieldContext';
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'id' | 'size'> {
   label?: string | React.ReactNode;
+  /** One line under the label that says what ticking the box does. */
+  help?: React.ReactNode;
   /** Unique identifier for UI reflection system */
   id?: string;
   /** Whether the checkbox is required */
@@ -29,12 +32,13 @@ const checkboxSizeClasses: Record<'sm' | 'md' | 'lg', string> = {
 };
 
 export function Checkbox({
-  label,
+  label: ownLabel,
+  help,
   className,
   id,
   checked,
   disabled,
-  required,
+  required: ownRequired,
   skipRegistration = false,
   containerClassName,
   indeterminate,
@@ -42,6 +46,12 @@ export function Checkbox({
   ...props
 }: CheckboxProps & AutomationProps): React.ReactElement {
   const checkboxRef = useRef<HTMLInputElement | null>(null);
+  const generatedId = useId();
+  const controlId = id || generatedId;
+  const helpId = `${controlId}-help`;
+  const field = useFormFieldControl(controlId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
 
   // Register with UI reflection system if id is provided and not skipped
   const updateMetadata = useRegisterUIComponent<FormFieldComponent>({
@@ -75,7 +85,13 @@ export function Checkbox({
   // Margin-less by default: a checkbox is an inline control, so vertical spacing
   // between stacked form fields belongs to the form layout (space-y/grid), not the
   // checkbox. Pass containerClassName for any bespoke spacing.
-  const wrapperClasses = cn('flex items-center gap-2', containerClassName);
+  const wrapperClasses = cn('flex gap-2', help ? 'items-start' : 'items-center', containerClassName);
+
+  const labelElement = label && !field.inField && (
+    <label htmlFor={controlId} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
+      {label}
+    </label>
+  );
 
   return (
     <div className={wrapperClasses}>
@@ -84,6 +100,7 @@ export function Checkbox({
         className={cn(
           'alga-checkbox shrink-0 rounded-md border-[rgb(var(--color-border-300))] text-primary-500 focus-visible:outline-none focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-0 focus:border-primary-500',
           checkboxSizeClasses[size],
+          help && 'mt-title',
           className
         )}
         style={{ accentColor: 'rgb(var(--color-primary-500))' }}
@@ -94,14 +111,17 @@ export function Checkbox({
         onChange={(event) => {
           props.onChange?.(event);
         }}
+        {...field.aria}
+        {...(help ? { 'aria-describedby': helpId } : {})}
         {...props}
-        {...withDataAutomationId({ id })}
+        {...(id ? withDataAutomationId({ id }) : { id: controlId })}
       />
-      {label && (
-        <label htmlFor={id} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
-          {label}
-        </label>
-      )}
+      {help ? (
+        <div className="min-w-0">
+          {labelElement}
+          <p id={helpId} className="mt-help text-xs text-[rgb(var(--color-text-500))]">{help}</p>
+        </div>
+      ) : labelElement}
     </div>
   );
 }

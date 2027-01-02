@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import { Input } from './Input';
 import { Label } from './Label';
-import { Pencil, Trash2, Plus, Check, X } from 'lucide-react';
+import { Pencil, Trash2, Check, X } from 'lucide-react';
 import * as Select from '@radix-ui/react-select';
 import { ChevronDown } from 'lucide-react';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -179,7 +180,7 @@ export function EditableServiceTypeSelect({
         onOpenChange={setIsOpen}
       >
         <Select.Trigger
-          className="inline-flex items-center justify-between w-full px-3 py-2 text-sm bg-card border border-[rgb(var(--color-border-300))] rounded-md shadow-sm hover:bg-muted focus:outline-none disabled:bg-muted disabled:cursor-not-allowed"
+          className="inline-flex items-center justify-between w-full h-control px-3 text-sm bg-card border border-[rgb(var(--color-border-300))] rounded-md shadow-sm hover:bg-muted focus:outline-none disabled:bg-muted disabled:cursor-not-allowed"
           disabled={disabled}
         >
           <Select.Value placeholder={resolvedPlaceholder}>
@@ -211,15 +212,14 @@ export function EditableServiceTypeSelect({
                         value={editingName}
                         onChange={(e) => setEditingName(e.target.value)}
                         onKeyDown={(e) => handleKeyDown(e, 'edit')}
-                        className="flex-1 h-8 text-sm"
+                        className="flex-1 text-sm"
                         autoFocus
                         disabled={isSaving}
                       />
                       <Button
                         id={`save-edit-service-type-${type.id}`}
                         variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0"
+                        size="icon"
                         onClick={handleSaveEdit}
                         disabled={isSaving || !editingName.trim()}
                       >
@@ -228,8 +228,7 @@ export function EditableServiceTypeSelect({
                       <Button
                         id={`cancel-edit-service-type-${type.id}`}
                         variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0"
+                        size="icon"
                         onClick={handleCancelEdit}
                         disabled={isSaving}
                       >
@@ -249,8 +248,7 @@ export function EditableServiceTypeSelect({
                         <Button
                           id={`start-edit-service-type-${type.id}`}
                           variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
+                          size="icon-xs"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleStartEdit(type.id, type.name);
@@ -262,8 +260,7 @@ export function EditableServiceTypeSelect({
                         <Button
                           id={`delete-service-type-${type.id}`}
                           variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
+                          size="icon-xs"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRequestDelete(type.id);
@@ -294,7 +291,7 @@ export function EditableServiceTypeSelect({
                       setCreateError(null);
                     }}
                     onKeyDown={(e) => handleKeyDown(e, 'add')}
-                    className="flex-1 h-8 text-sm"
+                    className="flex-1 text-sm"
                     placeholder={t('serviceTypeSelect.newNamePlaceholder')}
                     autoFocus
                     disabled={isSaving}
@@ -302,8 +299,7 @@ export function EditableServiceTypeSelect({
                   <Button
                     id="save-new-service-type-button"
                     variant="ghost"
-                    size="sm"
-                    className="h-8 w-8 p-0"
+                    size="icon"
                     onClick={handleSaveAdd}
                     disabled={isSaving || !newTypeName.trim()}
                   >
@@ -312,8 +308,7 @@ export function EditableServiceTypeSelect({
                   <Button
                     id="cancel-new-service-type-button"
                     variant="ghost"
-                    size="sm"
-                    className="h-8 w-8 p-0"
+                    size="icon"
                     onClick={handleCancelAdd}
                     disabled={isSaving}
                   >
@@ -325,18 +320,19 @@ export function EditableServiceTypeSelect({
                   )}
                 </div>
               ) : (
-                <button
-                  className="w-full flex items-center gap-2 px-8 py-2 text-sm text-primary-600 hover:bg-primary-50 cursor-pointer"
+                <CreateButton
+                  id="service-type-select-add-new-btn"
+                  variant="ghost"
+                  size="row"
+                  className="rounded-none text-primary-600"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     handleStartAdd();
                   }}
                   disabled={isSaving}
-                >
-                  <Plus className="h-4 w-4" />
-                  {t('serviceTypeSelect.addNew')}
-                </button>
+                  label={t('serviceTypeSelect.addNew')}
+                />
               )}
             </div>
           </Select.Content>

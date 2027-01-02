@@ -9,11 +9,12 @@ import {
 } from '../providerDisconnect/lock';
 import { PROVIDER_XERO } from '../providerDisconnect/types';
 import { notifyAccountingConnectionChanged } from '../accountingConnectionChangeProvider';
+import { XERO_REFERENCE_PO_SEPARATOR, referenceCarriesNumber } from './xeroReference';
 import {
   resolveXeroDefaultSelection,
   type XeroDefaultSelection
 } from './xeroRealmIdentity';
-import { AppError, fromMinorUnits, sanitizeProviderMessage, toMinorUnits, toSafeProviderError } from '@alga-psa/core';
+import { AppError, fromMinorUnits, sanitizeLogString, sanitizeProviderMessage, toMinorUnits, toSafeProviderError } from '@alga-psa/core';
 import type {
   ExternalCompanyRecord,
   NormalizedCompanyPayload
@@ -69,6 +70,8 @@ const XERO_LEGACY_SCOPE_EQUIVALENTS: Record<string, readonly string[]> = {
     'accounting.transactions',
     'accounting.transactions.read'
   ],
+  // Write access to Payments (AlgaPay refund payments). Not a default scope.
+  'accounting.payments': ['accounting.transactions'],
   'accounting.contacts': []
 };
 
@@ -97,6 +100,19 @@ export function computeMissingXeroScopes(
     return !legacy.some((alternative) => granted.has(alternative));
   });
 }
+
+/**
+ * Whether a stored grant positively includes `scope`. Unlike
+ * computeMissingXeroScopes, an unknown grant is not permission: use this
+ * before writes that must not be attempted on a guess.
+ */
+export function hasXeroScopeGrant(grantedScope: string | null | undefined, scope: string): boolean {
+  return Boolean(grantedScope?.trim()) && computeMissingXeroScopes(grantedScope, [scope]).length === 0;
+}
+
+// Bounds how long an accounting write can still be in flight when a later
+// worker looks for it (Xero keeps an Idempotency-Key for six minutes).
+const ADJUSTMENT_WRITE_TIMEOUT_MS = 30_000;
 
 // Provider endpoint overrides so test environments can point at the local
 // provider simulator (tools/smoke-sim/accounting-provider-simulator.cjs)
@@ -530,7 +546,10 @@ export class XeroClientService {
     return service;
   }
 
-  async createInvoices(payloads: XeroInvoicePayload[]): Promise<XeroInvoiceCreateSuccess[]> {
+  async createInvoices(
+    payloads: XeroInvoicePayload[],
+    options: { idempotencyKey?: string | null } = {}
+  ): Promise<XeroInvoiceCreateSuccess[]> {
     if (payloads.length === 0) {
       return [];
     }
@@ -558,7 +577,10 @@ export class XeroClientService {
       const response = await this.request<{ Invoices: Array<Record<string, any>> }>({
         method: 'POST',
         url: '/Invoices?unitdp=4',
-        data: requestBody
+        data: requestBody,
+        // Optional second layer for retries of Xero-numbered creates. Correctness
+        // never depends on it: the adapter's Reference lookup covers every retry.
+        ...(options.idempotencyKey ? { headers: { 'Idempotency-Key': options.idempotencyKey } } : {})
       });
 
       const invoices = Array.isArray(response?.Invoices) ? response.Invoices : [];
@@ -748,6 +770,41 @@ export class XeroClientService {
     }
   }
 
+  /**
+   * Find sales invoices (ACCREC) that an earlier export of these provisional
+   * invoice numbers created: Reference is the number itself, or the number
+   * followed by the PO suffix (see `referenceCarriesNumber`). Matching is
+   * anchored, so `INV-1` never finds `INV-10`, and it does not depend on the
+   * PO being what it was when the invoice was first sent.
+   *
+   * Used to recover a Xero-numbered create whose response or mapping was lost:
+   * without an InvoiceNumber there is nothing else for Xero to match a retry on.
+   * Clauses are OR'd and split into chunks so the `where` query string stays
+   * within URL length limits.
+   */
+  async findInvoicesByProvisionalNumber(numbers: string[]): Promise<XeroInvoiceDetails[]> {
+    const unique = [...new Set(numbers.filter((number) => typeof number === 'string' && number.length > 0))];
+    const found = new Map<string, XeroInvoiceDetails>();
+    for (const where of buildProvisionalNumberWhereClauses(unique)) {
+      try {
+        const response = await this.request<{ Invoices?: Array<Record<string, any>> }>({
+          method: 'GET',
+          url: '/Invoices',
+          params: { where }
+        });
+        for (const invoice of Array.isArray(response?.Invoices) ? response.Invoices : []) {
+          // The server filter is a prefix; keep only what the anchored rule accepts.
+          if (invoice?.InvoiceID && unique.some((number) => referenceCarriesNumber(invoice.Reference, number))) {
+            found.set(invoice.InvoiceID, this.mapInvoiceDetails(invoice));
+          }
+        }
+      } catch (error) {
+        throw this.normalizeError(error);
+      }
+    }
+    return [...found.values()];
+  }
+
   private mapInvoiceDetails(invoice: Record<string, any>): XeroInvoiceDetails {
     const lineItems = Array.isArray(invoice.LineItems) ? invoice.LineItems : [];
     const currency = typeof invoice.CurrencyCode === 'string' && invoice.CurrencyCode ? invoice.CurrencyCode : 'USD';
@@ -907,6 +964,120 @@ export class XeroClientService {
     }
   }
 
+  // --- AlgaPay adjustment records ---
+  // Raw provider records. Reads return null only when Xero says the record does
+  // not exist; every other failure throws so callers never read it as absence.
+
+  get grantedScope(): string | undefined {
+    return this.connection.scope;
+  }
+
+  async getInvoiceRecord(invoiceId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Invoices', 'Invoices', invoiceId);
+  }
+
+  async getCreditNote(creditNoteId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/CreditNotes', 'CreditNotes', creditNoteId);
+  }
+
+  async getPayment(paymentId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Payments', 'Payments', paymentId);
+  }
+
+  async getAccountRecord(accountId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Accounts', 'Accounts', accountId);
+  }
+
+  async getBaseCurrency(): Promise<string | undefined> {
+    const response = await this.adjustmentRequest({ method: 'GET', url: '/Organisation' });
+    const currency = response?.Organisations?.[0]?.BaseCurrency;
+    return typeof currency === 'string' ? currency : undefined;
+  }
+
+  async findCreditNotesByNumber(creditNoteNumber: string): Promise<Array<Record<string, any>>> {
+    return this.findRecords('/CreditNotes', 'CreditNotes', 'CreditNoteNumber', creditNoteNumber);
+  }
+
+  async findPaymentsByReference(reference: string): Promise<Array<Record<string, any>>> {
+    return this.findRecords('/Payments', 'Payments', 'Reference', reference);
+  }
+
+  /** Create only (PUT): Xero refuses a duplicate receivable credit note number. */
+  async createCreditNote(creditNote: Record<string, unknown>, idempotencyKey: string): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'PUT', url: '/CreditNotes?unitdp=4', data: { CreditNotes: [creditNote] }
+    }, idempotencyKey);
+  }
+
+  /** Records money movement in the books only; it does not move any money. */
+  async createPayment(payment: Record<string, unknown>, idempotencyKey: string): Promise<void> {
+    await this.adjustmentWrite('accounting.payments', {
+      method: 'PUT', url: '/Payments', data: { Payments: [payment] }
+    }, idempotencyKey);
+  }
+
+  async createCreditNoteAllocation(
+    creditNoteId: string,
+    allocation: { invoiceId: string; amount: number; date: string },
+    idempotencyKey: string
+  ): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'PUT',
+      url: `/CreditNotes/${encodeURIComponent(creditNoteId)}/Allocations`,
+      data: {
+        Allocations: [{ Invoice: { InvoiceID: allocation.invoiceId }, Amount: allocation.amount, Date: allocation.date }]
+      }
+    }, idempotencyKey);
+  }
+
+  async deleteCreditNoteAllocation(creditNoteId: string, allocationId: string): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'DELETE',
+      url: `/CreditNotes/${encodeURIComponent(creditNoteId)}/Allocations/${encodeURIComponent(allocationId)}`
+    });
+  }
+
+  private async adjustmentRequest(config: AxiosRequestConfig): Promise<Record<string, any>> {
+    try {
+      return await this.request<Record<string, any>>({ timeout: ADJUSTMENT_WRITE_TIMEOUT_MS, ...config });
+    } catch (error) {
+      throw this.normalizeError(error);
+    }
+  }
+
+  private async adjustmentWrite(scope: string, config: AxiosRequestConfig, idempotencyKey?: string): Promise<void> {
+    if (!hasXeroScopeGrant(this.connection.scope, scope)) {
+      throw new AppError('XERO_SCOPE_INSUFFICIENT', `This Xero connection has not been granted ${scope}`, {
+        missingScopes: [scope], connectionId: this.connection.connectionId
+      });
+    }
+    await this.adjustmentRequest({
+      ...config,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
+    });
+  }
+
+  private async getRecord(path: string, key: string, id: string): Promise<Record<string, any> | null> {
+    try {
+      const response = await this.adjustmentRequest({ method: 'GET', url: `${path}/${encodeURIComponent(id)}` });
+      return response?.[key]?.[0] ?? null;
+    } catch (error) {
+      if (error instanceof AppError && (error.details as { status?: number } | undefined)?.status === 404) return null;
+      throw error;
+    }
+  }
+
+  private async findRecords(path: string, key: string, field: string, value: string) {
+    const response = await this.adjustmentRequest({
+      method: 'GET', url: path, params: { where: `${field}=="${value.replace(/["\\]/g, '\\$&')}"` }
+    });
+    const records = response?.[key];
+    if (!Array.isArray(records)) {
+      throw new AppError('XERO_API_ERROR', `Xero returned no ${key} collection`);
+    }
+    return records as Array<Record<string, any>>;
+  }
+
   private async request<T>(config: AxiosRequestConfig, retry = true): Promise<T> {
     await this.ensureAccessToken();
     const headers = {
@@ -1039,67 +1210,234 @@ export class XeroClientService {
     if (axios.isAxiosError(error)) {
       const axiosError = error as AxiosError;
       const status = axiosError.response?.status;
-      const data = axiosError.response?.data as Record<string, any> | undefined;
-      const correlationId = axiosError.response?.headers?.['xero-correlation-id'];
+      const rawData = axiosError.response?.data;
+      const data =
+        rawData && typeof rawData === 'object' && !Array.isArray(rawData)
+          ? (rawData as Record<string, any>)
+          : undefined;
+      const correlationId = readResponseHeader(axiosError.response?.headers, 'xero-correlation-id');
 
-      if (status === 400 && data && Array.isArray(data.Elements)) {
-        const elements = data.Elements.map((element: Record<string, any>, index: number) => {
-          const invoiceNumber =
-            element?.Invoice?.InvoiceNumber ??
-            payloads?.[index]?.invoiceId ??
-            element?.Invoice?.InvoiceID ??
-            null;
-          const validationErrors = Array.isArray(element?.ValidationErrors)
-            ? element.ValidationErrors.map((validation: Record<string, any>) => ({
-                message: sanitizeProviderMessage(validation.Message ?? 'Validation error'),
-                field: validation.Message?.includes(':')
-                  ? validation.Message.split(':')[0]?.trim()
-                  : undefined
-              }))
+      if (status === 400 && data && isXeroValidationPayload(data)) {
+        const providerErrorType = firstNonEmptyString(data.Type);
+        const providerErrorCode =
+          typeof data.ErrorNumber === 'number' ||
+          (typeof data.ErrorNumber === 'string' && data.ErrorNumber.trim().length > 0)
+            ? sanitizeLogString(String(data.ErrorNumber).trim())
+            : providerErrorType
+              ? sanitizeLogString(providerErrorType)
+              : undefined;
+        const rawTopLevelMessage = firstNonEmptyString(data.Message, data.Detail, data.Title);
+        const topLevelProviderMessage = rawTopLevelMessage
+          ? capXeroErrorSummary(sanitizeProviderMessage(rawTopLevelMessage))
+          : undefined;
+
+        const submittedInvoiceNumbers = new Set(
+          (payloads ?? [])
+            .map((payload) => firstNonEmptyString(payload?.invoiceNumber))
+            .filter((value): value is string => Boolean(value))
+        );
+        const rawElements = Array.isArray(data.Elements) ? data.Elements : [];
+        const elements = rawElements.map((element: unknown, index: number) => {
+          const entry =
+            element && typeof element === 'object' && !Array.isArray(element)
+              ? (element as Record<string, any>)
+              : {};
+          const providerInvoiceNumber = firstNonEmptyString(
+            entry?.Invoice?.InvoiceNumber,
+            entry?.InvoiceNumber
+          );
+          // When payloads carry submitted invoice numbers, only trust a provider-echoed
+          // InvoiceNumber that matches a submitted invoice; otherwise fall back to our own
+          // payload invoiceId so untrusted/unexpected provider identifiers never leak.
+          const trustedInvoiceNumber =
+            providerInvoiceNumber &&
+            (submittedInvoiceNumbers.size === 0 || submittedInvoiceNumbers.has(providerInvoiceNumber))
+              ? providerInvoiceNumber
+              : undefined;
+          const resolvedDocumentId = firstNonEmptyString(
+            trustedInvoiceNumber,
+            payloads?.[index]?.invoiceId,
+            entry?.Invoice?.InvoiceID,
+            entry?.InvoiceID
+          );
+          const documentId = resolvedDocumentId ? sanitizeLogString(resolvedDocumentId) : undefined;
+          const validationErrors = Array.isArray(entry?.ValidationErrors)
+            ? entry.ValidationErrors.map((validation: unknown) => {
+                const item =
+                  validation && typeof validation === 'object' && !Array.isArray(validation)
+                    ? (validation as Record<string, any>)
+                    : {};
+                const rawMessage = firstNonEmptyString(item.Message) ?? 'Validation error';
+                const sanitizedMessage = sanitizeProviderMessage(rawMessage);
+                const rawField = rawMessage.includes(':') ? rawMessage.split(':')[0]?.trim() : undefined;
+                return {
+                  message: sanitizedMessage,
+                  field: rawField ? sanitizeProviderMessage(rawField) : undefined
+                };
+              })
             : [];
+
+          const uniqueElementMessages = Array.from(
+            new Set(validationErrors.map((item) => item.message).filter(Boolean))
+          );
 
           // Allowlisted fields only — never attach the raw provider element:
           // it carries the full invoice (customer, line items, amounts).
           return {
-            documentId: invoiceNumber ?? undefined,
+            documentId,
             validationErrors,
-            message: sanitizeProviderMessage(
-              validationErrors.length > 0
-                ? validationErrors.map((item) => item.message).join('; ')
-                : 'Validation error'
+            message: capXeroErrorSummary(
+              uniqueElementMessages.length > 0
+                ? uniqueElementMessages.join('; ')
+                : (topLevelProviderMessage ?? 'Validation error')
             )
           };
         });
 
-        return new AppError('XERO_VALIDATION_ERROR', 'Xero rejected one or more invoices', {
+        const uniqueValidationMessages = Array.from(
+          new Set(
+            elements.flatMap((element) =>
+              element.validationErrors.map((item) => item.message).filter(Boolean)
+            )
+          )
+        );
+        const providerMessage =
+          uniqueValidationMessages.length > 0
+            ? capXeroErrorSummary(uniqueValidationMessages.join('; '))
+            : topLevelProviderMessage;
+
+        const baseMessage = 'Xero rejected one or more invoices';
+        const errorMessage = providerMessage
+          ? capXeroErrorSummary(`${baseMessage}: ${providerMessage}`)
+          : baseMessage;
+        const errorCount = elements.reduce(
+          (total, element) => total + element.validationErrors.length,
+          0
+        );
+
+        logger.warn('[XeroClientService] Xero rejected request', {
           status,
           correlationId,
+          providerErrorCode,
+          providerMessage,
+          errorCount
+        });
+
+        return new AppError('XERO_VALIDATION_ERROR', errorMessage, {
+          status,
+          correlationId,
+          providerErrorCode,
+          ...(providerErrorType ? { providerErrorType: sanitizeLogString(providerErrorType) } : {}),
+          providerMessage,
           errors: elements
         });
       }
 
       if (status === 401) {
+        const safe = toSafeProviderError('xero', error, { correlationId });
+        logger.warn('[XeroClientService] Xero rejected request', {
+          status,
+          correlationId: safe.correlationId,
+          providerErrorCode: safe.providerErrorCode,
+          providerMessage: safe.message,
+          errorCount: 0
+        });
         return new AppError('XERO_UNAUTHORIZED', 'Xero authentication failed', {
           status,
-          correlationId
+          correlationId: safe.correlationId,
+          providerErrorCode: safe.providerErrorCode,
+          providerMessage: safe.message
         });
       }
 
       // Reduce the provider response to allowlisted fields; the body itself
       // can contain tokens, contact data, and invoice contents.
       const safe = toSafeProviderError('xero', error, { correlationId });
-      return new AppError('XERO_API_ERROR', 'Unexpected Xero API error', {
+      const apiProviderMessage =
+        safe.message && safe.message !== 'Unknown provider error' ? safe.message : undefined;
+      logger.warn('[XeroClientService] Xero rejected request', {
         status,
         correlationId: safe.correlationId,
         providerErrorCode: safe.providerErrorCode,
-        providerMessage: safe.message
+        providerMessage: safe.message,
+        errorCount: 0
       });
+      return new AppError(
+        'XERO_API_ERROR',
+        apiProviderMessage
+          ? capXeroErrorSummary(`Unexpected Xero API error: ${apiProviderMessage}`)
+          : 'Unexpected Xero API error',
+        {
+          status,
+          correlationId: safe.correlationId,
+          providerErrorCode: safe.providerErrorCode,
+          providerMessage: safe.message
+        }
+      );
     }
 
     return new AppError('XERO_UNKNOWN_ERROR', 'Unknown Xero client error', {
       originalError: toSafeProviderError('xero', error)
     });
   }
+}
+
+const MAX_XERO_ERROR_SUMMARY_LENGTH = 500;
+
+function firstNonEmptyString(...candidates: unknown[]): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string') {
+      const trimmed = candidate.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+  }
+  return undefined;
+}
+
+function readResponseHeader(headers: unknown, name: string): string | undefined {
+  if (!headers || typeof headers !== 'object') {
+    return undefined;
+  }
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() === target && typeof value === 'string' && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
+}
+
+function capXeroErrorSummary(value: string, maxLength = MAX_XERO_ERROR_SUMMARY_LENGTH): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+}
+
+function isXeroValidationPayload(data: Record<string, any>): boolean {
+  if (Array.isArray(data.Elements)) {
+    return true;
+  }
+  // OAuth token-endpoint 400 responses ({ error: 'invalid_grant', error_description: ... })
+  // must stay on the API/OAuth error path so providerErrorCode and refresh classification remain intact.
+  if (
+    typeof data.error === 'string' &&
+    data.ErrorNumber === undefined &&
+    typeof data.Type !== 'string' &&
+    typeof data.Message !== 'string'
+  ) {
+    return false;
+  }
+  return (
+    data.ErrorNumber !== undefined ||
+    typeof data.Type === 'string' ||
+    typeof data.Message === 'string' ||
+    typeof data.Detail === 'string' ||
+    typeof data.Title === 'string'
+  );
 }
 
 const TERMINAL_XERO_OAUTH_ERRORS = new Set([
@@ -1220,19 +1558,21 @@ export async function getDefaultXeroTenantId(tenantId: string): Promise<string |
   return defaultConnection?.xeroTenantId ?? null;
 }
 
-async function getTenantConnections(tenantId: string): Promise<XeroConnectionsStore> {
+async function getTenantConnections(tenantId: string, options?: { strict?: boolean }): Promise<XeroConnectionsStore> {
   const secretProvider = await getSecretProviderInstance();
-  const secret = await secretProvider.getTenantSecret(tenantId, XERO_CREDENTIALS_SECRET);
-  if (!secret) {
+  const secret = await secretProvider.getTenantSecret(tenantId, XERO_CREDENTIALS_SECRET, options);
+  if (secret === undefined || (!options?.strict && !secret)) {
     return {};
   }
 
   try {
     const parsed = typeof secret === 'string' ? JSON.parse(secret) : secret;
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && (!options?.strict || !Array.isArray(parsed))) {
       return parsed as XeroConnectionsStore;
     }
+    if (options?.strict) throw new Error('Invalid Xero connection store');
   } catch (error) {
+    if (options?.strict) throw new Error('Invalid Xero connection store');
     // Parse errors can quote the stored secret payload; log only the error type.
     logger.error('[XeroClientService] failed to parse stored credentials', {
       tenantId,
@@ -1247,8 +1587,8 @@ async function storeTenantConnections(tenantId: string, connections: XeroConnect
   await secretProvider.setTenantSecret(tenantId, XERO_CREDENTIALS_SECRET, JSON.stringify(connections));
 }
 
-export async function getStoredXeroConnections(tenantId: string): Promise<XeroConnectionsStore> {
-  return getTenantConnections(tenantId);
+export async function getStoredXeroConnections(tenantId: string, options?: { strict?: boolean }): Promise<XeroConnectionsStore> {
+  return getTenantConnections(tenantId, options);
 }
 
 export async function upsertStoredXeroConnections(
@@ -1371,6 +1711,43 @@ async function getAppSecrets(tenantId: string, secretProvider?: ISecretProvider)
     clientId: resolved.clientId,
     clientSecret: resolved.clientSecret
   };
+}
+
+/** Max provisional numbers (two OR'd Reference clauses each) and max `where` length (chars) per request. */
+export const XERO_REFERENCE_LOOKUP_MAX_CLAUSES = 25;
+export const XERO_REFERENCE_LOOKUP_MAX_WHERE_LENGTH = 1500;
+
+export function escapeXeroWhereString(value: string): string {
+  // Same escaping as findContactByName.
+  return value.replace(/"/g, '\\"');
+}
+
+/** `where` filters (chunked) that select the references `referenceCarriesNumber` accepts. */
+export function buildProvisionalNumberWhereClauses(numbers: string[]): string[] {
+  const prefix = 'Type=="ACCREC" AND (';
+  const suffix = ')';
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let length = prefix.length + suffix.length;
+  for (const number of numbers) {
+    const escaped = escapeXeroWhereString(number);
+    const clause = `Reference=="${escaped}" OR Reference.StartsWith("${escaped}${XERO_REFERENCE_PO_SEPARATOR}")`;
+    const added = clause.length + (current.length > 0 ? ' OR '.length : 0);
+    if (
+      current.length > 0 &&
+      (current.length >= XERO_REFERENCE_LOOKUP_MAX_CLAUSES || length + added > XERO_REFERENCE_LOOKUP_MAX_WHERE_LENGTH)
+    ) {
+      chunks.push(current);
+      current = [];
+      length = prefix.length + suffix.length;
+    }
+    length += clause.length + (current.length > 0 ? ' OR '.length : 0);
+    current.push(clause);
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks.map((clauses) => `${prefix}${clauses.join(' OR ')}${suffix}`);
 }
 
 function mapInvoicePayload(payload: XeroInvoicePayload): Record<string, unknown> {

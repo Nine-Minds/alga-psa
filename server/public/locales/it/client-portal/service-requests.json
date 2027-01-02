@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "Le mie richieste",
     "browseServices": "Sfoglia servizi",
-    "empty": "Non hai ancora inviato richieste di servizio.",
+    "empty": "Nessuna richiesta di servizio da visualizzare.",
+    "unnamedRequest": "Richiesta senza nome",
     "columns": {
       "request": "Richiesta",
       "submitted": "Inviata",
       "status": "Stato",
       "details": "Dettagli",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Ultimo aggiornamento"
     },
     "view": "Visualizza",
     "unknownDate": "Sconosciuta",
@@ -56,12 +58,14 @@
       "pending": "In attesa",
       "succeeded": "Completata",
       "failed": "Fallita",
-      "cancelled": "Annullata"
+      "cancelled": "Annullata",
+      "awaiting_payment": "In attesa di pagamento",
+      "unpaid": "Non pagato"
     },
-    "noTicket": "Nessun ticket"
+    "noTicket": "Nessun ticket",
+    "unknownTicketStatus": "Stato non disponibile"
   },
   "submissionDetail": {
-    "backToMyRequests": "Torna a Le mie richieste",
     "statusSection": "Stato",
     "submittedAt": "Inviata: {{date}}",
     "submittedAnswersTitle": "Risposte inviate",
@@ -76,10 +80,21 @@
       "service_request_submission_created": "Richiesta inviata",
       "service_request_submission_execution_succeeded": "Elaborazione completata",
       "service_request_submission_execution_failed": "Elaborazione non riuscita",
-      "service_request_submission_cancelled": "Richiesta annullata"
+      "service_request_submission_cancelled": "Richiesta annullata",
+      "service_request_submission_awaiting_payment": "In attesa di pagamento",
+      "service_request_submission_payment_not_completed": "Il pagamento non è stato completato"
     },
     "unnamedAttachment": "Allegato",
-    "lookupUnavailable": "(non più disponibile)"
+    "lookupUnavailable": "(non più disponibile)",
+    "requester": "Richiesto da {{name}}",
+    "lastUpdated": "Ultimo aggiornamento il {{date}}",
+    "conversationTitle": "Conversazione",
+    "conversationEmpty": "Non ci sono ancora aggiornamenti.",
+    "conversationUnavailable": "La conversazione di questa richiesta non è disponibile.",
+    "replyEmpty": "Inserisci una risposta.",
+    "replyFailed": "Impossibile pubblicare la tua risposta.",
+    "refreshFailed": "Impossibile aggiornare la conversazione.",
+    "conversationAttachments": "Allegati della conversazione"
   },
   "recent": {
     "title": "Le tue richieste recenti",
@@ -92,7 +107,17 @@
     "title": "Le tue richieste"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, inviata il {{date}}"
+    "summary": "{{requestName}}, inviata il {{date}}",
+    "failedTitle": "Richiesta ricevuta, ma non elaborata",
+    "failedBody": "La richiesta è stata ricevuta e salvata, ma non è stato possibile elaborarla automaticamente. Non inviarla di nuovo. Contatta il tuo fornitore di servizi.",
+    "pendingTitle": "Richiesta ricevuta",
+    "pendingBody": "La richiesta è stata ricevuta ed è ancora in elaborazione.",
+    "cancelledTitle": "Richiesta annullata",
+    "cancelledBody": "Questa richiesta è stata annullata e non è in elaborazione. Contatta il tuo fornitore di servizi per qualsiasi domanda.",
+    "awaitingPaymentTitle": "In attesa di pagamento",
+    "awaitingPaymentBody": "Il tuo ordine è stato ricevuto. Sarà completato solo dopo la conferma del pagamento e il rilascio della licenza.",
+    "unpaidTitle": "Non pagato",
+    "unpaidBody": "Il pagamento di questo ordine si è chiuso senza alcun addebito. Puoi effettuare di nuovo l'ordine."
   },
   "ticketReference": {
     "label": "Ticket",

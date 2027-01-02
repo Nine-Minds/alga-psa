@@ -34,7 +34,6 @@ import {
 
 export interface FormRendererLabels {
   selectPlaceholder: string;
-  datePlaceholder: string;
   /** Shown instead of an input for a question whose type this build does not support. */
   unsupportedField?: string;
   /** Appended to a label to mark it required, e.g. "Full name *". */
@@ -173,7 +172,7 @@ export function FormRenderer({
 
     if (element.type === 'text') {
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {element.label ? (
             <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">{renderLabel(element)}</p>
           ) : null}
@@ -193,7 +192,7 @@ export function FormRenderer({
           <AlertDescription>
             <span className="font-medium">{renderLabel(element)}</span>
             {element.helpText ? (
-              <span className="mt-0.5 block text-sm">{element.helpText}</span>
+              <span className="mt-title block text-sm">{element.helpText}</span>
             ) : null}
           </AlertDescription>
         </Alert>
@@ -204,7 +203,7 @@ export function FormRenderer({
     // answer, the server never stores one, and the builder's preview must not pretend otherwise.
     if (isUnsupportedFieldType(element.type)) {
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">{renderLabel(element)}</p>
           <p id={elementId} role="note" className="text-sm text-destructive">
             {labels.unsupportedField ?? ''}
@@ -216,7 +215,7 @@ export function FormRenderer({
     // An input: label, control, help, error.
     const isCheckbox = element.type === 'checkbox';
     return (
-      <div className="space-y-1">
+      <div className="space-y-label">
         {isCheckbox ? null : (
           <label
             htmlFor={elementId}
@@ -246,7 +245,6 @@ export function FormRenderer({
           describedBy={describedBy}
           labels={{
             selectPlaceholder: labels.selectPlaceholder,
-            datePlaceholder: labels.datePlaceholder,
           }}
         />
         {errorText ? (
@@ -257,7 +255,7 @@ export function FormRenderer({
         {element.helpText && definition?.supportsHelpText !== false ? (
           <p
             id={`${elementId}-help`}
-            className={`text-xs text-[rgb(var(--color-text-600))] ${isCheckbox ? 'ml-6' : ''}`.trim()}
+            className={`text-xs text-[rgb(var(--color-text-600))] ${isCheckbox ? 'ml-indent' : ''}`.trim()}
           >
             {element.helpText}
           </p>
@@ -280,8 +278,8 @@ export function FormRenderer({
           key={row.elements.map((entry) => entry.element.key).join('|')}
           className={
             previewWidth === 'mobile'
-              ? 'grid grid-cols-1 gap-4'
-              : 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+              ? 'grid grid-cols-1 gap-block'
+              : 'grid grid-cols-1 gap-block sm:grid-cols-2'
           }
         >
           {row.elements.map((entry) => (
@@ -305,7 +303,7 @@ export function FormRenderer({
   const surfaceStyle = formSurfaceStyle(settings?.appearance);
 
   return (
-    <div className={`${containerClass} space-y-6`} style={surfaceStyle}>
+    <div className={`${containerClass} space-y-block`} style={surfaceStyle}>
       {groups.map((group, groupIndex) => {
         const entries = group.elements.map((element) => ({
           element,
@@ -314,7 +312,7 @@ export function FormRenderer({
 
         if (!group.section) {
           return (
-            <div key={`group-${groupIndex}`} className="space-y-4">
+            <div key={`group-${groupIndex}`} className="space-y-block">
               {renderRows(entries)}
             </div>
           );
@@ -325,8 +323,8 @@ export function FormRenderer({
         const collapsible = group.section.display?.collapsible === true;
         const isCollapsed = collapsible && collapsedSections.has(group.section.key);
         const sectionHeader = (
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 space-y-0.5">
+          <div className="flex items-start justify-between gap-toolbar">
+            <div className="min-w-0 space-y-title">
               <h3
                 id={`${sectionId}-title`}
                 className="text-base font-semibold text-[rgb(var(--color-text-900))]"
@@ -366,14 +364,14 @@ export function FormRenderer({
             key={group.section.key}
             id={sectionId}
             aria-labelledby={`${sectionId}-title`}
-            className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+            className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
             style={surfaceStyle}
           >
             {renderElement
               ? renderElement(group.section, sectionIndex, sectionHeader)
               : sectionHeader}
             {isCollapsed ? null : (
-              <div id={`${sectionId}-body`} className="space-y-4">
+              <div id={`${sectionId}-body`} className="space-y-block">
                 {renderRows(entries)}
               </div>
             )}

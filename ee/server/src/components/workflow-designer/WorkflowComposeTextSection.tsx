@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Plus, RefreshCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, RefreshCcw, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -142,8 +143,12 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
     : { label: [], stableKey: [], document: [] };
   const referenceTreeContext = useMemo(() => buildDataTreeContext(dataContext), [dataContext]);
   const referenceSourceModel = useMemo(
-    () => buildReferenceSourceModel(referenceTreeContext, [], dataContext.payloadSchema ?? undefined),
-    [dataContext.payloadSchema, referenceTreeContext]
+    () => buildReferenceSourceModel(referenceTreeContext, [], dataContext.payloadSchema ?? undefined, {
+      firstItem: t('inputMappingEditor.reference.firstItem', { defaultValue: '(first item)' }),
+      lastItem: t('inputMappingEditor.reference.lastItem', { defaultValue: '(last item)' }),
+      wholeResult: t('inputMappingEditor.reference.wholeResult', { defaultValue: 'Entire result' }),
+    }),
+    [dataContext.payloadSchema, referenceTreeContext, t]
   );
 
   const resetReferenceSelection = useCallback(() => {
@@ -254,9 +259,9 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
   return (
     <div
       id={`workflow-step-compose-text-${stepId}`}
-      className="mt-4 space-y-4 rounded-md border border-gray-200 bg-gray-50/60 p-4"
+      className="mt-field space-y-field rounded-md border border-gray-200 bg-gray-50/60 p-tile"
     >
-      <div className="flex flex-col items-start gap-3">
+      <div className="flex flex-col items-start gap-field">
         <div>
           <div className="text-sm font-semibold text-gray-800">
             {t('composeText.heading', { defaultValue: 'Compose text outputs' })}
@@ -267,20 +272,18 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
             })}
           </p>
         </div>
-        <Button
+        <CreateButton
           id={`${stepId}-compose-text-add-output`}
           type="button"
           size="sm"
           disabled={disabled}
           onClick={addOutput}
-        >
-          <Plus className="mr-1 h-3.5 w-3.5" />
-          {t('composeText.addOutput', { defaultValue: 'Add output' })}
-        </Button>
+          label={t('composeText.addOutput', { defaultValue: 'Add output' })}
+        />
       </div>
 
-      <div className="space-y-4">
-        <Card className="space-y-2 border border-gray-200 bg-white p-3">
+      <div className="space-y-field">
+        <Card className="space-y-board-card border border-gray-200 bg-white p-tile">
           {outputs.map((output, index) => {
             const outputErrors = findOutputErrors(output.id, validationErrors);
             const isSelected = selectedOutput?.id === output.id;
@@ -289,7 +292,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                 key={output.id}
                 role="button"
                 tabIndex={0}
-                className={`w-full rounded-md border px-3 py-2 text-left transition ${
+                className={`w-full rounded-md border p-inset text-left transition ${
                   isSelected
                     ? 'border-primary-300 bg-primary-50'
                     : 'border-gray-200 bg-white hover:border-gray-300'
@@ -302,23 +305,24 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   }
                 }}
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-toolbar">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium text-gray-800">
                       {output.label.trim() || t('composeText.untitled', { defaultValue: 'Untitled output' })}
                     </div>
-                    <div className="truncate font-mono text-[11px] text-gray-500">
+                    <div className="truncate font-identifier text-[11px] text-gray-500">
                       {output.stableKey || 'stable_key'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
+                  <div className="flex items-center gap-toolbar">
+                    <Button
+                      id={`compose-text-output-up-${output.id}`}
                       aria-label={t('composeText.moveUpAria', {
                         defaultValue: 'Move {{label}} up',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || index === 0}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -326,14 +330,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      id={`compose-text-output-down-${output.id}`}
                       aria-label={t('composeText.moveDownAria', {
                         defaultValue: 'Move {{label}} down',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || index === outputs.length - 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -341,14 +346,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      id={`compose-text-output-remove-${output.id}`}
                       aria-label={t('composeText.deleteAria', {
                         defaultValue: 'Delete {{label}}',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || outputs.length === 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -356,11 +362,11 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {(outputErrors.label.length > 0 || outputErrors.stableKey.length > 0) && (
-                  <div className="mt-2 space-y-1 text-[11px] text-red-600">
+                  <div className="mt-head space-y-fact text-[11px] text-red-600">
                     {[...outputErrors.label, ...outputErrors.stableKey].map((error, errorIndex) => (
                       <div key={`${output.id}-error-${errorIndex}`}>{error.message}</div>
                     ))}
@@ -372,8 +378,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
         </Card>
 
         {selectedOutput && (
-          <div className="space-y-4">
-            <div className="space-y-4">
+          <div className="space-y-field">
+            <div className="space-y-field">
               <Input
                 id={`${stepId}-compose-text-label`}
                 label={t('composeText.outputLabel', { defaultValue: 'Output label' })}
@@ -388,7 +394,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                 }}
               />
 
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <Input
                   id={`${stepId}-compose-text-stable-key`}
                   label={t('composeText.stableKeyLabel', { defaultValue: 'Stable key' })}
@@ -402,7 +408,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                     }));
                   }}
                 />
-                <div className="flex flex-col items-start gap-2 text-xs text-gray-500">
+                <div className="flex flex-col items-start gap-head text-xs text-gray-500">
                   <span>
                     {isValidComposeTextStableKey(selectedOutput.stableKey)
                       ? t('composeText.keyHintSafe', { defaultValue: 'Downstream-safe key' })
@@ -410,7 +416,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   </span>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 font-medium text-primary-700 hover:text-primary-800"
+                    className="inline-flex items-center gap-toolbar font-medium text-primary-700 hover:text-primary-800"
                     disabled={disabled}
                     onClick={() => {
                       updateOutput(selectedOutput.id, (output) => ({
@@ -433,9 +439,9 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
             </div>
 
             {(selectedOutputErrors.label.length > 0 || selectedOutputErrors.stableKey.length > 0) && (
-              <Card className="border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <Card className="border border-red-200 bg-red-50 p-tile text-xs text-red-700">
                 <div className="font-semibold">{t('composeText.validationHeading', { defaultValue: 'Validation' })}</div>
-                <ul className="mt-1 space-y-1">
+                <ul className="mt-fact space-y-fact">
                   {[...selectedOutputErrors.label, ...selectedOutputErrors.stableKey].map((error, index) => (
                     <li key={`${selectedOutput.id}-selected-error-${index}`}>{error.message}</li>
                   ))}
@@ -443,13 +449,13 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
               </Card>
             )}
 
-            <Card className="border border-gray-200 bg-white p-3">
-              <div className="flex flex-col items-start gap-3">
+            <Card className="border border-gray-200 bg-white p-tile">
+              <div className="flex flex-col items-start gap-field">
                 <div>
                   <div className="text-xs font-semibold text-gray-700">
                     {t('composeText.downstreamPathLabel', { defaultValue: 'Downstream reference path' })}
                   </div>
-                  <div className="font-mono text-xs text-gray-600">
+                  <div className={`text-xs text-gray-600 ${buildComposeTextReferencePath(saveAs, selectedOutput.stableKey) ? 'font-code' : ''}`}>
                     {buildComposeTextReferencePath(saveAs, selectedOutput.stableKey) ?? t('composeText.pathFallback', {
                       defaultValue: 'Save output to see a reference path.',
                     })}
@@ -463,7 +469,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   disabled={disabled || !buildComposeTextReferencePath(saveAs, selectedOutput.stableKey)}
                   onClick={() => void handleCopyReferencePath(selectedOutput.stableKey)}
                 >
-                  <Copy className="mr-1 h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5" />
                   {copyFeedback === buildComposeTextReferencePath(saveAs, selectedOutput.stableKey)
                     ? t('composeText.copied', { defaultValue: 'Copied' })
                     : t('composeText.copyPath', { defaultValue: 'Copy path' })}
@@ -471,8 +477,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
               </div>
             </Card>
 
-            <Card className="space-y-3 border border-gray-200 bg-white p-3">
-              <div className="flex flex-col items-start gap-3">
+            <Card className="space-y-field border border-gray-200 bg-white p-tile">
+              <div className="flex flex-col items-start gap-field">
                 <div>
                   <div className="text-xs font-semibold text-gray-700">
                     {t('composeText.contentHeading', { defaultValue: 'Compose content' })}
@@ -496,8 +502,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
               </div>
 
               {showReferencePicker && (
-                <div className="rounded-md border border-gray-200 bg-gray-50 p-3">
-                  <div className="mb-2 text-xs font-semibold text-gray-700">
+                <div className="rounded-md border border-gray-200 bg-gray-50 p-tile">
+                  <div className="mb-head text-xs font-semibold text-gray-700">
                     {t('composeText.insertReferenceHeading', { defaultValue: 'Insert workflow reference' })}
                   </div>
                   <ReferenceScopeSelector

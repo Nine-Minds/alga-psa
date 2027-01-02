@@ -38,8 +38,8 @@ export default function ResponseSourceBadge({
 }: ResponseSourceBadgeProps) {
   const { t } = useTranslation('features/tickets');
   const resolvedLabels: ResponseSourceLabels = {
-    clientPortal: labels.clientPortal ?? t('responseSource.clientPortal', 'Received via Client Portal'),
-    inboundEmail: labels.inboundEmail ?? t('responseSource.inboundEmail', 'Received via Inbound Email'),
+    clientPortal: labels.clientPortal ?? t('responseSource.clientPortal', 'Received via client portal'),
+    inboundEmail: labels.inboundEmail ?? t('responseSource.inboundEmail', 'Received via inbound email'),
   };
   const label =
     source === COMMENT_RESPONSE_SOURCES.INBOUND_EMAIL
@@ -63,8 +63,8 @@ export default function ResponseSourceBadge({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-[rgb(var(--badge-default-border))] bg-[rgb(var(--badge-default-bg))] text-[rgb(var(--badge-default-text))]',
-        size === 'md' ? 'px-2 py-1 text-sm' : 'px-1.5 py-0.5 text-xs',
+        'inline-flex items-center gap-toolbar rounded-full border border-[rgb(var(--badge-default-border))] bg-[rgb(var(--badge-default-bg))] text-[rgb(var(--badge-default-text))]',
+        size === 'md' ? 'px-inset-x py-fact text-sm' : 'px-fact py-title text-xs',
         className
       )}
       data-testid="ticket-response-source-indicator"

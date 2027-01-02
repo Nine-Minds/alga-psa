@@ -35,17 +35,17 @@ export function BoardCard({
   return (
     <div
       id={`opportunity-board-card-${item.opportunity_id}`}
-      className="mb-2 w-full rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-left card-elevated transition-colors hover:border-[rgb(var(--color-primary-300))]"
+      className="w-full rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-left card-elevated transition-colors hover:border-[rgb(var(--color-primary-300))]"
       draggable={draggable}
       onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
       onDragEnd={onDragEnd ? (e) => onDragEnd(e, item) : undefined}
     >
-      <div className="mb-1 flex items-start justify-between gap-2">
+      <div className="mb-fact flex items-start justify-between gap-toolbar">
         <Button
           id={`opportunity-board-open-${item.opportunity_id}`}
           variant="link"
-          size="xs"
-          className="h-auto justify-start whitespace-normal px-0 py-0 text-left text-[13px] font-semibold leading-snug text-[rgb(var(--color-text-900))] hover:text-[rgb(var(--color-primary-600))]"
+          size="inline"
+          className="justify-start whitespace-normal text-left text-[13px] font-semibold leading-snug text-[rgb(var(--color-text-900))] hover:text-[rgb(var(--color-primary-600))]"
           onClick={() => onOpen(item.opportunity_id)}
         >
           {item.title}
@@ -56,13 +56,13 @@ export function BoardCard({
           </Badge>
         ) : null}
       </div>
-      <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+      <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
         {clientDrawer ? (
           <Button
             id={`opportunity-board-client-${item.opportunity_id}`}
             variant="link"
-            size="xs"
-            className="h-auto px-0 py-0 text-xs font-normal"
+            size="inline"
+            className="text-xs font-normal"
             onClick={() => clientDrawer.openClientDrawer(item.client_id)}
           >
             {item.client_name}
@@ -76,7 +76,7 @@ export function BoardCard({
           <Badge variant="default-muted" size="sm">{t('opportunities.prospect', 'Prospect')}</Badge>
         ) : null}
       </div>
-      <div className="mt-1.5 flex items-baseline justify-between">
+      <div className="mt-fact flex items-baseline justify-between">
         <span className="text-xs font-medium tabular-nums text-[rgb(var(--color-text-700))]">
           {value.amount}
           {value.recurring ? t('opportunities.perMonthSuffix', '/mo') : ''}

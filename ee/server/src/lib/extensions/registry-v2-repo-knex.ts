@@ -30,39 +30,70 @@ function withSha256Prefix(h: string): string {
 export function registerRegistryV2KnexRepo(knex: Knex) {
   const registryDb = tenantDb(knex, EXTENSION_REGISTRY_GLOBAL_TENANT);
 
+  const entryColumns = ['id', 'name', 'publisher', 'owner_tenant_id', 'created_at'];
+  const toEntry = (row: any): ExtensionRecord => ({
+    id: row.id,
+    name: row.name,
+    publisher: row.publisher,
+    ownerTenantId: row.owner_tenant_id,
+    createdAt: row.created_at ?? new Date(),
+  });
+
   const extensions = {
-    async findByNamePublisher(name: string, publisher?: string): Promise<ExtensionRecord | null> {
-      const q = registryDb.table('extension_registry').modify((qb) => {
-        qb.where({ name });
-        if (publisher) qb.andWhere({ publisher });
-      });
-      const row = await q.first(['id', 'name', 'publisher', 'created_at']);
-      if (!row) return null;
-      return {
-        id: row.id,
-        name: row.name,
-        publisher: row.publisher ?? undefined,
-        createdAt: row.created_at ?? new Date(),
-      } as ExtensionRecord;
+    async findOwned(ownerTenantId: string, name: string, publisher: string): Promise<ExtensionRecord | null> {
+      const row = await registryDb.table('extension_registry')
+        .where({ owner_tenant_id: ownerTenantId, name, publisher })
+        .first(entryColumns);
+      return row ? toEntry(row) : null;
     },
 
-    async create(input: { name: string; publisher?: string }): Promise<ExtensionRecord> {
-      const id = uuid();
+    async listOwnedByName(ownerTenantId: string, name: string): Promise<ExtensionRecord[]> {
+      const rows = await registryDb.table('extension_registry')
+        .where({ owner_tenant_id: ownerTenantId, name })
+        .select(entryColumns);
+      return rows.map(toEntry);
+    },
+
+    // Two reads instead of a join: the registry and the install table may be placed differently on Citus.
+    async listUnownedInstalledBy(tenantId: string, name: string, publisher: string | null): Promise<ExtensionRecord[]> {
+      const installed: string[] = await tenantDb(knex, tenantId).table('tenant_extension_install').pluck('registry_id');
+      if (installed.length === 0) return [];
+      const rows = await registryDb.table('extension_registry')
+        .whereNull('owner_tenant_id')
+        .whereIn('id', installed)
+        .where(publisher === null ? { name } : { name, publisher })
+        .select(entryColumns);
+      return rows.map(toEntry);
+    },
+
+    async listInstallingTenants(registryId: string): Promise<string[]> {
+      const rows = await registryDb
+        .unscoped('tenant_extension_install', 'an extension entry without an owner may be installed by several tenants')
+        .where({ registry_id: registryId })
+        .distinct(knex.raw('tenant_id::text AS tenant_id'));
+      return rows.map((row: any) => row.tenant_id);
+    },
+
+    async claimUnowned(registryId: string, tenantId: string): Promise<ExtensionRecord | null> {
+      const [row] = await registryDb.table('extension_registry')
+        .where({ id: registryId })
+        .whereNull('owner_tenant_id')
+        .update({ owner_tenant_id: tenantId })
+        .returning(entryColumns);
+      return row ? toEntry(row) : null;
+    },
+
+    async create(input: { ownerTenantId: string; name: string; publisher: string }): Promise<ExtensionRecord> {
       const row: any = {
-        id: id || undefined,
+        id: uuid() || undefined,
+        owner_tenant_id: input.ownerTenantId,
         name: input.name,
-        publisher: input.publisher ?? null,
+        publisher: input.publisher,
         display_name: null,
         description: null,
       };
-      const cols = ['id', 'name', 'publisher', 'created_at'] as const;
-      const [ins] = await registryDb.table('extension_registry').insert(row).returning(cols as any);
-      return {
-        id: ins.id,
-        name: ins.name,
-        publisher: ins.publisher ?? undefined,
-        createdAt: ins.created_at ?? new Date(),
-      } as ExtensionRecord;
+      const [ins] = await registryDb.table('extension_registry').insert(row).returning(entryColumns);
+      return toEntry(ins);
     },
   };
 
@@ -70,53 +101,6 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
     async findByExtensionAndVersion(extensionId: string, version: string): Promise<ExtensionVersionRecord | null> {
       const v = await registryDb.table('extension_version')
         .where({ registry_id: extensionId, version })
-        .first(['id', 'registry_id', 'version', 'runtime', 'main_entry', 'api_endpoints', 'ui', 'capabilities', 'created_at']);
-      if (!v) return null;
-      const b = await registryDb.table('extension_bundle')
-        .where({ version_id: v.id })
-        .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'content_hash', order: 'desc' }])
-        .first(['content_hash']);
-      return {
-        id: v.id,
-        extensionId: v.registry_id,
-        version: v.version,
-        contentHash: stripSha256Prefix(b?.content_hash) ?? '',
-        runtime: v.runtime,
-        uiEntry: typeof v.ui === 'string' ? (JSON.parse(v.ui) as any)?.entry ?? undefined : (v.ui as any)?.entry ?? undefined,
-        endpoints: Array.isArray(v.api_endpoints) ? v.api_endpoints : JSON.parse(v.api_endpoints || '[]'),
-        capabilities: Array.isArray(v.capabilities) ? v.capabilities : JSON.parse(v.capabilities || '[]'),
-        createdAt: v.created_at ?? new Date(),
-      } as any;
-    },
-
-    async findByHash(contentHash: string): Promise<ExtensionVersionRecord | null> {
-      const prefixed = withSha256Prefix(contentHash);
-      const b = await registryDb.table('extension_bundle')
-        .where({ content_hash: prefixed })
-        .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'content_hash', order: 'desc' }])
-        .first(['version_id', 'content_hash']);
-      if (!b) return null;
-      const v = await registryDb.table('extension_version')
-        .where({ id: b.version_id })
-        .first(['id', 'registry_id', 'version', 'runtime', 'main_entry', 'api_endpoints', 'ui', 'capabilities', 'created_at']);
-      if (!v) return null;
-      return {
-        id: v.id,
-        extensionId: v.registry_id,
-        version: v.version,
-        contentHash: stripSha256Prefix(b.content_hash) ?? contentHash,
-        runtime: v.runtime,
-        uiEntry: typeof v.ui === 'string' ? (JSON.parse(v.ui) as any)?.entry ?? undefined : (v.ui as any)?.entry ?? undefined,
-        endpoints: Array.isArray(v.api_endpoints) ? v.api_endpoints : JSON.parse(v.api_endpoints || '[]'),
-        capabilities: Array.isArray(v.capabilities) ? v.capabilities : JSON.parse(v.capabilities || '[]'),
-        createdAt: v.created_at ?? new Date(),
-      } as any;
-    },
-
-    async findLatestForExtension(extensionId: string): Promise<ExtensionVersionRecord | null> {
-      const v = await registryDb.table('extension_version')
-        .where({ registry_id: extensionId })
-        .orderBy('created_at', 'desc')
         .first(['id', 'registry_id', 'version', 'runtime', 'main_entry', 'api_endpoints', 'ui', 'capabilities', 'created_at']);
       if (!v) return null;
       const b = await registryDb.table('extension_bundle')
@@ -167,7 +151,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
           id: uuid() || undefined,
           version_id: v.id,
           content_hash: withSha256Prefix(contentHashHex),
-          signature: null,
+          signature: input.signature?.text ?? null,
           precompiled: null,
           storage_url: null,
           size_bytes: null,
@@ -225,20 +209,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
     },
   };
 
-  // Expose attachBundle on the repo object used by upsertVersionFromManifest
-  const attachBundle = async (versionId: string, b: { contentHash: string; signature?: string; precompiled?: any }) => {
-    await registryDb.table('extension_bundle').insert({
-      id: uuid() || undefined,
-      version_id: versionId,
-      content_hash: b.contentHash,
-      signature: b.signature ?? null,
-      precompiled: b.precompiled ? JSON.stringify(b.precompiled) : null,
-      storage_url: null,
-      size_bytes: null,
-    });
-  };
-
-  setRegistryV2Repository({ extensions, versions, attachBundle } as any);
+  setRegistryV2Repository({ extensions, versions });
 }
 
 let registered = false;

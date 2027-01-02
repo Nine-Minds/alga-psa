@@ -107,7 +107,7 @@ export function AssetCustodyTimelinePanel({ assetId, entriesOverride }: AssetCus
           {t('assetCustodyHistory.empty', { defaultValue: 'No custody activity recorded for this asset yet.' })}
         </BentoTileEmpty>
       ) : (
-        <ol id="asset-custody-timeline-list" className="space-y-2.5">
+        <ol id="asset-custody-timeline-list" className="space-y-fact">
           {visible.map((entry) => {
             const title = t(`assetCustodyHistory.kinds.${entry.kind}`, {
               defaultValue: CUSTODY_HISTORY_KIND_TEXT[entry.kind as CustodyHistoryKind] ?? entry.summary,
@@ -130,9 +130,9 @@ export function AssetCustodyTimelinePanel({ assetId, entriesOverride }: AssetCus
                 id={`asset-custody-timeline-entry-${entry.entry_id.replace(/[^a-zA-Z0-9-]/g, '-')}`}
                 data-kind={entry.kind}
                 data-source={entry.source}
-                className="border-b border-[rgb(var(--color-border-100))] pb-2 text-xs last:border-b-0"
+                className="border-b border-[rgb(var(--color-border-100))] pb-line text-xs last:border-b-0"
               >
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   <span className="font-medium text-[rgb(var(--color-text-800))]">{title}</span>
                   <BentoChip tone={SOURCE_TONE[entry.source]}>
                     {t(`assetCustodyHistory.sources.${entry.source}`, { defaultValue: SOURCE_DEFAULTS[entry.source] })}
@@ -140,9 +140,9 @@ export function AssetCustodyTimelinePanel({ assetId, entriesOverride }: AssetCus
                   <span className="ml-auto text-[rgb(var(--color-text-500))]">{formatInstant(entry.occurred_at)}</span>
                 </div>
                 {details.length > 0 ? (
-                  <div className="mt-0.5 text-[rgb(var(--color-text-600))]">{details.join(' · ')}</div>
+                  <div className="mt-title text-[rgb(var(--color-text-600))]">{details.join(' · ')}</div>
                 ) : null}
-                {entry.note ? <div className="mt-0.5 text-[rgb(var(--color-text-500))]">{entry.note}</div> : null}
+                {entry.note ? <div className="mt-title text-[rgb(var(--color-text-500))]">{entry.note}</div> : null}
               </li>
             );
           })}

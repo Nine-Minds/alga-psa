@@ -64,7 +64,7 @@ function OutlineRow({
             onSelect(element.key);
           }
         }}
-        className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs ${
+        className={`flex w-full items-center gap-toolbar rounded px-fact py-fact text-left text-xs ${
           isSelected
             ? 'bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-text-900))] ring-1 ring-[rgb(var(--color-primary-300))]'
             : 'hover:bg-[rgb(var(--color-border-100))]'
@@ -128,16 +128,16 @@ export function FormBuilderOutline({
 
   if (elements.length === 0) {
     return (
-      <p className="px-3 py-3 text-xs text-[rgb(var(--color-text-600))]">
+      <p className="p-tile text-xs text-[rgb(var(--color-text-600))]">
         {t('formBuilder.outline.empty')}
       </p>
     );
   }
 
   return (
-    <div id="service-request-form-outline" className="space-y-3 px-2 py-3">
+    <div id="service-request-form-outline" className="space-y-block px-inset-x py-tile-y">
       {groups.map((group, groupIndex) => (
-        <div key={group.section?.key ?? `group-${groupIndex}`} className="space-y-0.5">
+        <div key={group.section?.key ?? `group-${groupIndex}`} className="space-y-title">
           {group.section ? (
             <ul className="list-none">
               <OutlineRow
@@ -150,7 +150,7 @@ export function FormBuilderOutline({
               />
             </ul>
           ) : null}
-          <ul className={`list-none space-y-0.5 ${group.section ? 'ml-3 border-l border-[rgb(var(--color-border-200))] pl-2' : ''}`}>
+          <ul className={`list-none space-y-title ${group.section ? 'ml-toolbar border-l border-[rgb(var(--color-border-200))] pl-toolbar' : ''}`}>
             {group.elements.map((element) => (
               <OutlineRow
                 key={element.key}

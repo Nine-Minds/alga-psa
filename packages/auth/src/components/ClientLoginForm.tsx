@@ -40,7 +40,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'client-login-form',
     type: 'form',
-    label: 'Client Login'
+    label: 'Client login'
   });
 
   // Register email field as child of form
@@ -69,7 +69,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateSignInButton = useRegisterUIComponent<ButtonComponent>({
     id: 'client-sign-in-button',
     type: 'button',
-    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
     disabled: isLoading,
     parentId: 'client-login-form'
   });
@@ -81,7 +81,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     updateEmailField({ value: email });
     updatePasswordField({ value: password });
     updateSignInButton({ 
-      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
       disabled: isLoading 
     });
   }, [email, password, isLoading, updateEmailField, updatePasswordField, updateSignInButton]);
@@ -167,10 +167,10 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     <form 
       onSubmit={onSubmit}
       method="POST"
-      className="space-y-4" 
+      className="space-y-field" 
       {...withDataAutomationId({ id: 'client-login-form' })}
     >
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="client-email-field">{t('auth.email', 'Email')}</Label>
         {tenantSlug ? (
           <input type="hidden" id="client-tenant-slug" name="tenant" value={tenantSlug} />
@@ -189,7 +189,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         />
       </div>
 
-      <div className="space-y-2 relative">
+      <div className="space-y-label relative">
         <Label htmlFor="client-password-field">{t('auth.password', 'Password')}</Label>
         <div className="relative">
           <Input
@@ -203,21 +203,23 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
             required
             className="w-full"
             autoComplete="current-password"
+            trailingAdornment={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-bare"
+                className="hover:bg-transparent"
+                onClick={() => setShowPassword(!showPassword)}
+                id="msp-toggle-password-visibility"
+              >
+                {showPassword ? (
+                  <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                ) : (
+                  <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                )}
+              </Button>
+            }
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-transparent"
-            onClick={() => setShowPassword(!showPassword)}
-            id="msp-toggle-password-visibility"
-          >
-            {showPassword ? (
-              <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-            ) : (
-              <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-            )}
-          </Button>
         </div>
       </div>
 
@@ -267,7 +269,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         className="w-full"
         disabled={isLoading || (captcha.required && !!captcha.config?.siteKey && !captcha.token)}
       >
-        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In')}
+        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in')}
       </Button>
 
       {(tenantSlug || portalDomain) ? (

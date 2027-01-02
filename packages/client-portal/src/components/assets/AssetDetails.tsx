@@ -3,9 +3,8 @@
 import { Asset, type AssetStatusKind } from '@alga-psa/types';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
-import { PlusCircle } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { portalAssetStatusLabel, portalAssetStatusVariant } from './portalAssetStatus';
 
 // Extension numerics are nullable ("unknown", never 0) — show that instead of a bare "null cores".
@@ -32,10 +31,11 @@ interface AssetDetailsProps {
 
 export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }: AssetDetailsProps) {
   const { t } = useTranslation('client-portal');
+  const { formatDate } = useFormatters();
   // Helper function to format dates
-  const formatDate = (dateString: string | undefined) => {
+  const formatAssetDate = (dateString: string | undefined) => {
     if (!dateString) return t('assets.details.notAvailable', { defaultValue: 'N/A' });
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return formatDate(dateString, {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -46,24 +46,24 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
   const renderExtensionData = () => {
     if (asset.workstation) {
       return (
-        <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.workstationTitle', { defaultValue: 'Workstation Details' })}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-4">
+        <div className="mt-block">
+          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.workstationTitle', { defaultValue: 'Workstation details' })}</h3>
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.os', { defaultValue: 'OS' })}</p>
-              <p className="mt-1">{asset.workstation.os_type} {asset.workstation.os_version}</p>
+              <p className="mt-fact">{asset.workstation.os_type} {asset.workstation.os_version}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.cpu', { defaultValue: 'CPU' })}</p>
-              <p className="mt-1">{formatCpu(asset.workstation.cpu_model, asset.workstation.cpu_cores, t)}</p>
+              <p className="mt-fact">{formatCpu(asset.workstation.cpu_model, asset.workstation.cpu_cores, t)}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.ram', { defaultValue: 'RAM' })}</p>
-              <p className="mt-1">{asset.workstation.ram_gb != null ? `${asset.workstation.ram_gb}GB` : t('assets.details.notProvided', { defaultValue: 'Not provided' })}</p>
+              <p className="mt-fact">{asset.workstation.ram_gb != null ? `${asset.workstation.ram_gb}GB` : t('assets.details.notProvided', { defaultValue: 'Not provided' })}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.storage', { defaultValue: 'Storage' })}</p>
-              <p className="mt-1">{asset.workstation.storage_capacity_gb != null ? `${asset.workstation.storage_type} ${asset.workstation.storage_capacity_gb}GB` : (asset.workstation.storage_type || t('assets.details.notProvided', { defaultValue: 'Not provided' }))}</p>
+              <p className="mt-fact">{asset.workstation.storage_capacity_gb != null ? `${asset.workstation.storage_type} ${asset.workstation.storage_capacity_gb}GB` : (asset.workstation.storage_type || t('assets.details.notProvided', { defaultValue: 'Not provided' }))}</p>
             </div>
           </div>
         </div>
@@ -72,24 +72,24 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
 
     if (asset.network_device) {
       return (
-        <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.networkDeviceTitle', { defaultValue: 'Network Device Details' })}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-4">
+        <div className="mt-block">
+          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.networkDeviceTitle', { defaultValue: 'Network device details' })}</h3>
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.deviceType', { defaultValue: 'Device Type' })}</p>
-              <p className="mt-1">{asset.network_device.device_type}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.deviceType', { defaultValue: 'Device type' })}</p>
+              <p className="mt-fact">{asset.network_device.device_type}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.ipAddress', { defaultValue: 'IP Address' })}</p>
-              <p className="mt-1">{asset.network_device.management_ip}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.ipAddress', { defaultValue: 'IP address' })}</p>
+              <p className="mt-fact">{asset.network_device.management_ip}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.ports', { defaultValue: 'Ports' })}</p>
-              <p className="mt-1">{asset.network_device.port_count ?? t('assets.details.notProvided', { defaultValue: 'Not provided' })}</p>
+              <p className="mt-fact">{asset.network_device.port_count ?? t('assets.details.notProvided', { defaultValue: 'Not provided' })}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.firmware', { defaultValue: 'Firmware' })}</p>
-              <p className="mt-1">{asset.network_device.firmware_version}</p>
+              <p className="mt-fact">{asset.network_device.firmware_version}</p>
             </div>
           </div>
         </div>
@@ -98,24 +98,24 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
 
     if (asset.server) {
       return (
-        <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.serverTitle', { defaultValue: 'Server Details' })}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-4">
+        <div className="mt-block">
+          <h3 className="text-sm font-medium text-gray-500">{t('assets.details.serverTitle', { defaultValue: 'Server details' })}</h3>
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.os', { defaultValue: 'OS' })}</p>
-              <p className="mt-1">{asset.server.os_type} {asset.server.os_version}</p>
+              <p className="mt-fact">{asset.server.os_type} {asset.server.os_version}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.cpu', { defaultValue: 'CPU' })}</p>
-              <p className="mt-1">{formatCpu(asset.server.cpu_model, asset.server.cpu_cores, t)}</p>
+              <p className="mt-fact">{formatCpu(asset.server.cpu_model, asset.server.cpu_cores, t)}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.ram', { defaultValue: 'RAM' })}</p>
-              <p className="mt-1">{asset.server.ram_gb != null ? `${asset.server.ram_gb}GB` : t('assets.details.notProvided', { defaultValue: 'Not provided' })}</p>
+              <p className="mt-fact">{asset.server.ram_gb != null ? `${asset.server.ram_gb}GB` : t('assets.details.notProvided', { defaultValue: 'Not provided' })}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.type', { defaultValue: 'Type' })}</p>
-              <p className="mt-1">{asset.server.is_virtual
+              <p className="mt-fact">{asset.server.is_virtual
                 ? t('assets.details.virtual', { defaultValue: 'Virtual' })
                 : t('assets.details.physical', { defaultValue: 'Physical' })}</p>
             </div>
@@ -128,25 +128,25 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
   };
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-field">
       {/* Basic Information */}
       <Card>
-        <div className="p-4">
-          <h2 className="text-lg font-medium text-gray-900">{t('assets.details.basicInformation', { defaultValue: 'Basic Information' })}</h2>
-          <div className="mt-4 grid grid-cols-2 gap-4">
+        <div className="p-card">
+          <h2 className="text-lg font-medium text-gray-900">{t('assets.details.basicInformation', { defaultValue: 'Basic information' })}</h2>
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.assetTag', { defaultValue: 'Asset Tag' })}</p>
-              <p className="mt-1">{asset.asset_tag}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.assetTag', { defaultValue: 'Asset tag' })}</p>
+              <p className="mt-fact">{asset.asset_tag}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.serialNumber', { defaultValue: 'Serial Number' })}</p>
-              <p className="mt-1">{asset.serial_number || t('assets.details.notAvailable', { defaultValue: 'N/A' })}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.serialNumber', { defaultValue: 'Serial number' })}</p>
+              <p className="mt-fact">{asset.serial_number || t('assets.details.notAvailable', { defaultValue: 'N/A' })}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.status', { defaultValue: 'Status' })}</p>
               {/* A div, not a p: Badge renders a div, and a div inside a p is
                   invalid markup that React reports as a hydration error. */}
-              <div className="mt-1">
+              <div className="mt-fact">
                 {/* A tenant's custom status must read as its label, never as
                     the "in_repair" slug the registry stores — and it must read
                     the same here as in the device list. */}
@@ -162,7 +162,7 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
                   ? t('assets.sharedWorkspaceLabel', 'Shared workspace')
                   : t('assets.columns.assignedTo', 'Assigned to')}
               </p>
-              <p className="mt-1">
+              <p className="mt-fact">
                 {asset.group?.kind === 'shared_workspace'
                   ? asset.group.name
                   : asset.contact_name || t('assets.unassigned', 'Unassigned')}
@@ -170,15 +170,15 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.location', { defaultValue: 'Location' })}</p>
-              <p className="mt-1">{asset.location || t('assets.details.notAvailable', { defaultValue: 'N/A' })}</p>
+              <p className="mt-fact">{asset.location || t('assets.details.notAvailable', { defaultValue: 'N/A' })}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.purchaseDate', { defaultValue: 'Purchase Date' })}</p>
-              <p className="mt-1">{formatDate(asset.purchase_date)}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.purchaseDate', { defaultValue: 'Purchase date' })}</p>
+              <p className="mt-fact">{formatAssetDate(asset.purchase_date)}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">{t('assets.details.warrantyEndDate', { defaultValue: 'Warranty End Date' })}</p>
-              <p className="mt-1">{formatDate(asset.warranty_end_date)}</p>
+              <p className="text-sm text-gray-500">{t('assets.details.warrantyEndDate', { defaultValue: 'Warranty end date' })}</p>
+              <p className="mt-fact">{formatAssetDate(asset.warranty_end_date)}</p>
             </div>
           </div>
         </div>
@@ -187,20 +187,18 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
       {/* Extension Data — only render the card when we actually have type-specific details. */}
       {renderExtensionData() && (
         <Card>
-          <div className="p-4">{renderExtensionData()}</div>
+          <div className="p-card">{renderExtensionData()}</div>
         </Card>
       )}
 
       {onCreateTicket && (
         <div className="flex justify-end">
-          <Button
+          <CreateButton
             id="asset-details-create-ticket"
             variant="default"
             onClick={() => onCreateTicket(asset)}
-          >
-            <PlusCircle className="h-4 w-4 mr-2" />
-            {t('devices.createTicket', 'Create ticket')}
-          </Button>
+            label={t('devices.createTicket', 'Add ticket')}
+          />
         </div>
       )}
     </div>

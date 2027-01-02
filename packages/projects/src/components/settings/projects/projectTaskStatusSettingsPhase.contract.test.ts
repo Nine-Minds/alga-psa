@@ -56,7 +56,8 @@ describe('phase-aware project status settings contracts', () => {
     expect(settingsSource).toContain("'settings.statuses.pending_apply_hint'");
 
     const drawerSource = readFileSync(path.resolve(__dirname, '../../ProjectDetailsEdit.tsx'), 'utf8');
-    expect(drawerSource).toContain('statusSettingsRef.current?.commitPendingChanges()');
+    expect(drawerSource).toContain('const statusChanges = statusSettingsRef.current?.getPendingChanges();');
+    expect(drawerSource).toContain('await updateProject(project.project_id, patch, statusChanges);');
     expect(drawerSource).toContain('ref={statusSettingsRef}');
 
     const phaseItemSource = readFileSync(path.resolve(__dirname, '../../PhaseListItem.tsx'), 'utf8');
@@ -84,15 +85,15 @@ describe('phase-aware project status settings contracts', () => {
   it('phase forking is confirmed before it persists and never submits a host form', () => {
     expect(settingsSource).toContain("id=\"confirm-phase-status-fork\"");
     expect(settingsSource).toContain("'settings.statuses.fork_message'");
-    // The move/delete controls live in the shared editor, which marks every
-    // control type="button" so the project edit drawer stops self-submitting.
+    // The move/delete controls live in the shared editor. The shared Button is
+    // type="button" by default, so the project edit drawer stops self-submitting.
     const editorSource = readFileSync(
       path.resolve(__dirname, '../../status-columns/StatusColumnsEditor.tsx'),
       'utf8'
     );
-    const rawButtons = editorSource.match(/<button\b/g)?.length ?? 0;
-    expect(rawButtons).toBeGreaterThan(0);
-    expect(editorSource.match(/<button\s+type="button"/g)?.length).toBe(rawButtons);
+    expect(editorSource).toContain('<Button');
+    expect(editorSource).not.toContain('<button');
+    expect(editorSource).not.toContain('type="submit"');
   });
 
   it('rename impact widens the match set past status_id so divergent columns are found', () => {
@@ -106,7 +107,7 @@ describe('phase-aware project status settings contracts', () => {
     expect(actionsSource).toContain(
       "scoped.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });"
     );
-    expect(actionsSource).toContain('return bucketProjectStatusRenameImpact(rows, statusId, status.name);');
+    expect(actionsSource).toContain('return bucketProjectStatusRenameImpact(visibleRows, statusId, status.name);');
     // The dead standard_status_id lookup on `statuses` (no such column) is gone.
     expect(actionsSource).not.toContain('status.standard_status_id');
 

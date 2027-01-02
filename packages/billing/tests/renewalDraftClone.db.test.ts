@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -259,6 +259,13 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
   };
 }
 
+// Pin today inside the fixture's 2026 term so fixed-term drafts open the day after
+// 2026-12-31 (not clamped to wall-clock today after a lapse) and evergreen drafts
+// anchor on 2027-01-01. Tests needing another date override with vi.setSystemTime.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
+
 afterEach(async () => {
   vi.useRealTimers();
   if (!db) return;
@@ -479,6 +486,31 @@ describe.runIf(enabled)('renewal draft content', () => {
     }
   });
 
+  it('refuses to draft while a bundled service holds a price billing ignores, leaving nothing behind', async () => {
+    const w = await setup();
+    // Stored before the rule: no line rate, and one bundle member with only a custom rate.
+    await db('contract_lines').where({ tenant, contract_line_id: w.fixedLineId })
+      .update({ custom_rate: null, rate_provenance: 'inherited' });
+    await db('contract_line_service_configuration').insert({
+      tenant, config_id: uuidv4(), contract_line_id: w.fixedLineId, service_id: w.otherServiceId,
+      configuration_type: 'Fixed', custom_rate: 50000, quantity: 1,
+    });
+    const footprint = async () => Object.fromEntries(await Promise.all([
+      'contracts', 'client_contracts', 'contract_lines', 'contract_line_services',
+      'contract_line_service_configuration', 'contract_line_service_fixed_config',
+    ].map(async (table) => [table, Number((await db(table).where({ tenant }).count('* as count').first())!.count)])));
+    const before = await footprint();
+
+    expect(await createDraft(w.clientContractId)).toMatchObject({
+      actionError: expect.stringContaining('set on the contract line'),
+      messageKey: 'msp/contract-lines:errors.line.bundledServiceRateNotAllowed',
+      messageParams: { service: 'Remote Support' },
+    });
+    expect(await footprint()).toEqual(before);
+    const source = await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).first();
+    expect(source.created_draft_contract_id).toBeNull();
+  });
+
   it('bills source and successor hourly work identically with user-type overrides', async () => {
     const w = await setup();
     const result = await createDraft(w.clientContractId);
@@ -496,6 +528,8 @@ describe.runIf(enabled)('renewal draft content', () => {
         timing: { duePosition: 'arrears', servicePeriodStart: '2027-01-01', servicePeriodEnd: '2027-01-31',
           servicePeriodStartExclusive: '2027-01-01', servicePeriodEndExclusive: '2027-02-01', coverageRatio: 1 },
         client: { client_id: w.clientId, is_tax_exempt: true }, plan, contractCurrency: 'EUR',
+        // The engine supplies a schedule for after-hours terms; round-the-clock cover adds no premium.
+        afterHoursSchedule: { timezone: 'UTC', is_24x7: true, entries: [], holidays: [] },
         serviceConfigMap: new Map([[w.otherServiceId, {
           config: { ...hourly, custom_rate: details.baseConfig.custom_rate },
           userTypeRates: new Map((details.userTypeRates ?? []).map(row => [row.user_type, Number(row.rate)])),
@@ -851,6 +885,8 @@ describe.runIf(enabled)('renewal draft linkage', () => {
 
 describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
   it('applies client scope to the initial view and continuation before pagination', async () => {
+    // The scoped client's 2026 term must still be upcoming to appear in the queue.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T12:00:00Z') });
     const w = await setup();
     const hiddenClientId = uuidv4();
     await db('clients').insert({ tenant, client_id: hiddenClientId, client_name: 'Outside scope' });

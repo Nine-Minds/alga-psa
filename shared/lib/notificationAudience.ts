@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from './commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { serves, type CapabilityReason } from '@alga-psa/core/capability';
@@ -347,6 +348,8 @@ export async function readTicketCommentAudience(
   const query = db.table('comments as c').where('c.comment_id', commentId);
   db.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { type: 'left' });
   db.tenantJoin(query, 'comments as root', 't.root_comment_id', 'root.comment_id', { type: 'left' });
+  // A named conversation's comment resolves like a missing one: private.
+  query.whereRaw('?', [mainStreamThreadSql(trx, 't')]);
   const row = await query.first({
     thread_id: 't.thread_id', collaboration_audience: 't.collaboration_audience', is_internal: 't.is_internal',
     root_comment_id: 'root.comment_id', root_is_internal: 'root.is_internal', comment_is_internal: 'c.is_internal',

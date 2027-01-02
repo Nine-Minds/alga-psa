@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -146,7 +146,7 @@ export function DeclareStageDialog({
 
   return (
     <Dialog id="opportunity-declare-stage-dialog" isOpen={isOpen} onClose={onClose} title={title}>
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <TextArea
           id="opportunity-declare-note"
           label={t('opportunities.declare.noteLabel', 'Note')}
@@ -157,16 +157,16 @@ export function DeclareStageDialog({
           disabled={saving}
         />
 
-        <div className="space-y-2">
+        <div className="space-y-head">
           <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('opportunities.declare.sourcesLabel', 'Supporting sources')}
           </span>
           {chosen.length > 0 ? (
-            <ul id="opportunity-declare-sources" className="space-y-1">
+            <ul id="opportunity-declare-sources" className="space-y-fact">
               {chosen.map((source) => (
                 <li
                   key={keyOf(source)}
-                  className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-sm"
+                  className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] px-inset-x py-fact text-sm"
                 >
                   {source.missing ? (
                     <Badge variant="default-muted" size="sm">{labelOf(source)}</Badge>
@@ -180,8 +180,8 @@ export function DeclareStageDialog({
                   <Button
                     id={`opportunity-declare-remove-${keyOf(source)}`}
                     variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 flex-none"
+                    size="icon-xs"
+                    className="flex-none"
                     label={t('opportunities.declare.removeSource', 'Remove source')}
                     aria-label={t('opportunities.declare.removeSource', 'Remove source')}
                     onClick={() => removeSource(source)}
@@ -210,16 +210,16 @@ export function DeclareStageDialog({
           </p>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <DialogFooter>
           <Button id="opportunity-declare-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button id="opportunity-declare-submit" size="sm" onClick={submit} disabled={saving}>
             {mode === 'edit'
-              ? t('opportunities.declare.save', 'Save')
+              ? t('common:actions.saveChanges')
               : t('opportunities.declare.submit', 'Declare')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

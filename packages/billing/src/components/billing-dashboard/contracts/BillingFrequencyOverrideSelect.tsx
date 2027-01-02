@@ -26,7 +26,7 @@ export function BillingFrequencyOverrideSelect({
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const formatBillingFrequency = useFormatBillingFrequency();
   const contractFrequencyLabel = formatBillingFrequency(contractBillingFrequency);
-  const resolvedLabel = label || t('frequencyOverride.label', { defaultValue: 'Billing Frequency Override' });
+  const resolvedLabel = label || t('frequencyOverride.label', { defaultValue: 'Billing frequency override' });
 
   const options: SelectOption[] = useMemo(() => {
     return billingFrequencyOptions.map((option) => {
@@ -56,8 +56,8 @@ export function BillingFrequencyOverrideSelect({
   };
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor="billing-frequency-override" className="flex items-center gap-2 text-sm">
+    <div className="space-y-label">
+      <Label htmlFor="billing-frequency-override" className="flex items-center gap-toolbar text-sm">
         <Repeat className="h-4 w-4" />
         {resolvedLabel}
       </Label>
@@ -68,7 +68,7 @@ export function BillingFrequencyOverrideSelect({
         })}
       </p>
 
-      <div className="space-y-2">
+      <div className="space-y-head">
         <CustomSelect
           id="billing-frequency-override"
           options={options}

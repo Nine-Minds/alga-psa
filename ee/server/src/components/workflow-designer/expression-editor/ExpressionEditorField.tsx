@@ -12,7 +12,6 @@
  * This component bridges the old ExpressionTextArea API to the new Monaco-based editor.
  */
 
-import { WORKFLOW_CAUGHT_ERROR_SCHEMA } from '@alga-psa/workflows/authoring';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -22,6 +21,8 @@ import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { WorkflowInsertFieldPicker } from '../mapping/WorkflowFieldPicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
+import { getWorkflowCaughtErrorSchema, getWorkflowMetaDescriptions } from './workflowMetaDescriptions';
 import { ExpressionSyntaxHelp } from './ExpressionSyntaxHelp';
 import { ExpressionPreview } from './ExpressionPreview';
 
@@ -99,10 +100,12 @@ export interface ExpressionEditorFieldProps {
 /**
  * Build ExpressionContext from DataContextInfo
  */
-function buildExpressionContext(dataContext?: DataContextInfo): ExpressionContext {
+function buildExpressionContext(dataContext: DataContextInfo | undefined, t: TFunction): ExpressionContext {
   if (!dataContext) {
     return {};
   }
+
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
 
   return {
     payloadSchema: dataContext.payloadSchema ?? undefined,
@@ -110,12 +113,12 @@ function buildExpressionContext(dataContext?: DataContextInfo): ExpressionContex
     metaSchema: {
       type: 'object',
       properties: {
-        state: { type: 'string', description: 'Workflow state' },
-        traceId: { type: 'string', description: 'Trace ID' },
-        tags: { type: 'object', description: 'Workflow tags' },
+        state: { type: 'string', description: metaDescriptions.state },
+        traceId: { type: 'string', description: metaDescriptions.traceId },
+        tags: { type: 'object', description: metaDescriptions.tags },
       },
     },
-    errorSchema: dataContext.inCatchBlock ? (WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as JsonSchema) : undefined,
+    errorSchema: dataContext.inCatchBlock ? (getWorkflowCaughtErrorSchema(t) as unknown as JsonSchema) : undefined,
     inCatchBlock: dataContext.inCatchBlock,
     forEachItemVar: dataContext.forEachItemVar,
     forEachItemSchema: dataContext.forEachItemSchema ?? undefined,
@@ -159,8 +162,8 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
 
   // Build expression context from data context
   const expressionContext = useMemo(
-    () => buildExpressionContext(dataContext),
-    [dataContext]
+    () => buildExpressionContext(dataContext, t),
+    [dataContext, t]
   );
 
   const localNames = useMemo(
@@ -179,10 +182,10 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
   }, []);
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-field ${className}`}>
       {/* Header with label and field picker */}
       {(label || showFieldPicker || canExpand) && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-toolbar">
           {label && (
             <Label htmlFor={`${idPrefix}-expr`}>{label}</Label>
           )}
@@ -191,13 +194,12 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
               id={`${idPrefix}-expand`}
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={() => setIsExpanded(true)}
               disabled={disabled}
               title={t('expressionEditor.field.expand', { defaultValue: 'Open a larger editor' })}
             >
-              <Maximize2 className="mr-1 h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5" />
               {t('expressionEditor.field.expandShort', { defaultValue: 'Expand' })}
             </Button>
           )}
@@ -261,7 +263,7 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
           )}
         >
           <DialogContent>
-            <div className="space-y-3">
+            <div className="space-y-field">
               {showFieldPicker && (
                 <div className="flex justify-end">
                   <div className="w-64">

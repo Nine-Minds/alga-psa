@@ -1,6 +1,7 @@
 import { useAssetSurfaceControls } from '../../context/AssetSurfaceAccessContext';
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useAssetNotes } from '@alga-psa/assets/hooks/useAssetNotes';
 import { DEFAULT_BLOCK, TextEditor } from '@alga-psa/ui/editor';
@@ -52,12 +53,12 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
           title={t('assetNotesPanel.title', { defaultValue: 'Notes' })}
           icon={<StickyNote className="h-4 w-4" />}
         >
-          <div className="min-h-[100px] animate-pulse skeleton-fill" />
+          <div className="min-h-24 animate-pulse skeleton-fill" />
         </BentoTile>
       );
     }
 
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   const saveAction = (
@@ -65,7 +66,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       id="save-asset-note-btn"
       variant="ghost"
       size="sm"
-      className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+      className="text-primary-600 hover:text-primary-700 hover:bg-primary-50"
       onClick={handleSave}
       disabled={isSaving || !!error}
     >
@@ -74,20 +75,20 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       ) : (
         <Save size={14} />
       )}
-      {t('common.actions.save', { defaultValue: 'Save' })}
+      {t('common:actions.save')}
     </Button>
   );
 
   const content = (
     <>
       {error && (
-        <div className="mb-3">
+        <div className="mb-block">
           <Alert variant="destructive">
             <AlertTitle>
               {t('assetNotesPanel.errors.loadTitle', { defaultValue: 'Notes failed to load' })}
             </AlertTitle>
             <AlertDescription>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-sm">
                   {t('assetNotesPanel.errors.loadDescription', { defaultValue: 'Could not load notes. Please try again.' })}
                 </span>
@@ -108,7 +109,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
         className={
           variant === 'bento'
             ? '[&_.editor-paper]:p-0 [&_.bn-editor]:!px-0'
-            : 'min-h-[200px]'
+            : 'min-h-48'
         }
       >
         <TextEditor
@@ -126,7 +127,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       </div>
 
       {lastUpdated && (
-        <div className="flex justify-end mt-2">
+        <div className="flex justify-end mt-head">
           <span className="text-xs text-gray-500">
             {t('assetNotesPanel.lastUpdated', {
               defaultValue: 'Last updated: {{value}}',
@@ -153,7 +154,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
 
   return (
     <Card className="bg-white">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex flex-row items-center justify-between">
           <CardTitle>{t('assetNotesPanel.title', { defaultValue: 'Notes' })}</CardTitle>
           {saveAction}

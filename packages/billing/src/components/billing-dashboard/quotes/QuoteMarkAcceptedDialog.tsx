@@ -34,9 +34,9 @@ const QuoteMarkAcceptedDialog: React.FC<QuoteMarkAcceptedDialogProps> = ({
       id="quote-mark-accepted-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quoteForm.dialogs.markAccepted.title', { defaultValue: 'Mark Quote as Accepted' })}
+      title={t('quoteForm.dialogs.markAccepted.title', { defaultValue: 'Mark quote as accepted' })}
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="quote-mark-accepted-cancel" variant="outline" onClick={onClose} disabled={isWorking}>
             {t('common.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
@@ -54,8 +54,8 @@ const QuoteMarkAcceptedDialog: React.FC<QuoteMarkAcceptedDialogProps> = ({
             defaultValue: 'Record that the client accepted this quote outside the client portal (for example by phone or email). The quote moves to Accepted and can be converted like any accepted quote. Your name and the time are recorded.',
           })}
         </DialogDescription>
-        <div className="space-y-3 py-2">
-          <label htmlFor="quote-mark-accepted-note" className="flex flex-col gap-1 text-sm font-medium">
+        <div className="space-y-field">
+          <label htmlFor="quote-mark-accepted-note" className="flex flex-col gap-fact text-sm font-medium">
             {t('quoteForm.dialogs.markAccepted.note', { defaultValue: 'Note (optional)' })}
             <TextArea
               id="quote-mark-accepted-note"

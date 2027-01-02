@@ -9,9 +9,11 @@ import {
   updateLastNumber,
   updatePaddingLength
 } from '@alga-psa/tickets/actions/ticket-number-actions/ticketNumberActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Edit2, Info } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -65,11 +67,8 @@ const TicketNumberingSettings = () => {
     init();
   }, []);
 
-  const handleInputChange = (field: keyof TicketNumberSettings, value: string) => {
-    setFormState(prev => ({
-      ...prev,
-      [field]: field === 'prefix' ? value : parseInt(value, 10) || 0
-    }));
+  const handleInputChange = (patch: Partial<TicketNumberSettings>) => {
+    setFormState(prev => ({ ...prev, ...patch }));
   };
 
   const handleSave = async () => {
@@ -145,42 +144,42 @@ const TicketNumberingSettings = () => {
   const previewNumber = `${prefix}${paddedNumber}`;
 
   const InfoTooltip: React.FC<{ text: string }> = ({ text }) => (
-    <div className="group relative inline-block ml-1">
+    <div className="group relative inline-block ml-toolbar">
       <Info className="h-4 w-4 text-gray-400 cursor-help" />
-      <div className="hidden group-hover:block absolute z-10 w-64 p-2 mt-1 text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
+      <div className="hidden group-hover:block absolute z-10 w-64 p-inset mt-fact text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
         {text}
       </div>
     </div>
   );
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
+    <div className="bg-white p-card rounded-lg shadow-sm">
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {/* Section Header */}
-      <div className="mb-6">
+      <div className="mb-block">
         <h3 className="text-base font-semibold text-gray-900">{t('ticketing.numbering.title')}</h3>
-        <p className="text-sm text-gray-500 mt-1">{t('ticketing.numbering.description')}</p>
+        <p className="text-sm text-gray-500 mt-title">{t('ticketing.numbering.description')}</p>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-field">
         {/* Prefix Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-head">
             <Label htmlFor="ticket-prefix-input" className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.prefix.label')}
             </Label>
             <InfoTooltip text={t('ticketing.numbering.fields.prefix.help')} />
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Input
               id="ticket-prefix-input"
               value={isEditing ? (formState.prefix ?? '') : (settings.prefix ?? '')}
-              onChange={(e) => handleInputChange('prefix', e.target.value)}
+              onChange={(e) => handleInputChange({ prefix: e.target.value })}
               disabled={!isEditing}
               className="!w-48"
               placeholder={t('ticketing.numbering.fields.prefix.placeholder')}
@@ -189,7 +188,7 @@ const TicketNumberingSettings = () => {
               <Button
                 id="edit-ticket-settings-button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setIsEditing(true)}
               >
                 <Edit2 className="h-4 w-4" />
@@ -200,22 +199,22 @@ const TicketNumberingSettings = () => {
 
         {/* Minimum Digits Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-head">
             <Label htmlFor="ticket-padding-length-input" className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.minimumDigits.label')}
             </Label>
             <InfoTooltip text={t('ticketing.numbering.fields.minimumDigits.help')} />
           </div>
-          <div className="flex items-center space-x-2">
-            <Input
+          <div className="flex items-center space-x-toolbar">
+            <NumericInput
               id="ticket-padding-length-input"
-              type="number"
-              value={isEditing ? formState.padding_length : settings.padding_length ?? 6}
-              onChange={(e) => handleInputChange('padding_length', e.target.value)}
               disabled={!isEditing}
               className="!w-48"
+              maxDecimals={0}
               min={0}
               max={10}
+              value={isEditing ? formState.padding_length : settings.padding_length ?? 6}
+              onChange={(value) => handleInputChange({ padding_length: value ?? 0 })}
             />
           </div>
         </div>
@@ -223,22 +222,21 @@ const TicketNumberingSettings = () => {
         {/* Initial Value Field (only if not yet set) */}
         {settings.initial_value === null && (
           <div>
-            <div className="flex items-center mb-2">
+            <div className="flex items-center mb-head">
               <Label htmlFor="ticket-initial-value-input" className="text-sm font-medium text-gray-700">
                 {t('ticketing.numbering.fields.initialValue.label')}
               </Label>
               <InfoTooltip text={t('ticketing.numbering.fields.initialValue.help')} />
             </div>
-            <div className="flex items-center space-x-2">
-              <Input
+            <div className="flex items-center space-x-toolbar">
+              <NumericInput
                 id="ticket-initial-value-input"
-                type="number"
-                value={isEditing ? (formState.initial_value ?? '') : ''}
-                onChange={(e) => handleInputChange('initial_value', e.target.value)}
                 disabled={!isEditing}
                 className="!w-48"
+                maxDecimals={0}
                 min={1}
-                placeholder={t('ticketing.numbering.fields.initialValue.placeholder')}
+                value={isEditing ? formState.initial_value : undefined}
+                onChange={(value) => handleInputChange({ initial_value: value ?? null })}
               />
             </div>
           </div>
@@ -246,57 +244,50 @@ const TicketNumberingSettings = () => {
 
         {/* Last Used Number Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-head">
             <Label htmlFor="ticket-last-number-input" className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.lastUsedNumber.label')}
             </Label>
             <InfoTooltip text={t('ticketing.numbering.fields.lastUsedNumber.help')} />
           </div>
-          <div className="flex items-center space-x-2">
-            <Input
+          <div className="flex items-center space-x-toolbar">
+            <NumericInput
               id="ticket-last-number-input"
-              type="number"
-              value={isEditing ? formState.last_number : settings.last_number}
-              onChange={(e) => handleInputChange('last_number', e.target.value)}
               disabled={!isEditing}
               className="!w-48"
+              maxDecimals={0}
               min={settings.initial_value ?? 1}
+              value={isEditing ? formState.last_number : settings.last_number}
+              onChange={(value) => handleInputChange({ last_number: value })}
             />
           </div>
         </div>
 
         {/* Preview Section */}
-        <div className="pt-4 border-t">
-          <div className="mb-2">
+        <div className="pt-block border-t">
+          <div className="mb-head">
             <Label className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.nextPreview.label')}
             </Label>
-            <p className="text-xs text-gray-500 mt-1">{t('ticketing.numbering.fields.nextPreview.help')}</p>
+            <p className="text-xs text-gray-500 mt-title">{t('ticketing.numbering.fields.nextPreview.help')}</p>
           </div>
-          <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
-            <span className="text-2xl font-mono font-semibold text-gray-900">{previewNumber}</span>
+          <div className="inline-block p-tile bg-gray-50 border border-gray-200 rounded-lg">
+            <span className="text-2xl font-identifier font-semibold text-gray-900">{previewNumber}</span>
           </div>
         </div>
 
         {/* Action Buttons */}
         {isEditing && (
-          <div className="flex space-x-3 pt-4">
-            <Button
-              id="save-ticket-settings-button"
-              variant="default"
-              onClick={() => setShowConfirmation(true)}
-              disabled={!isAdmin}
-            >
-              {t('ticketing.numbering.actions.saveChanges')}
-            </Button>
-            <Button
-              id="cancel-ticket-settings-button"
-              variant="outline"
-              onClick={handleCancel}
-            >
-              {t('ticketing.numbering.actions.cancel')}
-            </Button>
-          </div>
+          <FormActions
+            id="ticket-settings"
+            cancelId="cancel-ticket-settings-button"
+            saveId="save-ticket-settings-button"
+            mode="edit"
+            saveDisabled={!isAdmin}
+            onCancel={handleCancel}
+            onSave={() => setShowConfirmation(true)}
+            className="justify-start pt-block"
+          />
         )}
       </div>
 

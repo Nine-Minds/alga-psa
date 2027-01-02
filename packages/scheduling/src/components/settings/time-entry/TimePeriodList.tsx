@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ITimePeriodSettings, ITimePeriodView } from '@alga-psa/types';
 import TimePeriodForm from './TimePeriodForm';
 import { getTimePeriodSettings, fetchAllTimePeriods } from '@alga-psa/scheduling/actions/timePeriodsActions';
@@ -118,24 +120,29 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
     {
       title: t('timeEntry.periods.columns.startDate'),
       dataIndex: 'start_date',
+      kind: 'date',
       render: (value) => value.slice(0, 10)
     },
     {
       title: t('timeEntry.periods.columns.endDate'),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 1,
       // Show the last inclusive day (end_date is exclusive - the day AFTER the period)
       render: (value) => formatPeriodLastDay(value)
     },
     ...(canEdit ? [{
       title: t('timeEntry.periods.columns.actions'),
       dataIndex: 'period_id' as const,
+      kind: 'actions' as const,
+      keep: 'always' as const,
       render: (_: unknown, record: ITimePeriodView) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id={`time-period-actions-menu-${record.period_id}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('timeEntry.periods.openMenu')}</span>
@@ -160,7 +167,7 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('timeEntry.periods.loading')}
@@ -171,54 +178,48 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('timeEntry.periods.title')}</CardTitle>
-        <CardDescription>{t('timeEntry.periods.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loadError && (
-          <div className="text-red-600 mb-4">
-            {loadError}
-          </div>
-        )}
-        {permissions.create && (
-          <Button
+    <SettingsSection title={t('timeEntry.periods.title')} description={t('timeEntry.periods.description')}>
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
+      <DataTable
+        id="settings-time-periods-table"
+        data={timePeriods}
+        columns={columns}
+        onRowClick={canEdit ? handleRowClick : undefined}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={handlePageChange}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+      />
+      {permissions.create && (
+        <SettingsRow>
+          <CreateButton
             id="create-time-period-button"
-            className="mb-4"
             onClick={() => {
               setMode('create');
               setSelectedPeriod(null);
               setIsFormOpen(true);
             }}
-          >
-            {t('timeEntry.periods.create')}
-          </Button>
-        )}
-        <TimePeriodForm
-          isOpen={isFormOpen}
-          onClose={handleClose}
-          onTimePeriodCreated={handleTimePeriodCreated}
-          onTimePeriodDeleted={handleTimePeriodDeleted}
-          settings={settings}
-          existingTimePeriods={timePeriods}
-          selectedPeriod={selectedPeriod}
-          mode={mode}
-          permissions={permissions}
-        />
-        <DataTable
-          id="settings-time-periods-table"
-          data={timePeriods}
-          columns={columns}
-          onRowClick={canEdit ? handleRowClick : undefined}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={handlePageChange}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
-        />
-      </CardContent>
-    </Card>
+            label={t('timeEntry.periods.create')}
+          />
+        </SettingsRow>
+      )}
+      <TimePeriodForm
+        isOpen={isFormOpen}
+        onClose={handleClose}
+        onTimePeriodCreated={handleTimePeriodCreated}
+        onTimePeriodDeleted={handleTimePeriodDeleted}
+        settings={settings}
+        existingTimePeriods={timePeriods}
+        selectedPeriod={selectedPeriod}
+        mode={mode}
+        permissions={permissions}
+      />
+    </SettingsSection>
   );
 };
 

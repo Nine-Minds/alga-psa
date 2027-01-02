@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { CalendarClock, Check, CheckCircle2, Circle, LifeBuoy, ListChecks, Plus, Ticket, Trash2, User } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, Circle, LifeBuoy, ListChecks, Ticket, Trash2, User } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -69,14 +70,14 @@ export function OpportunityStepTimeline({
   const unplannedRemaining = unplannedRemainingStages(steps, currentStage, templateCounts);
 
   return (
-    <div id="opportunity-step-timeline" className="space-y-4">
-      <ol className="space-y-0.5">
+    <div id="opportunity-step-timeline" className="space-y-field">
+      <ol className="space-y-title">
         {entries.map((entry) => (
           <li
             key={entry.interaction_id}
-            className="flex gap-3 border-b border-[rgb(var(--color-border-100,241_245_249))] py-2 text-[13px] last:border-b-0"
+            className="flex gap-block border-b border-[rgb(var(--color-border-100,241_245_249))] py-list-row text-[13px] last:border-b-0"
           >
-            <span className="w-20 flex-none font-mono text-[11px] text-[rgb(var(--color-text-400))]">
+            <span className="w-20 flex-none tabular-nums text-[11px] text-[rgb(var(--color-text-400))]">
               {new Date(entry.interaction_date).toLocaleDateString()}
             </span>
             <span className="min-w-0 flex-1">
@@ -92,7 +93,7 @@ export function OpportunityStepTimeline({
           </li>
         ))}
         {entries.length === 0 ? (
-          <li className="py-2 text-[13px] text-[rgb(var(--color-text-400))]">
+          <li className="py-list-row text-[13px] text-[rgb(var(--color-text-400))]">
             {t('opportunities.timeline.empty', 'Nothing logged yet. Completed actions land here on their own.')}
           </li>
         ) : null}
@@ -129,7 +130,7 @@ export function OpportunityStepTimeline({
       </ol>
 
       {unplaced.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
             {t('opportunities.steps.otherSteps', 'Other steps')}
           </h3>
@@ -147,11 +148,8 @@ export function OpportunityStepTimeline({
       ) : null}
 
       {isOpen ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)}>
-            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            {t('opportunities.steps.add', 'Add a step')}
-          </Button>
+        <div className="flex flex-wrap items-center gap-toolbar">
+          <CreateButton id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)} label={t('opportunities.steps.add', 'Add step')} />
           {unplannedRemaining.length > 0 ? (
             <Button
               id="opportunity-step-plan-remaining"
@@ -159,7 +157,7 @@ export function OpportunityStepTimeline({
               variant="ghost"
               onClick={() => onApplyTemplate(unplannedRemaining)}
             >
-              <ListChecks className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
               {t('opportunities.steps.planRemaining', 'Add the suggested steps for all {{count}} remaining stages', {
                 count: unplannedRemaining.length,
               })}
@@ -226,7 +224,7 @@ function StageSegment({
     <Badge
       variant={state === 'reached' ? 'primary' : isCurrentStage ? 'outline' : 'default-muted'}
       size="sm"
-      className={`grid h-7 w-7 place-items-center border-2 p-0 font-bold${
+      className={`grid w-7 place-items-center border-2 font-bold${
         state === 'skipped' ? ' border-dashed' : ''
       }${isCurrentStage ? ' text-[rgb(var(--color-primary-700))]' : ''}`}
       aria-hidden
@@ -240,8 +238,8 @@ function StageSegment({
     <Button
       id={`${idBase}-dot`}
       variant="ghost"
-      size="icon"
-      className="h-7 w-7 flex-none rounded-full p-0 hover:bg-transparent hover:opacity-80"
+      size="icon-xs"
+      className="flex-none rounded-full hover:bg-transparent hover:opacity-80"
       label={setStageLabel}
       aria-label={setStageLabel}
       onClick={() => onStageSelect?.(stage)}
@@ -253,7 +251,7 @@ function StageSegment({
   );
 
   const heading = (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-toolbar">
       <Badge
         variant={isCurrentStage ? 'primary' : state === 'reached' ? 'default-muted' : 'outline'}
         size="md"
@@ -272,7 +270,7 @@ function StageSegment({
   );
 
   return (
-    <li id={idBase} className="flex gap-2">
+    <li id={idBase} className="flex gap-toolbar">
       <div className="flex flex-none flex-col items-center">
         {evidence?.evidence?.detail ? (
           <Tooltip content={evidence.evidence.detail}>{dot}</Tooltip>
@@ -283,15 +281,15 @@ function StageSegment({
         )}
         {!isLast ? (
           <span
-            className={`my-1 w-0.5 flex-1 rounded ${
+            className={`my-fact w-0.5 flex-1 rounded ${
               state === 'reached' ? 'bg-[rgb(var(--color-primary-300))]' : 'bg-[rgb(var(--color-border-200))]'
             }`}
             aria-hidden
           />
         ) : null}
       </div>
-      <div className={`min-w-0 flex-1 ${isLast ? 'pb-1' : 'pb-4'}`}>
-        <div className="flex min-h-7 items-center gap-2">{heading}</div>
+      <div className={`min-w-0 flex-1 ${isLast ? 'pb-fact' : 'pb-block'}`}>
+        <div className="flex min-h-control items-center gap-toolbar">{heading}</div>
         <RungDeclaration
           idBase={idBase}
           stage={stage}
@@ -302,7 +300,7 @@ function StageSegment({
           onEditEvidence={onEditEvidence}
         />
         {steps.length > 0 ? (
-          <div className="mt-2 space-y-2">
+          <div className="mt-head space-y-board-card">
             {steps.map((step) => (
               <StepRow
                 key={step.step_id}
@@ -316,11 +314,8 @@ function StageSegment({
           </div>
         ) : null}
         {isOpen ? (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Button id={`${idBase}-add-step`} size="xs" variant="ghost" onClick={() => onAddStep(stage)}>
-              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              {t('opportunities.steps.addHere', 'Add a step here')}
-            </Button>
+          <div className="mt-head flex flex-wrap items-center gap-toolbar">
+            <CreateButton id={`${idBase}-add-step`} size="xs" variant="ghost" onClick={() => onAddStep(stage)} label={t('opportunities.steps.add', 'Add step')} />
             {templateCount > 0 ? (
               <Button
                 id={`${idBase}-apply-template`}
@@ -328,7 +323,7 @@ function StageSegment({
                 variant="ghost"
                 onClick={() => onApplyTemplate([stage])}
               >
-                <ListChecks className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('opportunities.steps.applyTemplate', 'Add the {{count}} suggested steps', {
                   count: templateCount,
                 })}
@@ -375,12 +370,12 @@ function RungDeclaration({
     : t('opportunities.declare.addEvidence', 'Add evidence');
 
   return (
-    <div id={`${idBase}-declaration`} className="mt-1 space-y-1 text-xs">
+    <div id={`${idBase}-declaration`} className="mt-fact space-y-fact text-xs">
       {note ? (
         <p id={`${idBase}-note`} className="whitespace-pre-wrap text-[13px] text-[rgb(var(--color-text-700))]">{note}</p>
       ) : null}
       {citations.length > 0 ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-fact">
           <span className="text-[rgb(var(--color-text-500))]">{t('opportunities.declare.source', 'Source')}:</span>
           {citations.map((citation) => {
             if (citation.missing) {
@@ -447,7 +442,7 @@ function StepRow({
   return (
     <div
       id={idBase}
-      className={`rounded-xl border p-3 ${
+      className={`rounded-xl border p-tile ${
         current
           ? overdue
             ? 'border-[rgb(var(--color-accent-200,254_202_202))] bg-[rgb(var(--color-accent-50,254_242_242))]'
@@ -457,7 +452,7 @@ function StepRow({
             : 'border-dashed border-[rgb(var(--color-border-200))] bg-transparent opacity-70'
       }`}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-toolbar">
         {done ? (
           <Check className="h-4 w-4 text-[rgb(var(--color-text-400))]" aria-hidden="true" />
         ) : current ? (
@@ -500,25 +495,25 @@ function StepRow({
         ) : null}
       </div>
       {isOpen && !done ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-head flex flex-wrap items-center gap-toolbar">
           <Button id={`${idBase}-schedule`} size="xs" variant="ghost" onClick={() => onEdit(step, 'schedule')}>
-            <CalendarClock className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.schedule', 'Schedule')}
           </Button>
           <Button id={`${idBase}-link-ticket`} size="xs" variant="ghost" onClick={() => onEdit(step, 'ticket')}>
-            <Ticket className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.linkTicket', 'Link ticket')}
           </Button>
           <Button id={`${idBase}-link-task`} size="xs" variant="ghost" onClick={() => onEdit(step, 'task')}>
-            <LifeBuoy className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.linkTask', 'Link task')}
           </Button>
           <Button id={`${idBase}-assign`} size="xs" variant="ghost" onClick={() => onEdit(step, 'title')}>
-            <User className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.assign', 'Assign')}
           </Button>
           <Button id={`${idBase}-delete`} size="xs" variant="ghost" onClick={() => onDelete(step)}>
-            <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t('common.delete', 'Delete')}
           </Button>
           <Button

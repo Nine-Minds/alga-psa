@@ -17,7 +17,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { syncCollabSnapshot } from '@alga-psa/documents/actions/collaborativeEditingActions';
 
-type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
@@ -150,7 +150,7 @@ export default function CollabTestPageClient({ userId, userName, tenantId }: Col
 
   return (
     <div className="space-y-4">
-      <Card className="p-4 space-y-3">
+      <Card className="p-card space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[240px]">
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
@@ -205,7 +205,7 @@ export default function CollabTestPageClient({ userId, userName, tenantId }: Col
           onSyncStateChange={setIsSynced}
         />
       ) : (
-        <Card className="p-6 text-sm text-[rgb(var(--color-text-600))]">
+        <Card className="p-card text-sm text-[rgb(var(--color-text-600))]">
           {isLoadingDoc ? 'Loading document...' : 'Open or create a document to start collaborating.'}
         </Card>
       )}

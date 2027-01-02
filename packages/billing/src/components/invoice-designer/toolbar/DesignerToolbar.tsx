@@ -1,4 +1,5 @@
 import React from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -55,43 +56,45 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
 }) => {
   const { t } = useTranslation('msp/invoicing');
   return (
-    <div className="flex items-center justify-between border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-2">
-      <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-list-row">
+      <div className="flex items-center gap-field">
         <Button id="designer-toolbar-undo" variant="outline" size="sm" onClick={onUndo}>
           {t('designer.toolbar.undo', { defaultValue: 'Undo' })}
         </Button>
         <Button id="designer-toolbar-redo" variant="outline" size="sm" onClick={onRedo}>
           {t('designer.toolbar.redo', { defaultValue: 'Redo' })}
         </Button>
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400">
           <Switch id="snap-toggle" checked={snapToGrid} onCheckedChange={onToggleSnap} />
           <label htmlFor="snap-toggle">{t('designer.toolbar.snap', { defaultValue: 'Snap' })}</label>
-          <input
-            type="number"
+          <NumericInput
+            maxDecimals={0}
             min={2}
             max={64}
+            size="sm"
+            containerClassName="w-16"
             value={gridSize}
-            onChange={(event) => onGridSizeChange(Number(event.target.value))}
-            className="w-16 border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 text-xs bg-white dark:bg-[rgb(var(--color-background))] dark:text-slate-300"
+            onChange={(size) => {
+              if (size !== undefined) onGridSizeChange(size);
+            }}
           />
         </div>
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400">
           <Switch id="guides-toggle" checked={showGuides} onCheckedChange={onToggleGuides} />
           <label htmlFor="guides-toggle">{t('designer.toolbar.guides', { defaultValue: 'Guides' })}</label>
         </div>
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400">
           <Switch id="rulers-toggle" checked={showRulers} onCheckedChange={onToggleRulers} />
           <label htmlFor="rulers-toggle">{t('designer.toolbar.rulers', { defaultValue: 'Rulers' })}</label>
         </div>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 min-w-[160px]">
+      <div className="flex items-center gap-toolbar">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400 min-w-[160px]">
           <span>{t('designer.toolbar.zoom', { defaultValue: 'Zoom' })}</span>
           <Button
             id="designer-zoom-out"
             variant="outline"
-            size="sm"
-            className="h-7 w-7 p-0"
+            size="icon-xs"
             onClick={() => onZoomChange(stepZoom(canvasScale, -1))}
             disabled={canvasScale <= ZOOM_MIN}
             aria-label={t('designer.toolbar.zoomOut', { defaultValue: 'Zoom out' })}
@@ -104,15 +107,14 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
             max={ZOOM_MAX * 100}
             step={5}
             value={Math.round(canvasScale * 100)}
-            onChange={(event) => onZoomChange(Number(event.target.value) / 100)}
+            onChange={(event) => onZoomChange(event.target.valueAsNumber / 100)}
             className="w-24"
             aria-label={t('designer.toolbar.zoom', { defaultValue: 'Zoom' })}
           />
           <Button
             id="designer-zoom-in"
             variant="outline"
-            size="sm"
-            className="h-7 w-7 p-0"
+            size="icon-xs"
             onClick={() => onZoomChange(stepZoom(canvasScale, 1))}
             disabled={canvasScale >= ZOOM_MAX}
             aria-label={t('designer.toolbar.zoomIn', { defaultValue: 'Zoom in' })}
@@ -120,7 +122,7 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
             +
           </Button>
           <span className="min-w-12 whitespace-nowrap text-right tabular-nums">{Math.round(canvasScale * 100)}%</span>
-          <Button id="designer-zoom-fit" variant="outline" size="sm" className="h-7 px-2" onClick={onZoomToFit}>
+          <Button id="designer-zoom-fit" variant="outline" size="xs" onClick={onZoomToFit}>
             {t('designer.toolbar.zoomFit', { defaultValue: 'Fit' })}
           </Button>
         </div>

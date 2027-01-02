@@ -59,13 +59,13 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
   const failed = articles?.state === 'error' || articles?.state === 'no_password_access';
 
   return (
-    <div id="hudu-client-docs" className="mt-6 border-t border-gray-200 pt-4">
+    <div id="hudu-client-docs" className="mt-block border-t border-gray-200 pt-block">
       <button
         id="hudu-client-docs-toggle"
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 text-left text-sm font-medium text-gray-900"
+        className="flex w-full items-center gap-toolbar text-left text-sm font-medium text-gray-900"
       >
         {expanded ? (
           <ChevronDown className="h-4 w-4 shrink-0 text-gray-500" />
@@ -74,7 +74,7 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
         )}
         <BookOpen className="h-4 w-4 shrink-0 text-gray-500" />
         <span id="hudu-client-docs-title">
-          {t('integrations.hudu.documents.sectionTitle', { defaultValue: 'Hudu Documentation' })}
+          {t('integrations.hudu.documents.sectionTitle', { defaultValue: 'Hudu documentation' })}
         </span>
         {articles?.state === 'ok' && (
           <span id="hudu-client-docs-count" className="font-normal text-gray-500">
@@ -84,7 +84,7 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
       </button>
 
       {expanded && (
-        <div className="mt-2 pl-6">
+        <div className="mt-head pl-indent">
           {articles === null && (
             <p id="hudu-client-docs-loading" className="text-sm text-gray-500">
               {t('integrations.hudu.documents.loading', { defaultValue: 'Loading Hudu articles...' })}
@@ -112,14 +112,14 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
               {articles.items.map((item) => {
                 const updated = formatUpdatedAt(item.updated_at);
                 return (
-                  <li key={item.id} className="flex flex-col gap-0.5 py-2">
+                  <li key={item.id} className="flex flex-col gap-title py-list-row">
                     {item.hudu_url ? (
                       <a
                         id={`hudu-client-doc-${item.id}`}
                         href={item.hudu_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                        className="inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                       >
                         {item.name}
                         <ExternalLink className="h-3.5 w-3.5 shrink-0" />

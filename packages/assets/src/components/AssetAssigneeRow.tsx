@@ -98,7 +98,7 @@ export function AssetAssigneeRow({
 
   if (sharedWorkspace) {
     return (
-      <div id="asset-shared-workspace-row" className="flex justify-between gap-3 min-w-0">
+      <div id="asset-shared-workspace-row" className="flex justify-between gap-block min-w-0">
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.sharedWorkspace', { defaultValue: 'Shared workspace' })}
         </span>
@@ -115,11 +115,11 @@ export function AssetAssigneeRow({
 
   return (
     <>
-      <div id="asset-assignee-row" className="flex justify-between gap-3 min-w-0">
+      <div id="asset-assignee-row" className="flex justify-between gap-toolbar min-w-0">
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.assignedTo', { defaultValue: 'Assigned to' })}
         </span>
-        <span className="flex items-center gap-2 min-w-0">
+        <span className="flex items-center gap-toolbar min-w-0">
           {current.id ? (
             contactDrawer ? (
               // The contact opens over the asset: navigating to the contact
@@ -153,8 +153,7 @@ export function AssetAssigneeRow({
             <Button
               id="asset-assign-button"
               variant="ghost"
-              size="sm"
-              className="h-6 px-1.5"
+              size="icon-xs"
               onClick={() => setIsOpen(true)}
             >
               <UserPlus className="h-3.5 w-3.5" />
@@ -171,7 +170,7 @@ export function AssetAssigneeRow({
         title={t('assetBento.assignDialogTitle', { defaultValue: 'Assign this asset' })}
         className="max-w-md"
         footer={(
-          <div className="flex justify-between gap-2">
+          <div className="flex justify-between gap-toolbar">
             <Button
               id="asset-unassign-button"
               variant="outline"

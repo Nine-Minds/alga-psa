@@ -102,6 +102,78 @@
   }
 }
 
+/* Sizes and distances: one set for the whole product. The names, the rule behind
+   each distance and the way to use them are in docs/ui/design_guidelines.md,
+   "Sizes and spacing".
+
+   The closer two things belong together, the closer they stand: 4 inside a pair,
+   8 from a row to what it heads, 12 between fields and between blocks. */
+:root {
+    --ui-control-height-xs: 1.5rem;
+    --ui-control-height-sm: 2.125rem;
+    --ui-control-height: 2.125rem;
+    --ui-control-height-lg: 2.5rem;
+    --ui-short-control-width: 20rem;
+    --ui-space-control-x: 0.75rem;
+    --ui-space-control-x-sm: 0.75rem;
+    --ui-space-tab-y: 0.25rem;
+
+    --ui-topbar-height: 3.4375rem;
+    --ui-nav-item-height: 2.25rem;
+
+    --ui-space-page-edge: 0.75rem;
+    --ui-space-page-top: 0.5rem;
+    --ui-space-page-head: 0.5rem;
+    --ui-space-head: 0.5rem;
+    --ui-space-block: 0.75rem;
+    --ui-space-group-label: 0.25rem;
+    --ui-space-toolbar: 0.5rem;
+
+    --ui-space-card-x: 1rem;
+    --ui-space-card-y: 0.75rem;
+    --ui-space-card-head: 0.5rem;
+    --ui-space-title: 0.125rem;
+    --ui-space-tile-x: 1rem;
+    --ui-space-tile-y: 0.75rem;
+    --ui-space-tile-head: 0.375rem;
+    --ui-space-line: 0.375rem;
+    --ui-space-fact: 0.25rem;
+
+    --ui-space-dialog-x: 1.25rem;
+    --ui-space-dialog-y: 0.75rem;
+
+    --ui-space-field: 0.75rem;
+    --ui-space-label: 0.25rem;
+    --ui-space-help: 0.25rem;
+
+    --ui-space-list-x: 1rem;
+    --ui-space-list-y: 0.75rem;
+    --ui-space-list-row: 0.5rem;
+    --ui-space-comment-name: 0.25rem;
+    --ui-space-comment: 0.75rem;
+
+    --ui-space-board-card: 0.5rem;
+    --ui-space-text: 0.75rem;
+    --ui-space-text-head: 1rem;
+    --ui-space-empty: 1.5rem;
+
+    --ui-space-indent: 1.25rem;
+    --ui-space-inset-x: 0.75rem;
+    --ui-space-inset-y: 0.5rem;
+    --ui-space-cell-x: 0.75rem;
+}
+
+/* A finger needs a larger target than a pointer. */
+@media (pointer: coarse) {
+    :root {
+        --ui-control-height-xs: 2rem;
+        --ui-control-height-sm: 2.5rem;
+        --ui-control-height: 2.5rem;
+        --ui-control-height-lg: 2.75rem;
+        --ui-nav-item-height: 2.5rem;
+    }
+}
+
 html,
 body,
 #__next {
@@ -343,6 +415,13 @@ html[data-theme-pair="high-contrast"] .chip-danger    { background-color: rgb(va
 ::placeholder,
 [data-placeholder] {
     color: rgb(var(--color-text-400)) !important;
+}
+
+/* The field value may be code, but its hint is product text. */
+.font-code::placeholder,
+.font-identifier::placeholder,
+.expression-editor-placeholder {
+    @apply font-sans;
 }
 
 /* High contrast compresses the text ramp onto the ink, so text-400 lands a
@@ -3313,10 +3392,12 @@ html.dark[data-theme-pair="high-contrast"] .editor-paper {
 }
 
 
-/* Wider drawer for ticket documents */
-.ticket-document-drawer {
-  min-width: 40vw !important;
-  max-width: 60vw !important;
+/* Wider drawer for ticket documents. In a phone window it fills the window, as every drawer does. */
+@media (min-width: 640px) {
+  .ticket-document-drawer {
+    min-width: 40vw !important;
+    max-width: 60vw !important;
+  }
 }
 
 /* Smooth focus treatment for custom checkboxes */

@@ -28,7 +28,7 @@ export default function ClientPortalSsoFailureNotice() {
       ? t('auth.configurationTitle', 'Sign-in failed')
       : reason
         ? t('auth.ssoNoMatchTitle', 'SSO sign-in failed')
-        : t('auth.accessDeniedTitle', 'Access Denied');
+        : t('auth.accessDeniedTitle', 'Access denied');
 
   const message =
     error === 'Configuration'
@@ -44,10 +44,10 @@ export default function ClientPortalSsoFailureNotice() {
     <div
       id="client-portal-sso-failure-notice"
       role="alert"
-      className="max-w-md w-full mx-auto mb-4 rounded-lg border border-error bg-error/10 p-4 flex gap-3"
+      className="max-w-md w-full mx-auto mb-block rounded-lg border border-error bg-error/10 p-tile flex gap-toolbar"
     >
-      <AlertTriangle className="w-5 h-5 text-error shrink-0 mt-0.5" />
-      <div className="space-y-1">
+      <AlertTriangle className="w-5 h-5 text-error shrink-0 mt-title" />
+      <div className="space-y-title">
         <p className="text-sm font-semibold">{title}</p>
         <p className="text-sm text-[rgb(var(--color-text-600))] break-words">{message}</p>
       </div>

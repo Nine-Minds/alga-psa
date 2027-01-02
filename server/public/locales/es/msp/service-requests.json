@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Solicitudes de servicio",
-    "description": "Gestiona las definiciones de solicitudes de servicio en borrador, publicadas y archivadas.",
-    "showArchived": "Mostrar archivadas",
     "showArchivedWithCount": "Mostrar archivadas ({{count}})",
-    "createBlank": "Crear en blanco",
+    "createBlank": "Nueva solicitud de servicio",
     "startFromExample": "Empezar desde un ejemplo",
     "loading": "Cargando solicitudes de servicio…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Volver a Solicitudes de servicio",
     "loading": "Cargando el editor de definiciones…",
     "notFound": "No se encontró la definición de la solicitud de servicio.",
     "currentState": "Estado actual: {{state}}",
@@ -172,7 +169,7 @@
         "urgencyPlaceholder": "Selecciona una urgencia",
         "priorityCalculated": "Prioridad (calculada)",
         "selectImpactAndUrgency": "Selecciona impacto y urgencia",
-        "priorityFormula": "{{label}} (Impacto {{impact}} x Urgencia {{urgency}})",
+        "priorityFormula": "{{label}} (impacto {{impact}} x urgencia {{urgency}})",
         "ticketSubject": "Asunto del ticket",
         "ticketSubjectHelp": "Las respuestas se completan cuando se envía la solicitud. Déjelo en blanco para usar la primera respuesta.",
         "insertField": "Insertar campo",
@@ -275,10 +272,10 @@
           "noClients": "Aún no hay clientes seleccionados.",
           "selectedClients": "Clientes seleccionados",
           "removeClient": "Quitar {{name}}",
-          "groupsOf": "Grupos de usuarios de {{name}}",
+          "groupsOf": "Grupos de contactos de {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Cargando grupos...",
-          "noGroups": "Este cliente no tiene grupos de usuarios.",
+          "noGroups": "Este cliente no tiene grupos de contactos.",
           "groupsHelp": "Cada cliente es o bien todos sus usuarios, o bien solo los miembros de los grupos seleccionados. Un grupo solo concede acceso a los miembros de su propio cliente. Un cliente no puede estar en todos los usuarios y tener además grupos seleccionados.",
           "emptyWarning": "Nadie puede ver este formulario hasta que añada un público.",
           "save": "Guardar audiencia",
@@ -293,18 +290,18 @@
         "visibilityProvider": "Proveedor de visibilidad"
       },
       "itilImpact": {
-        "1": "1 - Alto (Función crítica del negocio afectada)",
-        "2": "2 - Medio-alto (Función importante afectada)",
-        "3": "3 - Medio (Función menor afectada)",
-        "4": "4 - Medio-bajo (Impacto mínimo)",
-        "5": "5 - Bajo (Sin impacto en el negocio)"
+        "1": "1 - Alto (función crítica del negocio afectada)",
+        "2": "2 - Medio-alto (función importante afectada)",
+        "3": "3 - Medio (función menor afectada)",
+        "4": "4 - Medio-bajo (impacto mínimo)",
+        "5": "5 - Bajo (sin impacto en el negocio)"
       },
       "itilUrgency": {
-        "1": "1 - Alta (El trabajo no puede continuar)",
-        "2": "2 - Media-alta (Trabajo gravemente afectado)",
-        "3": "3 - Media (El trabajo continúa con limitaciones)",
-        "4": "4 - Media-baja (Inconveniente menor)",
-        "5": "5 - Baja (El trabajo continúa normalmente)"
+        "1": "1 - Alta (el trabajo no puede continuar)",
+        "2": "2 - Media-alta (trabajo gravemente afectado)",
+        "3": "3 - Media (el trabajo continúa con limitaciones)",
+        "4": "4 - Media-baja (inconveniente menor)",
+        "5": "5 - Baja (el trabajo continúa normalmente)"
       }
     },
     "publishSection": {
@@ -342,7 +339,9 @@
         "pending": "Pendiente",
         "succeeded": "Completado",
         "failed": "Fallido",
-        "cancelled": "Cancelado"
+        "cancelled": "Cancelado",
+        "awaiting_payment": "Esperando el pago",
+        "unpaid": "No pagado"
       },
       "requesterUser": "Usuario solicitante",
       "client": "Cliente",
@@ -374,7 +373,9 @@
         "service_request_submission_cancelled": "Envío cancelado",
         "service_request_submission_mapping_applied": "Asignación de respuestas aplicada",
         "service_request_submission_mapping_field_applied": "Campo asignado actualizado",
-        "service_request_submission_mapping_field_failed": "Campo asignado con error"
+        "service_request_submission_mapping_field_failed": "Campo asignado con error",
+        "service_request_submission_awaiting_payment": "Esperando el pago",
+        "service_request_submission_payment_not_completed": "El pago no se completó"
       },
       "mapping": {
         "title": "Asignación de respuestas",
@@ -431,7 +432,7 @@
       "loading": "Cargando asignación…",
       "noQuestions": "Añada campos al formulario antes de asignar respuestas.",
       "noRules": "Todavía no hay reglas de asignación.",
-      "addRule": "Añadir regla",
+      "addRule": "Agregar regla",
       "editRule": "Editar",
       "removeRule": "Quitar",
       "actionsFor": "Acciones para {{question}}",
@@ -758,7 +759,7 @@
       "choiceLabel": "Opción {{index}}",
       "newChoice": "Opción {{index}}",
       "removeChoice": "Quitar esta opción",
-      "addChoice": "Añadir una opción",
+      "addChoice": "Agregar opción",
       "checkTheAnswer": "Comprobar la respuesta",
       "checkHelp": {
         "default": "Deje una casilla vacía para omitir esa comprobación.",
@@ -798,7 +799,7 @@
         "at-most": "como máximo",
         "at-least": "como mínimo"
       },
-      "addVisibilityRule": "Añadir una condición",
+      "addVisibilityRule": "Agregar condición",
       "formSettings": {
         "title": "Todo el formulario",
         "description": "Aspecto del formulario y qué ocurre tras enviarlo.",
@@ -1023,6 +1024,15 @@
     "noAccess": {
       "title": "No puede enviar solicitudes de servicio",
       "description": "Enviar una solicitud para un contacto de cliente requiere permiso para crear tickets y para ver clientes y contactos. Pida a un administrador que le conceda acceso."
-    }
+    },
+    "failedTitle": "Solicitud guardada, pero falló el procesamiento",
+    "failedBody": "La solicitud se guardó, pero falló su procesamiento. Consulte los detalles del envío de la solicitud para ver el motivo.",
+    "pendingTitle": "Solicitud guardada",
+    "pendingBody": "La solicitud se guardó y todavía se está procesando.",
+    "awaitingPaymentTitle": "Solicitud guardada, esperando el pago",
+    "awaitingPaymentBody": "El pedido no estará completo hasta que el cliente pague y se emita la licencia.",
+    "unpaidTitle": "Solicitud guardada, no pagada",
+    "unpaidBody": "El proceso de pago terminó sin que se realizara el pago. La solicitud puede enviarse de nuevo.",
+    "cancelledTitle": "Esta solicitud fue cancelada"
   }
 }

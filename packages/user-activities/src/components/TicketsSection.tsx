@@ -33,16 +33,16 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
 
   return (
     <Card id="tickets-activities-card">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('sections.tickets.title', { defaultValue: 'Tickets' })}</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-tickets-button"
             variant="outline"
             size="sm"
             onClick={feed.refresh}
             disabled={loading}
-            aria-label={t('sections.tickets.ariaLabels.refresh', { defaultValue: 'Refresh Tickets' })}
+            aria-label={t('sections.tickets.ariaLabels.refresh', { defaultValue: 'Refresh tickets' })}
           >
             {t('sections.tickets.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -52,7 +52,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.tickets.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.tickets.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>
@@ -70,7 +70,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
             <p className="text-gray-500">{t('sections.tickets.states.empty', { defaultValue: 'No ticket activities found' })}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 gap-block">
             {activities.map(activity => (
               <TicketCard
                 key={activity.id}

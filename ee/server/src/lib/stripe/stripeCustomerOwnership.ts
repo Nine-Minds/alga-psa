@@ -27,7 +27,9 @@ export type StripeOwnershipFailureCode =
   | 'ambiguous_owned_candidates'
   | 'customer_deleted'
   | 'not_owned'
-  | 'already_bound';
+  | 'already_bound'
+  /** Mapping and binding name the tenant but the customer's metadata names no tenant. */
+  | 'unstamped';
 
 /** Every distinct tenant id named by the object's metadata (across all accepted keys). */
 export function stripeMetadataTenants(
@@ -83,7 +85,9 @@ export class StripeOwnershipError extends Error {
     this.detail =
       `[${code}] tenant ${tenantId}: ${detail}` +
       (candidateIds.length ? ` candidates=[${candidateIds.join(', ')}]` : '') +
-      ' Operator recovery: StripeService.linkStripeCustomerToTenant(tenantId, stripeCustomerId, { actor, reason }).';
+      (code === 'unstamped'
+        ? ' Operator recovery: StripeService.repairStripeCustomerMetadata(tenantId, { actor, reason }).'
+        : ' Operator recovery: StripeService.linkStripeCustomerToTenant(tenantId, stripeCustomerId, { actor, reason }).');
   }
 }
 
@@ -95,13 +99,16 @@ export interface OwnedCandidateSelection {
 
 /** Fail-closed selection: exactly one candidate whose metadata names the tenant, else refuse. */
 export function selectOwnedCustomer(
-  tenantId: string,
+  input: { tenantId: string; accountId: string; purpose: 'saas_billing' | 'client_payment' },
   candidates: Array<{ id: string; deleted?: boolean | void; metadata?: Record<string, string> | null }>,
 ): OwnedCandidateSelection {
+  const { tenantId, accountId, purpose } = input;
   if (candidates.length === 0) {
     return { customerId: null, error: new StripeOwnershipError('no_candidates', tenantId, [], 'no Stripe customer matched the tenant email.') };
   }
-  const owned = candidates.filter((c) => !c.deleted && stripeMetadataTenant(c) === tenantId);
+  const owned = candidates.filter((c) => !c.deleted && stripeMetadataTenant(c) === tenantId &&
+    c.metadata?.stripe_account_id === accountId &&
+    (purpose !== 'saas_billing' || c.metadata?.purpose === 'saas_billing'));
   if (owned.length === 0) {
     return {
       customerId: null,

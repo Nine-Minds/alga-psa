@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Namngivna betalningsvillkor",
     "help": "Ändringar gäller framtida fakturor. Arkiverade villkor gäller fortfarande där de redan har tilldelats. Du kan återanvända ett arkiverat namn.",
-    "add": "Lägg till villkor",
+    "add": "Nytt betalningsvillkor",
     "name": "Namn",
     "rule": "Förfalloregel",
     "days": "Dagar efter fakturadatum",
@@ -18,8 +18,6 @@
     "edit": "Redigera",
     "archive": "Arkivera",
     "archived": "Arkiverat",
-    "save": "Spara",
-    "cancel": "Avbryt",
     "invalid": "Välj ett unikt namn och en giltig regel.",
     "loadFailed": "Det gick inte att läsa in betalningsvillkoren. Kontrollera kunden och faktureringsprofilen och försök igen.",
     "failed": "Det gick inte att spara betalningsvillkoret.",
@@ -28,7 +26,20 @@
     "restore": "Återställ beräknat datum",
     "term": "Betalningsvillkor",
     "partialMatch": "Betalningsvillkoret exporteras om båda reglerna ger samma förfallodatum. Annars exporteras bara förfallodatumet.",
-    "incompatible": "Den kopplade regeln är annorlunda eller okänd. Endast förfallodatumet exporteras. Kontrollera att reglerna stämmer överens och spara kopplingen igen."
+    "incompatible": "Den kopplade regeln är annorlunda eller okänd. Endast förfallodatumet exporteras. Kontrollera att reglerna stämmer överens och spara kopplingen igen.",
+    "moveUp": "Flytta upp",
+    "moveDown": "Flytta ned",
+    "reorderInvalid": "Välj en giltig lista med anpassade betalningsvillkor att sortera om.",
+    "legacyTitle": "Okända äldre betalningsvillkor",
+    "legacyHelp": "Dessa värden faller för närvarande tillbaka på dina standardbetalningsvillkor. Koppla dem till ett aktivt villkor eller rensa dem för att ärva standarden. Utfärdade fakturor ändras inte.",
+    "legacyCounts": "{{clients}} kunder, {{profiles}} faktureringsprofiler",
+    "legacyTargetLabel": "Koppla till",
+    "legacyTargetPlaceholder": "Välj betalningsvillkor...",
+    "legacyClearOption": "Rensa (ärv standard)",
+    "legacyMapButton": "Koppla",
+    "legacyMapSuccess": "Äldre betalningsvillkor kopplat för framtida fakturor.",
+    "legacyMapFailed": "Kunde inte koppla det äldre betalningsvillkoret.",
+    "legacyMapInvalid": "Välj ett giltigt betalningsvillkor för att koppla detta äldre värde."
   },
   "title": "Fakturering",
   "overview": "Översikt",
@@ -65,6 +76,8 @@
     "partial": "Delbetald",
     "draft": "Utkast",
     "finalized": "Fastställd",
+    "voided": "Makulerad",
+    "voidedNotPayable": "Makulerad – kan inte betalas",
     "sendEmail": "Skicka via e-post",
     "sendEmailFailed": "Det gick inte att skicka fakturan via e-post. Försök igen.",
     "loadFailed": "Det gick inte att läsa in fakturadetaljerna. Försök igen.",
@@ -98,7 +111,24 @@
     "arrearsTiming": "Efterskott",
     "paymentSummaryServicePeriods": "Betalningen reglerar fakturans utestående belopp för dessa återkommande tjänsteperioder. Öppna fakturadetaljerna nedan för en fullständig specifikation rad för rad.",
     "creditNote": "Kreditfaktura",
-    "prepayment": "Förskottsbetalning"
+    "prepayment": "Förskottsbetalning",
+    "licenceBreakdown": {
+      "title": "Licensspecifikation",
+      "billingPeriod": "Faktureringsperiod",
+      "product": "Produkt",
+      "serviceDates": "Tjänstedatum",
+      "quantity": "Antal",
+      "unitPrice": "Enhetspris",
+      "total": "Totalt",
+      "adjustment": "Justering",
+      "prorated": "Proportionellt",
+      "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar"
+    },
+    "creditAppliedAmount": "Använt tillgodohavande: {{amount}}",
+    "sending": "Skickar…",
+    "preparing": "Förbereder…",
+    "productBadge": "Produkt",
+    "sendEmailShort": "Skicka e-post"
   },
   "invoices": {
     "locations": {
@@ -106,7 +136,6 @@
       "subtotal": "Delsumma för platsen",
       "unassigned": "Rader utan plats",
       "pickerPlaceholder": "Välj en plats",
-      "addLocationButton": "+ Lägg till plats",
       "removeGroup": "Ta bort plats",
       "emptyGroup": "Inga rader för den här platsen ännu.",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna fakturera för flera platser.",
@@ -150,6 +179,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alla tjänster",
+    "pool": "Timpott",
     "title": "Tjänstetimmar",
     "remaining": "Återstående timmar",
     "used": "Förbrukade timmar",
@@ -195,11 +226,9 @@
     "locations": {
       "primaryLocationHeading": "Offertens plats",
       "changeButton": "Ändra",
-      "cancelChange": "Avbryt",
       "notSet": "Ingen plats vald",
       "groupHeading": "Plats",
       "pickerPlaceholder": "Välj en plats",
-      "addLocationButton": "+ Lägg till plats",
       "removeGroup": "Ta bort plats",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "emptyGroup": "Inga rader för den här platsen ännu.",
@@ -216,7 +245,6 @@
       "acceptQuote": "Acceptera offert",
       "acceptedBanner": "Offerten har accepterats.",
       "acceptedBannerOptional": "Offerten har accepterats. Dina valda tillval har skickats till leverantören.",
-      "backToQuotes": "Tillbaka till offerter",
       "cancel": "Avbryt",
       "columns": {
         "amount": "Belopp",
@@ -262,7 +290,14 @@
       "tax": "Moms",
       "termsAndConditions": "Allmänna villkor",
       "total": "Totalt",
-      "validUntil": "Giltig till"
+      "validUntil": "Giltig till",
+      "loadFailed": "Det gick inte att läsa in offertuppgifterna. Du kanske inte har åtkomst till offerten.",
+      "acceptFailed": "Det gick inte att godkänna offerten. Försök igen.",
+      "rejectFailed": "Det gick inte att avböja offerten. Försök igen.",
+      "totalChanged": {
+        "title": "Totalbeloppet har ändrats",
+        "body": "Totalbeloppet har ändrats från {{previous}} till {{total}}. Offerten har inte accepterats. Välj Acceptera offert igen för att acceptera den med det nya totalbeloppet."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -280,7 +315,7 @@
       },
       "changed": {
         "title": "Den här offerten har ändrats",
-        "body": "Den här offerten har ändrats sedan du öppnade den. Kontakta oss."
+        "body": "Den här offerten har ändrats sedan du öppnade den. Ladda om sidan för att se den uppdaterade totalsumman."
       },
       "optionalItems": "Valfria poster",
       "optionalHint": "Välj de valfria poster du vill ha. Ditt val skickas när du godkänner.",
@@ -336,6 +371,10 @@
         "signIn": "Logga in på kundportalen",
         "signInHint": "Har du redan ett konto i kundportalen?"
       }
+    },
+    "document": {
+      "notAvailable": "Ej tillgängligt",
+      "invalidDate": "Ogiltigt datum"
     }
   },
   "quoteForm": {
@@ -364,10 +403,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicera",
       "back": "Tillbaka",
-      "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
       "moreActions": "Fler åtgärder",
-      "saving": "Sparar…",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "sendToClient": "Skicka till kund",
@@ -416,7 +453,6 @@
       "mixBoth": "återkommande och engångsdebiteringar",
       "mixRecurring": "återkommande debiteringar",
       "mixOneTime": "engångsdebiteringar",
-      "addLocation": "+ Lägg till plats",
       "fromTemplate": "+ Från mall"
     },
     "clientFacing": {
@@ -437,7 +473,6 @@
     },
     "footer": {
       "savedAgo": "Ändringarna har sparats · {{ago}}",
-      "saving": "Sparar…",
       "unsaved": "Osparade ändringar"
     },
     "sidebar": {
@@ -547,6 +582,42 @@
       "transferred": "Överfört",
       "transaction": "Krediteringstransaktion",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Tillgodo och återbetalningar",
+      "policyAutomatic": "Tillgodo används automatiskt på fakturor som uppfyller villkoren.",
+      "policyStaff": "Din leverantörs personal tillämpar ditt tillgodo på fakturor.",
+      "refundCredit": "Återbetalningstillgodo (förfaller aldrig)",
+      "neverExpires": "Förfaller aldrig",
+      "includesNeverExpires": "Inkluderar {{amount}} i tillgodo som aldrig förfaller",
+      "held": "{{amount}} spärrat, kan inte användas just nu",
+      "onHold": "Spärrat",
+      "none": "Inget tillgängligt tillgodo",
+      "repaymentDue": "Ny betalning krävs",
+      "amountDue": "Belopp att betala nu: {{amount}}",
+      "remaining": "{{amount}} återstår",
+      "remainingHeld": "{{amount}} återstår, spärrat",
+      "fromInvoice": "Från faktura",
+      "usedOnInvoice": "Använt på faktura",
+      "restoredFromInvoice": "Återfört från faktura",
+      "creditNote": "Kreditnota",
+      "invoiceHistory": "Återbetalningar och tillgodo för den här fakturan",
+      "historyFailed": "Det gick inte att läsa in tillgodohistoriken.",
+      "method": {
+        "card": "ursprungliga kortet",
+        "bankAccount": "ursprungliga bankkontot",
+        "original": "ursprungliga betalningssättet"
+      },
+      "event": {
+        "cashReturned": "Återbetalat till: {{method}}",
+        "repayment": "Ny betalning: återbetalat till {{method}}",
+        "cashInProgress": "Återbetalning pågår: {{method}}",
+        "cashNotCompleted": "Återbetalningen slutfördes inte: {{method}}",
+        "refundCreditIssued": "Återbetalningstillgodo utfärdat",
+        "creditIssued": "Tillgodo utfärdat",
+        "creditApplied": "Tillgodo använt",
+        "creditRestored": "Tillgodo återfört"
+      }
     }
   },
   "dashboard": {
@@ -590,5 +661,11 @@
       "creditCard": "Kreditkort"
     },
     "tenantDefault": "Hyresgästens standard ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Saknas",
+    "invalidDate": "Ogiltigt datum",
+    "unknownStart": "Okänd start",
+    "unknownEnd": "Okänt slut"
   }
 }

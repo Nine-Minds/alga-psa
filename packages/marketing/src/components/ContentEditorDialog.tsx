@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -94,7 +94,7 @@ export function ContentEditorDialog({
       }
       className="max-w-2xl"
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-content-title"
           label={t('marketing.content.dialog.title', 'Title')}
@@ -120,16 +120,16 @@ export function ContentEditorDialog({
         />
 
         <div>
-          <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
+          <div className="mb-fact text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('marketing.content.dialog.variants', 'Channel variants')}
           </div>
-          <p className="mb-2 text-xs text-[rgb(var(--color-text-400))]">
+          <p className="mb-head text-xs text-[rgb(var(--color-text-400))]">
             {t(
               'marketing.content.dialog.variantsHint',
               'Override the base text for specific platforms. Empty variants are ignored.'
             )}
           </p>
-          <div className="space-y-3">
+          <div className="space-y-field">
             {Object.entries(variants).map(([platform, text]) => (
               <div key={platform} className="relative">
                 <TextArea
@@ -144,7 +144,7 @@ export function ContentEditorDialog({
                 <Button
                   id={`marketing-content-variant-remove-${platform}`}
                   type="button"
-                  size="xs"
+                  size="icon-xs"
                   variant="ghost"
                   className="absolute right-0 top-0"
                   onClick={() =>
@@ -161,7 +161,7 @@ export function ContentEditorDialog({
             ))}
           </div>
           {availablePlatforms.length > 0 && (
-            <div className="mt-2 flex items-end gap-2">
+            <div className="mt-head flex items-end gap-toolbar">
               <CustomSelect
                 id="marketing-content-variant-platform"
                 options={availablePlatforms.map((platform) => ({ value: platform, label: platform }))}
@@ -187,7 +187,7 @@ export function ContentEditorDialog({
           )}
         </div>
 
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button
             id="marketing-content-cancel"
             type="button"
@@ -205,9 +205,9 @@ export function ContentEditorDialog({
             onClick={() => void submit()}
             disabled={!valid || saving}
           >
-            {item ? t('marketing.dialogs.save', 'Save') : t('marketing.dialogs.create', 'Create')}
+            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

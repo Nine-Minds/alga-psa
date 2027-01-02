@@ -354,6 +354,8 @@ export interface SlaRecoveryTiming {
   totalPauseMinutes: number;
   pausedAt: string | null;
   responseCompleted: boolean;
+  /** Set for a clock taken up again without a timer: thresholds due by then were dealt with before it stopped. */
+  handledUntil?: string;
 }
 
 /**
@@ -499,12 +501,20 @@ export interface IBoardEscalationConfig {
  * Filters for SLA reporting queries.
  */
 export interface ISlaReportingFilters {
+  timeZone?: string;
   /** Start date for the reporting period */
   dateFrom?: string;
   /** End date for the reporting period */
   dateTo?: string;
   /** Filter by specific board */
   boardId?: string;
+  /**
+   * Restrict to a set of boards. Separate from `boardId` because the caller is
+   * a visibility rule rather than a chosen filter: the client portal may only
+   * report on the boards a contact's visibility group exposes. An empty array
+   * means "no board is visible" and matches nothing.
+   */
+  boardIds?: string[];
   /** Filter by specific client/company */
   clientId?: string;
   /** Filter by specific priority */
@@ -555,6 +565,8 @@ export interface ISlaAverageTimeMetrics {
  * Breach rate grouped by a dimension (priority, technician, client).
  */
 export interface ISlaBreachRateByDimension {
+  ticketsHref?: string;
+  breachesHref?: string;
   /** Dimension ID (priority_id, user_id, client_id) */
   dimensionId: string;
   /** Dimension name for display */
@@ -571,6 +583,8 @@ export interface ISlaBreachRateByDimension {
  * SLA trend data point for a single day.
  */
 export interface ISlaTrendDataPoint {
+  ticketsHref?: string;
+  breachesHref?: string;
   /** Date in YYYY-MM-DD format */
   date: string;
   /** Compliance rate for this day (0-100) */
@@ -635,6 +649,15 @@ export interface ISlaTicketAtRisk {
  * Combined SLA overview for dashboard.
  */
 export interface ISlaOverview {
+  links?: {
+    tracked: string;
+    responseMeasured?: string;
+    resolutionMeasured?: string;
+    responseMet: string;
+    responseBreached: string;
+    atRisk: string;
+    paused: string;
+  };
   /** Compliance metrics */
   compliance: ISlaComplianceRate;
   /** Average time metrics */

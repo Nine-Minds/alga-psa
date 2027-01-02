@@ -12,7 +12,9 @@
  * Artifact failure never recreates or erases the core ticket/comment.
  */
 
-import type { InboundEmailQueueDisposition, UnifiedInboundEmailQueueJobV2 } from '../../interfaces/inbound-email.interfaces';
+import type {
+  EmailMessageDetails, InboundEmailQueueDisposition, UnifiedInboundEmailQueueJobV2,
+} from '../../interfaces/inbound-email.interfaces';
 import type { InboundV2JobContext } from './unifiedInboundEmailQueueJobProcessorV2';
 import {
   claimArtifact,
@@ -30,10 +32,12 @@ import {
 } from './inboundEmailSourceStager';
 import {
   processInboundEmailArtifactsBestEffort,
+  type InboundArtifactDestination,
   type ProcessInboundEmailArtifactsResult,
 } from './processInboundEmailArtifacts';
 import { applyEmbeddedImageUrlMappingsToStoredBodies } from './inboundEmbeddedImageUrlRewrite';
 import { ORIGINAL_EMAIL_ATTACHMENT_ID } from './inboundEmailArtifactHelpers';
+import { openTicketConversationArtifactDestination } from './ticketConversationInboundAdmission';
 
 const TERMINAL_ARTIFACT_STATUSES = new Set(['succeeded', 'skipped', 'terminal_failed']);
 
@@ -65,6 +69,8 @@ export async function processInboundArtifactJob(
   } else {
     const current = await getArtifact(db, job.tenantId, inboxId, artifactKey);
     if (current && TERMINAL_ARTIFACT_STATUSES.has(current.status)) {
+      // The claim itself can dead-letter a row that is over its attempt cap.
+      if (current.status === 'terminal_failed') await abandonConversationReplyFile(db, current);
       return { disposition: 'ack' };
     }
     if (current?.status === 'processing') {
@@ -113,10 +119,13 @@ export async function processInboundArtifactJob(
       status: 'terminal_failed',
       error: 'inbox_source_unavailable',
     });
+    await abandonConversationReplyFile(db, artifact);
     return { disposition: 'ack' };
   }
 
-  if (inbox.status !== 'succeeded' || !inbox.ticket_id) {
+  const conversationReply = isConversationReply(inbox);
+
+  if (!conversationReply && (inbox.status !== 'succeeded' || !inbox.ticket_id)) {
     await transitionArtifact(db, {
       tenant: job.tenantId,
       inbox_id: inboxId,
@@ -154,15 +163,34 @@ export async function processInboundArtifactJob(
 
   let processError: string | null = null;
   let artifactsResult: ProcessInboundEmailArtifactsResult | null = null;
+  let destination: InboundArtifactDestination | null = null;
   try {
-    artifactsResult = await processInboundEmailArtifactsBestEffort({
-      tenantId: inbox.tenant,
-      providerId: inbox.provider_id,
-      ticketId: inbox.ticket_id,
-      emailData: parsed.emailData,
-      scopeLabel: 'reply',
-      clientVisibleAttachments: true,
-    });
+    const target = { tenantId: inbox.tenant, providerId: inbox.provider_id, emailData: parsed.emailData };
+    if (conversationReply) {
+      destination = await openTicketConversationArtifactDestination(target);
+      if (!destination) {
+        await transitionArtifact(db, {
+          tenant: job.tenantId,
+          inbox_id: inboxId,
+          artifact_key: artifactKey,
+          owner,
+          token,
+          version,
+          status: 'skipped',
+          error: 'conversation_unavailable',
+        });
+        return { disposition: 'ack' };
+      }
+      artifactsResult = await processInboundEmailArtifactsBestEffort({ ...target, scopeLabel: 'reply', destination });
+    } else {
+      artifactsResult = await processInboundEmailArtifactsBestEffort({
+        ...target,
+        ticketId: inbox.ticket_id!,
+        scopeLabel: 'reply',
+        clientVisibleAttachments: true,
+        staffOnly: await isInternalComment(db, inbox.tenant, inbox.comment_id),
+      });
+    }
   } catch (error: any) {
     processError = error?.message || String(error);
   }
@@ -182,6 +210,21 @@ export async function processInboundArtifactJob(
   }
 
   const status = mirror?.status ?? 'failed';
+  // A final outcome the message has not recorded would read "Not saved" later: run the job again.
+  if (destination && (status === 'success' || status === 'skipped')) {
+    let unrecorded: string | null = null;
+    try {
+      if ((await destination.pending()).includes(legacyAttachmentId)) unrecorded = 'conversation_file_notice_not_recorded';
+    } catch (error: any) {
+      unrecorded = error?.message || String(error);
+    }
+    if (unrecorded) {
+      const failure = await markArtifactRetryable(db, artifact, { owner, token, version }, unrecorded);
+      if (failure.terminal) return { disposition: 'ack', outcome: 'terminal_failed', reason: 'max_attempts_exhausted' };
+      return { disposition: 'retry', error: unrecorded };
+    }
+  }
+
   if (status === 'success' && mirror) {
     const written = await transitionArtifact(db, {
       tenant: job.tenantId,
@@ -272,12 +315,50 @@ async function markArtifactRetryable(
     nextAttemptAt: terminal ? undefined : new Date(Date.now() + boundedBackoffMs(artifact.attempt_count)),
     error,
   });
+  if (terminal) await abandonConversationReplyFile(db, artifact);
   return { terminal };
+}
+
+/**
+ * An accepted conversation reply's file has run out of retries: say so on the
+ * message now. Nothing else reads it, so a failure here only delays the notice,
+ * which the message gives by itself after a while.
+ */
+export async function abandonConversationReplyFile(db: any, artifact: InboundArtifactRecord): Promise<void> {
+  try {
+    const inbox = await getInbox(db, artifact.tenant, artifact.inbox_id);
+    if (!inbox || !isConversationReply(inbox) || !inbox.rfc_message_id) return;
+    const destination = await openTicketConversationArtifactDestination({
+      tenantId: inbox.tenant,
+      providerId: inbox.provider_id,
+      emailData: { id: inbox.rfc_message_id, provider: inbox.provider_type } as EmailMessageDetails,
+    });
+    await destination?.abandon([resolveLegacyAttachmentId(artifact, '')]);
+  } catch (error: any) {
+    console.warn('[InboundEmailArtifacts] could not mark a conversation reply file missing', {
+      tenantId: artifact.tenant,
+      inboxId: artifact.inbox_id,
+      error: error?.message || String(error),
+    });
+  }
+}
+
+/** An accepted conversation reply has no native ticket effects, so its inbox ends `skipped`. */
+function isConversationReply(inbox: { status: string; outcome_reason?: string | null }): boolean {
+  return inbox.status === 'skipped' && inbox.outcome_reason === 'conversation_accepted';
 }
 
 function resolveLegacyAttachmentId(artifact: InboundArtifactRecord, emailId: string): string {
   if (artifact.artifact_type === 'original_email') return ORIGINAL_EMAIL_ATTACHMENT_ID;
   return artifact.source_attachment_id ?? artifact.artifact_key;
+}
+
+/** The inbox's comment is an internal note, so its files must not reach the client portal. */
+async function isInternalComment(db: any, tenant: string, commentId: string | null | undefined): Promise<boolean> {
+  if (!commentId) return false;
+  const { tenantDb } = await import('@alga-psa/db');
+  const comment = await tenantDb(db, tenant).table('comments').where({ comment_id: commentId }).first('is_internal');
+  return Boolean(comment?.is_internal);
 }
 
 async function readLegacyMirror(

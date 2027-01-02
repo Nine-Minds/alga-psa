@@ -12,6 +12,7 @@ import {
   CreateExportBatchInput,
   CreateExportLineInput,
   CreateExportErrorInput,
+  FailedExportLineUpdate,
   UpdateExportBatchStatusInput
 } from '../repositories/accountingExportRepository';
 import { AccountingAdapterRegistry } from '../adapters/accounting/registry';
@@ -27,7 +28,7 @@ import {
 import { AccountingExportValidation } from './accountingExportValidation';
 import { getExternalTaxImportService } from './externalTaxImportService';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
-import { AppError, sanitizeProviderMessage } from '@alga-psa/core';
+import { AppError, sanitizeLogString, sanitizeProviderMessage } from '@alga-psa/core';
 import { getQuickBooksDesktopSettingsForTenant, getXeroCsvSettingsForTenant } from '@alga-psa/integrations/runtime';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
@@ -63,6 +64,7 @@ export interface AccountingExportExecutionResult extends AccountingExportDeliver
 }
 
 const MAX_REPORTED_VALIDATION_ERRORS = 5;
+const MAX_EXPORT_ERROR_SUMMARY_LENGTH = 500;
 
 /**
  * Build the human-readable reason for a validation failure from the per-line
@@ -91,6 +93,11 @@ export class AccountingExportService {
   private isTransactionalExecution = false;
   private readonly afterCommit: Array<() => Promise<void>> = [];
   private readonly afterRollback: Array<() => Promise<void>> = [];
+  private recordedExecutionFailure: {
+    notes: string;
+    errors: Array<Omit<CreateExportErrorInput, 'batch_id'>>;
+    failedLines: FailedExportLineUpdate[];
+  } | null = null;
   constructor(
     private readonly repository: AccountingExportRepository,
     private readonly adapterRegistry: AccountingAdapterRegistry,
@@ -347,8 +354,14 @@ export class AccountingExportService {
               }];
             })
           : [];
-        await this.repository.failExecution(batchId, executionId,
-          error instanceof Error ? error.message : 'Accounting export failed', validationErrors);
+        const recorded = scopedService?.recordedExecutionFailure;
+        const errorsToPersist = [
+          ...validationErrors,
+          ...(recorded?.errors ?? [])
+        ];
+        const failedLines = recorded?.failedLines ?? [];
+        const failureNotes = recorded?.notes ?? buildExportFailureSummary(error);
+        await this.repository.failExecution(batchId, executionId, failureNotes, errorsToPersist, failedLines);
         throw error;
       }
       // Tax import opens its own invoice transaction, so run it only after the
@@ -566,6 +579,9 @@ export class AccountingExportService {
       }
 
       const hasDeliveredLines = deliveryResult.deliveredLines.length > 0;
+      // A document that exists remotely but could not be finalised locally (e.g. a
+      // Xero-assigned number that clashed) needs a person, not a blind retry.
+      const hasRemoteRetainedDocument = failedDocuments.some((failure) => failure.metadata?.remoteDocumentCreated === true);
       if (failedDocuments.length === 0) {
         await this.repository.updateBatchStatus(batchId, {
           status: 'delivered',
@@ -574,7 +590,7 @@ export class AccountingExportService {
         });
       } else {
         await this.repository.updateBatchStatus(batchId, {
-          status: hasDeliveredLines ? 'needs_attention' : 'failed',
+          status: hasDeliveredLines || hasRemoteRetainedDocument ? 'needs_attention' : 'failed',
           delivered_at: hasDeliveredLines ? new Date().toISOString() : undefined,
           notes: `${failedDocuments.length} of ${transformResult.documents.length} document(s) failed to deliver. See batch errors for details.`
         });
@@ -627,8 +643,27 @@ export class AccountingExportService {
         resolveEntityOutcome(context.lines, deliveryResult.deliveredLines, failedDocuments)
       );
     } catch (error: any) {
+      const failureSummary = buildExportFailureSummary(error);
+      const errorCode = error instanceof AppError ? error.code : undefined;
+      const errorDetails =
+        error instanceof AppError && error.details && typeof error.details === 'object'
+          ? (error.details as Record<string, unknown>)
+          : undefined;
+      const correlationId =
+        typeof errorDetails?.correlationId === 'string' && errorDetails.correlationId.trim().length > 0
+          ? errorDetails.correlationId.trim()
+          : undefined;
+
+      logger.warn('[AccountingExportService] Accounting export failed', {
+        batchId,
+        adapterType: adapter.type,
+        code: errorCode,
+        correlationId,
+        summary: failureSummary
+      });
+
       try {
-        await this.persistAdapterFailure({
+        const persistedFailure = await this.persistAdapterFailure({
           batchId,
           adapterType: adapter.type,
           context,
@@ -636,10 +671,18 @@ export class AccountingExportService {
           error
         });
 
-        await this.repository.updateBatchStatus(batchId, {
-          status: 'failed',
-          notes: error?.message ?? 'Accounting export failed'
-        });
+        this.recordedExecutionFailure = {
+          notes: failureSummary,
+          errors: persistedFailure.errors,
+          failedLines: persistedFailure.failedLines
+        };
+
+        if (!this.isTransactionalExecution) {
+          await this.repository.updateBatchStatus(batchId, {
+            status: 'failed',
+            notes: failureSummary
+          });
+        }
 
         await publishEvent({
           eventType: 'ACCOUNTING_EXPORT_FAILED',
@@ -648,7 +691,8 @@ export class AccountingExportService {
             batchId: context.batch.batch_id,
             adapterType: adapter.type,
             error: {
-              message: error?.message ?? 'Unknown accounting export failure'
+              message: failureSummary,
+              ...(errorCode ? { code: errorCode } : {})
             }
           }
         });
@@ -758,105 +802,245 @@ export class AccountingExportService {
     context: AccountingExportAdapterContext;
     transformResult: AccountingExportTransformResult | null;
     error: unknown;
-  }): Promise<void> {
+  }): Promise<{
+    errors: Array<Omit<CreateExportErrorInput, 'batch_id'>>;
+    failedLines: FailedExportLineUpdate[];
+  }> {
     const { error, transformResult, context, batchId, adapterType } = params;
     if (!(error instanceof AppError)) {
-      return;
+      return { errors: [], failedLines: [] };
     }
 
-    const details = Array.isArray((error.details as any)?.errors)
-      ? ((error.details as any).errors as Array<Record<string, any>>)
+    const errorDetails =
+      error.details && typeof error.details === 'object'
+        ? (error.details as Record<string, unknown>)
+        : {};
+    const details = Array.isArray(errorDetails.errors)
+      ? (errorDetails.errors as Array<Record<string, any>>)
       : [];
 
-    if (details.length === 0) {
-      return;
-    }
-
-    const documentsById: Map<string, AccountingExportDocument> = new Map();
-    if (transformResult) {
-      for (const document of transformResult.documents) {
-        documentsById.set(document.documentId, document);
-      }
-    }
-
     const correlationId =
-      typeof (error.details as any)?.correlationId === 'string'
-        ? (error.details as any).correlationId
+      typeof errorDetails.correlationId === 'string' && errorDetails.correlationId.trim().length > 0
+        ? errorDetails.correlationId.trim()
         : undefined;
+    const providerErrorCode =
+      typeof errorDetails.providerErrorCode === 'string' && errorDetails.providerErrorCode.trim().length > 0
+        ? errorDetails.providerErrorCode.trim()
+        : typeof errorDetails.providerErrorCode === 'number'
+          ? String(errorDetails.providerErrorCode)
+          : undefined;
+    const status = typeof errorDetails.status === 'number' ? errorDetails.status : undefined;
 
-    for (const detail of details) {
-      const documentId =
-        typeof detail.documentId === 'string'
-          ? detail.documentId
-          : typeof detail.document_id === 'string'
-            ? detail.document_id
-            : undefined;
+    const errorsToPersist: Array<Omit<CreateExportErrorInput, 'batch_id'>> = [];
+    const failedLines: FailedExportLineUpdate[] = [];
+    const failedLineIds = new Set<string>();
 
-      const document = documentId ? documentsById.get(documentId) : undefined;
-      const lineIds = document?.lineIds ?? [];
+    const recordFailedLine = (lineId: string, notes: string) => {
+      if (failedLineIds.has(lineId)) {
+        return;
+      }
+      failedLineIds.add(lineId);
+      failedLines.push({ line_id: lineId, notes });
+    };
 
-      // Both the top-level detail message and per-item validation messages are
-      // provider-sourced strings; scrub them before they land in the durable
-      // error message / line notes columns.
-      const validationMessages = Array.isArray(detail.validationErrors)
-        ? detail.validationErrors
-            .map((item: any) => item?.message)
-            .filter((message: unknown): message is string => typeof message === 'string' && message.trim().length > 0)
-            .map((message: string) => sanitizeProviderMessage(message))
-        : [];
-
-      // Dedupe repeated provider messages for the human-facing summary: when
-      // every line fails the same way (e.g. one bad service mapping), Xero
-      // repeats the identical validation message per line. The full per-line
-      // list still lands in metadata.validationErrors below, so no line-level
-      // evidence is lost.
-      const detailMessageParts = Array.from(
-        new Set(
-          [
-            typeof detail.message === 'string' ? sanitizeProviderMessage(detail.message) : undefined,
-            ...validationMessages
-          ].filter((part): part is string => Boolean(part))
-        )
+    if (details.length === 0) {
+      const rawProviderMessage =
+        typeof errorDetails.providerMessage === 'string' && errorDetails.providerMessage.trim().length > 0
+          ? errorDetails.providerMessage.trim()
+          : undefined;
+      const sanitizedProviderMessage =
+        rawProviderMessage && rawProviderMessage !== 'Unknown provider error'
+          ? sanitizeProviderMessage(rawProviderMessage)
+          : undefined;
+      const batchFailureMessage = capExportErrorSummary(
+        sanitizedProviderMessage && sanitizedProviderMessage !== 'Unknown provider error'
+          ? sanitizedProviderMessage
+          : sanitizeProviderMessage(error.message)
       );
 
-      const detailMessage =
-        detailMessageParts.length > 0 ? detailMessageParts.join(' | ') : sanitizeProviderMessage(error.message);
-
-      // Batch error metadata is readable with billing settings access, so it
-      // holds allowlisted diagnostics only — never raw provider payloads.
       const metadata = sanitizeExportErrorMetadata({
         adapterType,
         adapterCode: error.code,
-        documentId: documentId ?? null,
         correlationId: correlationId ?? null,
-        validationErrors: Array.isArray(detail.validationErrors) ? detail.validationErrors : undefined
+        ...(providerErrorCode !== undefined ? { providerErrorCode } : {}),
+        ...(status !== undefined ? { status } : {})
       });
 
-      if (lineIds.length > 0) {
-        for (const lineId of lineIds) {
-          await this.repository.updateLine(lineId, {
-            status: 'failed',
-            external_document_ref: null,
-            notes: detailMessage
-          });
-          await this.repository.addError({
-            batch_id: batchId,
-            line_id: lineId,
+      errorsToPersist.push({
+        line_id: null,
+        code: error.code,
+        message: batchFailureMessage,
+        metadata
+      });
+
+      for (const line of context.lines ?? []) {
+        if (line.status !== 'delivered') {
+          recordFailedLine(line.line_id, batchFailureMessage);
+        }
+      }
+    } else {
+      const documentsByKey: Map<string, AccountingExportDocument> = new Map();
+      const registerDocumentKey = (key: unknown, document: AccountingExportDocument) => {
+        if (typeof key !== 'string') {
+          return;
+        }
+        const trimmed = key.trim();
+        if (trimmed.length === 0 || documentsByKey.has(trimmed)) {
+          return;
+        }
+        documentsByKey.set(trimmed, document);
+      };
+
+      if (transformResult) {
+        for (const document of transformResult.documents) {
+          registerDocumentKey(document.documentId, document);
+        }
+        for (const document of transformResult.documents) {
+          const payload = document.payload as Record<string, any> | undefined;
+          if (!payload || typeof payload !== 'object') {
+            continue;
+          }
+          const invoice =
+            payload.invoice && typeof payload.invoice === 'object'
+              ? (payload.invoice as Record<string, any>)
+              : undefined;
+          registerDocumentKey(invoice?.invoiceId, document);
+          registerDocumentKey(invoice?.invoiceNumber, document);
+          registerDocumentKey(invoice?.externalInvoiceId, document);
+          registerDocumentKey(invoice?.metadata?.invoiceNumber, document);
+          registerDocumentKey(payload.provisionalInvoiceNumber, document);
+          registerDocumentKey(payload.invoiceNumber, document);
+          registerDocumentKey(payload.externalInvoiceId, document);
+        }
+      }
+
+      const lineIdsByFallbackKey = new Map<string, string[]>();
+      const registerLineKey = (key: unknown, lineId: string) => {
+        if (typeof key !== 'string') {
+          return;
+        }
+        const trimmed = key.trim();
+        if (trimmed.length === 0) {
+          return;
+        }
+        const existing = lineIdsByFallbackKey.get(trimmed) ?? [];
+        if (!existing.includes(lineId)) {
+          existing.push(lineId);
+          lineIdsByFallbackKey.set(trimmed, existing);
+        }
+      };
+
+      for (const line of context.lines ?? []) {
+        registerLineKey(line.document_id, line.line_id);
+        registerLineKey(line.external_document_ref, line.line_id);
+        registerLineKey(line.payload?.invoice_number, line.line_id);
+        registerLineKey(line.payload?.document_number, line.line_id);
+      }
+
+      for (const detail of details) {
+        const rawDocumentId =
+          typeof detail.documentId === 'string'
+            ? detail.documentId
+            : typeof detail.document_id === 'string'
+              ? detail.document_id
+              : undefined;
+        const documentId = rawDocumentId?.trim() || undefined;
+
+        const document = documentId ? documentsByKey.get(documentId) : undefined;
+        const lineIds =
+          document?.lineIds && document.lineIds.length > 0
+            ? document.lineIds
+            : documentId
+              ? (lineIdsByFallbackKey.get(documentId) ?? [])
+              : [];
+
+        // Both the top-level detail message and per-item validation messages are
+        // provider-sourced strings; scrub them before they land in the durable
+        // error message / line notes columns.
+        const validationMessages = Array.isArray(detail.validationErrors)
+          ? detail.validationErrors
+              .map((item: any) => item?.message)
+              .filter((message: unknown): message is string => typeof message === 'string' && message.trim().length > 0)
+              .map((message: string) => sanitizeProviderMessage(message))
+          : [];
+        const uniqueValidationMessages = Array.from(new Set(validationMessages));
+        const sanitizedDetailMessage =
+          typeof detail.message === 'string' && detail.message.trim().length > 0
+            ? sanitizeProviderMessage(detail.message)
+            : undefined;
+        const includeDetailMessage =
+          Boolean(sanitizedDetailMessage) &&
+          (uniqueValidationMessages.length === 0 ||
+            sanitizedDetailMessage !== uniqueValidationMessages.join('; '));
+
+        // Dedupe repeated provider messages for the human-facing summary: when
+        // every line fails the same way (e.g. one bad service mapping), Xero
+        // repeats the identical validation message per line. The full per-line
+        // list still lands in metadata.validationErrors below, so no line-level
+        // evidence is lost.
+        const detailMessageParts = Array.from(
+          new Set(
+            [
+              includeDetailMessage ? sanitizedDetailMessage : undefined,
+              ...uniqueValidationMessages
+            ].filter((part): part is string => Boolean(part))
+          )
+        );
+
+        const detailMessage = capExportErrorSummary(
+          detailMessageParts.length > 0 ? detailMessageParts.join(' | ') : sanitizeProviderMessage(error.message)
+        );
+
+        // Batch error metadata is readable with billing settings access, so it
+        // holds allowlisted diagnostics only — never raw provider payloads.
+        const metadata = sanitizeExportErrorMetadata({
+          adapterType,
+          adapterCode: error.code,
+          documentId: documentId ?? null,
+          correlationId: correlationId ?? null,
+          ...(providerErrorCode !== undefined ? { providerErrorCode } : {}),
+          ...(status !== undefined ? { status } : {}),
+          validationErrors: Array.isArray(detail.validationErrors) ? detail.validationErrors : undefined
+        });
+
+        if (lineIds.length > 0) {
+          for (const lineId of lineIds) {
+            recordFailedLine(lineId, detailMessage);
+            errorsToPersist.push({
+              line_id: lineId,
+              code: error.code,
+              message: detailMessage,
+              metadata
+            });
+          }
+        } else {
+          errorsToPersist.push({
+            line_id: null,
             code: error.code,
             message: detailMessage,
             metadata
           });
         }
-      } else {
+      }
+    }
+
+    if (!this.isTransactionalExecution) {
+      for (const lineUpdate of failedLines) {
+        await this.repository.updateLine(lineUpdate.line_id, {
+          status: 'failed',
+          external_document_ref: null,
+          notes: lineUpdate.notes
+        });
+      }
+      for (const err of errorsToPersist) {
         await this.repository.addError({
           batch_id: batchId,
-          line_id: null,
-          code: error.code,
-          message: detailMessage,
-          metadata
+          ...err
         });
       }
     }
+
+    return { errors: errorsToPersist, failedLines };
   }
 
   /**
@@ -925,6 +1109,96 @@ export class AccountingExportService {
   }
 }
 
+const ALLOWED_EXPORT_ERROR_METADATA_KEYS = new Set([
+  'adapterType',
+  'adapterCode',
+  'documentId',
+  'correlationId',
+  'providerErrorCode',
+  'providerErrorType',
+  'status',
+  'validationErrors',
+  'intuitTid',
+  'remoteDocumentCreated',
+  'externalInvoiceId',
+  'xeroNumber',
+  'linkedInvoiceId',
+  'xeroInvoiceIds'
+]);
+
+function capExportErrorSummary(message: string, maxLength = MAX_EXPORT_ERROR_SUMMARY_LENGTH): string {
+  const trimmed = message.trim();
+  if (trimmed.length <= maxLength) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+}
+
+function buildExportFailureSummary(error: unknown): string {
+  if (error instanceof AppError) {
+    const details =
+      error.details && typeof error.details === 'object'
+        ? (error.details as Record<string, unknown>)
+        : undefined;
+    const rawDetailErrors = Array.isArray(details?.errors)
+      ? (details.errors as Array<Record<string, any>>)
+      : [];
+    const detailReasons = Array.from(
+      new Set(
+        rawDetailErrors
+          .flatMap((detail) => {
+            if (!detail || typeof detail !== 'object') {
+              return [];
+            }
+            const validationMessages = Array.isArray(detail.validationErrors)
+              ? detail.validationErrors
+                  .map((item: any) => item?.message)
+                  .filter((msg: unknown): msg is string => typeof msg === 'string' && msg.trim().length > 0)
+                  .map((msg: string) => sanitizeProviderMessage(msg))
+              : [];
+            if (validationMessages.length > 0) {
+              return validationMessages;
+            }
+            return typeof detail.message === 'string' && detail.message.trim().length > 0
+              ? [sanitizeProviderMessage(detail.message)]
+              : [];
+          })
+          .filter(Boolean)
+      )
+    );
+    const rawProviderMessage =
+      typeof details?.providerMessage === 'string' && details.providerMessage.trim().length > 0
+        ? details.providerMessage.trim()
+        : undefined;
+    const sanitizedProviderMessage =
+      rawProviderMessage && rawProviderMessage !== 'Unknown provider error'
+        ? sanitizeProviderMessage(rawProviderMessage)
+        : undefined;
+    const providerReason =
+      detailReasons.length > 0
+        ? detailReasons.join('; ')
+        : sanitizedProviderMessage && sanitizedProviderMessage !== 'Unknown provider error'
+          ? sanitizedProviderMessage
+          : undefined;
+
+    const baseMessage =
+      typeof error.message === 'string' && error.message.trim().length > 0
+        ? sanitizeLogString(error.message.trim())
+        : 'Accounting export failed';
+
+    if (providerReason && !baseMessage.includes(providerReason)) {
+      return capExportErrorSummary(`${baseMessage}: ${providerReason}`);
+    }
+    return capExportErrorSummary(baseMessage);
+  }
+
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return capExportErrorSummary(sanitizeLogString(error.message));
+  }
+
+  return 'Accounting export failed';
+}
+
 /**
  * Batch error metadata is later readable through the billing settings UI/API,
  * so only allowlisted diagnostics may be persisted. Strips raw provider
@@ -934,7 +1208,7 @@ export class AccountingExportService {
 function sanitizeExportErrorMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(metadata)) {
-    if (key === 'raw' || key === 'originalError') {
+    if (!ALLOWED_EXPORT_ERROR_METADATA_KEYS.has(key) || value === undefined) {
       continue;
     }
     if (key === 'validationErrors' && Array.isArray(value)) {
@@ -944,9 +1218,17 @@ function sanitizeExportErrorMetadata(metadata: Record<string, unknown>): Record<
           // Validation messages come from the provider, so they get the same
           // token/secret scrubbing as every other provider-sourced string.
           message: typeof entry.message === 'string' ? sanitizeProviderMessage(entry.message) : 'Validation error',
-          field: typeof entry.field === 'string' ? entry.field : undefined
+          field: typeof entry.field === 'string' ? sanitizeProviderMessage(entry.field) : undefined
         };
       });
+      continue;
+    }
+    if (typeof value === 'string') {
+      result[key] = sanitizeLogString(value);
+      continue;
+    }
+    if (Array.isArray(value)) {
+      result[key] = value.map((entry) => (typeof entry === 'string' ? sanitizeLogString(entry) : entry));
       continue;
     }
     result[key] = value;

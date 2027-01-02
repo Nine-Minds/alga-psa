@@ -1,9 +1,9 @@
 import type { Knex } from 'knex';
 import { tenantClientOwnership } from '@alga-psa/db';
+import { timeEntryReportClientAdapter } from '@alga-psa/shared/lib/ticketQuery/ticketTimeEntries';
 import type { ClientOwnership, ClientOwnershipChain } from '@alga-psa/db/tenantTableManifest';
 import {
   polymorphicClientsHook,
-  polymorphicUnownedHook,
   type RelationshipSqlAdapter,
 } from '@alga-psa/authorization/kernel';
 
@@ -29,11 +29,6 @@ export function classifyTableOwnership(table: string): TableOwnershipKind {
   if (!ownership) return 'undeclared';
   return ownership.by === 'exempt' ? 'exempt' : 'owned';
 }
-
-// LEVERAGE: pattern own-clientless-resolver-rows — S10's time-entry adapter says "a client-less work item's entry stays
-// visible to its own user"; the report layer restates that one fact per table because the manifest cannot carry it.
-// A manifest-level "rows with no client belong to <column>" would let the list adapter and this one share it.
-const OWN_CLIENTLESS_ROWS: Readonly<Record<string, string>> = { time_entries: 'user_id' };
 
 const deny = (builder: Knex.QueryBuilder) => void builder.whereRaw('1 = 0');
 
@@ -118,22 +113,10 @@ function adapterFor(ownership: Exclude<ClientOwnership, { by: 'exempt' }>, table
           }
         });
       });
-    case 'resolver': {
-      const ownedByClients = polymorphicClientsHook(table, alias);
-      const ownerColumn = OWN_CLIENTLESS_ROWS[table];
-      if (!ownerColumn) return applyClientsAdapter(ownedByClients);
-      const ownedByNoClient = polymorphicUnownedHook(table, alias);
-      return applyClientsAdapter((builder, ids) => {
-        builder.where(function inScopeOrOwnClientless(this: Knex.QueryBuilder) {
-          ownedByClients(this, ids);
-          this.orWhere(function ownClientless(this: Knex.QueryBuilder) {
-            ownedByNoClient(this);
-            if (userId) this.where(`${alias}.${ownerColumn}`, userId);
-            else deny(this);
-          });
-        });
-      });
-    }
+    case 'resolver':
+      return table === 'time_entries'
+        ? timeEntryReportClientAdapter(alias, userId)
+        : applyClientsAdapter(polymorphicClientsHook(table, alias));
   }
 }
 

@@ -55,7 +55,7 @@ const WorkItemListPanel: React.FC<WorkItemListPanelProps> = ({
   return (
     <div className="w-1/4 p-2 bg-[rgb(var(--color-border-50))] overflow-y-auto">
       <h2 className="text-xl font-bold mb-4 text-[rgb(var(--color-text-900))]">
-        {t('workItems.title', { defaultValue: 'Work Items' })}
+        {t('workItems.title', { defaultValue: 'Work items' })}
       </h2>
 
       <div className="space-y-3 mb-4">
@@ -66,7 +66,7 @@ const WorkItemListPanel: React.FC<WorkItemListPanelProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             onClear={() => onSearchChange('')}
-            className="mb-0 w-full h-9 text-sm"
+            className="mb-0 w-full text-sm"
             containerClassName="flex-1"
           />
           <Button
