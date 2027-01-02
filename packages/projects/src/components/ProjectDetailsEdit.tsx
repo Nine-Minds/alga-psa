@@ -218,7 +218,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
       if (activeStagingClaims > 0) {
         const projectId = project.project_id;
         toast((toastInstance) => (
-          <span className="flex flex-col gap-2" id="project-close-staging-claims">
+          <span className="flex flex-col gap-head" id="project-close-staging-claims">
             {t('staging.closeWarning', '{{count}} reserved or staged item(s) still hold stock for this project.', { count: activeStagingClaims })}
             <span className="flex gap-toolbar">
               <Button
@@ -304,7 +304,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               value={project.project_name}
               onChange={handleInputChange}
               placeholder={t('projectEdit.projectNamePlaceholder', 'Enter project name...')}
-              className={`w-full text-base font-medium p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
+              className={`w-full text-base font-medium border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
                 hasAttemptedSubmit && !project.project_name?.trim() ? 'border-destructive' : 'border-gray-300'
               }`}
               rows={1}
@@ -323,7 +323,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               value={project.description || ''}
               onChange={handleInputChange}
               placeholder={t('projectEdit.descriptionPlaceholder', 'Enter project description...')}
-              className="w-full text-sm p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+              className="w-full text-sm border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
               rows={3}
             />
           </div>)}
@@ -507,7 +507,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>
 
           {isVisible('is_inactive') && (<div className="flex items-center space-x-toolbar">
-            <span className={`px-2 py-1 rounded text-sm ${project.is_inactive ? 'text-gray-800' : 'text-gray-800'}`}>
+            <span className="text-sm text-gray-800">
               {project.is_inactive
                 ? t('common:status.inactive', 'Inactive')
                 : t('common:status.active', 'Active')}

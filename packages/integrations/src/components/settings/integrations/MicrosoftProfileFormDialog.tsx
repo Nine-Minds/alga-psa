@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -407,7 +408,7 @@ export function MicrosoftProfileFormDialog({
                 {t('integrations.microsoft.settings.dialog.capabilitiesHelp', { defaultValue: 'Only checked services can use this Microsoft app.' })}
               </p>
             </div>
-            <div className="grid gap-field sm:grid-cols-2">
+            <CardColumns wide>
               {capabilityDescriptors.map((capability) => (
                 <div key={capability.consumerType} className="rounded-lg border bg-muted/10 p-tile">
                   <Checkbox
@@ -419,7 +420,7 @@ export function MicrosoftProfileFormDialog({
                   <p className="mt-help text-xs text-muted-foreground">{capability.description}</p>
                 </div>
               ))}
-            </div>
+            </CardColumns>
           </div>
         </div>
 

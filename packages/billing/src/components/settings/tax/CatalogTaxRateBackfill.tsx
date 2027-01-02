@@ -107,7 +107,7 @@ export function CatalogTaxRateBackfill() {
     : '';
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="cancel-catalog-tax-backfill-button" variant="ghost" onClick={() => setIsOpen(false)}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -198,7 +198,7 @@ export function CatalogTaxRateBackfill() {
                     />
                     <span className="text-sm">
                       <span className="font-medium">{item.service_name}</span>
-                      <span className="ml-2 text-muted-foreground">({item.item_kind})</span>
+                      <span className="ml-toolbar text-muted-foreground">({item.item_kind})</span>
                     </span>
                   </label>
                 ))}

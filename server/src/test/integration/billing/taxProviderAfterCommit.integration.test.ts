@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   db: null as any, tenant: '', userId: '', flagOn: true, permitted: true, userType: 'internal',
   /** Read narrowing applied to a quote once it is converted. */
   convertedQuoteRead: null as null | { selectedClientIds?: string[]; redactedFields?: string[] },
+  failAudit: false,
 }));
 
 vi.mock('../../../lib/eventBus/publishers', async (importOriginal) => ({
@@ -65,13 +66,23 @@ vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: async () => ({ knex: state.db, tenant: state.tenant }),
+  // The last write of a finalize: failing it rolls the whole transaction back.
+  writeInvoiceAudit: async (...args: any[]) => {
+    const actual = await importOriginal<typeof import('@alga-psa/db')>();
+    if (state.failAudit && args[2] === 'invoice_finalized') throw new Error('audit unavailable');
+    return (actual.writeInvoiceAudit as any)(...args);
+  },
 }));
 vi.mock('@alga-psa/core/features', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
   isFeatureFlagEnabled: async () => state.flagOn,
 }));
 
-import { withTransaction } from '@alga-psa/db';
+import { listInvoiceAuditHistory, withTransaction } from '@alga-psa/db';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { registerTaxProviderCommitHandler } from '@alga-psa/billing/lib/tax-provider/registerCommitHandler';
 import { registerWorkflowInvoiceTaxCalculator } from '@alga-psa/shared/workflow/runtime/registries/workflowInvoiceTaxRegistry';
 import { convertQuoteToDraftInvoice as convertInWorkflow } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { buildContractCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
@@ -106,12 +117,17 @@ const fake = createFakeTaxProvider();
 let calls: TaxProviderDocumentInput[] = [];
 let hold: Promise<void> | null = null;
 let explode = false;
+let commits: string[] = [];
 const unregister = registerTaxProvider({
   id: 'fake',
   async forTenant(forTenant): Promise<TaxProvider> {
     const provider = await fake.definition.forTenant(forTenant);
     return {
       ...provider,
+      async commit(ref) {
+        commits.push(ref.documentCode);
+        return provider.commit(ref);
+      },
       async calculate(input) {
         calls.push(input);
         if (explode) throw new TypeError('unexpected');
@@ -313,6 +329,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   calls = [];
+  commits = [];
+  state.failAudit = false;
   hold = null;
   explode = false;
   Object.assign(state, { flagOn: true, permitted: true, userType: 'internal', convertedQuoteRead: null });
@@ -403,10 +421,8 @@ describe('recurring generation, which owns the outer transaction', () => {
     }
   }, 120_000);
 
-  // Unchanged by this slice, and not specific to providers: the finalize inside
-  // the generating transaction validates on another connection, which cannot see
-  // the invoice yet. S8 owns zero-dollar auto-finalize.
-  it.each(['fake', null])('rolls back a zero-dollar auto-finalize (provider %s)', async (provider) => {
+  /** A free contract line whose client finalizes zero-dollar invoices. */
+  async function zeroDollarWorld() {
     const client = await insertClient();
     const contractId = uuidv4();
     const line = await createFixedPlanAssignment(fixtures(client.clientId), await service('Free', 0), {
@@ -420,23 +436,232 @@ describe('recurring generation, which owns the outer transaction', () => {
     await db.transaction((trx) => materializeContractCadenceServicePeriodsForContract(trx, {
       tenant, contractId, sourceRunPrefix: 'tax-zero',
     }));
-    await db('tenant_settings').where({ tenant }).update({ default_tax_provider: provider });
+    const generate = () => generateInvoiceForNormalizedSelectionInputs({
+      user: { user_id: userId, user_type: 'internal', tenant } as never,
+      tenant,
+      knex: db,
+      normalizedSelectorInputs: [buildContractCadenceDueSelectionInput({
+        clientId: client.clientId, contractId, contractLineId: line.contractLineId,
+        windowStart: '2026-01-01T00:00:00Z', windowEnd: '2026-02-01T00:00:00Z',
+      })],
+    });
+    return { ...client, generate };
+  }
+
+  it('finalizes a zero-dollar provider invoice after its tax, and queues the commit', async () => {
+    const world = await zeroDollarWorld();
+
+    const generated = (await world.generate())!;
+
+    const after = await saved(generated.invoice_id);
+    expect(after.invoice.finalized_at).not.toBeNull();
+    expect(generated.status).toBe(after.invoice.status);
+    expect(after.queued).toEqual(expect.arrayContaining([['commit', 'pending']]));
+    expect(after.queued.filter(([operation]) => operation === 'commit')).toHaveLength(1);
+    expect(commits).toEqual([]);
+  }, 120_000);
+
+  it('keeps a zero-dollar provider draft, with the reason, while the provider is down', async () => {
+    const world = await zeroDollarWorld();
+    fake.setFault('down');
+
+    const generated = (await world.generate())!;
+
+    const after = await saved(generated.invoice_id);
+    expect([after.invoice.status, after.invoice.finalized_at]).toEqual(['draft', null]);
+    expect(after.queued).toEqual([['calculate', 'pending']]);
+    const reason = 'Cannot finalize: tax has not been calculated for this invoice yet.';
+    const history = () => listInvoiceAuditHistory(db, tenant, generated.invoice_id);
+    expect(await history()).toEqual([
+      expect.objectContaining({ operation: 'invoice_auto_finalize_refused', reason }),
+    ]);
+
+    // The reason outlives the calculation that later succeeds.
+    fake.setFault(null);
+    await calculateTaxAfterCommit(db, tenant, generated.invoice_id);
+    expect((await saved(generated.invoice_id)).document.status).toBe('calculated');
+    expect((await history())[0].reason).toBe(reason);
+  }, 120_000);
+
+  // On main too: the finalize inside the generating transaction validates on
+  // another connection, which cannot see the invoice yet. Left as it was.
+  it('rolls back a zero-dollar auto-finalize without a provider', async () => {
+    const world = await zeroDollarWorld();
+    await db('tenant_settings').where({ tenant }).update({ default_tax_provider: null });
     try {
-      await expect(generateInvoiceForNormalizedSelectionInputs({
-        user: { user_id: userId, user_type: 'internal', tenant } as never,
-        tenant,
-        knex: db,
-        normalizedSelectorInputs: [buildContractCadenceDueSelectionInput({
-          clientId: client.clientId, contractId, contractLineId: line.contractLineId,
-          windowStart: '2026-01-01T00:00:00Z', windowEnd: '2026-02-01T00:00:00Z',
-        })],
-      })).rejects.toThrow('Invoice not found');
+      await expect(world.generate()).rejects.toThrow('Invoice not found');
     } finally {
       await db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
     }
 
-    expect(await db('invoices').where({ tenant, client_id: client.clientId })).toEqual([]);
+    expect(await db('invoices').where({ tenant, client_id: world.clientId })).toEqual([]);
     expect(calls).toHaveLength(0);
+  }, 120_000);
+});
+
+describe('finalizing a provider invoice', () => {
+  let removeCommitHandler: () => void;
+  let removeCalculateHandler: () => void;
+  beforeAll(() => {
+    removeCalculateHandler = registerTaxProviderCalculateHandler();
+    removeCommitHandler = registerTaxProviderCommitHandler();
+  });
+  afterAll(() => {
+    removeCalculateHandler();
+    removeCommitHandler();
+  });
+
+  const draft = async (items: Array<Record<string, unknown>> = oneLine()) => {
+    const { clientId } = await insertClient();
+    return (await manualInvoice(clientId, items)).invoice_id as string;
+  };
+  const finalize = (invoiceId: string) =>
+    finalizeInvoiceWithKnex(invoiceId, db, tenant, userId, { internalValidation: true, skipAutoApply: true });
+  const commitOperations = async (invoiceId: string) => (await db('tax_provider_operations')
+    .where({ tenant, invoice_id: invoiceId, operation: 'commit' }));
+  const runWorker = async () => {
+    await db('tax_provider_operations').where({ tenant, status: 'pending' }).update({ next_attempt_at: db.fn.now() });
+    return runTaxProviderOperations(db, tenant);
+  };
+  const markStale = (trx: Knex.Transaction, invoiceId: string) =>
+    markInvoiceTaxPending(trx, tenant, { invoiceId, provider: 'fake' });
+  const expectUnfinalized = async (invoiceId: string) => {
+    const after = await saved(invoiceId);
+    expect([after.invoice.status, after.invoice.finalized_at]).toEqual(['draft', null]);
+    expect(await commitOperations(invoiceId)).toEqual([]);
+  };
+
+  it.each(['pending', 'failed', 'stale'])('is refused while the tax is %s', async (state_) => {
+    if (state_ === 'pending') fake.setFault('down');
+    const invoiceId = await draft();
+    if (state_ === 'failed') {
+      await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId })
+        .update({ status: 'failed', last_error: 'Bad address.' });
+    }
+    if (state_ === 'stale') await db.transaction((trx) => markStale(trx, invoiceId));
+
+    await expect(finalize(invoiceId)).rejects.toThrow('Cannot finalize: tax');
+    await expectUnfinalized(invoiceId);
+  }, 120_000);
+
+  it('is refused under the lock when the draft goes stale after the first check', async () => {
+    const invoiceId = await draft();
+    expect(await gate(invoiceId)).toEqual({ canFinalize: true });
+    let finalizing!: Promise<unknown>;
+
+    // An edit holds the billing lock; the finalize passes its preflight on the
+    // committed state and then waits behind it.
+    await db.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      finalizing = finalize(invoiceId).catch((error: Error) => error);
+      await vi.waitFor(async () => {
+        const { rows } = await db.raw(
+          "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        );
+        expect(rows[0].waiting).toBeGreaterThan(0);
+      }, { timeout: 30_000, interval: 50 });
+      await markStale(trx, invoiceId);
+    });
+
+    expect(await finalizing).toMatchObject({ message: expect.stringContaining('Cannot finalize: tax') });
+    await expectUnfinalized(invoiceId);
+  }, 120_000);
+
+  it('queues one commit without calling the provider', async () => {
+    const invoiceId = await draft();
+
+    await finalize(invoiceId);
+
+    expect(await commitOperations(invoiceId)).toEqual([
+      expect.objectContaining({ status: 'pending', provider: 'fake', document_code: invoiceId }),
+    ]);
+    expect(commits).toEqual([]);
+    await expect(finalize(invoiceId)).rejects.toThrow('already finalized');
+    expect(await commitOperations(invoiceId)).toHaveLength(1);
+  }, 120_000);
+
+  it('leaves no commit when the finalize rolls back', async () => {
+    const invoiceId = await draft();
+    state.failAudit = true;
+
+    await expect(finalize(invoiceId)).rejects.toThrow('audit unavailable');
+
+    await expectUnfinalized(invoiceId);
+  }, 120_000);
+
+  it('ends with one committed document when the response to commit is lost', async () => {
+    const invoiceId = await draft();
+    await finalize(invoiceId);
+    await runWorker(); // earlier tests' commits
+    const second = await draft();
+    await finalize(second);
+    fake.setFault('lost_response', { times: 1 });
+
+    await runWorker();
+    expect((await commitOperations(second))[0].status).toBe('pending');
+    expect((await saved(second)).document.status).toBe('calculated');
+    await runWorker();
+
+    expect((await commitOperations(second))[0].status).toBe('succeeded');
+    expect(commits.filter((code) => code === second)).toHaveLength(2);
+    expect(fake.documents(tenant).get(second)?.status).toBe('committed');
+    const { document } = await saved(second);
+    expect(document.status).toBe('committed');
+    expect(document.committed_at).not.toBeNull();
+  }, 120_000);
+
+  it.each(['needs_attention', 'pending'])('runs the commit past an earlier calculation left %s', async (status) => {
+    const invoiceId = await draft();
+    // The immediate attempt wrote the tax; the queued one was refused, or is backing off.
+    await db('tax_provider_operations').where({ tenant, invoice_id: invoiceId })
+      .update({ status, next_attempt_at: db.raw("now() + interval '1 hour'") });
+
+    await finalize(invoiceId);
+    await runTaxProviderOperations(db, tenant);
+
+    expect((await saved(invoiceId)).queued.sort()).toEqual([['calculate', 'cancelled'], ['commit', 'succeeded']]);
+    expect((await saved(invoiceId)).document.status).toBe('committed');
+  }, 120_000);
+
+  it('does not mark a newer input version committed when the commit runs late', async () => {
+    const invoiceId = await draft();
+    await finalize(invoiceId);
+    await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId })
+      .update({ input_version: db.raw('input_version + 1') });
+
+    await runWorker();
+
+    expect((await commitOperations(invoiceId))[0].status).toBe('succeeded');
+    expect((await saved(invoiceId)).document.status).toBe('calculated');
+  }, 120_000);
+
+  it('commits although the invoice and its document row are gone by then', async () => {
+    const invoiceId = await draft();
+    await finalize(invoiceId);
+    await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).del();
+
+    await runWorker();
+
+    expect((await commitOperations(invoiceId))[0].status).toBe('succeeded');
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('committed');
+  }, 120_000);
+
+  it('queues a commit for a negative invoice', async () => {
+    const invoiceId = await draft([{ service_id: ratedService, rate: -5000 }]);
+
+    await finalize(invoiceId);
+
+    expect(await commitOperations(invoiceId)).toHaveLength(1);
+  }, 120_000);
+
+  it('queues nothing without a provider', async () => {
+    const { invoiceId } = await internalDraft();
+
+    await finalize(invoiceId);
+
+    const after = await saved(invoiceId);
+    expect(after.invoice.finalized_at).not.toBeNull();
+    expect([after.document, after.operations]).toEqual([undefined, []]);
   }, 120_000);
 });
 

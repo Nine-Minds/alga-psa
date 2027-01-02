@@ -85,15 +85,15 @@ describe('phase-aware project status settings contracts', () => {
   it('phase forking is confirmed before it persists and never submits a host form', () => {
     expect(settingsSource).toContain("id=\"confirm-phase-status-fork\"");
     expect(settingsSource).toContain("'settings.statuses.fork_message'");
-    // The move/delete controls live in the shared editor, which marks every
-    // control type="button" so the project edit drawer stops self-submitting.
+    // The move/delete controls live in the shared editor. The shared Button is
+    // type="button" by default, so the project edit drawer stops self-submitting.
     const editorSource = readFileSync(
       path.resolve(__dirname, '../../status-columns/StatusColumnsEditor.tsx'),
       'utf8'
     );
-    const rawButtons = editorSource.match(/<button\b/g)?.length ?? 0;
-    expect(rawButtons).toBeGreaterThan(0);
-    expect(editorSource.match(/<button\s+type="button"/g)?.length).toBe(rawButtons);
+    expect(editorSource).toContain('<Button');
+    expect(editorSource).not.toContain('<button');
+    expect(editorSource).not.toContain('type="submit"');
   });
 
   it('rename impact widens the match set past status_id so divergent columns are found', () => {

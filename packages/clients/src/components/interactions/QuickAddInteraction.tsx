@@ -950,7 +950,7 @@ export function QuickAddInteraction({
           {loadErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <ul className="list-disc pl-5 text-sm">
+                <ul className="list-disc pl-indent text-sm">
                   {loadErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -1107,7 +1107,7 @@ export function QuickAddInteraction({
                 />
               </Suspense>
             ) : (
-              <div className="w-full h-[100px] bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center">
+              <div className="w-full h-24 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center">
                 <span className="text-gray-500 dark:text-gray-400">{t('interactions.quickAdd.loadingEditor', { defaultValue: 'Loading editor...' })}</span>
               </div>
             )}

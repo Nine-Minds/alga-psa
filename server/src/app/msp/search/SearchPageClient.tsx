@@ -282,7 +282,7 @@ export default function SearchPageClient({
             <a
               id="app-search-filter-chip-all"
               href={buildFilterUrl('all')}
-              className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1.5 text-sm ${
+              className={`inline-flex items-center gap-toolbar rounded-full border px-inset-x py-list-row text-sm ${
                 activeType === 'all'
                   ? 'border-primary-500 bg-primary-50 text-primary-800'
                   : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
@@ -298,7 +298,7 @@ export default function SearchPageClient({
                 key={type}
                 id={`app-search-filter-chip-${toDomIdPart(type)}`}
                 href={buildFilterUrl(type)}
-                className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1.5 text-sm ${
+                className={`inline-flex items-center gap-toolbar rounded-full border px-inset-x py-list-row text-sm ${
                   activeType === type
                     ? 'border-primary-500 bg-primary-50 text-primary-800'
                     : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
@@ -355,7 +355,7 @@ export default function SearchPageClient({
               <div key={section.type} className="space-y-head">
                 <h2 className="text-sm font-semibold text-gray-700">
                   {groupLabel(section.type)}
-                  <Badge variant="default-muted" size="sm" className="ml-2 align-middle">
+                  <Badge variant="default-muted" size="sm" className="ml-toolbar align-middle">
                     {section.count}
                   </Badge>
                 </h2>
@@ -372,7 +372,7 @@ export default function SearchPageClient({
         )}
 
         {!isUpdatingQuery && !showEmptyState && (initialCursor || initialResult.nextCursor) && (
-          <nav className="flex items-center justify-between border-t border-gray-200 pt-block" aria-label={t('search.paginationLabel')}>
+          <nav className="flex items-center justify-between gap-toolbar border-t border-gray-200 pt-block" aria-label={t('search.paginationLabel')}>
             {initialCursor ? (
               <Button id="app-search-pagination-prev" variant="outline" asChild>
                 <a href={buildPageUrl(previousCursor, previousCursorStack)}>{t('search.pagination.previous')}</a>

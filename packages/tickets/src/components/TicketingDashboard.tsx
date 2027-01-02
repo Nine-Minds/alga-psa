@@ -68,6 +68,7 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import {
   LIST_FILTER_DENSITY_PRESETS,
+  LIST_ROW_DENSITY_CLASSES,
   ListCard,
   ListPage,
   ListPageActions,
@@ -296,29 +297,10 @@ const normalizeTicketListDensityLevel = (value: number): number => {
   return Math.round(clamped / TICKET_LIST_DENSITY_STEP) * TICKET_LIST_DENSITY_STEP;
 };
 
-// Indexed by zoom/10; `[&>td_*]:!text-[Xpx]` forces descendant elements to follow the row font-size.
-// `tagSize` scales tag padding/gap/icons (font already tracks the row override); sm for the compact
-// half, md for the spacious half — md matches the look tags have at the spacious end today.
-// These MUST be literal strings so Tailwind's scanner generates the arbitrary utilities — do not
-// build them via interpolation.
-// The filter band's padding, gap and control size per density step live with the shared list toolbar
-// (LIST_FILTER_DENSITY_PRESETS); this table keeps the ticket-specific body and row sizing, same index.
-const TICKET_LIST_DENSITY_PRESETS: ReadonlyArray<{
-  tableRowDensity: string;
-  tagSize: TagSize;
-}> = [
-  { tableRowDensity: '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
-];
+// Indexed by zoom/10. `tagSize` scales tag padding/gap/icons (the font already tracks the row's); sm for
+// the compact half, md for the spacious half — md matches the look tags have at the spacious end today.
+// The row's own sizes, and the filter band's, live with the shared list toolbar, same index.
+const TICKET_LIST_TAG_SIZES: ReadonlyArray<TagSize> = ['sm', 'sm', 'sm', 'sm', 'sm', 'md', 'md', 'md', 'md', 'md', 'md'];
 
 // Module scope has no hook to read the app locale from, so the printing helpers
 // take it as an argument rather than defaulting to the browser's.
@@ -857,10 +839,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const densityClasses = useMemo(() => {
     const index = Math.min(
-      TICKET_LIST_DENSITY_PRESETS.length - 1,
+      TICKET_LIST_TAG_SIZES.length - 1,
       Math.max(0, Math.round(ticketListDensityLevel / TICKET_LIST_DENSITY_STEP))
     );
-    return { ...LIST_FILTER_DENSITY_PRESETS[index], ...TICKET_LIST_DENSITY_PRESETS[index] };
+    return {
+      ...LIST_FILTER_DENSITY_PRESETS[index],
+      tableRowDensity: LIST_ROW_DENSITY_CLASSES[index],
+      tagSize: TICKET_LIST_TAG_SIZES[index],
+    };
   }, [ticketListDensityLevel]);
 
 
@@ -1938,7 +1924,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex items-center p-0 ml-0.5 text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] focus:outline-none"
+                className="flex items-center p-0 ml-toolbar text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] focus:outline-none"
                 onClick={(event) => event.stopPropagation()}
               >
                 <ChevronDown className="h-3 w-3" />
@@ -2560,7 +2546,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       )}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
-          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-3 py-1 text-sm font-medium"
+          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-inset-x py-fact text-sm font-medium"
             aria-live="polite">
             {changeCounts.newCount > 0 && (
               <Button id="ticket-list-changes-new" type="button" variant="link" size="xs" onClick={() => void focusChangedTickets('new')} disabled={isLoadingMore}>
@@ -2616,7 +2602,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   variant={smartSearch.active ? 'soft' : 'outline'}
                   onClick={() => runSmartSearch(searchDraft)}
                   disabled={searchDraft.trim().length === 0}
-                  className="shrink-0 flex items-center gap-1.5"
+                  className="shrink-0 flex items-center"
                   title={t('smartSearch.runTitle', 'Score the filtered tickets against this query')}
                 >
                   <Sparkles className="h-4 w-4" />
@@ -2635,7 +2621,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     size={densityClasses.tagSize}
                   />
                 </div>
-                <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+                <div className="h-6 w-px bg-gray-200 mx-fact shrink-0" />
                 {listViews && viewPresentation && onViewPresentationChange && (
                   <ListViewMenu
                     id="tickets-view-picker"
@@ -2970,15 +2956,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-list-row last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
                     {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                      <span className="ml-toolbar text-sm text-gray-500">{detail.title}</span>
                     )}
                     {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                      <span className="ml-toolbar text-sm text-gray-400">· {detail.client_name}</span>
                     )}
                   </li>
                 ))}
@@ -3059,15 +3045,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-list-row last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
                     {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                      <span className="ml-toolbar text-sm text-gray-500">{detail.title}</span>
                     )}
                     {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                      <span className="ml-toolbar text-sm text-gray-400">· {detail.client_name}</span>
                     )}
                   </li>
                 ))}

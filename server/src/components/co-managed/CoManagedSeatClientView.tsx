@@ -28,7 +28,7 @@ export default function CoManagedSeatClientView({ state, clientName, idPrefix, o
   return (
     <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="flex flex-wrap items-center justify-between gap-toolbar pt-card-y">
+        <CardContent className="flex flex-wrap items-center justify-between gap-toolbar">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>
             <h3 className="text-lg font-semibold">{state.panel

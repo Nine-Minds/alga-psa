@@ -146,7 +146,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
         </SettingsRow>
       </SettingsField>
       {status.choices.categories.map((category) => (
-        <div key={category.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-2">
+        <div key={category.id} className="grid grid-cols-1 items-center gap-field sm:grid-cols-2">
           <Label htmlFor={`salesbuildr-category-${category.id}`}>{category.name}</Label>
           <CustomSelect
             id={`salesbuildr-category-${category.id}`}
@@ -180,7 +180,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
             help={t('integrations.salesbuildr.settings.stockHelp')}
           />
           {stock.enabled && (
-            <div className="space-y-field pl-12">
+            <div className="space-y-field pl-indent">
               <SettingsField
                 label={t('integrations.salesbuildr.settings.mode')}
                 htmlFor="salesbuildr-stock-mode"
@@ -205,7 +205,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
                   onChange={(event) => toggleLocation(location.id, event.target.checked)}
                 />
               ) : (
-                <div key={location.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-2">
+                <div key={location.id} className="grid grid-cols-1 items-center gap-field sm:grid-cols-2">
                   <Label htmlFor={`salesbuildr-location-id-${location.id}`}>{location.name}</Label>
                   <Input
                     id={`salesbuildr-location-id-${location.id}`}
@@ -240,7 +240,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
             )}
           />
           {opportunities.enabled && (
-            <div className="space-y-field pl-12">
+            <div className="space-y-field pl-indent">
               <SalesbuildrFeatureUserNote id="salesbuildr-opportunities-user" user={status.users.opportunities} />
               <Checkbox
                 id="salesbuildr-opportunities-create"
@@ -260,7 +260,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
                 <p id="salesbuildr-no-stages" className="text-sm text-muted-foreground">{t('integrations.salesbuildr.settings.opportunities.noStages')}</p>
               )}
               {SALESBUILDR_OPEN_STAGES.map((stage) => (
-                <div key={stage} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-2">
+                <div key={stage} className="grid grid-cols-1 items-center gap-field sm:grid-cols-2">
                   <Label htmlFor={`salesbuildr-stage-${stage}`}>{tOpportunity(`opportunities.stage.${stage}`)}</Label>
                   <CustomSelect
                     id={`salesbuildr-stage-${stage}`}
@@ -282,7 +282,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
 
       <SettingsRow>
         <Button id="salesbuildr-save-settings" disabled={busy} onClick={() => void save()}>
-          <Save className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.settings.save')}
+          <Save className="h-4 w-4" />{t('integrations.salesbuildr.settings.save')}
         </Button>
       </SettingsRow>
     </SettingsSection>

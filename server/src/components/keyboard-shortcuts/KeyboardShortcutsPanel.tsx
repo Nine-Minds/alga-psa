@@ -461,7 +461,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
           <div className="space-y-head">
             <h3 className="font-semibold leading-5">
               {t('settings.chords.title', { defaultValue: 'Chord shortcuts' })}
-              <span className="ml-1 font-medium text-muted-foreground">{visibleChords.length}</span>
+              <span className="ml-toolbar font-medium text-muted-foreground">{visibleChords.length}</span>
             </h3>
             <Input
               id="keyboard-shortcuts-chord-search"
@@ -580,7 +580,7 @@ function KeyDetail({ entry, platform, modified, enabled, capturing, onRebind, on
           <Button
             id={`keyboard-shortcut-reset-${action.id.replace(/\./g, '-')}`}
             variant="outline"
-            className="h-control w-control p-0"
+            size="icon"
             onClick={onReset}
             title={t('settings.actions.reset', { defaultValue: 'Reset' })}
             aria-label={t('settings.actions.reset', { defaultValue: 'Reset' })}

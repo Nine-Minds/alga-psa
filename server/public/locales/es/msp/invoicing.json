@@ -1021,7 +1021,8 @@
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reabierta",
         "invoice_deleted": "Eliminada",
-        "invoice_tax_refreshed_external": "Impuesto actualizado"
+        "invoice_tax_refreshed_external": "Impuesto actualizado",
+        "invoice_auto_finalize_refused": "No finalizada automáticamente"
       },
       "change": "{{from}} → {{to}}",
       "none": "ninguno",

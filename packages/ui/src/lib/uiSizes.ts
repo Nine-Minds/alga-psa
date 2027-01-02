@@ -55,16 +55,21 @@ export const UI_SPACES = [
   'text',
   'text-head',
   'empty',
+  'indent',
+  'inset-x',
+  'inset-y',
+  'cell-x',
 ] as const;
 
 /**
- * `p-card`, `p-card-header`, `p-tile`: a whole box in one shorthand, so a side a screen
+ * `p-card`, `p-card-header`, `p-tile`, `p-inset`: a whole box in one shorthand, so a side a screen
  * sets itself (`pt-0`, `pb-2`) still wins over it.
  */
 export const UI_PADDINGS = {
   card: 'var(--ui-space-card-y) var(--ui-space-card-x)',
   'card-header': 'var(--ui-space-card-y) var(--ui-space-card-x) var(--ui-space-card-head)',
   tile: 'var(--ui-space-tile-y) var(--ui-space-tile-x)',
+  inset: 'var(--ui-space-inset-y) var(--ui-space-inset-x)',
 } as const;
 
 export const UI_SPACING = Object.fromEntries(

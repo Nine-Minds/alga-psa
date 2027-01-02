@@ -25,7 +25,7 @@ export default function FormCardsSkeleton({ id, label, sections = 2, fields = 3 
       </div>
       {Array.from({ length: sections }).map((_, section) => (
         <Card key={`section-${section}`}>
-          <CardHeader className="pb-3"><Skeleton className="h-5 w-32" /></CardHeader>
+          <CardHeader><Skeleton className="h-5 w-32" /></CardHeader>
           <CardContent className="space-y-field">
             {Array.from({ length: fields }).map((_, field) => (
               <div key={`field-${field}`} className="space-y-2">

@@ -79,7 +79,7 @@ export function TemplateContractBasicsStep({
             defaultValue:
               'Describe where this template applies, onboarding tips, or approval requirements.',
           })}
-          className="min-h-[96px]"
+          minLines="few"
         />
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('templateBasics.help.internalNotes', {

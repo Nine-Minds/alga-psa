@@ -235,7 +235,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
       >
         {transferOffer ? (
           <Alert id={`${id}-transfer-offer`} variant="warning">
-            <div className="space-y-2 text-sm">
+            <div className="space-y-head text-sm">
               <p>
                 {t('custody.receiveEquipment.transferPrompt', {
                   defaultValue:

@@ -603,7 +603,6 @@ export default function LicenseManagementPage() {
               id="license-start-enterprise-trial"
               onClick={handleStartTrial}
               disabled={isPending}
-              className="gap-toolbar"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {isPending
@@ -714,7 +713,6 @@ export default function LicenseManagementPage() {
                         href={status.subscription.updatePaymentUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="gap-2"
                       >
                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
                         {t("managementPage.lapse.updatePaymentMethod", {
@@ -730,7 +728,6 @@ export default function LicenseManagementPage() {
                         href={status.subscription.resubscribeUrl ?? PORTAL_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="gap-2"
                       >
                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
                         {t("managementPage.lapse.resubscribe", {
@@ -745,7 +742,6 @@ export default function LicenseManagementPage() {
                       variant="outline"
                       onClick={handleRefreshLicense}
                       disabled={isPending}
-                      className="gap-toolbar"
                     >
                       <RefreshCw className="h-4 w-4" aria-hidden="true" />
                       {isPending
@@ -831,7 +827,6 @@ export default function LicenseManagementPage() {
                 variant="outline"
                 onClick={handleRefreshLicense}
                 disabled={isPending}
-                className="gap-toolbar"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 {isPending
@@ -869,7 +864,7 @@ export default function LicenseManagementPage() {
               variant="outline"
               asChild
             >
-              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className="gap-2">
+              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 {t("managementPage.actions.manageInPortal", {
                   defaultValue: "Manage license in portal",
@@ -893,7 +888,7 @@ export default function LicenseManagementPage() {
               id="license-buy-pro-in-portal"
               asChild
             >
-              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className="gap-2">
+              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 {t("managementPage.actions.buyInPortal", {
                   defaultValue: "Buy Pro in the portal",
@@ -993,7 +988,7 @@ export default function LicenseManagementPage() {
             rows={4}
             placeholder="eyJhbGci…"
             className="font-code"
-            wrapperClassName="mb-0 px-0"
+            wrapperClassName="mb-0"
           />
           <SettingsRow>
             <Button

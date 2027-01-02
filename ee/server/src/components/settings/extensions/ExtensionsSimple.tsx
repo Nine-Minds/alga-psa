@@ -6,6 +6,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import Link from 'next/link';
 import { fetchInstalledExtensionsV2, toggleExtensionV2, uninstallExtensionV2 } from '../../../lib/actions/extRegistryV2Actions';
 import { Extension } from '../../../lib/extensions/types';
@@ -13,6 +14,7 @@ import ExtensionDetailsModal from './ExtensionDetailsModal';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Define local interface to match UI expectations
@@ -123,31 +125,31 @@ export default function Extensions() {
   };
   
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+    <div className="p-card">
+      <div className="flex justify-between items-center mb-block">
         <h2 className="text-xl font-semibold text-foreground">{t('simple.heading')}</h2>
       </div>
 
       {loading && (
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-          <span className="ml-3 text-muted-foreground">{t('simple.loading')}</span>
+        <div className="flex justify-center items-center py-empty">
+          <Spinner size="sm" />
+          <span className="ml-toolbar text-muted-foreground">{t('simple.loading')}</span>
         </div>
       )}
 
       {error && !loading && (
-        <Alert variant="destructive" className="mb-6">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>
             <h3 className="text-sm font-medium">{t('simple.error')}</h3>
-            <p className="text-sm mt-1">{error}</p>
+            <p className="text-sm mt-title">{error}</p>
           </AlertDescription>
         </Alert>
       )}
 
       {!loading && !error && extensions.length === 0 && (
-        <div className="bg-card border border-border rounded-lg p-8 text-center">
-          <h3 className="text-lg font-medium text-foreground mb-2">{t('simple.emptyTitle')}</h3>
-          <p className="text-muted-foreground mb-4">
+        <div className="bg-card border border-border rounded-lg p-empty text-center">
+          <h3 className="text-lg font-medium text-foreground mb-head">{t('simple.emptyTitle')}</h3>
+          <p className="text-muted-foreground mb-block">
             {t('simple.emptyDescription')}
           </p>
         </div>
@@ -158,19 +160,19 @@ export default function Extensions() {
           <table className="min-w-full divide-y divide-border">
             <thead className="bg-muted/50">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('simple.colExtension')}
                 </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('simple.colVersion')}
                 </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('simple.colAuthor')}
                 </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('simple.colStatus')}
                 </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-cell-x py-list-row text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('simple.colActions')}
                 </th>
               </tr>
@@ -178,7 +180,7 @@ export default function Extensions() {
             <tbody className="bg-card divide-y divide-border">
               {extensions.map((extension): React.ReactElement => (
                 <tr key={extension.id} className="hover:bg-muted/30">
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-cell-x py-list-row whitespace-nowrap">
                     <div className="flex items-center">
                       <div>
                         <div className="text-sm font-medium text-foreground">
@@ -198,23 +200,23 @@ export default function Extensions() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-cell-x py-list-row whitespace-nowrap">
                     <div className="text-sm text-foreground">{extension.version}</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-cell-x py-list-row whitespace-nowrap">
                     <div className="text-sm text-foreground">{extension.author || t('simple.unknownAuthor')}</div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                  <td className="px-cell-x py-list-row whitespace-nowrap">
+                    <Badge className={`border-transparent ${
                       extension.isEnabled
                         ? 'bg-success/15 text-success'
                         : 'bg-muted text-muted-foreground'
                     }`}>
                       {extension.isEnabled ? t('simple.enabled') : t('simple.disabled')}
-                    </span>
+                    </Badge>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end space-x-2">
+                  <td className="px-cell-x py-list-row whitespace-nowrap text-right text-sm font-medium">
+                    <div className="flex justify-end space-x-toolbar">
                       <Button
                         id={`extension-view-${extension.id}`}
                         variant="outline"

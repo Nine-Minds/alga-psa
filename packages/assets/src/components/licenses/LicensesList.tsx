@@ -144,12 +144,12 @@ export function LicensesList() {
         keep: 'always',
         headerClassName: 'text-right',
         render: (_v: unknown, row: SoftwareLicenseView) => (
-          <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          <div className="flex justify-end gap-toolbar" onClick={(event) => event.stopPropagation()}>
             {canUpdate ? (
               <Button
                 id={`license-edit-${row.license_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('licenses.actions.edit', { defaultValue: 'Edit' })}
                 onClick={() => openEdit(row)}
               >
@@ -160,7 +160,7 @@ export function LicensesList() {
               <Button
                 id={`license-delete-${row.license_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('licenses.actions.delete', { defaultValue: 'Delete' })}
                 onClick={() => setDeleting(row)}
               >

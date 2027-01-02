@@ -51,19 +51,19 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="details">
-            <Info className="h-4 w-4 mr-toolbar" />
+            <Info className="h-4 w-4" />
             {t('taxRateDetail.tabs.details', { defaultValue: 'Details' })}
           </TabsTrigger>
           <TabsTrigger value="components">
-            <Layers className="h-4 w-4 mr-toolbar" />
+            <Layers className="h-4 w-4" />
             {t('taxRateDetail.tabs.components', { defaultValue: 'Components' })}
           </TabsTrigger>
           <TabsTrigger value="brackets">
-            <BarChart2 className="h-4 w-4 mr-toolbar" />
+            <BarChart2 className="h-4 w-4" />
             {t('taxRateDetail.tabs.brackets', { defaultValue: 'Brackets' })}
           </TabsTrigger>
           <TabsTrigger value="holidays">
-            <Calendar className="h-4 w-4 mr-toolbar" />
+            <Calendar className="h-4 w-4" />
             {t('taxRateDetail.tabs.holidays', { defaultValue: 'Holidays' })}
           </TabsTrigger>
         </TabsList>

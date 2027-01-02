@@ -110,7 +110,7 @@ export const getExpressionSyntaxFunctions = (): ExpressionSyntaxFunction[] =>
 // Expressions stay on one line and scroll sideways in the narrow config panel, so a sample never
 // breaks mid-token.
 const CODE_SAMPLE_CLASS =
-  'block overflow-x-auto whitespace-pre rounded bg-[rgb(var(--color-card))] px-1 py-0.5 text-[11px] text-[rgb(var(--color-text-800))]';
+  'block overflow-x-auto whitespace-pre rounded bg-[rgb(var(--color-card))] p-inset text-[11px] text-[rgb(var(--color-text-800))]';
 
 export interface ExpressionSyntaxHelpProps {
   /** Prefix for element ids; the toggle gets `${idPrefix}-syntax-help-toggle`. */
@@ -139,7 +139,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen((previous) => !previous)}
-        className="inline-flex items-center gap-1 rounded text-xs text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        className="inline-flex items-center gap-toolbar rounded text-xs text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
       >
         {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         <HelpCircle className="h-3 w-3" />
@@ -150,7 +150,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
           id={panelId}
           role="region"
           aria-labelledby={headingId}
-          className="mt-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+          className="mt-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset"
         >
           <p id={headingId} className="mb-head text-xs text-[rgb(var(--color-text-600))]">
             {t('expressionEditor.syntaxHelp.intro', {

@@ -40,7 +40,7 @@ const CalendarSharingSettings: React.FC = () => {
           onClick={() => setIsOpen(true)}
           disabled={!currentUserId}
         >
-          <Share2 className="h-4 w-4 mr-2" />
+          <Share2 className="h-4 w-4" />
           {t('sidebar.actions.shareMyCalendar', { defaultValue: 'Share my calendar' })}
         </Button>
       </SettingsRow>
