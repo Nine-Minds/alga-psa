@@ -444,7 +444,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         amountCents += lineAmount;
         taxCents += lineTax;
 
-        // Income splits are credits: negative amount and quantity, positive rate.
+        // QuickBooks Desktop discount items do not take a quantity.
         splRows.push({
           SPLID: '',
           TRNSTYPE: 'INVOICE',
@@ -454,7 +454,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
           AMOUNT: minorUnitsToPlainDecimalText(-lineAmount, 'en-US', currency),
           DOCNUM: invoiceNumber,
           MEMO: line.notes ?? charge.description ?? '',
-          QNTY: formatIifQuantity(-quantity),
+          QNTY: charge.is_discount ? '' : formatIifQuantity(-quantity),
           PRICE: strategy === 'repriced'
             ? minorUnitsToUnitPriceText(unitPriceCents, currency, IIF_MAX_UNIT_PRICE_DECIMALS)
             : minorUnitsToPlainDecimalText(unitPriceCents, 'en-US', currency),
