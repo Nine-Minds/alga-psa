@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
@@ -340,7 +341,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
       {/* Header strip — clicks here (around the checkbox / action menu) should not open the task */}
       <div
-        className={`absolute top-0 left-0 right-0 cursor-default ${zoomLevel <= 15 ? 'h-5' : 'h-7'}`}
+        className={`absolute top-0 left-0 right-0 cursor-default ${zoomLevel <= 15 ? 'h-5' : 'h-control'}`}
         onClick={(e) => e.stopPropagation()}
         aria-hidden="true"
       />
@@ -349,7 +350,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       <div className={`absolute ${zoomLevel <= 15 ? 'top-0.5 right-0.5' : 'top-1 right-1'} z-10`}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-            <Button id={`task-actions-${task.task_id}`} variant="ghost" size="sm" className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}>
+            <Button id={`task-actions-${task.task_id}`} variant="ghost" size="icon-xs">
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
               <span className="sr-only">{t('projectDetail.taskActions', 'Task actions')}</span>
             </Button>
@@ -375,7 +376,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </DropdownMenu>
       </div>
 
-      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1`}>
+      <div className={`${isCompact ? '' : 'mb-fact'} w-full px-fact`}>
         <div className="flex items-center gap-toolbar">
           <div
             ref={titleRef}
@@ -384,7 +385,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             {highlightSearchMatch(task.task_name, searchQuery, searchCaseSensitive, searchWholeWord)}
           </div>
           {priority && (
-            <div className="flex items-center gap-1 flex-shrink-0">
+            <div className="flex items-center gap-toolbar flex-shrink-0">
               <div
                 className={`${zoomLevel <= 15 ? 'w-2 h-2' : 'w-3 h-3'} rounded-full`}
                 style={{ backgroundColor: priority.color || '#6B7280' }}
@@ -402,8 +403,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <Button
             id={`toggle-title-${task.task_id}`}
             variant="ghost"
-            size="sm"
-            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+            size="inline"
+            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-fact'}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsTitleExpanded(!isTitleExpanded);
@@ -416,7 +417,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         )}
       </div>
       {descriptionPlainText && zoomScales.showDescription && (
-        <div className={isCompact ? 'mb-0.5' : 'mb-2'}>
+        <div className={isCompact ? 'mb-title' : 'mb-head'}>
           <p
             ref={descriptionRef}
             className={`${zoomScales.descSize} text-gray-600 ${!isDescriptionExpanded ? 'line-clamp-2' : ''}`}
@@ -427,8 +428,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             <Button
               id={`toggle-desc-${task.task_id}`}
               variant="ghost"
-              size="sm"
-              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+              size="inline"
+              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-fact'}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsDescriptionExpanded(!isDescriptionExpanded);
@@ -441,7 +442,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           )}
         </div>
       )}
-      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-toolbar'}`}>
+      <div className="flex items-center gap-toolbar">
         {cardLocked ? (() => {
           const assignee = task.assigned_to ? users.find(u => u.user_id === task.assigned_to) : null;
           const assigneeName = assignee ? `${assignee.first_name} ${assignee.last_name}` : '';
@@ -508,7 +509,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             }
           >
             <span
-              className={`font-medium cursor-help rounded ${zoomLevel <= 30 ? 'text-[10px] px-1 py-0.5' : 'text-xs px-1.5 py-0.5'}`}
+              className={`font-medium cursor-help rounded ${zoomLevel <= 30 ? 'text-[10px] px-fact py-title' : 'text-xs px-fact py-title'}`}
               style={{
                 color: 'rgb(var(--color-primary-500))',
                 backgroundColor: 'rgb(var(--color-primary-50))'
@@ -523,15 +524,15 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         <div className="flex items-center gap-toolbar">
           {task.start_date && task.due_date ? (
             // A dated span reads as a range; the "Due" label would mislabel its start.
-            <span className='bg-primary-100 p-1 rounded-md'>
+            <span className='bg-primary-100 p-fact rounded-md'>
               {formatDate(new Date(task.start_date), { month: 'short', day: 'numeric' })}
               {' – '}
               {formatDate(new Date(task.due_date), { dateStyle: 'medium' })}
             </span>
           ) : task.due_date ? (
-            <>{zoomLevel > 30 && `${t('projectDetail.dueLabel', 'Due')}: `}<span className='bg-primary-100 p-1 rounded-md'>{formatDate(new Date(task.due_date), { dateStyle: 'medium' })}</span></>
+            <>{zoomLevel > 30 && `${t('projectDetail.dueLabel', 'Due')}: `}<span className='bg-primary-100 p-fact rounded-md'>{formatDate(new Date(task.due_date), { dateStyle: 'medium' })}</span></>
           ) : task.start_date ? (
-            <>{zoomLevel > 30 && `${t('projectDetail.startsLabel', 'Starts')}: `}<span className='bg-primary-100 p-1 rounded-md'>{formatDate(new Date(task.start_date), { dateStyle: 'medium' })}</span></>
+            <>{zoomLevel > 30 && `${t('projectDetail.startsLabel', 'Starts')}: `}<span className='bg-primary-100 p-fact rounded-md'>{formatDate(new Date(task.start_date), { dateStyle: 'medium' })}</span></>
           ) : (
             zoomLevel > 30 && <>{t('projectDetail.noDueDate', 'No due date')}</>
           )}
@@ -543,7 +544,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <div className="text-xs space-y-fact max-w-xs">
                   <div className="font-medium text-gray-300 mb-label">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                   {checklistItems.map((item, i) => (
-                    <div key={i} className="flex items-center gap-1.5">
+                    <div key={i} className="flex items-center gap-toolbar">
                       <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
                       <span className={item.completed ? 'line-through text-gray-400' : ''}>{item.item_name}</span>
                     </div>
@@ -551,7 +552,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 </div>
               }
             >
-              <div className={`flex items-center gap-1 cursor-help ${allCompleted ? 'bg-success/10 text-success' : 'text-gray-500 dark:text-[rgb(var(--color-text-400))]'} px-2 py-1 rounded`}>
+              <div className={`flex items-center gap-toolbar cursor-help ${allCompleted ? 'bg-success/10 text-success' : 'text-gray-500 dark:text-[rgb(var(--color-text-400))]'} px-inset-x py-fact rounded`}>
                 {allCompleted ? (
                   <CheckSquare className="w-3 h-3" />
                 ) : (
@@ -562,19 +563,19 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             </Tooltip>
           )}
           {taskTickets !== null && displayTickets.length > 0 && (
-            <div className="flex items-center gap-1 text-gray-500 dark:text-[rgb(var(--color-text-600))] px-2 py-1 rounded bg-gray-50 dark:bg-[rgb(var(--color-border-100))]">
+            <div className="flex items-center gap-toolbar text-gray-500 dark:text-[rgb(var(--color-text-600))] px-inset-x py-fact rounded bg-gray-50 dark:bg-[rgb(var(--color-border-100))]">
               <Ticket className="w-3 h-3" />
               <span>{displayTickets.length}</span>
             </div>
           )}
           {documentCount > 0 && (
-            <div className="flex items-center gap-1 text-gray-500 dark:text-[rgb(var(--color-text-600))] px-2 py-1 rounded bg-gray-50 dark:bg-[rgb(var(--color-border-100))]">
+            <div className="flex items-center gap-toolbar text-gray-500 dark:text-[rgb(var(--color-text-600))] px-inset-x py-fact rounded bg-gray-50 dark:bg-[rgb(var(--color-border-100))]">
               <Paperclip className="w-3 h-3" />
               <span>{documentCount}</span>
             </div>
           )}
           {commentCount > 0 && (
-            <div className="flex items-center gap-1 text-gray-500 dark:text-[rgb(var(--color-text-600))] px-2 py-1 rounded bg-gray-50 dark:bg-[rgb(var(--color-border-100))]">
+            <div className="flex items-center gap-toolbar text-gray-500 dark:text-[rgb(var(--color-text-600))] px-inset-x py-fact rounded bg-gray-50 dark:bg-[rgb(var(--color-border-100))]">
               <MessageSquare className="w-3 h-3" />
               <span>{commentCount}</span>
             </div>
@@ -583,14 +584,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           {taskDependencies && (taskDependencies.predecessors.length > 0 || taskDependencies.successors.length > 0) && (
             <Tooltip
               content={
-                <div className="text-xs space-y-2 min-w-[220px]">
+                <div className="text-xs space-y-head min-w-[220px]">
                   {taskDependencies.predecessors.length > 0 && (
                     <div>
                       <div className="font-medium text-gray-300 mb-label">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
                       {taskDependencies.predecessors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         return (
-                          <div key={i} className="flex items-center gap-1.5 ml-2">
+                          <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                             <span className={isBlocking ? 'text-orange-400' : 'text-blue-400'}>
                               {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                             </span>
@@ -606,7 +607,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                       {taskDependencies.successors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         return (
-                          <div key={i} className="flex items-center gap-1.5 ml-2">
+                          <div key={i} className="flex items-center gap-toolbar ml-toolbar">
                             <span className={isBlocking ? 'text-red-400' : 'text-blue-400'}>
                               {isBlocking ? <Ban className="h-3 w-3" /> : <GitBranch className="h-3 w-3" />}
                             </span>
@@ -619,7 +620,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 </div>
               }
             >
-              <div className={`flex items-center gap-1 px-2 py-1 rounded ${
+              <div className={`flex items-center gap-toolbar px-inset-x py-fact rounded ${
                 taskDependencies.predecessors.some(d => d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by') ||
                 taskDependencies.successors.some(d => d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by')
                   ? 'bg-destructive/10 text-destructive'
@@ -647,8 +648,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <Button
                   id={`show-tags-${task.task_id}`}
                   variant="ghost"
-                  size="sm"
-                  className={`flex items-center gap-1 text-gray-500 hover:text-gray-700 transition-colors p-0 h-auto w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
+                  size="inline"
+                  className={`flex items-center text-gray-500 hover:text-gray-700 transition-colors w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setIsTagsExpanded(true);
@@ -662,8 +663,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   <Button
                     id={`hide-tags-${task.task_id}`}
                     variant="ghost"
-                    size="sm"
-                    className={`text-gray-400 hover:text-gray-600 transition-colors p-0 h-auto w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
+                    size="inline"
+                    className={`text-gray-400 hover:text-gray-600 transition-colors w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       setIsTagsExpanded(false);
@@ -723,7 +724,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       {/* Critical path indicator */}
       {hasCriticalPath && (
         <div className="absolute bottom-1 right-1">
-          <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-0.5 rounded">{t('projectDetail.criticalPath', 'Critical path')}</span>
+          <Badge className="text-orange-600 bg-orange-50 border-transparent">{t('projectDetail.criticalPath', 'Critical path')}</Badge>
         </div>
       )}
     </div>

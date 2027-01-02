@@ -118,7 +118,7 @@ export default function SlaSettingsPage() {
   const renderPoliciesContent = () => {
     return (
       <Suspense fallback={
-        <div className="flex items-center justify-center py-8">
+        <div className="flex items-center justify-center py-empty">
           <LoadingIndicator
             layout="stacked"
             text={tSettings('sla.loading.policies', { defaultValue: 'Loading SLA policies...' })}
@@ -150,7 +150,7 @@ export default function SlaSettingsPage() {
       label: tSettings('sla.tabs.businessHours', { defaultValue: 'Business hours' }),
       content: (
         <Suspense fallback={
-          <div className="flex items-center justify-center py-8">
+          <div className="flex items-center justify-center py-empty">
             <LoadingIndicator
               layout="stacked"
               text={tSettings('sla.loading.businessHours', { defaultValue: 'Loading business hours...' })}
@@ -167,7 +167,7 @@ export default function SlaSettingsPage() {
       label: tSettings('sla.tabs.pauseRules', { defaultValue: 'Pause rules' }),
       content: (
         <Suspense fallback={
-          <div className="flex items-center justify-center py-8">
+          <div className="flex items-center justify-center py-empty">
             <LoadingIndicator
               layout="stacked"
               text={tSettings('sla.loading.pauseRules', { defaultValue: 'Loading pause settings...' })}
@@ -184,7 +184,7 @@ export default function SlaSettingsPage() {
       label: tSettings('sla.tabs.escalation', { defaultValue: 'Escalation' }),
       content: (
         <Suspense fallback={
-          <div className="flex items-center justify-center py-8">
+          <div className="flex items-center justify-center py-empty">
             <LoadingIndicator
               layout="stacked"
               text={tSettings('sla.loading.escalation', { defaultValue: 'Loading escalation settings...' })}

@@ -20,6 +20,7 @@ import {
 } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const isReturnedActionError = (
@@ -97,9 +98,9 @@ export default function ProjectsOverviewPage() {
       kind: 'status',
       keep: 1,
       render: (value) => (
-        <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+        <Badge variant="default-muted">
           {value || t('projectList.statusUnknown', { defaultValue: 'Unknown' })}
-        </span>
+        </Badge>
       )
     },
     {
@@ -126,7 +127,7 @@ export default function ProjectsOverviewPage() {
           <Link
             id={`view-project-${record.project_id}`}
             href={`/client-portal/projects/${record.project_id}`}
-            className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-gray-100"
+            className="inline-flex items-center justify-center h-control w-control rounded-md hover:bg-gray-100"
             onClick={(e) => e.stopPropagation()}
           >
             <ExternalLink className="h-4 w-4" />

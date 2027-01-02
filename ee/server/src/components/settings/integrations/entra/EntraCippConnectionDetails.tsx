@@ -19,7 +19,7 @@ interface EntraCippConnectionDetailsProps {
 // LEVERAGE: pattern label-value-row — a third copy of the console's KeyValue row; a shared row primitive in @alga-psa/ui would remove these.
 function Row({ id, label, value }: { id: string; label: string; value: string }) {
   return (
-    <div className="flex flex-wrap gap-x-2 text-sm" id={id}>
+    <div className="flex flex-wrap gap-x-toolbar text-sm" id={id}>
       <span className="text-muted-foreground">{label}</span>
       <span className="min-w-0 break-words">{value}</span>
     </div>
@@ -45,7 +45,7 @@ export function EntraCippConnectionDetails({
   return (
     <div className="space-y-fact" id={`${idPrefix}-cipp-details`}>
       {view.authType ? (
-        <div className="flex flex-wrap items-center gap-x-2 text-sm" id={`${idPrefix}-cipp-auth-type`}>
+        <div className="flex flex-wrap items-center gap-x-toolbar text-sm" id={`${idPrefix}-cipp-auth-type`}>
           <span className="text-muted-foreground">
             {t('integrations.entra.settings.connection.authTypeLabel')}
           </span>

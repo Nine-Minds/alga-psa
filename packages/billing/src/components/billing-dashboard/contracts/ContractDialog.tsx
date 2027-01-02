@@ -470,7 +470,7 @@ export function ContractDialog({
                 placeholder={t('contractDialog.form.descriptionPlaceholder', {
                   defaultValue: 'Add any additional notes about this contract...',
                 })}
-                className="min-h-[80px]"
+                minLines="few"
               />
             </FormField>
           </FormSection>
@@ -630,7 +630,7 @@ export function ContractDialog({
                       typeFilterId="contract-line-preset-type-filter"
                       resetFiltersId="clear-preset-filters-button"
                       filtersClassName="flex flex-wrap items-center gap-toolbar mb-head"
-                      listClassName="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1"
+                      listClassName="max-h-64 overflow-y-auto border rounded-md space-y-fact"
                       labels={{
                         searchPlaceholder: t('contractDialog.presets.searchPlaceholder', {
                           defaultValue: 'Search contract line presets...',

@@ -1021,7 +1021,7 @@ export const WorkflowActionInputFixedPicker: React.FC<{
     !hasDedicatedPicker;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       {shouldRenderFallback ? (
         <CustomSelect
           id={`${idPrefix}-literal-picker`}

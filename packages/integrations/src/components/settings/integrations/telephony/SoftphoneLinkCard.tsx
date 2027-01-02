@@ -41,10 +41,10 @@ export function SoftphoneLinkCard() {
           'Paste this into your phone system\'s "open URL on answer" setting. It opens a ready-made ticket screen with the caller already looked up. Works with any phone system, connected here or not.',
       })}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Code boxed
           id="telephony-softphone-link-template"
-          className="flex-1 overflow-x-auto border border-border px-3 py-2 text-xs"
+          className="flex-1 overflow-x-auto border border-border p-inset text-xs"
         >
           {template}
         </Code>
@@ -59,7 +59,7 @@ export function SoftphoneLinkCard() {
           onClick={() => void copy()}
         >
           {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-          <span className="ml-1">
+          <span>
             {copied
               ? t('integrations.telephony.softphoneLink.copied', { defaultValue: 'Copied' })
               : t('integrations.telephony.softphoneLink.copy', { defaultValue: 'Copy' })}

@@ -299,7 +299,7 @@ export function TeamsBrandingSection({
             }}
             trigger={
               <Button id="teams-branding-accent-color" variant="outline">
-                <span className="mr-2 h-5 w-5 rounded border border-border" style={{ backgroundColor: current.accentColor }} />
+                <span className="h-5 w-5 rounded border border-border" style={{ backgroundColor: current.accentColor }} />
                 {current.accentColor}
               </Button>
             }
@@ -353,7 +353,7 @@ export function TeamsBrandingSection({
                   onClick={() => fileInputRef.current?.click()}
                   disabled={busy !== null}
                 >
-                  <Upload className="mr-2 h-4 w-4" />
+                  <Upload className="h-4 w-4" />
                   {t('integrations.teams.settings.branding.icon.choose', { defaultValue: 'Choose image' })}
                 </Button>
               </>
@@ -387,7 +387,7 @@ export function TeamsBrandingSection({
         ) : null}
 
         <SettingsField label={t('integrations.teams.settings.branding.preview.label', { defaultValue: 'Preview' })}>
-          <div id="teams-branding-preview" className="flex w-fit max-w-full items-center gap-3 rounded-md border border-border p-3">
+          <div id="teams-branding-preview" className="flex w-fit max-w-full items-center gap-toolbar rounded-md border border-border p-inset">
             <span
               data-testid="teams-branding-preview-color"
               className="w-1 self-stretch rounded"
@@ -397,20 +397,20 @@ export function TeamsBrandingSection({
               <img
                 src={iconSrc}
                 alt={t('integrations.teams.settings.branding.preview.icon', { defaultValue: 'App icon' })}
-                className="h-12 w-12 shrink-0 object-contain"
+                className="h-control-lg w-control-lg shrink-0 object-contain"
               />
             ) : (
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-dashed border-border text-muted-foreground">
+              <span className="flex h-control-lg w-control-lg shrink-0 items-center justify-center rounded border border-dashed border-border text-muted-foreground">
                 <ImageIcon className="h-5 w-5" />
               </span>
             )}
             {outlineSrc ? (
               // White on transparent, so it needs a dark ground in either theme.
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-black">
+              <span className="flex h-control-lg w-control-lg shrink-0 items-center justify-center rounded bg-black">
                 <img
                   src={outlineSrc}
                   alt={t('integrations.teams.settings.branding.preview.outline', { defaultValue: 'Small app icon' })}
-                  className="h-8 w-8 object-contain"
+                  className="h-control w-control object-contain"
                 />
               </span>
             ) : null}
@@ -419,7 +419,7 @@ export function TeamsBrandingSection({
         </SettingsField>
 
         <Button id="teams-branding-reset" variant="outline" onClick={() => void handleReset()} disabled={busy !== null}>
-          <RotateCcw className="mr-2 h-4 w-4" />
+          <RotateCcw className="h-4 w-4" />
           {t('integrations.teams.settings.branding.reset', { defaultValue: 'Reset to tenant branding' })}
         </Button>
       </>

@@ -9,7 +9,7 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -155,9 +155,9 @@ export function ServicePrincipalDialog({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-          <div className="space-y-2">
+          <div className="space-y-head">
             <Label>{t('servicePrincipals.dialog.roles', { defaultValue: 'Roles' })}</Label>
-            <div className="grid gap-1 sm:grid-cols-2">
+            <div className="grid gap-fact sm:grid-cols-2">
               {roles.map((role) => (
                 <Checkbox
                   key={role.role_id}
@@ -169,20 +169,16 @@ export function ServicePrincipalDialog({
               ))}
             </div>
           </div>
-          <div className="space-y-fact">
-            <Switch
-              id="service-principal-allow-act-as"
-              label={t('servicePrincipals.dialog.allowActAs', { defaultValue: 'Allow acting on behalf of a user' })}
-              checked={allowActAs}
-              onCheckedChange={setAllowActAs}
-            />
-            <p className="pl-14 text-xs text-gray-500">
-              {t('servicePrincipals.dialog.allowActAsHelp', {
-                defaultValue: 'When enabled, requests can act as an active internal user. Each action must be allowed for both the principal and that user.',
-              })}
-            </p>
-          </div>
-          <div className="space-y-2">
+          <SettingsSwitchField
+            id="service-principal-allow-act-as"
+            label={t('servicePrincipals.dialog.allowActAs', { defaultValue: 'Allow acting on behalf of a user' })}
+            help={t('servicePrincipals.dialog.allowActAsHelp', {
+              defaultValue: 'When enabled, requests can act as an active internal user. Each action must be allowed for both the principal and that user.',
+            })}
+            checked={allowActAs}
+            onCheckedChange={setAllowActAs}
+          />
+          <div className="space-y-head">
             <Label>{t('servicePrincipals.dialog.rateLimit', { defaultValue: 'Rate limit override (optional)' })}</Label>
             <div className="grid gap-field sm:grid-cols-2">
               <NumericInput

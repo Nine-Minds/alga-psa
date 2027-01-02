@@ -45,7 +45,7 @@ const EditableText = ({ value, onChange, placeholder, className }: EditableTextP
           onChange={(e) => setTempValue(e.target.value)}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          className="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+          className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
           placeholder={placeholder}
         />
       ) : (

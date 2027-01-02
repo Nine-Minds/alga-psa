@@ -100,7 +100,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
         id="clear-job-history-button"
         variant="destructive"
         size="sm"
-        className={`gap-toolbar ${className ?? ''}`}
+        className={className}
         onClick={() => setIsOpen(true)}
       >
         <Trash2 className="h-4 w-4" />
@@ -137,8 +137,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
               onChange={(e) => setAgeEnabled(e.target.checked)}
             />
             {ageEnabled && (
-              // Indent the field under the checkbox label (box w-4 + gap).
-              <div className="mt-field pl-6">
+              <div className="mt-field pl-indent">
                 <NumericInput
                   id="clear-job-history-days"
                   label={t('clearHistory.dialog.daysLabel', { defaultValue: 'Age in days' })}

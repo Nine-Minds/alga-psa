@@ -205,7 +205,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
         <SettingsField
           label={t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client secret' })}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Code boxed id="yeastar-pbx-client-secret-masked" className="text-sm">••••••••</Code>
             <Button
               id="yeastar-pbx-replace-secret"
@@ -257,7 +257,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
               : t('integrations.telephony.providers.yeastar.pbx.refused', {
                   defaultValue: 'The PBX refused these credentials. Check the Client ID and Client Secret of the API application.',
                 })}
-            <span className="mt-1 block">{state.pbx.lastError}</span>
+            <span className="mt-fact block">{state.pbx.lastError}</span>
           </AlertDescription>
         </Alert>
       )}
@@ -305,7 +305,7 @@ function WebhookSection({ state, t, busy, canManage, runBusy, error, setError, r
       <SettingsField
         label={t('integrations.telephony.providers.yeastar.webhook.url', { defaultValue: 'Webhook URL' })}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Code boxed id="yeastar-webhook-url" className="truncate text-sm">{state.webhookUrl}</Code>
           <Button
             id="yeastar-copy-webhook-url"
@@ -441,13 +441,13 @@ function ExtensionsSection({
               <table className="w-full text-left text-sm" id="yeastar-extensions-table">
                 <thead>
                   <tr className="text-foreground/80">
-                    <th className="py-1 pr-2">
+                    <th className="py-list-row pr-cell-x">
                       {t('integrations.telephony.providers.yeastar.extensions.extension', { defaultValue: 'Extension' })}
                     </th>
-                    <th className="py-1 pr-2">
+                    <th className="py-list-row pr-cell-x">
                       {t('integrations.telephony.providers.yeastar.extensions.pbxUser', { defaultValue: 'PBX user' })}
                     </th>
-                    <th className="py-1">
+                    <th className="py-list-row">
                       {t('integrations.telephony.providers.yeastar.extensions.algaUser', { defaultValue: 'AlgaPSA user' })}
                     </th>
                   </tr>
@@ -459,12 +459,12 @@ function ExtensionsSection({
                       id={`yeastar-extension-row-${row.extension}`}
                       className={row.userId ? '' : 'bg-[rgb(var(--badge-warning-bg))]'}
                     >
-                      <td className="py-1 pr-2 font-medium text-foreground/80">{row.extension}</td>
-                      <td className="py-1 pr-2">
+                      <td className="py-list-row pr-cell-x font-medium text-foreground/80">{row.extension}</td>
+                      <td className="py-list-row pr-cell-x">
                         {row.pbxDisplayName || '—'}
                         {row.pbxEmail ? <span className="block">{row.pbxEmail}</span> : null}
                       </td>
-                      <td className="py-1">
+                      <td className="py-list-row">
                         <CustomSelect
                           id={`yeastar-extension-user-${row.extension}`}
                           options={userOptions}

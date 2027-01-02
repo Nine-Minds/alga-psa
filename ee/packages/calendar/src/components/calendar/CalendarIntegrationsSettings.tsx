@@ -228,28 +228,28 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
     switch (provider.connection_status) {
       case 'connected':
         return (
-          <Badge variant="success" className="flex items-center gap-1" id={`calendar-provider-${index}-connection-status-badge`}>
+          <Badge variant="success" className="flex items-center" id={`calendar-provider-${index}-connection-status-badge`}>
             <CheckCircle className="h-3 w-3" />
             {t('calendar.integrations.connectionStatus.connected', { defaultValue: 'Connected' })}
           </Badge>
         );
       case 'error':
         return (
-          <Badge variant="error" className="flex items-center gap-1" id={`calendar-provider-${index}-connection-status-badge`}>
+          <Badge variant="error" className="flex items-center" id={`calendar-provider-${index}-connection-status-badge`}>
             <XCircle className="h-3 w-3" />
             {t('calendar.integrations.connectionStatus.error', { defaultValue: 'Error' })}
           </Badge>
         );
       case 'disconnected':
         return (
-          <Badge variant="secondary" className="flex items-center gap-1" id={`calendar-provider-${index}-connection-status-badge`}>
+          <Badge variant="secondary" className="flex items-center" id={`calendar-provider-${index}-connection-status-badge`}>
             <AlertTriangle className="h-3 w-3" />
             {t('calendar.integrations.connectionStatus.disconnected', { defaultValue: 'Disconnected' })}
           </Badge>
         );
       default:
         return (
-          <Badge variant="secondary" className="flex items-center gap-1" id={`calendar-provider-${index}-connection-status-badge`}>
+          <Badge variant="secondary" className="flex items-center" id={`calendar-provider-${index}-connection-status-badge`}>
             <Clock className="h-3 w-3" />
             {t('calendar.integrations.connectionStatus.configuring', { defaultValue: 'Configuring' })}
           </Badge>
@@ -324,7 +324,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
                 {renderConnectionBadge(provider, index)}
                 <Badge
                   variant={needsAttention ? 'error' : 'success'}
-                  className="flex items-center gap-1"
+                  className="flex items-center"
                   id={`calendar-provider-${index}-oauth-status-badge`}
                 >
                   {needsAttention ? (
@@ -374,7 +374,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
             {syncingProviderId === provider.id && (
               <Badge
                 variant="secondary"
-                className="flex items-center gap-1 w-fit"
+                className="flex items-center w-fit"
                 id={`calendar-provider-${index}-syncing-indicator`}
               >
                 <RefreshCw className="h-3 w-3 animate-spin" />
@@ -411,7 +411,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
                 disabled={syncingProviderId === provider.id}
               >
                 <RefreshCw
-                  className={`mr-toolbar h-4 w-4 ${syncingProviderId === provider.id ? 'animate-spin' : ''}`}
+                  className={`h-4 w-4 ${syncingProviderId === provider.id ? 'animate-spin' : ''}`}
                 />
                 {syncingProviderId === provider.id
                   ? t('calendar.integrations.actions.syncing', { defaultValue: 'Syncing…' })
@@ -423,7 +423,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
                 size="sm"
                 onClick={() => handleEditProvider(provider)}
               >
-                <Settings className="mr-toolbar h-4 w-4" />
+                <Settings className="h-4 w-4" />
                 {t('calendar.integrations.actions.edit', { defaultValue: 'Edit' })}
               </Button>
               <Button
@@ -432,7 +432,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
                 size="sm"
                 onClick={() => openDeleteDialog(provider)}
               >
-                <Trash2 className="mr-toolbar h-4 w-4" />
+                <Trash2 className="h-4 w-4" />
                 {t('calendar.integrations.actions.delete', { defaultValue: 'Delete' })}
               </Button>
             </SettingsRow>

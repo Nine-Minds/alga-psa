@@ -38,7 +38,7 @@ export default function TicketCatalogCategoryFilter({
   }, [loadCategories, attempt, t]);
 
   return (
-    <div className="border-b border-[rgb(var(--color-border-200))] px-3 py-2">
+    <div className="border-b border-[rgb(var(--color-border-200))] px-inset-x py-list-row">
       <Label htmlFor={id} className="sr-only">{t('catalogFilter.category')}</Label>
       <div className="flex items-center gap-toolbar">
       <CustomSelect id={id} value={value || 'all'} onValueChange={(next) => onChange(next === 'all' ? '' : next)}

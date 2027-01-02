@@ -237,7 +237,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     <Button
                       id={`rule-move-up-${rule.id}`}
                       variant="ghost"
-                      size="xs"
+                      size="icon-xs"
                       disabled={index === 0 || !!busyRuleId}
                       onClick={() => handleMove(index, -1)}
                     >
@@ -247,7 +247,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     <Button
                       id={`rule-move-down-${rule.id}`}
                       variant="ghost"
-                      size="xs"
+                      size="icon-xs"
                       disabled={index === rules.length - 1 || !!busyRuleId}
                       onClick={() => handleMove(index, 1)}
                     >
@@ -284,7 +284,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button id={`rule-menu-${rule.id}`} variant="outline" size="sm">
+                        <Button id={`rule-menu-${rule.id}`} variant="outline" size="icon">
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
