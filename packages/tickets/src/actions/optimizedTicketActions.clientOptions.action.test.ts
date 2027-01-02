@@ -50,7 +50,17 @@ vi.mock('@alga-psa/tags/lib/loadDisplayTags', () => ({
   displayTagKey: (type: string, id: string) => `${type}:${id}`,
 }));
 vi.mock('@alga-psa/tags/lib/displayTagsQuery', () => ({ displayTagsForEntityQuery: vi.fn(() => queryFor('display_tags')) }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []) }));
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>(),
+  resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({
+    roleIds: [],
+    teamIds: [],
+    managedUserIds: [],
+    portfolioClientIds: [],
+    rules: [],
+  })),
+}));
 vi.mock('@alga-psa/authorization/kernel', async (importOriginal) => {
   const actual = await importOriginal<any>();
   return { ...actual, compileTenantScopedResourceReadAuthorizationSql: vi.fn(() => ({ supported: true })) };
