@@ -33,7 +33,12 @@ const registry = (): Map<string, ConversationKindRegistration> => {
   return (host[REGISTRY] ??= new Map());
 };
 
-const boundDefinitions = new WeakMap<ConversationKindRegistration, ConversationKindRegistration>();
+// On globalThis with the registry: the copy that registers at boot and the copy a server action loads
+// must agree on which definition object is bound.
+const BOUND = Symbol.for('alga-psa.conversations.boundKindDefinitions');
+const boundDefinitions: WeakMap<ConversationKindRegistration, ConversationKindRegistration> =
+  ((globalThis as unknown as Record<symbol, WeakMap<ConversationKindRegistration, ConversationKindRegistration> | undefined>)[BOUND]
+    ??= new WeakMap());
 
 /** The defining server module holds the original object. A registry read grants metadata only. */
 export function getBoundConversationKind(definition: ConversationKindRegistration): ConversationKindRegistration | undefined {

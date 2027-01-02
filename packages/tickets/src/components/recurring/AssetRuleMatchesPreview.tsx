@@ -53,7 +53,7 @@ export function AssetRuleMatchesPreview({ id, clientId, rule }: AssetRuleMatches
               <li key={asset.asset_id}>
                 {formatAssetConditionSummary(asset, {
                   fields: preview.fields,
-                  translate: (key, defaultValue, params) => t(`recurring.assetRule.summary.${key}`, defaultValue, params),
+                  translate: (key, defaultValue, params) => t(`recurring.assetRule.summary.${key}`, defaultValue, params ?? {}),
                 })}
               </li>
             ))}

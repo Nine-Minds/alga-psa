@@ -132,6 +132,25 @@ describe('XeroAdapter.fetchChanges', () => {
     expect(result.truncated).toBe(false);
   });
 
+  // https://developer.xero.com/documentation/api/accounting/payments: a Payment has no CurrencyCode of
+  // its own; Amount is "in the currency of the Invoice the payment was made against".
+  it('reads a payment currency from the invoice it was made against', async () => {
+    xeroListChangedPayments.mockResolvedValueOnce({
+      records: [
+        { PaymentID: 'pay-yen', Status: 'AUTHORISED', Amount: 10000, Invoice: { InvoiceID: 'inv-jpy', CurrencyCode: 'JPY' } }
+      ],
+      hasMore: false
+    });
+    const adapter = await XeroAdapter.create();
+    const result = await adapter.fetchChanges('tenant-x', '2026-01-01T00:00:00Z', 'conn-1');
+
+    expect(result.changes.find((c) => c.externalId === 'pay-yen')?.normalized).toMatchObject({
+      currency: 'JPY',
+      totalCents: 10000,
+      allocations: [{ externalInvoiceId: 'inv-jpy', amountCents: 10000 }]
+    });
+  });
+
   it('scales payments and credit allocations by their own currency (JPY has no fraction digits)', async () => {
     xeroListChangedPayments.mockResolvedValueOnce({
       records: [

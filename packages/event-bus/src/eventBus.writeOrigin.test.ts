@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WRITE_ORIGIN_KINDS } from '@alga-psa/db/writeOrigin';
 import { writeOriginSchema } from '@alga-psa/event-schemas';
+import { trackReadiness } from './testing/fakeRedis';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+
+vi.mock('@alga-psa/core/secrets', () => ({ getSecret: async () => '' }));
 
 const ticketId = randomUUID();
 const tenantId = randomUUID();
@@ -25,7 +28,7 @@ describe('write origin on the event bus', () => {
       xAck: async () => 1, xGroupCreate: async () => undefined,
       sIsMember: async () => false, sAdd: async () => 1, expire: async () => 1,
     });
-    vi.doMock('redis', () => ({ createClient: () => redis }));
+    vi.doMock('redis', () => ({ createClient: () => trackReadiness(redis) }));
     const { EventBus } = await import('./eventBus');
     const { runWithWriteOrigin, getWriteOrigin } = await import('@alga-psa/db/writeOrigin');
     return { bus: EventBus.getInstance(), redis, sent, runWithWriteOrigin, getWriteOrigin };

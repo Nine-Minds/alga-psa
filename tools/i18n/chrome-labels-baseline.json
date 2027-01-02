@@ -59,8 +59,7 @@
     "requiredStar": 10
   },
   "msp/auth": {
-    "arrow": 1,
-    "createA": 1
+    "arrow": 1
   },
   "msp/billing-settings": {
     "cancel": 12,

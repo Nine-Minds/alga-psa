@@ -128,6 +128,16 @@ export async function viewTicketConversation(
     ? await scoped.table('comments').whereIn('comment_id', commentIds).select('comment_id', 'metadata') : [];
   const missing = new Map(metadataRows.map((row) => [row.comment_id, missingInboundFileNames(row.metadata)]));
   const refused = new Map(metadataRows.map((row) => [row.comment_id, refusedInboundFiles(row.metadata)]));
+  // A reply from outside has no user: the address it came from names it.
+  const senders = new Map<string, string>();
+  if (conversation.kind === 'email') {
+    const unnamed = new Set(messages.filter((message) => !message.user_id && message.author_type === 'unknown')
+      .map((message) => message.comment_id));
+    for (const { comment_id, metadata } of metadataRows) {
+      const from = (metadata as { email?: { from?: unknown } } | null)?.email?.from;
+      if (unnamed.has(comment_id) && typeof from === 'string') senders.set(comment_id, from);
+    }
+  }
   return {
     conversation,
     composer: kind?.composer ?? null,
@@ -136,7 +146,7 @@ export async function viewTicketConversation(
     userNames,
     messages: messages.map((message) => ({
       ...message,
-      authorName: message.user_id ? userNames[message.user_id] ?? null : null,
+      authorName: message.user_id ? userNames[message.user_id] ?? null : senders.get(message.comment_id) ?? null,
       isOwn: message.user_id === actor.userId,
       files: files.get(message.comment_id) ?? [],
       missingFiles: missing.get(message.comment_id) ?? [],

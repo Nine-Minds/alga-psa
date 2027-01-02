@@ -92,7 +92,9 @@ export async function startSeatExportEmulator(provider: 'qbo' | 'xero', secrets:
     const api = provider === 'qbo' ? `${base}/v3/company/realm-sim/invoice` : `${base}/api.xro/2.0/Invoices`;
     const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'xero-tenant-id': org };
     const read = async (id: string) => {
-      const response = await fetch(`${api}/${id}`, { headers });
+      // Xero returns two-decimal unit amounts unless the read asks for four:
+      // https://developer.xero.com/documentation/guides/how-to-guides/rounding-in-xero#unit-prices
+      const response = await fetch(provider === 'xero' ? `${api}/${id}?unitdp=4` : `${api}/${id}`, { headers });
       expect(response.status).toBe(200);
       const body = await response.json();
       return provider === 'qbo' ? body.Invoice : body.Invoices[0];

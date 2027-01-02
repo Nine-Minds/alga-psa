@@ -5,6 +5,7 @@ import { CONVERSATION_FILE_MAX_COUNT } from '../limits';
 import { ConversationFileError } from './errors';
 import { assertActor, assertOwnerAccess, FILES, PUBLICATIONS, resolveReadableFile } from './access';
 import { CONVERSATION_FILE_OWNER_TYPE, getConversationFileOwner } from './owners';
+import { assertConversationFilePath } from './storagePath';
 import { assertConversationFileBytes, isConversationFileUuid, sha256Hex, type ConversationFileSnapshot } from './snapshot';
 import { transferConversationFile } from './transfer';
 import type {
@@ -138,6 +139,41 @@ export function publishSharedFilePublication(trx: Knex.Transaction, actor: Conve
   return publishFilePublication(trx, actor, operationId, true, undefined, selectedCopyIds);
 }
 
+/** A copy that is still what its receipt recorded, on the receipt's own owner. */
+function assertReceiptCopy(row: { owner_type: string; owner_id: string }, entry: PublicationManifestEntry,
+  copy: ConversationFileRow | undefined): ConversationFileRow {
+  if (!copy || copy.status !== 'ready' || copy.discarded_at || copy.purged_at || copy.owner_type !== row.owner_type || copy.owner_id !== row.owner_id
+    || copy.content_hash !== entry.contentHash || Number(copy.file_size) !== entry.size || copy.file_name !== entry.fileName || copy.source_file_id !== entry.sourceFileId) return conflict();
+  return copy;
+}
+
+/**
+ * The author's selected share copies while they are still private to a draft, for a review of what
+ * publishing them would send. Locks the receipt, then its copies, under the authority publishing
+ * them needs. Runs INSIDE the caller's transaction and returns the copies in the order asked for.
+ */
+export async function lockPreparedSharedCopies(trx: Knex.Transaction, actorInput: ConversationFileActor, operationId: string,
+  copyIds: readonly string[],
+): Promise<ConversationFileRow[]> {
+  if (!trx?.isTransaction) throw new ConversationFileError('INVALID_FILE');
+  const actor = assertActor(actorInput);
+  if (!isConversationFileUuid(operationId)) return notFound();
+  const owner = tenantDb(trx, actor.tenant);
+  const row = await owner.table(PUBLICATIONS).where('operation_id', operationId.toLowerCase()).forUpdate().first();
+  if (!row || row.actor_user_id !== actor.userId) return notFound();
+  const receipt = receiptOf(row);
+  if (receipt.manifest.some(entry => !entry.sharedSnapshot)) return notFound();
+  if (row.status !== 'prepared') return conflict();
+  await assertOwnerAccess(trx, actor, { ownerType: row.owner_type, ownerId: row.owner_id }, 'write');
+  const copies = await owner.table<ConversationFileRow>(FILES).where('publication_operation_id', receipt.operationId).forUpdate();
+  return copyIds.map(id => {
+    const entry = receipt.manifest.find(file => file.fileId === id) ?? conflict();
+    const copy = assertReceiptCopy(row, entry, copies.find(c => c.file_id === id));
+    assertConversationFilePath(copy);
+    return copy;
+  });
+}
+
 async function publishFilePublication(trx: Knex.Transaction, actorInput: ConversationFileActor,
   operationId: string, sharedSnapshot: boolean,
   verifyCopy?: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>,
@@ -164,9 +200,7 @@ async function publishFilePublication(trx: Knex.Transaction, actorInput: Convers
     .whereIn('file_id', receipt.manifest.map(entry => entry.sourceFileId));
   for (const entry of manifest) {
     if (!sharedSnapshot) assertPublishableSource(receipt, sources.find(source => source.file_id === entry.sourceFileId));
-    const copy = copies.find(c => c.file_id === entry.fileId);
-    if (!copy || copy.status !== 'ready' || copy.discarded_at || copy.purged_at || copy.owner_type !== row.owner_type || copy.owner_id !== row.owner_id
-      || copy.content_hash !== entry.contentHash || Number(copy.file_size) !== entry.size || copy.file_name !== entry.fileName || copy.source_file_id !== entry.sourceFileId) return conflict();
+    const copy = assertReceiptCopy(row, entry, copies.find(c => c.file_id === entry.fileId));
     await verifyCopy?.(entry.sourceFileId, copy);
   }
   const now = new Date();

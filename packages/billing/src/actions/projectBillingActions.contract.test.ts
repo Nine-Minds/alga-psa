@@ -46,6 +46,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   )),
 }));
 
+vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
+  authorizeProjectRecordAccess: vi.fn(async (_trx: unknown, _tenant: string, _user: unknown, projectId: string) => {
+    if (!state.project || state.project.project_id !== projectId) {
+      throw new Error('Permission denied: Cannot access project');
+    }
+    return state.project;
+  }),
+  createProjectReadAuthorizer: vi.fn(async () => async () => true),
+}));
+
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({

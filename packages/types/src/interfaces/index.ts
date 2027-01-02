@@ -21,9 +21,7 @@ export type {
   IPolicy,
   ICondition,
   IUserRole,
-  IUserRegister,
   IUserAuthenticated,
-  TPasswordCriteria,
 } from './auth.interfaces';
 export * from './billing.interfaces';
 export * from './billingCompute.interfaces';

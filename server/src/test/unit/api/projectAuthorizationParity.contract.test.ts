@@ -14,7 +14,7 @@ describe('Project controller authorization parity contract', () => {
     expect(source).toContain('private async filterAuthorizedProjects(');
     expect(source).toContain('private async listAllAuthorizedProjects(');
     expect(source).toContain('private async assertPhaseProjectAllowed(');
-    expect(source).toContain('private async assertTaskProjectAllowed(');
+    expect(source).toContain('protected async assertTaskProjectAllowed(');
     expect(source).not.toContain(['authorize', 'ApiResourceRead'].join(''));
     expect(source).toContain("kind: 'ticket'");
     expect(source).toContain('const authorizedResult = await this.filterAuthorizedProjects(');

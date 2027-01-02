@@ -31,7 +31,9 @@ function toConversation(row: any, access: Allowed, kindRegistered: boolean): Con
     name: row.name, kind: row.kind, audience: row.audience, status: row.status, revision: row.revision,
     attentionVersion: row.attention_version, createdBy: row.created_by,
     createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
-    kindRegistered, canPost: kindRegistered && access.canWrite,
+    kindRegistered, canPost: kindRegistered && access.canWrite &&
+      // A reviewed send leaves from the organization's own mailbox, which only its staff may use.
+      (getConversationKind(row.kind)?.publish !== 'reviewed_send' || access.reader.kind === 'staff'),
   };
 }
 
@@ -101,6 +103,7 @@ export async function assertConversationPostable(db: Db, actor: ConversationActo
   if (!canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
   const kind = requireConversationKind(conversation.kind);
   if (!conversation.kindRegistered) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+  if (!conversation.canPost) throw new ConversationError('CONVERSATION_FORBIDDEN');
   return { conversation, kind, reader };
 }
 
