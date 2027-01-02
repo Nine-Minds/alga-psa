@@ -162,6 +162,7 @@ These are the grants a new tenant starts with. A tenant's admin can change them,
 | `team` | all | - | - | - | - |
 | `technician_dispatch` | all | read | read | read | create, read, update |
 | `ticket` | all | read, update | create, read, update | create, read, update | create, read, update |
+| `ticket_attachment` | all | - | - | - | create |
 | `ticket_settings` | all | - | read | - | - |
 | `ticket_template` | all | - | read | read | read |
 | `time_entry` | all | create, delete, read, update | create, read, update | create, read, update | read |

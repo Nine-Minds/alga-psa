@@ -19,7 +19,10 @@ vi.mock('@alga-psa/db', async (original) => ({
   runWithTenant: async (_tenant: string, work: () => Promise<unknown>) => work(),
 }));
 
-const { assertCanCreateTicketDocument } = await import('../../../lib/api/services/documents/ticketDocumentCreateGate');
+const {
+  assertCanCreateTicketDocument,
+  resolveApiTicketDocumentCreateGrants,
+} = await import('../../../lib/api/services/documents/ticketDocumentCreateGate');
 
 const context = { tenant: 'tenant-1', userId: 'user', user: { user_id: 'user' }, viaPrincipalUserId: 'principal' };
 const gate = () => assertCanCreateTicketDocument(context, {} as Knex);
@@ -49,5 +52,21 @@ describe('assertCanCreateTicketDocument acting for a user', () => {
     grants.set('user', held);
     grants.set('principal', held);
     await expect(gate()).resolves.toBeUndefined();
+  });
+
+  it('distinguishes general vs scoped grants in resolveApiTicketDocumentCreateGrants', async () => {
+    grants.set('user', SCOPED);
+    grants.set('principal', SCOPED);
+    await expect(resolveApiTicketDocumentCreateGrants(context, {} as Knex)).resolves.toEqual({
+      general: false,
+      scoped: true,
+    });
+
+    grants.set('user', GENERAL);
+    grants.set('principal', GENERAL);
+    await expect(resolveApiTicketDocumentCreateGrants(context, {} as Knex)).resolves.toEqual({
+      general: true,
+      scoped: false,
+    });
   });
 });

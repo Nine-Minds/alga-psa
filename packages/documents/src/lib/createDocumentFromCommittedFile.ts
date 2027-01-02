@@ -18,6 +18,7 @@ import { folderAudienceForCreation, resolveDocumentCreationAudience, type Docume
 import { liveSeatClientId } from '@shared/lib/humanWork/seatAssigneeAudience';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { hasPermission } from '@alga-psa/auth';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
@@ -216,9 +217,15 @@ export async function createDocumentFromCommittedFile(
     })) {
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
-    // Auto-file into entity folder if folder_path not set and entity context exists
+    // Auto-file into entity folder if folder_path not set and entity context exists.
+    // Callers without `document:create` (ticket-only grant) cannot choose an arbitrary folder or
+    // trigger tenant-level folder creation (e.g. `/Knowledge Base/Attachments`); ignore their
+    // `folder_path` so the upload falls through to automatic ticket folder filing.
     // Best-effort: never fails the upload, wraps in try/catch
-    let resolvedFolderPath: string | undefined = options.folder_path || undefined;
+    const canChooseFolder = options.folder_path
+      ? await hasPermission(user, 'document', 'create', trx)
+      : false;
+    let resolvedFolderPath: string | undefined = canChooseFolder ? (options.folder_path || undefined) : undefined;
 
     // Inline editor images name a tenant-level folder that no wizard creates.
     // Provision it on first use so a customer never has to make it by hand,
