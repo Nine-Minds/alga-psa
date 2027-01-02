@@ -69,7 +69,7 @@ export const getRecentClientInvoices = withAuth(async (
   }
 
   // A client-restricted internal user gets no invoices of a client outside their scope.
-  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);
+  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId, { resources: ['client', 'billing'] });
   if (outOfScope) return outOfScope;
 
   console.log(`Fetching recent invoices for client ${clientId} in tenant ${tenant}, limit ${limit}`);

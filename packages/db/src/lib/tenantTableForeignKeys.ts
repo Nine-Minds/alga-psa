@@ -548,6 +548,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'extension_storage', parent: 'extensions', column: 'extension_id', deleteRule: 'CASCADE', name: 'extension_storage_extension_id_foreign' },
   { child: 'extension_storage', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'extension_storage_tenant_id_foreign' },
   { child: 'extensions', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'extensions_tenant_id_foreign' },
+  { child: 'external_entity_links', parent: 'project_tasks', column: 'task_id', deleteRule: 'CASCADE', name: 'external_entity_links_task_fkey' },
+  { child: 'external_entity_links', parent: 'projects', column: 'project_id', deleteRule: 'CASCADE', name: 'external_entity_links_project_fkey' },
   { child: 'external_entity_links', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'external_entity_links_tenant_fkey' },
   { child: 'external_entity_links', parent: 'tickets', column: 'ticket_id', deleteRule: 'CASCADE', name: 'external_entity_links_ticket_fkey' },
   { child: 'external_entity_links', parent: 'users', column: 'created_by', deleteRule: 'NO ACTION', name: 'external_entity_links_created_by_fkey' },

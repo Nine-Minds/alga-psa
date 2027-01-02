@@ -24,7 +24,7 @@ import { ZodError } from 'zod';
 import logger from '@alga-psa/core/logger';
 import { localDateForInstant, resolveEffectiveTimeZone, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { addMaterial, MaterialValidationError } from '@alga-psa/inventory/lib/materials';
-import { InsufficientStockError } from '@alga-psa/inventory/lib/consume';
+import { InsufficientStockError, insufficientStockMessageFrom } from '@alga-psa/inventory/lib/consume';
 import { OpportunityCloseRefusedError } from '@alga-psa/opportunities/lib/closeGates';
 import { winOpportunityInTransaction } from '@alga-psa/opportunities/lib/opportunityWinCore';
 import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
@@ -80,9 +80,11 @@ export interface OrderedQuoteImportContext {
   authorizer: OrderedQuoteImportAuthorizer;
   /** A connection, not a transaction: the steps commit one by one. */
   knex: Knex;
+  /** Include numeric stock counts in insufficient_stock refusals (true only when caller holds inventory:read). */
+  includeStockCounts?: boolean;
 }
 
-type StepContext = Pick<OrderedQuoteImportContext, 'tenant' | 'actingUserId'>;
+type StepContext = Pick<OrderedQuoteImportContext, 'tenant' | 'actingUserId' | 'includeStockCounts'>;
 
 export async function importOrderedQuote(
   context: OrderedQuoteImportContext,
@@ -577,7 +579,7 @@ async function openOrderTicket(
 /** Each line in its own savepoint: a line that is refused never takes the others with it. */
 async function materialsStep(
   trx: Knex.Transaction,
-  { tenant, actingUserId }: StepContext,
+  { tenant, actingUserId, includeStockCounts }: StepContext,
   quote: IQuote,
   productItems: IQuoteItem[],
   parent: MaterialParent,
@@ -625,7 +627,10 @@ async function materialsStep(
       }));
     } catch (error) {
       if (error instanceof InsufficientStockError) {
-        refused[item.quote_item_id] = { code: 'insufficient_stock', reason: error.message };
+        refused[item.quote_item_id] = {
+          code: 'insufficient_stock',
+          reason: insufficientStockMessageFrom(error, { includeCounts: includeStockCounts === true }),
+        };
       } else if (error instanceof MaterialValidationError) {
         refused[item.quote_item_id] = { code: 'refused', reason: error.message };
       } else {
