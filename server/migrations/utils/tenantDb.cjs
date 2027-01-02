@@ -27,6 +27,8 @@ const TENANT_TABLE_METADATA = {
   algapay_adjustment_effects: { scope: 'tenant' },
   algapay_adjustment_legs: { scope: 'tenant' },
   algapay_adjustments: { scope: 'tenant' },
+  algapay_adjustment_notice_deliveries: { scope: 'tenant' },
+  algapay_adjustment_notices: { scope: 'tenant' },
   algapay_allocation_identities: { scope: 'tenant' },
   algapay_attempt_reservations: { scope: 'tenant' },
   algapay_command_outbox: { scope: 'tenant' },

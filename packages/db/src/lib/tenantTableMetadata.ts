@@ -102,6 +102,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   algapay_adjustment_components: { scope: 'tenant' },
   algapay_adjustment_effects: { scope: 'tenant' },
   algapay_adjustment_legs: { scope: 'tenant' },
+  algapay_adjustment_notice_deliveries: { scope: 'tenant' },
+  algapay_adjustment_notices: { scope: 'tenant' },
   algapay_adjustments: { scope: 'tenant' },
   algapay_allocation_identities: { scope: 'tenant' },
   algapay_attempt_reservations: { scope: 'tenant' },

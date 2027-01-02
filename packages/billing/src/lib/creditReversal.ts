@@ -5,6 +5,7 @@ import { deriveInvoiceStatus } from './balanceDue';
 import { assertAlgaPayDelegatedInvoiceMutationAllowedInTx } from '../services/algapay/delegationMutationGuard';
 import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
 import { requireRefundCreditIssuance, type RefundCreditSource } from './refundCreditApplication';
+import { creditNoticesByAdjustment, recordAdjustmentNotices } from '../services/algapay/adjustmentNoticeIntents';
 
 /**
  * Canonical reversal of the credits applied to an invoice — the single
@@ -340,6 +341,10 @@ export async function reverseCreditApplicationsForInvoice(
       totalRestored += restoredForApplication;
     }
   }
+
+  await recordAdjustmentNotices(trx, tenant, reversedApplications.flatMap(({ transactionId }) =>
+    creditNoticesByAdjustment('credit_restored', transactionId, invoiceId, effects.filter((effect) =>
+      effect.effect_kind === 'credit_application' && effect.transaction_id === transactionId))));
 
   // Remove spendable applications while retaining any consumed cash offset.
   await db

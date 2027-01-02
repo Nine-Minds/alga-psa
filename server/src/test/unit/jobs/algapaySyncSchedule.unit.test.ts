@@ -189,6 +189,13 @@ describe('AlgaPay sync job wiring, CE/EE parity, and dark-mode no-op (S5)', () =
     expect(resolveCeMaintenanceSchedules({})).toContainEqual({ jobName, cron: '*/1 * * * *' });
   });
 
+  it('schedules refund and credit notice delivery in EE and CE', () => {
+    const jobName = SERVER_MAINTENANCE_JOBS.algapayAdjustmentNotices;
+    expect(isKnownMaintenanceJob(jobName)).toBe(true);
+    expect(MAINTENANCE_FANOUT_SCHEDULES).toContainEqual({ jobName, cron: '*/1 * * * *' });
+    expect(resolveCeMaintenanceSchedules({})).toContainEqual({ jobName, cron: '*/1 * * * *' });
+  });
+
   it('is registered outside includeEnterprise in registerAllHandlers.ts and has zero EE imports across S5 files', () => {
     const regSrc = readFileSync(resolve(repoRoot, 'server/src/lib/jobs/registerAllHandlers.ts'), 'utf8');
     const algapayIdx = regSrc.indexOf('name: ALGAPAY_SYNC_JOB');
