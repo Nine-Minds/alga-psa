@@ -42,6 +42,7 @@ const CONVERSATION_REASONS: ReadonlySet<string> = new Set([
   'conversation_reply_evidence_invalid',
   'conversation_reply_sender_unauthenticated',
   'conversation_reply_identity_conflict',
+  'conversation_reply_follow_up_unavailable',
 ]);
 const FILTER_REASONS = QUARANTINE_REASONS.filter((value) => !CONVERSATION_REASONS.has(value));
 

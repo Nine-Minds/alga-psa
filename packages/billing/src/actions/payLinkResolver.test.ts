@@ -4,47 +4,63 @@ vi.mock('./paymentActions', () => ({
   getPaymentService: vi.fn(),
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
-vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainForTenant: vi.fn() }));
+vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
 const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
 const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false, isAch: false, hasActiveLink: false }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({ isTransaction: true })),
   tenantDb: vi.fn(() => ({
-    table: (name: string) => ({
-      where: (filter: { status?: string; is_ach?: boolean }) => {
-        let statuses = filter.status ? [filter.status] : [];
-        const query = {
-          whereIn: (_column: string, values: string[]) => {
-            statuses = values;
-            return query;
-          },
-          where: (group: (this: object) => void) => {
-            group.call(query);
-            return query;
-          },
-          // This fixture has no completed or replaced links.
-          orWhere: () => query,
-          forUpdate: () => query,
-          sum: () => query,
-          first: async () => {
-            if (name === 'invoices') return payable;
-            if (name === 'invoice_payments') return { total: directCollection.totalPaid };
-            if (name === 'invoice_payment_links' && statuses.includes('active') && directCollection.hasActiveLink) {
-              return { link_id: 'link-1' };
-            }
-            if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing &&
+    table: (name: string) => {
+      const filter: Record<string, unknown> = {};
+      let statuses: string[] = [];
+      const query: any = {
+        where: (next: unknown) => {
+          // Grouped claim predicates add their status list in the first callback.
+          if (typeof next === 'function') next.call(query, query);
+          else if (next && typeof next === 'object') {
+            Object.assign(filter, next);
+            if (typeof filter.status === 'string') statuses = [filter.status];
+          }
+          return query;
+        },
+        whereIn: (column: string, values: string[]) => {
+          if (column.endsWith('status')) statuses = values;
+          return query;
+        },
+        // This fixture has no completed or replaced links.
+        orWhere: () => query,
+        modify: (next: (builder: unknown) => void) => {
+          next(query);
+          return query;
+        },
+        whereRaw: () => query,
+        forUpdate: () => query,
+        select: () => query,
+        limit: () => query,
+        sum: () => query,
+        as: () => query,
+        first: async () => {
+          if (name === 'algapay_invoice_delegations as d') {
+            if (delegation.fail) throw new Error('Initial delegation lookup failed');
+            return delegation.row;
+          }
+          if (name === 'invoices') return payable;
+          if (name === 'invoice_payments') return { total: directCollection.totalPaid };
+          if (name.startsWith('invoice_payment_links') && statuses.includes('active') && directCollection.hasActiveLink) {
+            return { link_id: 'link-1' };
+          }
+          if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing &&
               (!filter.is_ach || directCollection.isAch)) {
-              return { attempt_id: 'processing-attempt' };
-            }
-            return undefined;
-          },
-        };
-        return query;
-      },
-    }),
+            return { attempt_id: 'processing-attempt' };
+          }
+          return undefined;
+        },
+      };
+      return query;
+    },
   })),
   algapayTables: vi.fn(() => {
-    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
+    const empty = { where: () => empty, whereIn: () => empty, whereNot: () => empty, first: async () => undefined };
     const readDelegation = {
       forUpdate: () => readDelegation,
       first: async () => {
@@ -56,6 +72,8 @@ vi.mock('@alga-psa/db', () => ({
       invoiceDelegations: () => ({ where: () => readDelegation }),
       attemptReservations: () => empty,
       commandOutbox: () => empty,
+      // No outside-refund review is open in these fixtures.
+      reconciliationDiscrepancies: () => empty,
     };
   }),
 }));
@@ -159,6 +177,16 @@ describe('resolvePayLink', () => {
       expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'not_payable' });
       expect(d.getCheckoutUrl).not.toHaveBeenCalled();
     }
+  });
+
+  it('falls back without creating a session while the invoice waits for its Xero number', async () => {
+    // alga-2026-0002746: the provider keeps the description, which would quote the provisional number.
+    const d = deps({ loadInvoice: vi.fn(async () => ({ ...payable, invoice_number_source: 'pending_external' })) });
+    expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+
+    const settled = deps({ loadInvoice: vi.fn(async () => ({ ...payable, invoice_number_source: 'external' })) });
+    expect(await resolvePayLink(token(), settled)).toMatchObject({ kind: 'redirect' });
   });
 
   it('falls back (not_payable) when the payment service yields no session (balance settled / no provider)', async () => {

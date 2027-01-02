@@ -14,6 +14,7 @@ import type {
   ScenarioUsageConfig,
 } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
+import { resolveConfiguredHourlyRate } from '@alga-psa/billing/lib/billing/compute/hourlyTerms';
 import { scenarioUsageRateCents } from './scenarioUnitPricing';
 import type {
   HourlyServiceConfigEntry,
@@ -48,21 +49,48 @@ export function resolveAssumedQuantity(
   return assumption.overrides?.[periodIndex] ?? assumption.flat;
 }
 
+/**
+ * Even whole-minute entries, with spare whole minutes assigned first and
+ * any fractional minute carried by the final entry. A count above the
+ * available minutes never creates empty draws that could trigger minimums.
+ */
+export function splitAssumedMinutes(minutes: number, entries?: number): number[] {
+  if (!(minutes > 0)) return [];
+  if (entries === undefined) return [minutes];
+  // Converting hours to minutes can leave a whole-minute value one floating-point step away.
+  const nearest = Math.round(minutes);
+  if (nearest > 0 && Math.abs(minutes - nearest) <= Number.EPSILON * nearest) {
+    minutes = nearest;
+  }
+  const count = Math.min(entries, Math.max(1, Math.floor(minutes)));
+  const whole = Math.floor(minutes);
+  const base = Math.floor(whole / count);
+  const remainder = whole % count;
+  return Array.from({ length: count }, (_, index) =>
+    base + Number(index < remainder) + (index === count - 1 ? minutes - whole : 0),
+  );
+}
+
 export interface SyntheticTimeEntryInput {
   line: ScenarioLine;
   service: ScenarioLineService;
   periodIndex: number;
   assumedHours: number;
+  entryIndex?: number;
+  billableMinutes?: number;
   /** Covered service-period start ('YYYY-MM-DD' or midnight timestamp). */
   servicePeriodStart: ISO8601String;
+  /**
+   * Minutes of earlier entries in the same period. Entries run end to end, so
+   * splitting activity into more entries does not move it all to midnight and
+   * into the after-hours rate.
+   */
+  startOffsetMinutes?: number;
 }
 
 /**
- * One synthetic aggregate time entry per hourly service per period: the
- * period's assumed hours as a single block starting at the service period
- * start (it may span days). The authoritative billable minutes are the
- * assumed hours converted to minutes; start/end remain only for billing-window
- * eligibility. Rate resolution mirrors production time-entry pricing: the
+ * One synthetic time entry anchored at the covered service period start.
+ * Billable minutes come from the assumption. The span supplies billing-window eligibility. Rate resolution mirrors production time-entry pricing: the
  * entry custom_rate carries the contract's hourly config rate (or the
  * service-level custom rate), and currency_rate carries the
  * currency-resolved catalog rate as the fallback — the same precedence
@@ -78,15 +106,17 @@ export function buildSyntheticTimeEntry(
         `for service ${service.service_id} on line ${line.key}`,
     );
   }
-  const hourly = expectHourlyConfig(service);
+  const contractRate = resolveConfiguredHourlyRate(hourlyServiceRates(service));
 
   const start = new Date(
-    `${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`,
+    Date.parse(`${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`) +
+      (input.startOffsetMinutes ?? 0) * 60_000,
   );
   const end = new Date(start.getTime() + assumedHours * 3_600_000);
 
   return {
-    entry_id: `sim-${line.key}-${service.service_id}-${periodIndex}`,
+    entry_id: `sim-${line.key}-${service.service_id}-${periodIndex}` +
+      (input.entryIndex === undefined ? "" : `-${input.entryIndex}`),
     user_id: 'simulated-user',
     user_type: null,
     start_time: start,
@@ -94,9 +124,18 @@ export function buildSyntheticTimeEntry(
     service_id: service.service_id,
     service_name: service.service_name,
     tax_rate_id: service.tax_rate_id,
-    custom_rate: hourly.hourly_rate ?? service.custom_rate ?? null,
+    custom_rate: contractRate ?? null,
     currency_rate: service.default_rate,
-    billable_duration: assumedHours * 60,
+    billable_duration: input.billableMinutes ?? assumedHours * 60,
+  };
+}
+
+function hourlyServiceRates(service: ScenarioLineService) {
+  return {
+    hourly_rate: expectHourlyConfig(service).hourly_rate,
+    custom_rate: service.configuration_custom_rate === undefined
+      ? service.custom_rate
+      : service.configuration_custom_rate,
   };
 }
 
@@ -104,11 +143,7 @@ export function buildSyntheticTimeEntry(
  * Hourly service config map for computeTimeBasedCharges, built from scenario
  * configuration instead of contract_line_service_hourly_config rows.
  *
- * Note (v1 semantics): minimum_billable_time and round_up_to_nearest are
- * per-entry rules. Applying them to a single synthetic aggregate entry would
- * distort an aggregate of many real entries, but v1 deliberately treats the
- * period's assumed hours as ONE block of work — matching the "flat
- * assumptions" model — so the rules apply once to that block.
+ * Minimums and rounding apply once per supplied entry.
  */
 export function buildHourlyServiceConfigMap(
   line: ScenarioLine,
@@ -120,17 +155,16 @@ export function buildHourlyServiceConfigMap(
       continue;
     }
     const hourly = service.configuration;
-
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        hourly_rate: hourly.hourly_rate ?? 0,
+        ...hourlyServiceRates(service),
+        enable_after_hours_rate: hourly.enable_after_hours_rate,
+        after_hours_multiplier: hourly.hourly_after_hours_multiplier,
         minimum_billable_time: hourly.minimum_billable_time ?? 0,
         round_up_to_nearest: hourly.round_up_to_nearest ?? 0,
       },
-      userTypeRates: new Map(
-        hourly.user_type_rates.map((rate) => [rate.user_type, rate.rate]),
-      ),
+      userTypeRates: new Map(hourly.user_type_rates.map((rate) => [rate.user_type, rate.rate])),
     });
   }
 
@@ -196,12 +230,8 @@ export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
  * and surfaces a diagnostic instead of aborting the whole timeline.
  */
 export function hasResolvableHourlyRate(service: ScenarioLineService): boolean {
-  const hourly = expectHourlyConfig(service);
-  return (
-    hourly.hourly_rate != null ||
-    service.custom_rate != null ||
-    service.default_rate != null
-  );
+  const contractRate = resolveConfiguredHourlyRate(hourlyServiceRates(service));
+  return contractRate !== undefined || service.default_rate != null;
 }
 
 function expectHourlyConfig(service: ScenarioLineService): ScenarioHourlyConfig {

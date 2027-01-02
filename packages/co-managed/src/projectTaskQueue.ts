@@ -4,8 +4,9 @@ import { withCoManagedSharedWork } from './sharedWork';
 import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, isCoManagedUuid, isCoManagedSharedWorkError, CoManagedSharedWorkError,
   type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { coManagedTaskFieldAliases, CO_MANAGED_PROJECT_NAME_ALIASES, isCoManagedProjectOrganizationNameHidden } from './sharedWorkProjection';
-import { readCoManagedProjectTaskReferences } from './projectTaskReference';
+import { isCoManagedProjectOrganizationNameHidden, projectCoManagedRow } from './sharedWorkProjection';
+import { CO_MANAGED_TASK_COLUMNS, coManagedProjectFamilyMask, projectCoManagedProjectCollaboration } from './projectFieldMask';
+import { projectCoManagedProjectTaskReference, projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReferenceSummary } from './projectTaskReference';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
 /** The customer organization's display name, or '' when redacted. Single source for the project list and the reference snapshot. */
@@ -74,13 +75,14 @@ export async function listCoManagedSharedProjects(db: Knex, inputActor: CoManage
 async function readProject(db: Knex, actor: CoManagedSessionActor, customerTenant: string, relationshipId: string, projectId: string): Promise<CoManagedSharedProjectRow | null> {
   try {
     return await withCoManagedSharedWork(db, actor, { tenant: customerTenant, relationshipId, kind: 'project', id: projectId }, 'read', async context => {
-      if (isCoManagedReadFieldHidden(context.redactedFields, CO_MANAGED_PROJECT_NAME_ALIASES)) return null;
+      const mask = coManagedProjectFamilyMask(context.redactedFields, 'project');
+      if (mask.dropRow || mask.title) return null;
       const customer = tenantDb(context.trx, customerTenant);
       const project = await customer.table('projects').where('project_id', projectId).first('project_name');
       const scope = await customer.table('co_management_project_scopes').where({ relationship_id: relationshipId, project_id: projectId }).first('can_collaborate');
       const organizationName = await readCoManagedCustomerOrganizationName(context.trx, customerTenant, context.redactedFields);
       if (!project || !scope) return null;
-      return { customerTenant, relationshipId, projectId, projectName: project.project_name, organizationName, canCollaborate: Boolean(scope.can_collaborate), redactedFields: [...context.redactedFields] };
+      return { customerTenant, relationshipId, projectId, projectName: project.project_name, organizationName, canCollaborate: projectCoManagedProjectCollaboration(context.redactedFields, Boolean(scope.can_collaborate)), redactedFields: [...context.redactedFields] };
     });
   } catch (error) {
     if (isCoManagedSharedWorkError(error)) return null;
@@ -89,8 +91,8 @@ async function readProject(db: Knex, actor: CoManagedSessionActor, customerTenan
 }
 
 export interface CoManagedSharedTaskRow {
-  taskId: string; taskName: string; dueDate: string | null; taskUpdatedAt: string;
-  reference: { revision: number; isAssigned: boolean; assigneeName: string | null; assignedToMe: boolean | null } | null;
+  taskId: string; taskName: string; dueDate: string | null; taskUpdatedAt: string | null;
+  reference: CoManagedProjectTaskReferenceSummary | null;
 }
 export interface CoManagedSharedTaskPage { rows: CoManagedSharedTaskRow[]; nextAfterTaskId: string | null }
 
@@ -103,7 +105,8 @@ export async function listCoManagedSharedProjectTasks(db: Knex, inputActor: CoMa
   await assertCoManagedProjectWorkServed(actor.tenant);
   return withCoManagedSharedWork(db, actor, { tenant: target.customerTenant.toLowerCase(), relationshipId: target.relationshipId.toLowerCase(), kind: 'project', id: target.projectId.toLowerCase() }, 'read', async context => {
     // A redacted task name drops the task row: nothing is inferred from a sibling column.
-    if (isCoManagedReadFieldHidden(context.redactedFields, coManagedTaskFieldAliases('task_name'))) return { rows: [], nextAfterTaskId: null };
+    const mask = coManagedProjectFamilyMask(context.redactedFields, 'project_task');
+    if (mask.dropRow || mask.title || coManagedProjectFamilyMask(context.redactedFields, 'project_phase').dropRow) return { rows: [], nextAfterTaskId: null };
     const customer = tenantDb(context.trx, target.customerTenant.toLowerCase());
     const query = customer.table('project_tasks as task').orderBy('task.task_id').limit(limit + 1).where('phase.project_id', target.projectId.toLowerCase());
     customer.tenantJoin(query, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
@@ -111,21 +114,23 @@ export async function listCoManagedSharedProjectTasks(db: Knex, inputActor: CoMa
     const tasks = await query.select('task.task_id', 'task.task_name', 'task.due_date', 'task.updated_at');
     const page = tasks.slice(0, limit);
     const byTask = await readCoManagedProjectTaskReferences(context, page.map(task => task.task_id));
-    const dueHidden = isCoManagedReadFieldHidden(context.redactedFields, coManagedTaskFieldAliases('due_date'));
     return {
-      rows: page.map(task => {
+      rows: page.flatMap(task => {
         const reference = byTask.get(task.task_id);
-        return { taskId: task.task_id, taskName: task.task_name, dueDate: dueHidden || !task.due_date ? null : new Date(task.due_date).toISOString(), taskUpdatedAt: new Date(task.updated_at).toISOString(),
-          reference: reference ? { revision: reference.revision, isAssigned: reference.hasAssignment, assigneeName: reference.assigneeName, assignedToMe: reference.assignedToMe } : null };
+        const values = projectCoManagedRow(context.redactedFields, {
+          dueDate: CO_MANAGED_TASK_COLUMNS.due_date, taskUpdatedAt: CO_MANAGED_TASK_COLUMNS.updated_at,
+        }, { dueDate: task.due_date ? new Date(task.due_date).toISOString() : null, taskUpdatedAt: new Date(task.updated_at).toISOString() });
+        if (!values) return [];
+        return [{ taskId: task.task_id, taskName: task.task_name, ...values,
+          reference: projectCoManagedProjectTaskReferenceSummary(context.redactedFields, reference) }];
       }),
       nextAfterTaskId: tasks.length > limit ? page[page.length - 1].task_id : null,
     };
   });
 }
 
-export interface CoManagedAssignedTaskRow {
-  customerTenant: string; relationshipId: string; taskId: string; taskName: string | null; projectName: string | null; organizationName: string | null; assigneeName: string | null;
-  assignedToMe: boolean | null; isAssigned: boolean; revision: number;
+export interface CoManagedAssignedTaskRow extends CoManagedProjectTaskReferenceSummary {
+  customerTenant: string; relationshipId: string; taskId: string; taskName: string | null; projectName: string | null; organizationName: string | null;
 }
 export interface CoManagedAssignedTaskPage { rows: CoManagedAssignedTaskRow[]; next: { referenceId: string } | null }
 
@@ -133,7 +138,7 @@ export interface CoManagedAssignedTaskPage { rows: CoManagedAssignedTaskRow[]; n
  * The MSP's Shared Tasks queue: participation references this technician (or their teams) holds. The reference
  * nominates; every row is re-admitted through L2 (grant, staff role, home RBAC, lifecycle), so a revoked grant or an
  * ended relationship drops the row. Names come from the reference's own snapshots (no customer-tenant read per row), but every
- * row is built inside the admission callback and masked by the reader's CURRENT redactions: hidden names are null, the row stays.
+ * row is projected inside the admission callback. A hidden resource or required identifier drops the row.
  * Not yet built: the working/oversight `view` split and status/due filters (see the L3c plan, step 2).
  */
 export async function listCoManagedAssignedTasks(db: Knex, inputActor: CoManagedSessionActor,
@@ -142,7 +147,8 @@ export async function listCoManagedAssignedTasks(db: Knex, inputActor: CoManaged
   if (!['me', 'my_teams', 'any'].includes(assigned) || (options.after && !isCoManagedUuid(options.after.referenceId))) throw new CoManagedSharedWorkError();
   await assertCoManagedProjectWorkServed(actor.tenant);
   const rows: CoManagedAssignedTaskRow[] = [];
-  let cursor = options.after?.referenceId.toLowerCase() ?? null, lastReturned: string | null = null;
+  let cursor = options.after?.referenceId.toLowerCase() ?? null;
+  let next: CoManagedAssignedTaskPage['next'] = null;
   for (;;) {
     const batch = await withTransaction(db, async trx => {
       const subject = await lockCoManagedSessionIdentity(trx, actor), teams = [...(subject.teamIds ?? [])];
@@ -155,23 +161,28 @@ export async function listCoManagedAssignedTasks(db: Knex, inputActor: CoManaged
       return query.select('reference_id', 'customer_tenant', 'relationship_id', 'task_id');
     });
     for (const reference of batch) {
-      if (rows.length >= limit) return { rows, next: { referenceId: lastReturned! } };
       cursor = reference.reference_id;
-      let row: CoManagedAssignedTaskRow;
       try {
-        row = await withCoManagedSharedWork(db, actor, { kind: 'project_task', tenant: reference.customer_tenant, relationshipId: reference.relationship_id, id: reference.task_id }, 'read', async context => {
-          const projected = (await readCoManagedProjectTaskReferences(context, [reference.task_id])).get(reference.task_id);
-          if (!projected) throw new CoManagedSharedWorkError();
-          return { customerTenant: reference.customer_tenant, relationshipId: reference.relationship_id, taskId: reference.task_id,
-            taskName: projected.taskName, projectName: projected.projectName, organizationName: projected.organizationName, assigneeName: projected.assigneeName,
-            assignedToMe: projected.assignedToMe, isAssigned: projected.hasAssignment, revision: projected.revision };
+        const admitted = await withCoManagedSharedWork(db, actor, { kind: 'project_task', tenant: reference.customer_tenant, relationshipId: reference.relationship_id, id: reference.task_id }, 'read', async context => {
+          if (coManagedProjectFamilyMask(context.redactedFields, 'project_task').dropRow) return null;
+          const snapshot = (await readCoManagedProjectTaskReferences(context, [reference.task_id])).get(reference.task_id);
+          const projected = projectCoManagedProjectTaskReference(context.redactedFields, snapshot);
+          if (!snapshot || !projected?.referenceId || projected.referenceId !== reference.reference_id) return null;
+          const { referenceId, ...participation } = projected;
+          const row: CoManagedAssignedTaskRow = {
+            customerTenant: reference.customer_tenant, relationshipId: reference.relationship_id, taskId: reference.task_id,
+            taskName: snapshot.taskName, projectName: snapshot.projectName, organizationName: snapshot.organizationName, ...participation,
+          };
+          return { row, referenceId };
         });
+        if (!admitted) continue;
+        if (rows.length >= limit) return { rows, next };
+        rows.push(admitted.row);
+        next = { referenceId: admitted.referenceId };
       } catch (error) {
         if (isCoManagedSharedWorkError(error)) continue;
         throw error;
       }
-      rows.push(row);
-      lastReturned = reference.reference_id;
     }
     if (batch.length < limit) return { rows, next: null };
   }

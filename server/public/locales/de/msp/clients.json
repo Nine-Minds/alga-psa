@@ -915,6 +915,26 @@
     "reviewing": "Auswirkung wird geprüft …",
     "confirmSave": "Bestätigen und speichern",
     "reviewChanges": "Änderungen prüfen",
+    "financialImpact": {
+      "unavailable": "Nicht verfügbar",
+      "affected": "Betroffene Positionen im Kundenrhythmus",
+      "contractCadence": "Unveränderte Positionen im Vertragsrhythmus",
+      "clientCadenceUnchanged": "Unveränderte Positionen im Kundenrhythmus",
+      "basis": "Jede wiederkehrende Gebühr fällt einmal pro Leistungszeitraum an. Die Schätzwerte verstehen sich vor Steuern und Rechnungskorrekturen.",
+      "line": "Vertragsposition",
+      "current": "Aktuell",
+      "proposed": "Vorgeschlagen",
+      "perPeriod": "{{amount}} pro vollem Zeitraum",
+      "perMonth": "{{amount}} effektiv pro Monat",
+      "unnamedLine": "Unbenannte Position",
+      "block": "{{hours}} Stunden pro Leistungszeitraum",
+      "rollover_one": "Nicht verbrauchte Stunden bleiben {{count}} weiteren Leistungszeitraum verfügbar. Der Rhythmus wechselt von {{from}} zu {{to}}.",
+      "rollover_other": "Nicht verbrauchte Stunden bleiben {{count}} weitere Leistungszeiträume verfügbar. Der Rhythmus wechselt von {{from}} zu {{to}}.",
+      "decrease": "{{amount}} weniger pro Monat",
+      "increase": "{{amount}} mehr pro Monat",
+      "transition": "Teilzeitraum ({{start}} bis {{end}}, Enddatum nicht einbezogen) · {{amount}}",
+      "acknowledge": "Ich verstehe, dass diese Änderung wiederkehrende Gebühren beeinflussen kann."
+      },
     "profileCycles": {
       "default": "Das Standard-Abrechnungsprofil wird in seinem eigenen Abrechnungszyklus abgerechnet ({{cycle}}). Dieser Abrechnungsplan gilt für Abrechnungsprofile ohne eigenen Zyklus.",
       "separate": "Buchungen auf der Rechnung des Abrechnungsprofils „{{name}}“ folgen dem Zyklus dieses Profils ({{cycle}}).",
@@ -1217,6 +1237,7 @@
     "thisClient": "Kunde"
   },
   "clientQuickView": {
+    "saveRetry": "Die Kundendaten konnten nicht gespeichert werden. Versuchen Sie es erneut.",
     "notFound": "Kunde nicht gefunden",
     "loadError": "Kundendetails konnten nicht geladen werden",
     "contactsLoadError": "Kundenkontakte konnten nicht geladen werden",
@@ -1989,6 +2010,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Kundendetails konnten nicht geladen werden.",
+    "permissionDenied": "Sie haben keine Berechtigung, diesen Kunden anzuzeigen.",
     "loading": "Laden...",
     "notFound": "Kunde nicht gefunden."
   },

@@ -6,12 +6,13 @@ type Rows = Record<string, any[]>;
 
 function createKnexStub(rowsByTable: Rows) {
   const knex: any = (table: string) => {
-    const rows = rowsByTable[table] ?? [];
+    const rows = rowsByTable[table] ?? (table === 'rmm_integrations' ? [{ integration_id: 'int-1' }] : []);
     const builder: any = {
       where: () => builder,
       whereNotNull: () => builder,
       andWhere: () => builder,
       whereIn: () => builder,
+      forUpdate: () => builder,
       select: async () => rows,
       first: async () => rows[0],
       update: async () => 1,
@@ -20,6 +21,7 @@ function createKnexStub(rowsByTable: Rows) {
     return builder;
   };
   knex.fn = { now: () => new Date() };
+  knex.transaction = (write: (trx: unknown) => unknown) => write(knex);
   return knex;
 }
 
@@ -197,6 +199,25 @@ describe('runUniFiFullSync', () => {
     expect(deps.ingest).not.toHaveBeenCalled();
     expect(deps.publishEvent.mock.calls.map((c: any[]) => c[0].event_name)).toContain('RMM_SYNC_FAILED');
   });
+
+  it.each(['listing', 'detail'] as const)(
+    'continues past a rejected key on a %s request while another mapped site can be served',
+    async (request) => {
+      const reject = async () => {
+        throw new UniFiApiError('nope', 'auth', 401);
+      };
+      const client = {
+        listDevices: vi.fn(async (site: { siteId: string }) =>
+          request === 'listing' && site.siteId === 'site-1' ? reject() : [sw()]
+        ),
+        getDevice: vi.fn(async (site: { siteId: string }) => (site.siteId === 'site-1' ? reject() : sw())),
+        canServeSite: vi.fn(async (site: { siteId: string }) => site.siteId === 'site-2'),
+      };
+      const deps = baseDeps(client, { rmm_organization_mappings: [SITE, SITE2], tenant_external_entity_mappings: [] });
+      const result = await runUniFiFullSync({ tenant: 't', integrationId: 'int-1' }, deps as any);
+      expect(result).toMatchObject({ success: false, items_processed: 1, items_failed: 1 });
+    }
+  );
 
   it('keeps syncing when a detail fetch fails (uplink is best-effort)', async () => {
     const client = {

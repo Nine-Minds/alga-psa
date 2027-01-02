@@ -5,6 +5,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 import { Input } from '@alga-psa/ui/components/Input';
 import {
   getTenantProjectStatuses,
@@ -161,6 +162,8 @@ export function TenantProjectTaskStatusSettings() {
         }
         toast.success(t('settings.statuses.status_created_success', 'Status created successfully'));
       }
+      // A renamed status is renamed in every project's phase statuses.
+      invalidateReferenceList('projectsWithPhases');
       await loadStatuses();
       setShowDialog(false);
     } catch (error) {
@@ -216,6 +219,7 @@ export function TenantProjectTaskStatusSettings() {
         });
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       setStatuses(statuses.filter(s => s.status_id !== statusToDelete.status_id));
       toast.success(t('settings.statuses.status_deleted_success', 'Status "{{statusName}}" deleted successfully', {
         statusName: statusToDelete.name,
@@ -351,6 +355,8 @@ export function TenantProjectTaskStatusSettings() {
         toast.success(t('settings.statuses.status_imported_success', 'Successfully imported {{count}} statuses', {
           count: result.imported.length,
         }));
+        // Resolving a conflict may overwrite (rename) a status projects already use.
+        invalidateReferenceList('projectsWithPhases');
         await loadStatuses();
         setSelectedImportStatuses([]);
       }

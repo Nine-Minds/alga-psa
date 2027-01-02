@@ -192,8 +192,10 @@ export async function reconcileQuoteTotalsWithEngine(
 }
 
 /** A draft line as the editor holds it; `id` is the editor's stable row key. */
-export interface QuoteDraftTaxItem extends Omit<QuoteItemRow, 'quote_item_id'> {
+export interface QuoteDraftTaxItem extends Omit<QuoteItemRow, 'quote_item_id' | 'unit_price'> {
   id: string;
+  /** Absent when the user cannot read it; the editor hides every figure that rests on it. */
+  unit_price?: number | string;
 }
 
 export interface QuoteDraftTaxInput {
@@ -253,7 +255,12 @@ export async function resolveQuoteDraftTax(
     taxSource = (await getEffectiveTaxSourceForClient(knexOrTrx, tenant, input.client_id)).taxSource;
   }
 
-  let items: QuoteItemRow[] = input.items.map(({ id, ...rest }) => ({ ...rest, quote_item_id: id }));
+  // A row with no price still resolves its region; it has no amount to add.
+  let items: QuoteItemRow[] = input.items.map(({ id, unit_price, ...rest }) => ({
+    ...rest,
+    unit_price: unit_price ?? 0,
+    quote_item_id: id,
+  }));
   let plan: LineTaxAreaPlan | null = null;
   if (saved && !saved.is_template && saved.status === 'draft' && isQuoteClientChange(saved.client_id, input.client_id)) {
     const oldClient = await loadClientTaxAreas(knexOrTrx, tenant, saved.client_id);

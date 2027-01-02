@@ -384,7 +384,7 @@ describe('Billing Invoice Generation – Fixed Price and Time-Based Plans', () =
         config_id: configId,
         contract_line_id: planId,
         service_id: serviceId,
-        configuration_type: 'Time',
+        configuration_type: 'Hourly',
         custom_rate: 5000, // $50/hour custom rate
         quantity: 1,
         tenant: context.tenantId

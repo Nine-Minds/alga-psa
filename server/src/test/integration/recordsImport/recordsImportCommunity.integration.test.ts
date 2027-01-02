@@ -35,7 +35,7 @@ beforeAll(async () => {
   tenant = await createTenant(db, 'CSV community');
   userId = await createUser(db, tenant);
   await grantUserPermissions(db, tenant, userId, [
-    { resource: 'client', action: 'create' }, { resource: 'client', action: 'update' }, { resource: 'tag', action: 'create' },
+    { resource: 'client', action: 'read' }, { resource: 'client', action: 'create' }, { resource: 'client', action: 'update' }, { resource: 'tag', action: 'create' },
   ]);
   await registerAllJobHandlers({ jobService: {} as any, storageService: {} as any, includeEnterprise: false });
   const { DB_HOST, DB_PORT, DB_NAME_SERVER, DB_USER_ADMIN, DB_PASSWORD_ADMIN } = process.env;
@@ -71,6 +71,15 @@ it('imports under pg-boss while this process stays responsive', async () => {
 
   const { job, counts } = await readImport(db, tenant, migrationJobId);
   expect(counts).toEqual({ planned: ROWS, created: ROWS, updated: 0, skipped: 0, failed: 0 });
+  const mappedClients = await db('tag_mappings as tm')
+    .join('tag_definitions as td', function () {
+      this.on('td.tag_id', 'tm.tag_id').andOn('td.tenant', 'tm.tenant');
+    })
+    .where({ 'tm.tenant': tenant, 'tm.tagged_type': 'client', 'td.tag_text': 'Imported' })
+    .pluck('tm.tagged_id');
+  expect(new Set(mappedClients).size).toBe(ROWS);
+  const persisted = await db('clients').where({ tenant }).whereIn('client_id', mappedClients).count('client_id as count').first();
+  expect(Number(persisted?.count)).toBe(ROWS);
   await vi.waitFor(async () => {
     expect((await db('jobs').where({ tenant, job_id: job.job_id }).first()).status).toBe('completed');
   }, { timeout: 10_000 });

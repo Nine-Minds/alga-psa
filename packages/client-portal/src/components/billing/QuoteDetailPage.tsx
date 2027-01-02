@@ -18,8 +18,11 @@ import {
   rejectClientQuote,
   type ClientPortalLocationSummary,
   type ClientQuoteDetail,
+  type ClientQuoteTotalChanged,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { QuoteDocumentView, UNASSIGNED_KEY } from './QuoteDocumentView';
 import { RecordPage } from '@alga-psa/ui/components/RecordPage';
@@ -48,15 +51,17 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'accept' | 'reject' | null>(null);
+  // Set when an accept was refused because the total moved. The server's totals then
+  // override the browser preview, which can differ from the tax engine for good.
+  const [changedTotal, setChangedTotal] = useState<{ previous: number; totals: ClientQuoteTotalChanged['totals'] } | null>(null);
+  const { money } = useCurrencyFormat();
   useEffect(() => {
     const fetchQuote = async () => {
       setIsLoading(true);
       setError(null);
+      setChangedTotal(null);
       try {
-        const [fetched, locations] = await Promise.all([
-          getClientQuoteById(quoteId),
-          getLocationsForClientQuote(quoteId).catch(() => [] as ClientPortalLocationSummary[]),
-        ]);
+        const fetched = await getClientQuoteById(quoteId);
 
         if (isBillingActionError(fetched)) {
           setQuote(null);
@@ -65,6 +70,8 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           return;
         }
 
+        const locations = fetched.snapshotLocations
+          ?? await getLocationsForClientQuote(quoteId).catch(() => [] as ClientPortalLocationSummary[]);
         if (isBillingActionError(locations)) {
           setQuote(null);
           setClientLocations([]);
@@ -87,15 +94,17 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     fetchQuote();
   }, [quoteId]);
 
+  const quoteStatus = quote?.status;
   // Loaded on their own: the quote never waits for its pictures and stays readable without them.
   useEffect(() => {
     let cancelled = false;
     setImages({});
+    if (quoteStatus === undefined) return;
     getClientQuoteImages(quoteId)
       .then((result) => { if (!cancelled && !isBillingActionError(result)) setImages(result); })
       .catch((err) => console.error('Error loading quote images:', err));
     return () => { cancelled = true; };
-  }, [quoteId]);
+  }, [quoteId, quoteStatus]);
 
   // (Re)initialise the local selection from the persisted `is_selected` values
   // whenever a quote is loaded or replaced (e.g. after Accept/Reject).
@@ -116,6 +125,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const canEditSelections = quote?.status === 'sent';
 
   const handleSelectionToggle = (quoteItemId: string, checked: boolean) => {
+    setChangedTotal(null);
     setSelectedOptionalIds((current) => {
       const next = new Set(current);
       if (checked) {
@@ -132,9 +142,11 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const previewItems = useMemo(
     () =>
       (quote?.quote_items || []).map((item) =>
-        item.is_optional ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) } : item
+        canEditSelections && item.is_optional
+          ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) }
+          : item
       ),
-    [quote, selectedOptionalIds]
+    [quote, selectedOptionalIds, canEditSelections]
   );
 
   // Preview totals come from the same pure function the server's
@@ -160,12 +172,19 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   // LEVERAGE: friction quote-tax-resolution — tax is only resolvable through the DB-backed engine, so the portal needs a server-resolved per-row tax input instead of deriving it from tax_rate
   const previewUnavailable = canEditSelections && hasOptionalItems && preview === null;
 
-  const displayTotals = {
-    subtotal: preview ? preview.subtotal : quote?.subtotal || 0,
-    discountTotal: preview ? preview.discountTotal : quote?.discount_total || 0,
-    tax: preview ? preview.tax : quote?.tax || 0,
-    totalAmount: preview ? preview.totalAmount : quote?.total_amount || 0,
-  };
+  const displayTotals = changedTotal
+    ? {
+        subtotal: changedTotal.totals.subtotal || 0,
+        discountTotal: changedTotal.totals.discount_total || 0,
+        tax: changedTotal.totals.tax || 0,
+        totalAmount: changedTotal.totals.total_amount || 0,
+      }
+    : {
+        subtotal: preview ? preview.subtotal : quote?.subtotal || 0,
+        discountTotal: preview ? preview.discountTotal : quote?.discount_total || 0,
+        tax: preview ? preview.tax : quote?.tax || 0,
+        totalAmount: preview ? preview.totalAmount : quote?.total_amount || 0,
+      };
 
   const handleAcceptQuote = async () => {
     if (!quote || quote.status !== 'sent') return;
@@ -174,13 +193,28 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     setIsSubmittingDecision(true);
 
     try {
-      const acceptedQuote = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds]);
-      if (isBillingActionError(acceptedQuote)) {
-        setDecisionError(getErrorMessage(acceptedQuote));
+      // Stored amounts are bigint columns and can arrive as strings.
+      const shownTotal = Number(displayTotals.totalAmount);
+      const result = await acceptClientQuote(quote.quote_id, [...selectedOptionalIds], shownTotal);
+      if (isBillingActionError(result)) {
+        setDecisionError(getErrorMessage(result));
         setConfirmAction(null);
         return;
       }
-      setQuote(acceptedQuote);
+      if (result.status === 'changed') {
+        setChangedTotal({ previous: shownTotal, totals: result.totals });
+        // The selection is re-initialised from `is_selected`, so carry the client's choices.
+        setQuote({
+          ...result.quote,
+          quote_items: result.quote.quote_items.map((item) =>
+            item.is_optional ? { ...item, is_selected: selectedOptionalIds.has(item.quote_item_id) } : item
+          ),
+        });
+        setConfirmAction(null);
+        return;
+      }
+      setChangedTotal(null);
+      setQuote(result);
       setRejectionReason('');
       setConfirmAction(null);
     } catch (err) {
@@ -214,6 +248,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         setConfirmAction(null);
         return;
       }
+      setChangedTotal(null);
       setQuote(rejectedQuote);
       setRejectionReason('');
       setConfirmAction(null);
@@ -298,7 +333,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         }
         quote={quote}
         items={previewItems}
-        locations={clientLocations}
+        locations={quote.snapshotLocations ?? clientLocations}
         images={images}
         totals={displayTotals}
         preview={preview}
@@ -320,6 +355,20 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           {/* Accept / Reject actions */}
           {quote.status === 'sent' && (
             <div className="space-y-block rounded-lg border border-primary/20 bg-primary/5 px-tile-x py-tile-y">
+              {changedTotal && (
+                <Alert id="quote-total-changed" variant="warning">
+                  <AlertTitle>
+                    {t('quotes.detail.totalChanged.title', { defaultValue: 'The total has changed' })}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {t('quotes.detail.totalChanged.body', {
+                      defaultValue: 'The total changed from {{previous}} to {{total}}. This quote has not been accepted. To accept it at the new total, select Accept quote again.',
+                      previous: money(changedTotal.previous, quote.currency_code),
+                      total: money(changedTotal.totals.total_amount, quote.currency_code),
+                    })}
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="sm:flex sm:items-center sm:justify-between sm:gap-field">
                 <div>
                   <p className="text-sm font-medium">{t('quotes.detail.readyToRespond', { defaultValue: 'Ready to respond?' })}</p>

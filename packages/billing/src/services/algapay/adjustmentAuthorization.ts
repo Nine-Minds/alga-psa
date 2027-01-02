@@ -16,17 +16,29 @@ export function isAlgaPayAdjustmentStaff(user: IUserWithRoles, tenant: string): 
     && uuid.safeParse(tenant).success && uuid.safeParse(user.user_id).success;
 }
 
-/** Gates entry into new work. Authorization of an accepted obligation is separate. */
-export async function isAlgaPayAdjustmentAdmissionEnabled(user: IUserWithRoles, tenant: string): Promise<boolean> {
-  if (!isAlgaPayAdjustmentStaff(user, tenant) || featureFlagsAreDisabled()) return false;
+async function isEvaluatedFlagEnabled(flag: string, user: IUserWithRoles, tenant: string): Promise<boolean> {
   try {
-    const context = { tenantId: tenant, userId: user.user_id };
-    if (!(await featureFlags.isEnabled(ALGAPAY_FEATURE_FLAG, context))) return false;
-    const admission = await featureFlags.evaluate(ALGAPAY_ADJUSTMENTS_FLAG, context);
-    return admission.status === 'evaluated' && admission.enabled === true;
+    const result = await featureFlags.evaluate(flag, { tenantId: tenant, userId: user.user_id });
+    return result.status === 'evaluated' && result.enabled === true;
   } catch {
     return false;
   }
+}
+
+export function isAlgaPayAdjustmentReceiptEnabled(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  return isEvaluatedFlagEnabled(ALGAPAY_FEATURE_FLAG, user, tenant);
+}
+
+/** Checks S4 admission after the main AlgaPay flag has been verified. */
+export async function isAlgaPayAdjustmentAdmissionOpen(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  return !featureFlagsAreDisabled() && isEvaluatedFlagEnabled(ALGAPAY_ADJUSTMENTS_FLAG, user, tenant);
+}
+
+/** Gates entry into new work. Authorization of an accepted obligation is separate. */
+export async function isAlgaPayAdjustmentAdmissionEnabled(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  return isAlgaPayAdjustmentStaff(user, tenant) && !featureFlagsAreDisabled()
+    && await isAlgaPayAdjustmentReceiptEnabled(user, tenant)
+    && isAlgaPayAdjustmentAdmissionOpen(user, tenant);
 }
 
 export async function resolveAlgaPayAdjustmentPermissions(

@@ -8,11 +8,15 @@ import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { getRedisStreamClient } from '@alga-psa/workflow-streams';
-import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
+import {
+  ingestNormalizedRmmDeviceSnapshot,
+  observeMappedRmmDevice,
+  recordMissingRmmDevicePoll,
+} from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import type { NormalizedRmmIngestionResult } from '@alga-psa/shared/rmm/contracts';
 import { upsertAssetFact } from '@alga-psa/assets/lib/assetFactsService';
 import type { RmmSyncResult } from '../../../../interfaces/rmm.interfaces';
-import { UniFiApiError, type UniFiClientSurface, type UniFiDevice } from '../unifiApiClient';
+import { UniFiApiError, UniFiMissingKeyError, type UniFiClientSurface, type UniFiDevice } from '../unifiApiClient';
 import { unreachableConsoleMessage } from '../credentials/types';
 import { mapUniFiDeviceToSnapshot, normalizeMac, resolveExternalDeviceId } from '../mappers/deviceMapper';
 import { parseUniFiScopeKey } from '../scopeKey';
@@ -29,6 +33,7 @@ export interface UniFiSyncDeps {
   ingest?: typeof ingestNormalizedRmmDeviceSnapshot;
   upsertFact?: typeof upsertAssetFact;
   publishEvent?: (event: Record<string, unknown>) => Promise<void>;
+  now?: () => Date;
 }
 
 export interface UniFiSyncArgs {
@@ -358,6 +363,7 @@ async function tombstoneMissingDevices(
         externalDeviceId: externalId,
         externalScopeId: args.scopeKey,
         lifecycleState: 'tombstoned',
+        connectivityObservedAt: null,
         assetType: 'network_device',
         displayName: externalId,
       },
@@ -375,16 +381,23 @@ function safeJson(value: string): Record<string, any> | null {
   }
 }
 
+async function canServeAnySite(client: UniFiClientSurface, sites: MappedSite[]): Promise<boolean> {
+  for (const site of sites) {
+    if (await client.canServeSite?.(site)) return true;
+  }
+  return false;
+}
+
 /**
  * Full device sync across every mapped site. UniFi has no delta endpoint, so
  * the scheduled "incremental" strategy calls this too and ignores `since`.
  *
  * Fail-closed: a site whose listing throws is reported in errors[] and is NOT
  * tombstoned (a partial or failed list must never look like "device removed").
- * Auth failures abort the whole run (with several keys the client throws auth only when
- * every key was rejected; one dead key is a per-site `credential_unavailable`); a console_forbidden (403 from one console's
- * Connector proxy) is a per-site error. An empty listing for a site with live
- * mapped devices is treated as suspect and tombstones nothing.
+ * Rejected credentials abort the run when no mapped site has a usable key left;
+ * otherwise they are a per-site error. A Connector 403 or a missing stored key is
+ * also a per-site error unless it applies to every mapped site. An empty listing
+ * for a site with live mapped devices is treated as suspect and tombstones nothing.
  */
 export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps): Promise<RmmSyncResult> {
   const startedAt = new Date().toISOString();
@@ -407,21 +420,36 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
     let updated = 0;
     let tombstoned = 0;
     let skipped = 0;
+    let deniedSites = 0;
+    let missingKeySites = 0;
+    let missingKeyMessage = '';
     const errors: string[] = [];
 
     for (const site of sites) {
       let listed: UniFiDevice[];
+      let devices: UniFiDevice[];
+      const requestedAt = deps.now?.() ?? new Date();
+      const scope = { provider: UNIFI_PROVIDER, integrationId: args.integrationId, externalScopeId: site.scopeKey };
+      const seenIds = new Set<string>();
       try {
         listed = await deps.client.listDevices(site);
+        // A key can also be rejected between the listing and the detail requests.
+        devices = await enrichWithDetail(deps.client, site, listed);
       } catch (error) {
-        if (error instanceof UniFiApiError && error.kind === 'auth') throw error;
+        await recordMissingRmmDevicePoll(deps.knex, args.tenant, scope, requestedAt.toISOString(), seenIds);
+        if (error instanceof UniFiApiError) {
+          if (error.kind === 'auth' && !(await canServeAnySite(deps.client, sites))) throw error;
+          if (error.kind === 'console_forbidden') deniedSites += 1;
+        }
+        if (error instanceof UniFiMissingKeyError) {
+          missingKeySites += 1;
+          missingKeyMessage = error.message;
+        }
         errors.push(`Site ${site.siteName ?? site.scopeKey}: device listing failed (${sanitizeError(error)}); no devices were removed`);
         continue;
       }
 
-      const devices = await enrichWithDetail(deps.client, site, listed);
       const nameById = new Map(devices.filter((d) => d.id).map((d) => [d.id as string, d.name ?? d.model ?? d.id]));
-      const seenIds = new Set<string>();
 
       for (const device of devices) {
         const snapshot = mapUniFiDeviceToSnapshot({
@@ -429,6 +457,7 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
           device,
           scopeKey: site.scopeKey,
           siteName: site.siteName,
+          requestedAt,
         });
         if (!snapshot) {
           skipped += 1;
@@ -464,6 +493,7 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
       }
 
       try {
+        await recordMissingRmmDevicePoll(deps.knex, args.tenant, scope, requestedAt.toISOString(), seenIds);
         const outcome = await tombstoneMissingDevices(deps, {
           tenant: args.tenant,
           integrationId: args.integrationId,
@@ -478,6 +508,15 @@ export async function runUniFiFullSync(args: UniFiSyncArgs, deps: UniFiSyncDeps)
       } catch (error) {
         errors.push(`Site ${site.siteName ?? site.scopeKey}: tombstoning failed (${sanitizeError(error)})`);
       }
+    }
+
+    if (deniedSites > 0 && deniedSites === sites.length) {
+      throw new UniFiApiError(`UniFi denied device discovery for every mapped site: ${errors[0]}`, 'console_forbidden', 403);
+    }
+
+    if (missingKeySites > 0 && missingKeySites === sites.length) {
+      // An explicit status keeps the message in the API response.
+      throw new UniFiMissingKeyError(missingKeyMessage, 500);
     }
 
     const fleet = await deps.client.getFleetReport?.().catch(() => undefined);
@@ -554,14 +593,30 @@ export async function runUniFiDeviceSync(
     return { externalDeviceId: args.deviceId, action: 'skipped', error: 'UniFi site is not mapped to a client' };
   }
 
-  const device = await deps.client.getDevice(site, args.deviceId);
+  const requestedAt = deps.now?.() ?? new Date();
+  const recordUncertainPoll = () => observeMappedRmmDevice(deps.knex, args.tenant, {
+    provider: UNIFI_PROVIDER,
+    integrationId: args.integrationId,
+    externalScopeId: site.scopeKey,
+    externalDeviceId: args.deviceId,
+    connectivityRequestedAt: requestedAt.toISOString(),
+  });
+  let device: UniFiDevice;
+  try {
+    device = await deps.client.getDevice(site, args.deviceId);
+  } catch (error) {
+    await recordUncertainPoll();
+    throw error;
+  }
   const snapshot = mapUniFiDeviceToSnapshot({
     integrationId: args.integrationId,
     device: { ...device, id: device.id ?? resolveExternalDeviceId({ id: args.deviceId, macAddress: device.macAddress }) },
     scopeKey: site.scopeKey,
     siteName: site.siteName,
+    requestedAt,
   });
   if (!snapshot) {
+    await recordUncertainPoll();
     return { externalDeviceId: args.deviceId, action: 'skipped', error: 'Device is not an adopted gateway, switch or access point' };
   }
 

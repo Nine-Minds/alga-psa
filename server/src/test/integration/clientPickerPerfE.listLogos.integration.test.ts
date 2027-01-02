@@ -14,6 +14,7 @@ const context = vi.hoisted(() => ({
   userId: '',
   db: null as any,
   allowed: true,
+  clientRead: true,
   logoCalls: [] as string[][],
 }));
 
@@ -31,7 +32,7 @@ vi.mock('@alga-psa/auth', () => {
   };
 });
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(async () => context.allowed),
+  hasPermission: vi.fn(async (_user, resource: string) => context.allowed && (resource !== 'client' || context.clientRead)),
 }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -50,7 +51,7 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => {
   };
 });
 
-import { getProjects } from '@alga-psa/projects/actions/projectActions';
+import { getProjects, loadProjectListItemsByIds } from '@alga-psa/projects/actions/projectActions';
 import { listAssets } from '@alga-psa/assets/actions/assetActions';
 
 let db: Knex;
@@ -137,6 +138,36 @@ describe('client_logo_url on project and asset lists', () => {
     expect(context.logoCalls).toHaveLength(1);
     expect(context.logoCalls[0].sort()).toEqual([ids.acme, ids.bravo].sort());
     expect(context.logoCalls[0]).not.toContain(ids.foreign);
+  });
+
+  it('omits project logos without client read or when a refreshed row hides its logo or link', async () => {
+    context.logoCalls.length = 0;
+    context.clientRead = false;
+    try {
+      const projects = await getProjects();
+      expect(projects).toEqual(expect.any(Array));
+      expect((projects as any[]).map(project => project.project_name)).toHaveLength(3);
+      expect(JSON.stringify(projects)).not.toContain('client_logo_url');
+      expect(context.logoCalls).toHaveLength(0);
+    } finally {
+      context.clientRead = true;
+    }
+
+    const projects = await db('projects').where({ tenant: context.tenant }).orderBy('project_number');
+    // The two Acme rows independently hide the logo and the client link.
+    const refreshed = await loadProjectListItemsByIds(projects.map(project => project.project_id), {
+      [projects[0].project_id]: ['client_logo_url'],
+      [projects[1].project_id]: ['client_id'],
+    });
+    expect(refreshed).toMatchObject({ projects: [
+      expect.objectContaining({ project_id: projects[0].project_id }),
+      expect.objectContaining({ project_id: projects[1].project_id }),
+      expect.objectContaining({ project_id: projects[2].project_id, client_logo_url: `/logo/${ids.bravo}` }),
+    ] });
+    if (!('projects' in refreshed)) throw new Error('Expected readable projects');
+    expect(refreshed.projects[0]).not.toHaveProperty('client_logo_url');
+    expect(refreshed.projects[1]).not.toHaveProperty('client_logo_url');
+    expect(context.logoCalls).toEqual([[ids.bravo]]);
   });
 
   it('listAssets attaches logos on asset.client from one batched lookup, tenant scoped', async () => {

@@ -19,6 +19,11 @@ vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
   reportAccessRefusal: (...args: any[]) => reportAccessRefusal(...args),
 }));
 
+const resolveProfitabilityFigures = vi.hoisted(() => vi.fn(async (..._args: any[]) => 'full'));
+vi.mock('@alga-psa/reporting/catalog/profitabilityFigures', () => ({
+  resolveProfitabilityFigures: (...args: any[]) => resolveProfitabilityFigures(...args),
+}));
+
 function makeTable(tableName: string) {
   return {
     select: vi.fn().mockReturnThis(),
@@ -221,6 +226,36 @@ describe('profitability report actions', () => {
       'profitability',
       expect.anything(),
     );
+  });
+
+  it('reads no fact when the viewer’s rules refuse the report', async () => {
+    resolveProfitabilityFigures.mockResolvedValueOnce('refused');
+    seedRawMocks();
+
+    const result = await (getProfitabilitySummary as any)(
+      { user_id: 'user-1' }, { tenant: 'tenant-1' }, { startDate: '2026-01-01', endDate: '2026-01-31' },
+    );
+
+    expect(result).toMatchObject({ messageKey: 'msp/reports:errors.report.access.notPermitted' });
+    expect(rawMock).not.toHaveBeenCalled();
+  });
+
+  it('drops agreement lines that only a cost created when cost is hidden', async () => {
+    resolveProfitabilityFigures.mockResolvedValueOnce('cost-hidden');
+    seedRawMocks({
+      salesOrderCogs: [{
+        movement_id: 'move-1', client_id: 'client-1', client_name: 'Acme', client_contract_id: 'cc-1',
+        contract_id: 'contract-1', contract_name: 'Managed Services', cogs_cents: 4000, currency_mismatch: false,
+      }],
+    });
+
+    const result = await (getAgreementProfitability as any)(
+      { user_id: 'user-1' }, { tenant: 'tenant-1' }, { startDate: '2026-01-01', endDate: '2026-01-31' },
+    );
+
+    const agreement = result.find((row: any) => row.clientContractId === 'cc-1');
+    expect(agreement).toMatchObject({ materialCost: null, costHidden: true });
+    expect(agreement.lines.map((line: any) => line.contractLineId)).toEqual(['line-1']);
   });
 
   it('returns summary totals with actual-hour EHR and known revenue/cost fixture', async () => {

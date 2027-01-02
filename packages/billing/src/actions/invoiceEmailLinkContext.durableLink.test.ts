@@ -16,11 +16,31 @@ vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({})),
-  tenantDb: vi.fn(() => {
-    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
-    return { table: () => empty };
+  tenantDb: vi.fn(() => ({
+    table: (name: string) => {
+      const query = {
+        where: () => query,
+        whereIn: () => query,
+        whereRaw: () => query,
+        select: () => query,
+        limit: () => query,
+        as: () => query,
+        first: async () => {
+          if (name === 'algapay_invoice_delegations as d') return mocks.delegation;
+          return undefined;
+        },
+      };
+      return query;
+    },
+  })),
+  algapayTables: () => ({
+    invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }),
+    // No outside-refund review is open in these fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+      return query;
+    },
   }),
-  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },

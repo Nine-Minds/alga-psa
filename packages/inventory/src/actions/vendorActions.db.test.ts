@@ -127,6 +127,21 @@ describe('vendor actions still return their translated messages after the core e
     expect(await deleteVendorProduct(v.vendor_id, serviceId)).toEqual({ removed: false });
   });
 
+  it('a new price list entry with no currency anywhere is refused with a message asking for one', async () => {
+    await testState.trx('default_billing_settings').where({ tenant: testState.tenant }).del();
+    const v: any = await createVendor({ vendor_name: 'Zeta Supply' });
+    const serviceTypeId = (await knex('service_types').where({ tenant: testState.tenant }).select('id').first()).id;
+    const serviceId = randomUUID();
+    await testState.trx('service_catalog').insert({
+      tenant: testState.tenant, service_id: serviceId, service_name: 'No Currency Product', item_kind: 'product',
+      billing_method: 'usage', custom_service_type_id: serviceTypeId, default_rate: 1, unit_of_measure: 'each', is_active: true,
+    });
+
+    expect(messageOf(await upsertVendorProduct({ vendor_id: v.vendor_id, service_id: serviceId, unit_cost: 500, cost_currency: '' })))
+      .toBe('Choose a currency for this price list entry.');
+    expect(await listVendorProducts({ vendor_id: v.vendor_id })).toEqual([]);
+  });
+
   it('emptying a field through the action still clears it, and omitted fields are explicit, as before the partial-update change', async () => {
     const v: any = await createVendor({ vendor_name: 'Epsilon Supply' });
     const serviceTypeId = (await knex('service_types').where({ tenant: testState.tenant }).select('id').first()).id;
@@ -144,8 +159,10 @@ describe('vendor actions still return their translated messages after the core e
 
     // Callers that leave the fields out entirely get the same clearing, not "keep".
     await upsertVendorProduct(full);
-    const tenantCurrency = (await testState.trx('default_billing_settings').where({ tenant: testState.tenant }).first('default_currency_code'))?.default_currency_code ?? 'USD';
-    expect(await upsertVendorProduct({ vendor_id: v.vendor_id, service_id: serviceId }))
-      .toMatchObject({ vendor_sku: null, unit_cost: null, lead_time_days: null, is_preferred: false, cost_currency: tenantCurrency });
+    // Currency is not clearable: omitted or blank keeps the entry's.
+    for (const cost_currency of [undefined, '']) {
+      expect(await upsertVendorProduct({ vendor_id: v.vendor_id, service_id: serviceId, cost_currency }))
+        .toMatchObject({ vendor_sku: null, unit_cost: null, lead_time_days: null, is_preferred: false, cost_currency: 'EUR' });
+    }
   });
 });

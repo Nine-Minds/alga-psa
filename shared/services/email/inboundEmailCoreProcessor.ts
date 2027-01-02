@@ -486,6 +486,11 @@ async function runCommitPhase(params: {
         if (!waiting) throw new Error('inbox_terminal_write_fence_lost');
         return { kind: 'waiting', untilIso: until.toISOString() };
       }
+      // The reply's files follow it through the artifact ledger. The original
+      // source stays out: it can hold the conversation reply token.
+      if (result.outcome === 'conversation_accepted') {
+        await insertArtifactManifest(trx, params.inboxId, emailData, { originalEmail: false });
+      }
       // The inbox schema reserves success for outcomes with native ticket and comment effects.
       const reason = result.outcome === 'conversation_accepted' ? result.outcome : result.reason;
       const written = await transitionInbox(trx, {
@@ -723,7 +728,8 @@ function boundedBackoffMs(attemptCount: number): number {
 async function insertArtifactManifest(
   trx: Knex.Transaction,
   inboxId: string,
-  emailData: Parameters<typeof processInboundEmailInApp>[0]['emailData']
+  emailData: Parameters<typeof processInboundEmailInApp>[0]['emailData'],
+  include: { originalEmail: boolean } = { originalEmail: true }
 ): Promise<void> {
   const rows: InboundArtifactInsert[] = [];
   const baseAttachments = Array.isArray(emailData.attachments) ? emailData.attachments : [];
@@ -760,13 +766,15 @@ async function insertArtifactManifest(
     }
   }
 
-  rows.push({
-    tenant: emailData.tenant,
-    inbox_id: inboxId,
-    artifact_key: buildArtifactKey({ artifactType: 'original_email', stableId: 'source' }),
-    artifact_type: 'original_email',
-    source_attachment_id: 'source',
-  });
+  if (include.originalEmail) {
+    rows.push({
+      tenant: emailData.tenant,
+      inbox_id: inboxId,
+      artifact_key: buildArtifactKey({ artifactType: 'original_email', stableId: 'source' }),
+      artifact_type: 'original_email',
+      source_attachment_id: 'source',
+    });
+  }
 
   await insertArtifacts(trx, emailData.tenant, rows);
 }
