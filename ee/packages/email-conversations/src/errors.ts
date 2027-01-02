@@ -8,6 +8,8 @@ const messages = {
   EMAIL_MAILBOX_RECEIVE_ADDRESS_MISMATCH: 'The inbound provider receives a different mailbox address.',
   EMAIL_REPLY_MATCHER_UNAVAILABLE: 'Email conversation reply matching is unavailable.',
   EMAIL_CORRESPONDENT_INVALID: 'Enter a valid correspondent email address.',
+  EMAIL_HELD_SOURCE_FORBIDDEN: 'Permission denied.',
+  EMAIL_HELD_SOURCE_CORRUPT: 'The held message failed verification.',
 } as const;
 
 export class EmailConversationError extends Error {

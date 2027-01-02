@@ -1,29 +1,40 @@
 'use server';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
+import type { AssetCreateHooks } from '../lib/assetCreateCore';
+import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { previewNextAssetTag, reserveAssetNumber, normalizeAssetTag, effectiveAssetTagSql } from '../lib/assetNumbering';
 import { createAssetInTransaction } from './assetActions';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { isAuthorizationThrow, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { buildAssetCreatedPayload } from '@alga-psa/workflow-streams';
-import { createAssetReadContext, filterReadableAssets } from '../lib/assetReadAuthorization';
+import { authorizeAssetCreate, createAssetReadContext, filterReadableAssets } from '../lib/assetReadAuthorization';
 import { activateAssetTagUniquenessForTenant } from '@alga-psa/shared/services/assetTagActivation';
 
+// Refusals are returned, not thrown: production Next.js hides thrown messages.
 export const previewAssetNumber = withAuth(async (user, { tenant }, clientId: string | null) => {
-  if (!await hasPermission(user, 'asset', 'create')) throw new Error('Permission denied: Cannot create assets');
+  if (!await hasPermission(user, 'asset', 'create')) return permissionError('Permission denied: Cannot create assets');
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, (trx) => previewNextAssetTag(trx, tenant, clientId));
+  try {
+    return await withTransaction(knex, async (trx) => {
+      await assertAssetCreateAllowed(trx, tenant, user, clientId);
+      return previewNextAssetTag(trx, tenant, clientId);
+    });
+  } catch (error) {
+    if (error instanceof Error && isAuthorizationThrow(error)) return permissionError(error.message);
+    throw error;
+  }
 });
 
 export const reserveAssetNumberForIntake = withAuth(async (user, { tenant }, clientId: string | null) => {
   if (!await hasPermission(user, 'asset', 'create')) throw new Error('Permission denied: Cannot create assets');
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, (trx) => reserveAssetNumber(trx, {
-    tenant,
-    clientId,
-    createdBy: user.user_id,
-  }));
+  return withTransaction(knex, async (trx) => {
+    await assertAssetCreateAllowed(trx, tenant, user, clientId);
+    return reserveAssetNumber(trx, { tenant, clientId, createdBy: user.user_id });
+  });
 });
 
 export const createMinimalAssetForLabelIntake = withAuth(async (user, { tenant }, clientId: string, name: string) => {
@@ -40,7 +51,9 @@ export const createMinimalAssetForLabelIntake = withAuth(async (user, { tenant }
       name: name.trim() || `Unidentified equipment ${reserved.assetTag}`,
       status: 'active',
       ownership: 'client',
-    }, { requireCustomAttributes: false });
+    }, { requireCustomAttributes: false }, {
+      authorize: (conn, effectiveClientId) => assertAssetCreateAllowed(conn, tenant, user, effectiveClientId),
+    });
   });
   try {
     await publishWorkflowEvent({
@@ -67,11 +80,16 @@ export const completeScannedAssetReservation = withAuth(async (user, { tenant },
     const reservation = await tenantDb(trx, tenant).table('asset_number_reservations')
       .where({ reservation_id: reservationId }).forUpdate()
       .first<{ asset_tag: string; client_id: string | null; state: string; asset_id: string | null }>();
+    const unavailable = 'This printed asset reservation is no longer available for intake';
     if (!reservation || !['reserved', 'expired', 'released'].includes(reservation.state) || reservation.asset_id) {
-      throw new Error('This printed asset reservation is no longer available for intake');
+      throw new Error(unavailable);
     }
+    const context = await createAssetReadContext(trx, tenant, user);
+    const authorize: NonNullable<AssetCreateHooks['authorize']> = async (conn, clientId) => {
+      if (!await authorizeAssetCreate(conn, context, { clientId })) throw new Error(unavailable);
+    };
+    if (!await authorizeAssetCreate(trx, context, { clientId: reservation.client_id })) throw new Error(unavailable);
     if (!reservation.client_id) throw new Error('This asset reservation has no client. Recreate it through label-first intake.');
-    await assertAssetCreateAllowed(trx, tenant, user, reservation.client_id);
     return createAssetInTransaction(trx, tenant, user.user_id, {
       asset_type: 'unknown',
       client_id: reservation.client_id,
@@ -80,7 +98,7 @@ export const completeScannedAssetReservation = withAuth(async (user, { tenant },
       name: `Unidentified equipment ${reservation.asset_tag}`,
       status: 'active',
       ownership: 'client',
-    }, { requireCustomAttributes: false });
+    }, { requireCustomAttributes: false }, { authorize });
   });
   try {
     await publishWorkflowEvent({
@@ -113,20 +131,23 @@ export const findAssetByScannedTag = withAuth(async (user, { tenant }, rawTag: s
       return { kind: 'asset' as const, asset: visible[0] };
     }
     if (allMatches.length > 0) return { kind: 'not_found' as const };
+    if (!await hasPermission(user, 'asset', 'create', trx)) return { kind: 'not_found' as const };
     let reservation = await tenantDb(trx, tenant).table('asset_number_reservations')
       .where({ normalized_tag: tag })
       .whereIn('state', ['reserved', 'expired', 'released'])
       .orderBy('created_at', 'desc')
+      .forUpdate()
       .first('reservation_id', 'asset_tag', 'client_id', 'state', 'expires_at');
-    if (reservation?.state === 'reserved' && new Date(reservation.expires_at).getTime() <= Date.now()) {
+    if (!reservation || !await authorizeAssetCreate(trx, context, { clientId: reservation.client_id })) {
+      return { kind: 'not_found' as const };
+    }
+    if (reservation.state === 'reserved' && new Date(reservation.expires_at).getTime() <= Date.now()) {
       await tenantDb(trx, tenant).table('asset_number_reservations')
         .where({ reservation_id: reservation.reservation_id, state: 'reserved' })
         .update({ state: 'expired', updated_at: trx.fn.now() });
       reservation = { ...reservation, state: 'expired' };
     }
-    return reservation && await hasPermission(user, 'asset', 'create', trx)
-      ? { kind: 'reservation' as const, reservation }
-      : { kind: 'not_found' as const };
+    return { kind: 'reservation' as const, reservation };
   });
 });
 
@@ -136,8 +157,9 @@ export const releaseAssetNumberReservation = withAuth(async (user, { tenant }, r
   return withTransaction(knex, async (trx) => {
     const reservation = await tenantDb(trx, tenant).table('asset_number_reservations')
       .where({ reservation_id: reservationId }).forUpdate()
-      .first<{ state: string; asset_id: string | null }>();
-    if (!reservation) throw new Error('Asset number reservation was not found');
+      .first<{ state: string; asset_id: string | null; client_id: string | null }>();
+    const context = await createAssetReadContext(trx, tenant, user);
+    if (!reservation || !await authorizeAssetCreate(trx, context, { clientId: reservation.client_id })) throw new Error('Asset number reservation was not found');
     if (reservation.asset_id || reservation.state === 'committed') throw new Error('A committed asset number cannot be released');
     if (!['reserved', 'expired'].includes(reservation.state)) throw new Error(`Cannot release reservation from ${reservation.state}`);
     await tenantDb(trx, tenant).table('asset_number_reservations').where({ reservation_id: reservationId }).update({
@@ -147,8 +169,12 @@ export const releaseAssetNumberReservation = withAuth(async (user, { tenant }, r
   });
 });
 
+function hasAssetNumberingPermission(user: IUserWithRoles, action: 'read' | 'update') {
+  return isMspPrincipalUserType(user.user_type) && hasPermission(user, 'system_settings', action);
+}
+
 export const listAssetTagAudit = withAuth(async (user, { tenant }) => {
-  if (!await hasPermission(user, 'asset', 'read')) throw new Error('Permission denied: Cannot view asset numbering settings');
+  if (!await hasAssetNumberingPermission(user, 'read')) throw new Error('Permission denied: Cannot view asset numbering settings');
   const { knex } = await createTenantKnex();
   return tenantDb(knex, tenant).table('asset_tag_audit')
     .orderBy('discovered_at', 'asc')
@@ -156,7 +182,7 @@ export const listAssetTagAudit = withAuth(async (user, { tenant }) => {
 });
 
 export const listAssetClientPrefixes = withAuth(async (user, { tenant }) => {
-  if (!await hasPermission(user, 'asset', 'read')) throw new Error('Permission denied: Cannot view asset numbering settings');
+  if (!await hasAssetNumberingPermission(user, 'read')) throw new Error('Permission denied: Cannot view asset numbering settings');
   const { knex } = await createTenantKnex();
   return tenantDb(knex, tenant).table('clients')
     .whereNotNull('asset_prefix')
@@ -165,7 +191,7 @@ export const listAssetClientPrefixes = withAuth(async (user, { tenant }) => {
 });
 
 export const getAssetSequenceContinuationReview = withAuth(async (user, { tenant }) => {
-  if (!await hasPermission(user, 'asset', 'read')) throw new Error('Permission denied: Cannot view asset numbering settings');
+  if (!await hasAssetNumberingPermission(user, 'read')) throw new Error('Permission denied: Cannot view asset numbering settings');
   const { knex } = await createTenantKnex();
   const rows = await tenantDb(knex, tenant).table('assets').select('asset_tag');
   const suffixes = rows.flatMap((row: { asset_tag: string | null }) => {
@@ -182,10 +208,10 @@ export const getAssetSequenceContinuationReview = withAuth(async (user, { tenant
   };
 });
 
-export const canManageAssetNumbering = withAuth(async (user) => hasPermission(user, 'system_settings', 'update'));
+export const canManageAssetNumbering = withAuth(async (user) => hasAssetNumberingPermission(user, 'update'));
 
 export const updateClientAssetPrefix = withAuth(async (user, { tenant }, clientId: string, rawPrefix: string) => {
-  if (!await hasPermission(user, 'system_settings', 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
+  if (!await hasAssetNumberingPermission(user, 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
   const prefix = rawPrefix.replace(/^ +| +$/g, '').replace(/[a-z]/g, (letter) => letter.toUpperCase());
   if (prefix && (prefix.length > 10 || !/^[A-Z0-9-]+$/.test(prefix))) {
     return { success: false, error: 'Use up to 10 letters, digits, or hyphens' };
@@ -208,7 +234,7 @@ export const updateClientAssetPrefix = withAuth(async (user, { tenant }, clientI
 });
 
 export const markAssetTagAuditReviewed = withAuth(async (user, { tenant }, auditId: string, note: string) => {
-  if (!await hasPermission(user, 'system_settings', 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
+  if (!await hasAssetNumberingPermission(user, 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
   const resolutionNote = note.trim();
   if (resolutionNote.length < 8) throw new Error('Add a short note describing the human reconciliation decision');
   const { knex } = await createTenantKnex();
@@ -221,7 +247,7 @@ export const markAssetTagAuditReviewed = withAuth(async (user, { tenant }, audit
 });
 
 export const activateAssetTagUniqueness = withAuth(async (user, { tenant }) => {
-  if (!await hasPermission(user, 'system_settings', 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
+  if (!await hasAssetNumberingPermission(user, 'update')) throw new Error('Permission denied: Cannot update asset numbering settings');
   const { knex } = await createTenantKnex();
   return withTransaction(knex, (trx) => activateAssetTagUniquenessForTenant(trx, tenant, user.user_id));
 });

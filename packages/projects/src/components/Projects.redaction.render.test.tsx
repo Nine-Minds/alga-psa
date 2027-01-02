@@ -52,7 +52,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: any) => options?.defaultValue ?? _key }) }));
-vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.fn(), searchProjectClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })), getProjectTableClients: vi.fn(async () => []), loadProjectListItemsByIds: vi.fn(), searchProjectListIds: vi.fn(async () => searchState.result) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ findUserById: vi.fn(), getAllUsersBasic: vi.fn().mockResolvedValue([]), getUserAvatarUrlsBatchAction: vi.fn() }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: vi.fn().mockResolvedValue([]), findAllTagsByType: vi.fn().mockResolvedValue([]), isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
@@ -76,7 +76,10 @@ vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartS
 import Projects from './Projects';
 import { searchProjectListIds } from '../actions/projectActions';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 describe('Projects page actions', () => {
   const sharedTasks = () => document.getElementById('co-managed-shared-tasks-link');

@@ -1237,6 +1237,7 @@
     "thisClient": "cliente"
   },
   "clientQuickView": {
+    "saveRetry": "No se pudieron guardar los detalles del cliente. Intente guardarlos de nuevo.",
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
     "contactsLoadError": "Error al cargar los contactos del cliente",
@@ -1957,6 +1958,7 @@
   },
   "clientDrawer": {
     "loadFailed": "No se pudieron cargar los detalles del cliente.",
+    "permissionDenied": "No tiene permiso para ver este cliente.",
     "loading": "Cargando...",
     "notFound": "Cliente no encontrado."
   },

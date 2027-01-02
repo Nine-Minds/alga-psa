@@ -18,7 +18,7 @@ import { resolveWorkflowTaskAuthContext, runWithWorkflowTaskAuth, classifyWorkfl
 export async function GET(req: NextRequest) {
   try {
     const auth = await resolveWorkflowTaskAuthContext(req);
-    const { tenant, user } = auth;
+    const { tenant, user, viaPrincipalUserId } = auth;
     const query = listWorkflowTasksQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams.entries()),
     );
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       params.status = query.status as unknown as TaskQueryParams['status'];
     }
 
-    const result = await runWithWorkflowTaskAuth(auth, () => listWorkflowTasksForApi(user, tenant, params));
+    const result = await runWithWorkflowTaskAuth(auth, () => listWorkflowTasksForApi(user, tenant, params, viaPrincipalUserId));
 
     return createPaginatedResponse(result.tasks, result.total, result.page, result.pageSize);
   } catch (error) {

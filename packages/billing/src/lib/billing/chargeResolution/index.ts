@@ -12,9 +12,16 @@ export {
 export { coveredServiceIds, resolvePoolForService } from "./poolCoverage";
 export {
   DatabaseChargeSource,
+  loadConfiguredServicesByLine,
   type ContractObligationSink,
   type DatabaseChargeHost,
   type DatabaseChargeLoaders,
   type DatabaseChargeSourceInput,
 } from "./databaseChargeSource";
 export type * from "./types";
+
+export {
+  ContractConfigurationError,
+  missingHourlyRateMessage,
+  unsupportedServiceConfigurationMessage,
+} from "./contractConfigurationError";

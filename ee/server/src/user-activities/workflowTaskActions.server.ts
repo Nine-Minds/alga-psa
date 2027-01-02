@@ -26,38 +26,43 @@ export async function listWorkflowTasksForApi(
   user: IUserWithRoles,
   tenant: string,
   params?: TaskQueryParams,
+  viaPrincipalUserId?: string | null,
 ): Promise<TaskQueryResult> {
-  return getUserTasksForApi(user, tenant, params);
+  return getUserTasksForApi(user, tenant, params, viaPrincipalUserId);
 }
 
 export async function getWorkflowTaskForApi(
   user: IUserWithRoles,
   tenant: string,
   taskId: string,
+  viaPrincipalUserId?: string | null,
 ): Promise<TaskDetails> {
-  return getTaskDetailsForApi(user, tenant, taskId);
+  return getTaskDetailsForApi(user, tenant, taskId, viaPrincipalUserId);
 }
 
 export async function claimWorkflowTaskForApi(
   user: IUserWithRoles,
   tenant: string,
   taskId: string,
+  viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
-  return claimTaskForApi(user, tenant, taskId);
+  return claimTaskForApi(user, tenant, taskId, viaPrincipalUserId);
 }
 
 export async function unclaimWorkflowTaskForApi(
   user: IUserWithRoles,
   tenant: string,
   taskId: string,
+  viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
-  return unclaimTaskForApi(user, tenant, taskId);
+  return unclaimTaskForApi(user, tenant, taskId, viaPrincipalUserId);
 }
 
 export async function completeWorkflowTaskForApi(
   user: IUserWithRoles,
   tenant: string,
   params: TaskSubmissionParams,
+  viaPrincipalUserId?: string | null,
 ): Promise<{ success: boolean }> {
-  return submitTaskFormForApi(user, tenant, params);
+  return submitTaskFormForApi(user, tenant, params, viaPrincipalUserId);
 }

@@ -738,7 +738,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
             {message.authorType === 'ai' && <p className="text-sm font-medium">{t('navigator.messages.aiAuthor')}</p>}
             <ConversationMessageBody content={message.note ?? message.markdownContent} />
             <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files}
-              missing={message.missingFiles} />
+              missing={message.missingFiles} refused={message.refusedFiles} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>
               {t('navigator.reply')}

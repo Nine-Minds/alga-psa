@@ -45,6 +45,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    testState.permissions.has(`${resource}:${action}`)),
+}));
 vi.mock('@alga-psa/assets/actions', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/assets/actions')>('@alga-psa/assets/actions');
   return {
@@ -154,6 +158,7 @@ async function deliveredOwnership(entryPoint: string, result: unknown, unitId: s
   expect(result).not.toHaveProperty('permissionError');
   for (const hook of testState.afterCommitHooks.splice(0)) await hook(trx());
   const unit = await trx()('stock_units').where({ tenant: TENANT, unit_id: unitId }).first();
+  expect(unit.client_id, `${entryPoint}: consuming client`).toBe(CLIENT);
   expect(unit.asset_id, `${entryPoint}: delivery should have linked an asset`).toBeTruthy();
   const asset = await trx()('assets').where({ tenant: TENANT, asset_id: unit.asset_id }).first();
   const requested = testState.createAssetRequests.map((r) => r.ownership);
@@ -164,7 +169,7 @@ async function deliveredOwnership(entryPoint: string, result: unknown, unitId: s
 }
 
 const ticketInput = (serviceId: string, unitId: string) => ({
-  ticket_id: TICKET, client_id: CLIENT, service_id: serviceId, quantity: 1, rate: 150000,
+  ticket_id: TICKET, service_id: serviceId, quantity: 1, rate: 150000,
   currency_code: 'USD', unit_id: unitId, asset_ownership: 'client' as const,
 });
 
@@ -203,7 +208,7 @@ describe('S5: the asset_ownership override reaches createAndLinkDeliveredAsset f
     const { serviceId, unitId } = await makeMspDefaultProduct();
     const projectId = await makeProject();
     const result = await projectsAddProjectMaterial({
-      project_id: projectId, client_id: CLIENT, service_id: serviceId, quantity: 1, rate: 150000,
+      project_id: projectId, service_id: serviceId, quantity: 1, rate: 150000,
       currency_code: 'USD', unit_id: unitId, asset_ownership: 'client',
     });
     expect(await deliveredOwnership('projects addProjectMaterial', result, unitId)).toBe('client');
@@ -213,7 +218,7 @@ describe('S5: the asset_ownership override reaches createAndLinkDeliveredAsset f
     const { serviceId, unitId } = await makeMspDefaultProduct();
     const projectId = await makeProject();
     const result = await billingAddProjectMaterial({
-      project_id: projectId, client_id: CLIENT, service_id: serviceId, quantity: 1, rate: 150000,
+      project_id: projectId, service_id: serviceId, quantity: 1, rate: 150000,
       currency_code: 'USD', unit_id: unitId, asset_ownership: 'client',
     });
     expect(await deliveredOwnership('billing addProjectMaterial', result, unitId)).toBe('client');

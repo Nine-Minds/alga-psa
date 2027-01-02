@@ -39,10 +39,26 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);
-      return { where: (filter: { is_ach?: boolean }) => ({
-        first: async () => name !== 'invoice_autopay_attempts' ? mocks.invoice
-          : (filter.is_ach ? mocks.processing === 'bank' : mocks.processing) ? { attempt_id: 'attempt-1' } : undefined,
-      }) };
+      const filter: { is_ach?: boolean } = {};
+      const query = {
+        where: (next: unknown) => {
+          if (next && typeof next === 'object') Object.assign(filter, next);
+          return query;
+        },
+        whereIn: () => query,
+        whereRaw: () => query,
+        select: () => query,
+        limit: () => query,
+        as: () => query,
+        first: async () => {
+          if (name === 'algapay_invoice_delegations as d') return mocks.delegation;
+          if (name === 'invoice_autopay_attempts') {
+            return (filter.is_ach ? mocks.processing === 'bank' : mocks.processing) ? { attempt_id: 'attempt-1' } : undefined;
+          }
+          return name === 'invoices' ? mocks.invoice : undefined;
+        },
+      };
+      return query;
     },
   }),
 }));

@@ -222,7 +222,7 @@ describeDb('the seat role belongs to Alga (T001, T002)', { shuffle: false }, () 
 
   // T002
   it('runs the seat lifecycle through the guard: acceptance, scoped ticket access, revocation and conversion', async () => {
-    const { sponsor, clientId, arrangementId, seatRole, adminRole } = await sponsorWithSeat();
+    const { sponsor, clientId, arrangementId, seatRole, adminRole, admin } = await sponsorWithSeat();
     const allowedBoard = randomUUID();
     const excludedBoard = randomUUID();
     for (const boardId of [allowedBoard, excludedBoard]) {
@@ -255,12 +255,12 @@ describeDb('the seat role belongs to Alga (T001, T002)', { shuffle: false }, () 
     // Conversion replaces the seat role with MSP roles, and the seat role is never a conversion target.
     const second = await technician(sponsor, arrangementId, clientId);
     await expect(convertCoManagedSeatTechnicianToMspUser(db, {
-      sponsorTenant: sponsor, assignmentId: second.assignment_id, roleIds: [seatRole.role_id],
+      sponsorTenant: sponsor, actorUserId: admin, assignmentId: second.assignment_id, roleIds: [seatRole.role_id],
       seatAdmission: mspSeatAdmissionForConversion,
     } as any)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
     const technicianRole = (await db('roles').where({ tenant: sponsor, role_name: 'Technician', msp: true }).first()).role_id;
     await convertCoManagedSeatTechnicianToMspUser(db, {
-      sponsorTenant: sponsor, assignmentId: second.assignment_id, roleIds: [technicianRole],
+      sponsorTenant: sponsor, actorUserId: admin, assignmentId: second.assignment_id, roleIds: [technicianRole],
       seatAdmission: mspSeatAdmissionForConversion,
     } as any);
     expect(await db('user_roles').where({ tenant: sponsor, user_id: second.user_id }).pluck('role_id')).toEqual([technicianRole]);

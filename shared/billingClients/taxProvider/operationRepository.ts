@@ -296,6 +296,23 @@ export async function cancelSupersededTaxCalculations(
 }
 
 /**
+ * Cancels the calculations of one invoice that are waiting or stopped for a
+ * person, for a caller that holds the invoice locked and has seen its tax is
+ * current. Left queued, one would hold back every later operation.
+ */
+export async function cancelUnneededTaxCalculations(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<number> {
+  return tenantDb(knex, tenant)
+    .table(TABLE)
+    .where({ invoice_id: invoiceId, operation: 'calculate' })
+    .whereIn('status', [TAX_PROVIDER_OPERATION_STATUS.pending, TAX_PROVIDER_OPERATION_STATUS.needsAttention])
+    .update({ status: TAX_PROVIDER_OPERATION_STATUS.cancelled, updated_at: knex.fn.now() });
+}
+
+/**
  * Changes status only if the operation is still in `from`. Returns the updated
  * row, or null when the change did not apply. Claiming (`pending` to `running`)
  * counts an attempt, and only one of two concurrent claims gets the row.

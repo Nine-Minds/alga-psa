@@ -97,6 +97,35 @@ describe('Stripe payments webhook routes', () => {
     expect(await res.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
   });
 
+  describe.each(['legacy', 'tenant'])('%s route processing outcomes', (route) => {
+    const deliver = (type: string) => {
+      const raw = body({}, type);
+      return route === 'legacy'
+        ? legacyPOST(req(raw, SECRETS[A]))
+        : tenantPOST(req(raw, SECRETS[A]), tenantCtx(A));
+    };
+
+    it.each(['checkout.session.expired', 'payment_intent.succeeded'])('acknowledges an ordinary %s failure', async (type) => {
+      processWebhookEvent.mockResolvedValueOnce({ success: false, error: 'Synthetic processing failure' });
+      const response = await deliver(type);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
+    });
+
+    it('requests redelivery while processing reports an unresolved protected expiration', async () => {
+      processWebhookEvent.mockResolvedValueOnce({ success: false, retryDelivery: true });
+      const uncertain = await deliver('checkout.session.expired');
+      expect(uncertain.status).toBe(503);
+      expect(await uncertain.json()).toMatchObject({ received: true, processed: false });
+      const resolved = await deliver('checkout.session.expired');
+      expect(resolved.status).toBe(200);
+      const duplicate = await deliver('checkout.session.expired');
+      expect(duplicate.status).toBe(200);
+      expect(await duplicate.json()).toMatchObject({ received: true, processed: true, paymentRecorded: false });
+      expect(await resolved.json()).toMatchObject({ received: true, processed: true });
+    });
+  });
+
   it('a genuinely rejected event still answers processed:false with 200', async () => {
     processWebhookEvent.mockResolvedValueOnce({
       success: false,
@@ -125,7 +154,7 @@ describe('Stripe payments webhook routes', () => {
     const request = req(body({ tenant_id: A }, 'checkout.session.async_payment_failed'), SECRETS[A]);
     const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ received: true, processed: false });
+    expect(await response.json()).toEqual({ received: true, processed: false });
   });
 
   it.each([
@@ -138,7 +167,7 @@ describe('Stripe payments webhook routes', () => {
     const request = req(body({ tenant_id: A }, type), SECRETS[A]);
     const response = route === 'legacy' ? await legacyPOST(request) : await tenantPOST(request, tenantCtx(A));
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ received: true, processed: false });
+    expect(await response.json()).toEqual({ received: true, processed: false });
   });
 
   it('payload tagged B signed with A secret: 200 ignored, nothing dispatched (both routes)', async () => {

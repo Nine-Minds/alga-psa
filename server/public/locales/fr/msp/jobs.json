@@ -96,6 +96,7 @@
     }
   },
   "stepHistory": {
+    "bankPaymentPending": "E-mail non envoyé en raison d’un paiement bancaire en attente.",
     "title": "Étapes de la tâche en arrière-plan",
     "labels": {
       "processed": "Traité:",

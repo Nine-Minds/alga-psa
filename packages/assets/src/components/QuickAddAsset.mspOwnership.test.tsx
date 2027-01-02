@@ -240,4 +240,15 @@ describe('QuickAddAsset MSP ownership binding (F087)', () => {
     expect(errorEl).toHaveAttribute('id', 'quick-add-asset-msp-client-error');
     expect(errorEl).toHaveTextContent(/No default company is configured/i);
   });
+
+  it.each([
+    ['a refusal', () => Promise.resolve({ permissionError: 'Permission denied: Cannot create assets' }), 'You do not have permission to create assets for this client.'],
+    ['another failure', () => Promise.reject(new Error('digest only')), 'The next tag could not be loaded.'],
+    ['a pending preview', () => new Promise(() => {}), 'Loading the next tag…'],
+  ])('explains the quick add tag preview for %s instead of asking for a client', async (_case, answer, message) => {
+    mockPreviewAssetNumber.mockImplementation(answer);
+    render(<QuickAddAsset clientId={CUSTOMER_CLIENT_ID} defaultOpen onAssetAdded={vi.fn()} />);
+    expect(await screen.findByText(message, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/Select a client to preview/)).toBeNull();
+  });
 });
