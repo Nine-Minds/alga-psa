@@ -2,6 +2,14 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Uploading a ticket document needs a create permission
+
+**Affected endpoints:** `POST /api/v1/tickets/{id}/documents`
+
+Besides `ticket:update`, the caller needs `document:create` or `ticket_attachment:create`. Without either, the request returns `403` before the ticket is looked up. When a service principal acts for a user, both need the same grant.
+
+**Migration note:** The default **PSA Dispatcher** role has `ticket:update` but neither create permission, so its API keys can no longer upload ticket files.
+
 ## 2027-01-01 — Billing values on client create need `billing:update`
 
 **Affected endpoints:** `POST /api/v1/clients`
