@@ -984,7 +984,9 @@
       "acceptTaxRefusedCredit": "Skatten ändrades inte: kredit har tillämpats på den här fakturan.",
       "acceptTaxRefusedExport": "Skatten ändrades inte: en bokföringsexport av den här fakturan pågår. Försök igen när den är klar.",
       "driftReexportFailed": "Den nya exporten misslyckades.",
-      "driftAcceptFailed": "Godkännandet misslyckades."
+      "driftAcceptFailed": "Godkännandet misslyckades.",
+      "openXeroTaxMappings": "Konfigurera mappningar för Xero-skattekoder",
+      "unmappedTaxRegionHint": "Omappad(e) skatteregion(er): {{regions}}"
     },
     "paymentLink": {
       "copy": "Kopiera betalningslänk",
@@ -2476,11 +2478,11 @@
             "labelFontWeight": {
               "label": "Teckenvikt",
               "options": {
-                "default": "Standard",
                 "400": "Normal (400)",
                 "500": "Medel (500)",
                 "600": "Halvfet (600)",
-                "700": "Fet (700)"
+                "700": "Fet (700)",
+                "default": "Standard"
               }
             },
             "labelFontSize": {

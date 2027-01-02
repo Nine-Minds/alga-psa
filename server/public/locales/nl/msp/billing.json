@@ -409,7 +409,8 @@
       "creating": "Creëren...",
       "cancelBatch": "Batch annuleren",
       "retry": "Opnieuw proberen",
-      "resolveUnmapped": "Niet-gekoppelde items oplossen"
+      "resolveUnmapped": "Niet-gekoppelde items oplossen",
+      "openXeroTaxMappings": "Xero-belastingcodekoppelingen configureren"
     },
     "states": {
       "loadingBatches": "Batch laden...",

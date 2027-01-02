@@ -984,7 +984,9 @@
       "acceptTaxRefusedCredit": "Belasting is nie verander nie: krediet is op hierdie faktuur toegepas.",
       "acceptTaxRefusedExport": "Belasting is nie verander nie: ’n rekeningkundige uitvoer van hierdie faktuur is aan die gang. Probeer weer wanneer dit klaar is.",
       "driftReexportFailed": "Heruitvoer het misluk.",
-      "driftAcceptFailed": "Aanvaarding het misluk."
+      "driftAcceptFailed": "Aanvaarding het misluk.",
+      "openXeroTaxMappings": "Stel Xero-belastingkodekarterings op",
+      "unmappedTaxRegionHint": "Ongekarteerde belastingstreek(streke): {{regions}}"
     },
     "paymentLink": {
       "copy": "Kopieer betalingskakel",
@@ -2476,11 +2478,11 @@
             "labelFontWeight": {
               "label": "Skrifgewig",
               "options": {
-                "default": "Verstek",
                 "400": "Normaal (400)",
                 "500": "Middelslag (500)",
                 "600": "Halfvet (600)",
-                "700": "Vet (700)"
+                "700": "Vet (700)",
+                "default": "Verstek"
               }
             },
             "labelFontSize": {

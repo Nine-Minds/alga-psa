@@ -409,7 +409,8 @@
       "creating": "Creating...",
       "cancelBatch": "Cancel batch",
       "retry": "Retry",
-      "resolveUnmapped": "Resolve unmapped items"
+      "resolveUnmapped": "Resolve unmapped items",
+      "openXeroTaxMappings": "Configure Xero tax-code mappings"
     },
     "states": {
       "loadingBatches": "Loading batches...",

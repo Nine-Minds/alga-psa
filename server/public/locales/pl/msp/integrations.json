@@ -229,7 +229,8 @@
           "taxRegion": "Region podatkowy Alga",
           "paymentTerm": "Warunki płatności Alga",
           "automaticDiscounts": "Automatyczne rabaty z umów",
-          "product": "[Produkt] {{name}}"
+          "product": "[Produkt] {{name}}",
+          "inactiveSuffix": "Nieaktywny"
         },
         "xeroCsv": {
           "clients": {
@@ -339,7 +340,12 @@
             "addTitle": "Dodaj mapowanie podatku Xero na żywo",
             "editTitle": "Edytuj mapowanie podatku Xero na żywo",
             "helpText": "Wybierz typ podatku Xero, który ma być eksportowany dla tego regionu podatkowego Alga.",
-            "deleteTitle": "Usuń mapowanie kodu podatkowego"
+            "deleteTitle": "Usuń mapowanie kodu podatkowego",
+            "unmappedWarningTitle": "Nie zmapowano {{count}} aktywnych regionów podatkowych w Xero",
+            "unmappedWarningDescription": "Aktywne regiony podatkowe bez mapowania typu podatku Xero: {{regions}}. Eksporty szkiców i sfinalizowanych faktur do Xero odwołujące się do tych regionów nie przejdą walidacji do czasu zmapowania.",
+            "unmappedWarningAction": "Zmapuj brakujące regiony podatkowe",
+            "unmappedTabBadge": "{{count}} niezmapowanych",
+            "unmappedTabSummary": "Nie zmapowano {{count}} aktywnych regionów podatkowych Alga w Xero. Eksporty szkiców i sfinalizowanych faktur odwołujące się do nich nie przejdą walidacji do czasu zmapowania."
           },
           "target": {
             "label": "Mapuj na",

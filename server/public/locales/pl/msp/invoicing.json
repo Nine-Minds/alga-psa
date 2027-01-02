@@ -1014,7 +1014,9 @@
       "acceptTaxRefusedCredit": "Podatek nie został zmieniony: do tej faktury zastosowano środki.",
       "acceptTaxRefusedExport": "Podatek nie został zmieniony: trwa eksport księgowy tej faktury. Spróbuj ponownie po jego zakończeniu.",
       "driftReexportFailed": "Ponowny eksport nie powiódł się.",
-      "driftAcceptFailed": "Akceptacja nie powiodła się."
+      "driftAcceptFailed": "Akceptacja nie powiodła się.",
+      "openXeroTaxMappings": "Skonfiguruj mapowania kodów podatkowych Xero",
+      "unmappedTaxRegionHint": "Niezmapowane regiony podatkowe: {{regions}}"
     },
     "paymentLink": {
       "copy": "Kopiuj link do płatności",
@@ -2532,11 +2534,11 @@
             "labelFontWeight": {
               "label": "Grubość",
               "options": {
-                "default": "Domyślne",
                 "400": "Zwykły (400)",
                 "500": "Średni (500)",
                 "600": "Półgruby (600)",
-                "700": "Pogrubiony (700)"
+                "700": "Pogrubiony (700)",
+                "default": "Domyślne"
               }
             },
             "labelFontSize": {

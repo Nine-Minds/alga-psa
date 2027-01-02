@@ -409,7 +409,8 @@
       "creating": "Skep tans...",
       "cancelBatch": "Kanselleer bondel",
       "retry": "Probeer weer",
-      "resolveUnmapped": "Karteer ongekarteerde items"
+      "resolveUnmapped": "Karteer ongekarteerde items",
+      "openXeroTaxMappings": "Stel Xero-belastingkodekarterings op"
     },
     "states": {
       "loadingBatches": "Laai tans bondels...",

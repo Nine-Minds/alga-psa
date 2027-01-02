@@ -28,6 +28,21 @@ function readExternalDisplayName(metadata: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
+function safeString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function formatXeroTaxRegionLabel(regionCode: string, regionName?: string | null): string {
+  const code = regionCode.trim();
+  const name = regionName?.trim() ?? '';
+  if (name && name !== code) {
+    return `${name} (${code})`;
+  }
+  return code;
+}
+
 type ChargeProjection = {
   tenant: string;
   item_id: string;
@@ -38,6 +53,8 @@ type ChargeProjection = {
   description?: string | null;
   is_discount?: boolean | null;
   is_taxable?: boolean | null;
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
+  external_tax_code?: string | null;
 };
 
 type ChargeDetailProjection = {
@@ -57,6 +74,7 @@ type NormalizedRecurringPeriod = {
 type InvoiceProjection = {
   tenant: string;
   invoice_id: string;
+  invoice_number?: string | null;
   client_id?: string | null;
   tax_source?: string | null;
   invoice_type?: string | null;
@@ -66,6 +84,13 @@ type ClientProjection = {
   tenant: string;
   client_id: string;
   client_name?: string | null;
+  region_code?: string | null;
+};
+
+type TaxRegionProjection = {
+  tenant: string;
+  region_code: string;
+  region_name?: string | null;
 };
 
 type ServiceProjection = {
@@ -211,7 +236,20 @@ export class AccountingExportValidation {
     const charges =
       chargeIds.size > 0
         ? await db.table<ChargeProjection>('invoice_charges')
-            .select('item_id', 'invoice_id', 'service_id', 'tax_region', 'net_amount', 'description', 'is_discount', 'is_manual', 'tax_amount', 'is_taxable')
+            .select(
+              'item_id',
+              'invoice_id',
+              'service_id',
+              'tax_region',
+              'net_amount',
+              'description',
+              'is_discount',
+              'is_manual',
+              'tax_amount',
+              'is_taxable',
+              'tax_treatment',
+              'external_tax_code'
+            )
             .whereIn('item_id', Array.from(chargeIds))
         : [];
 
@@ -263,7 +301,7 @@ export class AccountingExportValidation {
     const invoiceRows =
       invoiceIds.size > 0
         ? await db.table<InvoiceProjection>('invoices')
-            .select('invoice_id', 'client_id', 'tax_source', 'invoice_type')
+            .select('invoice_id', 'invoice_number', 'client_id', 'tax_source', 'invoice_type')
             .whereIn('invoice_id', Array.from(invoiceIds))
         : [];
     const adjustmentCreditNotes = await findAdjustmentCreditNotes(
@@ -283,9 +321,10 @@ export class AccountingExportValidation {
     // Keep blocked documents out of adapter tax checks as well as delivery.
     lines = lines.filter(line => !line.document_id || !adjustmentCreditNotes.has(line.document_id));
     const invoices = invoiceRows.filter(invoice => !adjustmentCreditNotes.has(invoice.invoice_id));
+    const invoicesById = new Map(invoices.map((row) => [row.invoice_id, row]));
     const invoiceTaxSourceById = new Map(invoices.map((row) => [row.invoice_id, row.tax_source]));
     const clientIds = new Set<string>();
-    if (isQuickBooks || isQuickBooksDesktop) {
+    if (isQuickBooks || isQuickBooksDesktop || adapterType === 'xero') {
       for (const invoice of invoices) {
         if (invoice.client_id) {
           clientIds.add(invoice.client_id);
@@ -316,10 +355,33 @@ export class AccountingExportValidation {
     const clients =
       clientIds.size > 0
         ? await db.table<ClientProjection>('clients')
-            .select('client_id', 'client_name')
+            .select('client_id', 'client_name', 'region_code')
             .whereIn('client_id', Array.from(clientIds))
         : [];
     const clientsById = new Map(clients.map((row) => [row.client_id, row]));
+
+    const taxRegionNameByCode = new Map<string, string>();
+    if (adapterType === 'xero') {
+      const candidateTaxRegions = new Set<string>();
+      for (const charge of chargesById.values()) {
+        const region = safeString(charge.tax_region);
+        if (region) candidateTaxRegions.add(region);
+      }
+      for (const client of clients) {
+        const region = safeString(client.region_code);
+        if (region) candidateTaxRegions.add(region);
+      }
+      if (candidateTaxRegions.size > 0) {
+        const taxRegionRows = await db.table<TaxRegionProjection>('tax_regions')
+          .select('region_code', 'region_name')
+          .whereIn('region_code', Array.from(candidateTaxRegions));
+        for (const row of taxRegionRows) {
+          if (row.region_code && row.region_name) {
+            taxRegionNameByCode.set(row.region_code, row.region_name);
+          }
+        }
+      }
+    }
 
     // With customer auto-provisioning off (the default), an unmapped customer
     // is a validation failure, not a license for the delivery path to write
@@ -420,6 +482,7 @@ export class AccountingExportValidation {
     const missingClientRefs = new Set<string>();
     const checkedServiceMappings = new Set<string>();
     const missingServiceMappings = new Set<string>();
+    const serviceMappingByKey = new Map<string, MappingResolution | null>();
 
     // Asked of the adapter at most once per batch, and only once a tax mapping
     // actually needs judging: the answer can cost a provider round trip.
@@ -592,43 +655,139 @@ export class AccountingExportValidation {
       }
 
       const serviceMappingKey = `${charge.service_id}:${batch.target_realm ?? 'default'}`;
-      if (charge.service_id && !checkedServiceMappings.has(serviceMappingKey)) {
-        const mapping = await resolver.resolveServiceMapping({
-          tenantId: tenant,
-          adapterType,
-          targetRealm: batch.target_realm,
-          serviceId: charge.service_id
-        });
-        const serviceLacksItem = Boolean(mapping) && lacksDesktopItem(mapping);
-
-        if ((!mapping || serviceLacksItem) && !missingServiceMappings.has(serviceMappingKey)) {
-          const serviceName = serviceNameById.get(charge.service_id) ?? null;
-          const serviceLabel = serviceName ? `"${serviceName}"` : charge.service_id;
-          await repo.addError({
-            batch_id: batchId,
-            line_id: line.line_id,
-            code: 'missing_service_mapping',
-            message: serviceLacksItem
-              ? `The QuickBooks Desktop mapping for service ${serviceLabel} has no item name`
-              : `No mapping for service ${serviceLabel}`,
-            metadata: mergeErrorMetadata(line, {
-              service_id: charge.service_id,
-              service_name: serviceName,
-              alga_entity_type: 'service',
-              alga_entity_id: charge.service_id,
-              alga_name: serviceName,
-              item_kind: serviceKindById.get(charge.service_id) ?? null,
-              ...desktopMappingRef(mapping)
-            })
+      let resolvedServiceMapping: MappingResolution | null = null;
+      if (charge.service_id) {
+        if (!checkedServiceMappings.has(serviceMappingKey)) {
+          const mapping = await resolver.resolveServiceMapping({
+            tenantId: tenant,
+            adapterType,
+            targetRealm: batch.target_realm,
+            serviceId: charge.service_id
           });
-          missingServiceMappings.add(serviceMappingKey);
+          serviceMappingByKey.set(serviceMappingKey, mapping);
+          const serviceLacksItem = Boolean(mapping) && lacksDesktopItem(mapping);
+
+          if ((!mapping || serviceLacksItem) && !missingServiceMappings.has(serviceMappingKey)) {
+            const serviceName = serviceNameById.get(charge.service_id) ?? null;
+            const serviceLabel = serviceName ? `"${serviceName}"` : charge.service_id;
+            await repo.addError({
+              batch_id: batchId,
+              line_id: line.line_id,
+              code: 'missing_service_mapping',
+              message: serviceLacksItem
+                ? `The QuickBooks Desktop mapping for service ${serviceLabel} has no item name`
+                : `No mapping for service ${serviceLabel}`,
+              metadata: mergeErrorMetadata(line, {
+                service_id: charge.service_id,
+                service_name: serviceName,
+                alga_entity_type: 'service',
+                alga_entity_id: charge.service_id,
+                alga_name: serviceName,
+                item_kind: serviceKindById.get(charge.service_id) ?? null,
+                ...desktopMappingRef(mapping)
+              })
+            });
+            missingServiceMappings.add(serviceMappingKey);
+          }
+          checkedServiceMappings.add(serviceMappingKey);
         }
-        checkedServiceMappings.add(serviceMappingKey);
+        resolvedServiceMapping = serviceMappingByKey.get(serviceMappingKey) ?? null;
       }
 
       const invoiceTaxSource = line.document_id ? invoiceTaxSourceById.get(line.document_id) : null;
       const invoiceDelegatesTax =
         invoiceTaxSource === 'external' || invoiceTaxSource === 'pending_external';
+
+      if (adapterType === 'xero') {
+        const explicitNonTaxable = charge.tax_treatment === 'non_taxable';
+        const explicitTaxable = charge.tax_treatment === 'taxable';
+        const legacyExempt =
+          !explicitTaxable && !explicitNonTaxable && !charge.is_discount && charge.is_taxable === false;
+        const isSkippedXeroTaxLine =
+          Boolean(charge.is_discount) ||
+          explicitNonTaxable ||
+          legacyExempt ||
+          (!invoiceDelegatesTax && charge.is_taxable === false);
+
+        if (!isSkippedXeroTaxLine) {
+          const invoiceRow = line.document_id ? invoicesById.get(line.document_id) : undefined;
+          const clientRegionCode = invoiceRow?.client_id
+            ? safeString(clientsById.get(invoiceRow.client_id)?.region_code)
+            : null;
+          const chargeTaxRegion = safeString(charge.tax_region);
+          const effectiveRegion = invoiceDelegatesTax
+            ? (chargeTaxRegion ?? clientRegionCode ?? null)
+            : chargeTaxRegion;
+
+          let taxMapping: MappingResolution | null = null;
+          if (effectiveRegion) {
+            const cacheKey = `${effectiveRegion}:${batch.target_realm ?? 'default'}`;
+            if (!checkedTaxRegions.has(cacheKey)) {
+              const resolved = await resolver.resolveTaxCodeMapping({
+                tenantId: tenant,
+                adapterType: 'xero',
+                taxRegionId: effectiveRegion,
+                targetRealm: batch.target_realm
+              });
+              taxMappingByRegion.set(cacheKey, resolved);
+              checkedTaxRegions.add(cacheKey);
+            }
+            taxMapping = taxMappingByRegion.get(cacheKey) ?? null;
+          }
+
+          // Match XeroAdapter.transform: pending_external asks Xero to compute tax
+          // from scratch, while already-imported external/internal lines honor a
+          // confirmed external_tax_code if present.
+          const confirmedExternalTaxType =
+            invoiceTaxSource === 'pending_external' ? null : safeString(charge.external_tax_code);
+          const lineResolution = (line.mapping_resolution ?? {}) as Record<string, unknown>;
+          const lineTaxType = safeString(lineResolution.taxType);
+          const serviceTaxType = safeString(resolvedServiceMapping?.metadata?.taxType);
+          const resolvedTaxType =
+            confirmedExternalTaxType ??
+            lineTaxType ??
+            safeString(taxMapping?.external_entity_id) ??
+            serviceTaxType;
+          const hasResolvedTaxType =
+            invoiceTaxSource === 'pending_external'
+              ? Boolean(resolvedTaxType && resolvedTaxType !== 'NONE')
+              : Boolean(resolvedTaxType);
+          const requiresXeroTaxType = Boolean(effectiveRegion) || invoiceDelegatesTax;
+
+          if (requiresXeroTaxType && !hasResolvedTaxType) {
+            const invoiceLabel = invoiceRow?.invoice_number ?? line.document_id ?? 'unknown';
+            const lineLabel = charge.description?.trim() || charge.item_id;
+            const serviceName = charge.service_id ? (serviceNameById.get(charge.service_id) ?? null) : null;
+            const servicePart = serviceName ? ` (service "${serviceName}")` : '';
+            const regionName = effectiveRegion ? (taxRegionNameByCode.get(effectiveRegion) ?? null) : null;
+            const regionLabel = effectiveRegion
+              ? formatXeroTaxRegionLabel(effectiveRegion, regionName)
+              : null;
+
+            const message = regionLabel
+              ? `Invoice ${invoiceLabel} line "${lineLabel}"${servicePart} cannot be exported to Xero: tax region ${regionLabel} is not mapped to a Xero tax type. Map it in Settings → Integrations → Accounting → Xero → Tax codes, or mark the line explicitly non-taxable.`
+              : `Invoice ${invoiceLabel} line "${lineLabel}"${servicePart} cannot be taxed by Xero: no tax region or Xero tax type is configured. Assign a tax region or map it in Settings → Integrations → Accounting → Xero → Tax codes, or mark the line explicitly non-taxable.`;
+
+            await repo.addError({
+              batch_id: batchId,
+              line_id: line.line_id,
+              code: 'missing_tax_mapping',
+              message,
+              metadata: mergeErrorMetadata(line, {
+                adapter_type: 'xero',
+                target_realm: batch.target_realm ?? null,
+                invoice_id: line.document_id ?? null,
+                invoice_number: invoiceRow?.invoice_number ?? null,
+                invoice_charge_id: line.document_line_id,
+                service_id: charge.service_id ?? null,
+                service_name: serviceName,
+                tax_region: effectiveRegion,
+                tax_region_name: regionName
+              })
+            });
+          }
+        }
+      }
 
       if ((isQuickBooks || adapterType === 'quickbooks_desktop') && charge.tax_region && !invoiceDelegatesTax) {
         const cacheKey = `${charge.tax_region}:${batch.target_realm ?? 'default'}`;

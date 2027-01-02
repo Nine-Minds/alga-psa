@@ -90,13 +90,17 @@ vi.mock('../accountingExportInvoiceSelector', () => ({
   }); })
 }));
 
-vi.mock('../accountingExportService', () => ({
-  AccountingExportService: {
-    createForTenant: vi.fn(async () => ({
-      executeBatch: vi.fn(async () => undefined)
-    }))
-  }
-}));
+vi.mock('../accountingExportService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../accountingExportService')>();
+  return {
+    ...actual,
+    AccountingExportService: {
+      createForTenant: vi.fn(async () => ({
+        executeBatch: vi.fn(async () => undefined)
+      }))
+    }
+  };
+});
 
 vi.mock('./creditApplicationApplier', () => ({
   drainApplyCreditOps: vi.fn(async () => undefined)
@@ -1503,5 +1507,97 @@ describe('runAccountingSyncCycle', () => {
     expect(vendorBillCalls).toHaveLength(0);
     expect(repo.markInProgress).not.toHaveBeenCalled();
     expect(result.status).toBe('succeeded');
+  });
+
+  it('scopes mixed-invoice validation errors strictly to the failing invoice and gives innocent siblings a clean retry message', async () => {
+    const markFailed = vi.fn(async () => 'pending' as const);
+    const pendingOps = [
+      { op_id: 'op-bad', alga_entity_id: 'inv-bad', attempts: 0 },
+      { op_id: 'op-good', alga_entity_id: 'inv-good', attempts: 0 },
+    ];
+    vi.mocked(SyncOperationsRepository).mockImplementationOnce(function () {
+      return {
+        listPending: vi.fn(async (_t: string, _a: string, opts: any) =>
+          opts?.operation === 'export_invoice' ? pendingOps : []),
+        markInProgress: vi.fn(async () => undefined),
+        markDone: vi.fn(async () => undefined),
+        markFailed,
+        satisfyPending: vi.fn(async () => 0),
+        enqueue: vi.fn(async () => ({}))
+      } as any;
+    });
+
+    vi.mocked(AccountingExportInvoiceSelector).mockImplementationOnce(function () {
+      return {
+        createBatchFromFilters: vi.fn(async () => ({ batch: { batch_id: 'batch-mixed-val' } }))
+      } as any;
+    });
+
+    const cancelBatch = vi.fn(async () => ({ batch_id: 'batch-mixed-val', status: 'cancelled' }));
+    vi.mocked(AccountingExportService.createForTenant).mockResolvedValue({
+      executeBatch: vi.fn(async () => {
+        throw new AppError(
+          'ACCOUNTING_EXPORT_VALIDATION_FAILED',
+          'Export validation failed: Invoice INV-BAD line "Support" cannot be exported to Xero: tax region New York (US-NY) is not mapped to a Xero tax type.',
+          {
+            batchId: 'batch-mixed-val',
+            status: 'needs_attention',
+            validationErrors: [
+              {
+                code: 'missing_tax_mapping',
+                message:
+                  'Invoice INV-BAD line "Support" cannot be exported to Xero: tax region New York (US-NY) is not mapped to a Xero tax type.',
+                metadata: {
+                  invoice_id: 'inv-bad',
+                  invoice_number: 'INV-BAD',
+                  tax_region: 'US-NY',
+                  tax_region_name: 'New York'
+                }
+              }
+            ]
+          }
+        );
+      }),
+      getBatchWithDetails: vi.fn(async () => ({
+        batch: { batch_id: 'batch-mixed-val', status: 'needs_attention', origin: 'scheduled' },
+        lines: [],
+        errors: []
+      })),
+      cancelBatch
+    } as any);
+
+    const exceptions = makeFakeExceptions();
+    const result = await runAccountingSyncCycle({
+      knex: {} as any,
+      tenantId: TENANT,
+      adapterType: 'xero',
+      targetRealm: REALM,
+      adapter: makeFakeAdapter(),
+      exceptions,
+      notifications: makeFakeNotifications()
+    });
+
+    expect(result.status).toBe('succeeded');
+    expect(markFailed).toHaveBeenCalledWith(
+      TENANT,
+      'op-bad',
+      expect.stringContaining('tax region New York (US-NY) is not mapped to a Xero tax type')
+    );
+    expect(markFailed).toHaveBeenCalledWith(
+      TENANT,
+      'op-good',
+      'Batch validation failed on another invoice in this cycle; queued for retry'
+    );
+    // Validation exception filed ONLY for the failing invoice, never for the healthy sibling.
+    expect(exceptions.createOrUpdate).toHaveBeenCalledTimes(1);
+    expect(exceptions.createOrUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'accounting_sync_export_error',
+        entityId: 'inv-bad',
+        title: 'Scheduled accounting export failed validation'
+      })
+    );
+
+    restoreExportServiceDefault();
   });
 });

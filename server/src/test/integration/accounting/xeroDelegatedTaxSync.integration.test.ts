@@ -898,6 +898,160 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
     const status = (statuses as any)[unresolved.invoiceId];
     expect(status.state).toBe('error');
     expect(status.error).toBe(op.last_error);
+    expect(status.errorCode).toBe('missing_tax_mapping');
+    expect(status.unmappedTaxRegions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: UNMAPPED_REGION })])
+    );
+
+    // Pre-export validation persisted accounting_export_errors surviving rollback before any Xero write.
+    expect(await emulatorInvoiceByNumber(unresolved.invoiceNumber)).toBeUndefined();
+    const persistedErrors = await ctx.db('accounting_export_errors as err')
+      .join('accounting_export_lines as line', function joinLine() {
+        this.on('err.line_id', '=', 'line.line_id').andOn('err.tenant', '=', 'line.tenant');
+      })
+      .where({
+        'err.tenant': ctx.tenantId,
+        'line.document_id': unresolved.invoiceId,
+        'err.code': 'missing_tax_mapping'
+      })
+      .select('err.*');
+    expect(persistedErrors.length).toBeGreaterThanOrEqual(1);
+    expect(persistedErrors[0].metadata).toEqual(
+      expect.objectContaining({
+        adapter_type: 'xero',
+        invoice_id: unresolved.invoiceId,
+        invoice_number: unresolved.invoiceNumber,
+        tax_region: UNMAPPED_REGION
+      })
+    );
+  }, HOOK_TIMEOUT);
+
+  it('T010b: mapping a previously unmapped active region clears validation blockers for both draft delegated and finalized Xero exports', async () => {
+    const now = new Date().toISOString();
+    await ctx.db('tax_regions')
+      .insert([
+        { tenant: ctx.tenantId, region_code: 'DEFAULT', region_name: 'Default', is_active: true },
+        { tenant: ctx.tenantId, region_code: UNMAPPED_REGION, region_name: 'Oregon', is_active: true }
+      ])
+      .onConflict(['tenant', 'region_code'])
+      .merge({ region_name: ctx.db.raw('EXCLUDED.region_name'), is_active: true });
+
+    // Seed DEFAULT mapped, while UNMAPPED_REGION stays unmapped.
+    await ctx.db('tenant_external_entity_mappings').insert({
+      id: uuidv4(),
+      tenant: ctx.tenantId,
+      integration_type: 'xero',
+      alga_entity_type: 'tax_code',
+      alga_entity_id: 'DEFAULT',
+      external_entity_id: 'OUTPUT',
+      external_realm_id: REALM,
+      sync_status: 'synced',
+      created_at: now,
+      updated_at: now,
+    });
+
+    // 1) Draft delegated invoice referencing UNMAPPED_REGION
+    const draftInv = await seedDelegatedInvoice({
+      taxTreatment: 'taxable',
+      region: null,
+      clientRegion: UNMAPPED_REGION,
+      isTaxable: false,
+      mapRegion: false,
+    });
+
+    // 2) Finalized internal-tax invoice referencing UNMAPPED_REGION on the charge
+    const finalizedId = uuidv4();
+    const finalizedNumber = `INV-FIN-${uuidv4().slice(0, 6)}`;
+    await ctx.db('invoices').insert({
+      invoice_id: finalizedId,
+      tenant: ctx.tenantId,
+      client_id: ctx.clientId,
+      invoice_number: finalizedNumber,
+      invoice_date: now,
+      due_date: now,
+      subtotal: 5000,
+      tax: 0,
+      total_amount: 5000,
+      currency_code: 'USD',
+      status: 'finalized',
+      tax_source: 'internal',
+      is_manual: false,
+      created_at: now,
+      updated_at: now,
+    });
+    await ctx.db('invoice_charges').insert({
+      item_id: uuidv4(),
+      tenant: ctx.tenantId,
+      invoice_id: finalizedId,
+      service_id: draftInv.serviceId,
+      description: 'Finalized taxable line',
+      quantity: 1,
+      unit_price: 5000,
+      net_amount: 5000,
+      tax_amount: 0,
+      total_price: 5000,
+      tax_region: UNMAPPED_REGION,
+      is_manual: false,
+      is_discount: false,
+      is_taxable: true,
+      created_at: now,
+      updated_at: now,
+    });
+
+    const { SyncOperationsRepository } = await import('../../../../../packages/billing/src/services/accountingSync/syncOperationsRepository');
+    await new SyncOperationsRepository(ctx.db).enqueue({
+      tenant: ctx.tenantId,
+      adapterType: 'xero',
+      targetRealm: REALM,
+      operation: 'export_invoice',
+      algaEntityType: 'invoice',
+      algaEntityId: finalizedId,
+      payload: {},
+    });
+
+    await runCycle();
+
+    // Neither invoice should have been written to Xero.
+    expect(await emulatorInvoiceByNumber(draftInv.invoiceNumber)).toBeUndefined();
+    expect(await emulatorInvoiceByNumber(finalizedNumber)).toBeUndefined();
+
+    const { getInvoiceSyncStatuses } = await import('../../../../../packages/billing/src/actions/accountingSyncActions');
+    const beforeStatuses = (await getInvoiceSyncStatuses([draftInv.invoiceId, finalizedId])) as any;
+    expect(beforeStatuses[draftInv.invoiceId]).toEqual(expect.objectContaining({
+      state: 'error',
+      errorCode: 'missing_tax_mapping',
+      error: expect.stringContaining(`Oregon (${UNMAPPED_REGION})`),
+      unmappedTaxRegions: [{ code: UNMAPPED_REGION, name: 'Oregon' }],
+    }));
+    expect(beforeStatuses[finalizedId]).toEqual(expect.objectContaining({
+      state: 'error',
+      errorCode: 'missing_tax_mapping',
+      error: expect.stringContaining(`Oregon (${UNMAPPED_REGION})`),
+      unmappedTaxRegions: [{ code: UNMAPPED_REGION, name: 'Oregon' }],
+    }));
+
+    // Map the missing region and run the next cycle -> both draft and finalized exports succeed.
+    await ctx.db('tenant_external_entity_mappings').insert({
+      id: uuidv4(),
+      tenant: ctx.tenantId,
+      integration_type: 'xero',
+      alga_entity_type: 'tax_code',
+      alga_entity_id: UNMAPPED_REGION,
+      external_entity_id: 'OUTPUT2',
+      external_realm_id: REALM,
+      sync_status: 'synced',
+      created_at: now,
+      updated_at: now,
+    });
+
+    await runCycle();
+
+    expect(await emulatorInvoiceByNumber(draftInv.invoiceNumber)).toBeTruthy();
+    expect(await emulatorInvoiceByNumber(finalizedNumber)).toBeTruthy();
+
+    const afterStatuses = (await getInvoiceSyncStatuses([draftInv.invoiceId, finalizedId])) as any;
+    expect(afterStatuses[draftInv.invoiceId].state).toBe('synced');
+    expect(afterStatuses[finalizedId].state).toBe('synced');
   }, HOOK_TIMEOUT);
 
   it('T005: a later tax-only Xero edit imports exactly once across overlapping polls', async () => {

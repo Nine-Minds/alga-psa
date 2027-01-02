@@ -984,7 +984,9 @@
       "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
       "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes.",
       "driftReexportFailed": "Re-export failed.",
-      "driftAcceptFailed": "Accept failed."
+      "driftAcceptFailed": "Accept failed.",
+      "openXeroTaxMappings": "Configure Xero tax-code mappings",
+      "unmappedTaxRegionHint": "Unmapped tax region(s): {{regions}}"
     },
     "paymentLink": {
       "copy": "Copy payment link",
@@ -2476,11 +2478,11 @@
             "labelFontWeight": {
               "label": "Weight",
               "options": {
-                "default": "Default",
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "labelFontSize": {

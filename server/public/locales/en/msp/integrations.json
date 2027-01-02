@@ -223,7 +223,8 @@
           "taxRegion": "Alga tax region",
           "paymentTerm": "Alga payment term",
           "automaticDiscounts": "Automatic contract discounts",
-          "product": "[Product] {{name}}"
+          "product": "[Product] {{name}}",
+          "inactiveSuffix": "Inactive"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Add live Xero tax mapping",
             "editTitle": "Edit live Xero tax mapping",
             "helpText": "Select the Xero tax type that should be exported for this Alga tax region.",
-            "deleteTitle": "Delete tax code mapping"
+            "deleteTitle": "Delete tax code mapping",
+            "unmappedWarningTitle": "{{count}} active tax region(s) not mapped to Xero",
+            "unmappedWarningDescription": "Active tax regions without a Xero tax type mapping: {{regions}}. Draft and finalized Xero invoice exports referencing these regions will fail validation until mapped.",
+            "unmappedWarningAction": "Map missing tax regions",
+            "unmappedTabBadge": "{{count}} unmapped",
+            "unmappedTabSummary": "{{count}} active Alga tax region(s) are not mapped to Xero. Draft and finalized invoice exports referencing them will fail validation until mapped."
           },
           "target": {
             "label": "Map to",

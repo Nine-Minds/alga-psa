@@ -48,11 +48,20 @@ vi.mock('../../../actions/accountingSyncActions', () => ({
   resolveAccountingDriftReExport: vi.fn(),
   resolveAccountingDriftAccept: vi.fn(),
 }));
-const FAILED_ERROR =
-  'Invoice INV-0042 line "Managed support" (service "Managed Services") cannot be taxed by Xero: no tax type is configured for tax region US-NY. Map the region to a Xero tax type, or mark the line explicitly non-taxable.';
+const syncStatusRef = vi.hoisted(() => ({
+  current: {
+    invoiceId: 'inv-1',
+    state: 'error',
+    provider: 'xero',
+    error:
+      'Invoice INV-0042 line "Managed support" (service "Managed Services") cannot be taxed by Xero: no tax type is configured for tax region US-NY. Map the region to a Xero tax type, or mark the line explicitly non-taxable.',
+    errorCode: 'missing_tax_mapping',
+    unmappedTaxRegions: [{ code: 'US-NY', name: 'New York' }]
+  } as Record<string, unknown>
+}));
 vi.mock('../../invoices/useInvoiceSyncStatuses', () => ({
   useInvoiceSyncStatuses: () => ({
-    statuses: { 'inv-1': { invoiceId: 'inv-1', state: 'error', provider: 'xero', error: FAILED_ERROR } },
+    statuses: { 'inv-1': syncStatusRef.current },
     hidden: false,
   }),
 }));
@@ -118,5 +127,34 @@ describe('InvoicePreviewPanel failed scheduled export', () => {
     const alert = await screen.findByText(/Xero-Synchronisierung fehlgeschlagen: Invoice INV-0042 line "Managed support"/);
     expect(alert.textContent).toContain('tax region US-NY');
     expect(screen.queryByText(/Xero sync failed/)).toBeNull();
+  });
+
+  it.each([
+    { label: 'draft', isFinalized: false, status: 'draft' },
+    { label: 'finalized', isFinalized: true, status: 'finalized' },
+  ])('renders the unmapped tax region hint and direct Xero tax-code settings link for a $label invoice', async ({ isFinalized, status }) => {
+    render(
+      <InvoicePreviewPanel
+        invoiceId="inv-1"
+        templates={[]}
+        selectedTemplateId={null}
+        onTemplateChange={vi.fn()}
+        isFinalized={isFinalized}
+        invoiceSummary={{ status } as any}
+      />
+    );
+
+    const alert = await waitFor(() => {
+      const el = document.getElementById('invoice-sync-failed-alert');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(alert.textContent).toContain('Unmapped tax region(s): New York (US-NY)');
+
+    const link = document.getElementById('invoice-sync-xero-tax-mappings-link') as HTMLAnchorElement | null;
+    expect(link).toBeTruthy();
+    expect(link!.getAttribute('href')).toBe(
+      '/msp/settings/integrations?category=accounting&accounting_integration=xero&xeroMappingTab=xero-live-tax-code-mappings'
+    );
   });
 });

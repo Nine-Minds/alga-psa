@@ -64,6 +64,7 @@ type FakeState = {
   invoices: any[];
   clients: any[];
   services: any[];
+  taxRegions?: any[];
 };
 
 function createFakeKnex(state: FakeState) {
@@ -75,6 +76,7 @@ function createFakeKnex(state: FakeState) {
     invoices: () => state.invoices,
     clients: () => state.clients,
     service_catalog: () => state.services,
+    tax_regions: () => state.taxRegions ?? [],
     accounting_export_errors: () => [],
     tenant_settings: () => [{ settings: { accountingSync: { autoProvisionCustomers: true } } }],
   };
@@ -667,7 +669,7 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
 
     it('does not apply QuickBooks rules to non-QuickBooks adapters', async () => {
       const state = baseState({
-        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'xero', target_realm: null },
+        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'xero_csv', target_realm: null },
         charges: [{ item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: 'US-NY' }],
       });
       const resolver = createFakeResolver({
@@ -802,6 +804,199 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
         ])
       );
       expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'needs_attention' });
+    });
+  });
+
+  describe('Xero tax-code mapping pre-export validation', () => {
+    const SERVICE_UUID = '11111111-2222-3333-4444-555555555555';
+
+    function xeroState(overrides: Partial<FakeState> = {}): FakeState {
+      return baseState({
+        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'xero', target_realm: 'xero-conn-1' },
+        invoices: [{ invoice_id: 'inv-1', invoice_number: 'INV-2026-0042', client_id: 'client-1', tax_source: 'pending_external' }],
+        clients: [{ client_id: 'client-1', client_name: 'Acme Corp', region_code: 'US-NY' }],
+        services: [{ service_id: SERVICE_UUID, service_name: 'Managed Support' }],
+        charges: [{
+          item_id: 'charge-1',
+          invoice_id: 'inv-1',
+          service_id: SERVICE_UUID,
+          description: 'Monthly support',
+          tax_region: null,
+          tax_treatment: 'taxable',
+          is_taxable: false,
+          is_discount: false
+        }],
+        taxRegions: [
+          { region_code: 'DEFAULT', region_name: 'Default' },
+          { region_code: 'US-NY', region_name: 'New York' },
+        ],
+        ...overrides,
+      });
+    }
+
+    it('fails draft delegated (pending_external) Xero invoices with unmapped client tax region and persists structured metadata', async () => {
+      const resolver = createFakeResolver({
+        resolveTaxCodeMapping: vi.fn(async ({ taxRegionId }: { taxRegionId: string }) =>
+          taxRegionId === 'DEFAULT' ? { external_entity_id: 'OUTPUT', source: 'tax_code' } : null
+        ),
+      });
+      const { repo } = await run(xeroState(), resolver);
+
+      expect(repo.errors).toHaveLength(1);
+      const err = repo.errors[0];
+      expect(err.code).toBe('missing_tax_mapping');
+      expect(err.message).toContain('INV-2026-0042');
+      expect(err.message).toContain('Monthly support');
+      expect(err.message).toContain('Managed Support');
+      expect(err.message).toContain('New York (US-NY)');
+      expect(err.message).toContain('Settings → Integrations → Accounting → Xero → Tax codes');
+      expect(err.message).not.toContain(SERVICE_UUID);
+      expect(err.metadata).toEqual(expect.objectContaining({
+        adapter_type: 'xero',
+        target_realm: 'xero-conn-1',
+        invoice_id: 'inv-1',
+        invoice_number: 'INV-2026-0042',
+        invoice_charge_id: 'charge-1',
+        service_id: SERVICE_UUID,
+        service_name: 'Managed Support',
+        tax_region: 'US-NY',
+        tax_region_name: 'New York',
+      }));
+      expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'needs_attention' });
+    });
+
+    it('fails finalized internal-tax and external-tax Xero invoices referencing an unmapped tax region', async () => {
+      const resolver = createFakeResolver({ resolveTaxCodeMapping: vi.fn(async () => null) });
+
+      const internalResult = await run(
+        xeroState({
+          invoices: [{ invoice_id: 'inv-1', invoice_number: 'INV-INT-1', client_id: 'client-1', tax_source: 'internal' }],
+          charges: [{
+            item_id: 'charge-1',
+            invoice_id: 'inv-1',
+            service_id: SERVICE_UUID,
+            description: 'Endpoint monitoring',
+            tax_region: 'US-NY',
+            is_taxable: true,
+            is_discount: false
+          }],
+        }),
+        resolver
+      );
+      expect(internalResult.repo.errors).toEqual([
+        expect.objectContaining({
+          code: 'missing_tax_mapping',
+          message: expect.stringContaining('New York (US-NY)'),
+          metadata: expect.objectContaining({ invoice_id: 'inv-1', tax_region: 'US-NY', tax_region_name: 'New York' }),
+        }),
+      ]);
+
+      const externalResult = await run(
+        xeroState({
+          invoices: [{ invoice_id: 'inv-1', invoice_number: 'INV-EXT-1', client_id: 'client-1', tax_source: 'external' }],
+          charges: [{
+            item_id: 'charge-1',
+            invoice_id: 'inv-1',
+            service_id: SERVICE_UUID,
+            description: 'Endpoint monitoring',
+            tax_region: 'US-NY',
+            tax_treatment: 'taxable',
+            external_tax_code: null,
+            is_taxable: true,
+            is_discount: false
+          }],
+        }),
+        resolver
+      );
+      expect(externalResult.repo.errors).toEqual([
+        expect.objectContaining({
+          code: 'missing_tax_mapping',
+          metadata: expect.objectContaining({ invoice_id: 'inv-1', tax_region: 'US-NY' }),
+        }),
+      ]);
+    });
+
+    it('skips explicit non_taxable, legacy exempt, internal non-taxable, and discount lines', async () => {
+      const resolver = createFakeResolver({ resolveTaxCodeMapping: vi.fn(async () => null) });
+
+      for (const chargeOverride of [
+        { tax_treatment: 'non_taxable', is_taxable: false, tax_region: 'US-NY' },
+        { tax_treatment: null, is_taxable: false, is_discount: false, tax_region: 'US-NY' },
+        { is_discount: true, service_id: null, tax_region: 'US-NY' },
+      ]) {
+        const { repo } = await run(
+          xeroState({
+            charges: [{
+              item_id: 'charge-1',
+              invoice_id: 'inv-1',
+              service_id: SERVICE_UUID,
+              description: 'Exempt or discount line',
+              ...chargeOverride,
+            }],
+          }),
+          resolver
+        );
+        expect(repo.errors).toEqual([]);
+        expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'ready' });
+      }
+
+      const internalExempt = await run(
+        xeroState({
+          invoices: [{ invoice_id: 'inv-1', invoice_number: 'INV-INT-EX', client_id: 'client-1', tax_source: 'internal' }],
+          charges: [{
+            item_id: 'charge-1',
+            invoice_id: 'inv-1',
+            service_id: SERVICE_UUID,
+            description: 'Non-taxable internal line',
+            tax_region: 'US-NY',
+            tax_treatment: 'taxable',
+            is_taxable: false,
+            is_discount: false,
+          }],
+        }),
+        resolver
+      );
+      expect(internalExempt.repo.errors).toEqual([]);
+    });
+
+    it('passes once the referenced tax region has a Xero tax-code mapping', async () => {
+      const resolver = createFakeResolver({
+        resolveTaxCodeMapping: vi.fn(async ({ taxRegionId }: { taxRegionId: string }) =>
+          taxRegionId === 'US-NY' ? { external_entity_id: 'OUTPUT2', source: 'tax_code' } : null
+        ),
+      });
+      const { repo } = await run(xeroState(), resolver);
+
+      expect(repo.errors).toEqual([]);
+      expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'ready' });
+    });
+
+    it('fails delegated taxable lines with no tax region and no service tax type', async () => {
+      const resolver = createFakeResolver({ resolveTaxCodeMapping: vi.fn(async () => null) });
+      const { repo } = await run(
+        xeroState({
+          clients: [{ client_id: 'client-1', client_name: 'Acme Corp', region_code: null }],
+          charges: [{
+            item_id: 'charge-1',
+            invoice_id: 'inv-1',
+            service_id: SERVICE_UUID,
+            description: 'Unconfigured tax line',
+            tax_region: null,
+            tax_treatment: 'taxable',
+            is_taxable: true,
+            is_discount: false,
+          }],
+        }),
+        resolver
+      );
+
+      expect(repo.errors).toEqual([
+        expect.objectContaining({
+          code: 'missing_tax_mapping',
+          message: expect.stringContaining('no tax region or Xero tax type is configured'),
+          metadata: expect.objectContaining({ invoice_id: 'inv-1', tax_region: null }),
+        }),
+      ]);
     });
   });
 });

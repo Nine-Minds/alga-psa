@@ -223,7 +223,8 @@
           "taxRegion": "Región fiscal de Alga",
           "paymentTerm": "Condiciones de pago de Alga",
           "automaticDiscounts": "Descuentos automáticos de contratos",
-          "product": "[Producto] {{name}}"
+          "product": "[Producto] {{name}}",
+          "inactiveSuffix": "Inactivo"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Agregar asignación de impuesto de Xero en vivo",
             "editTitle": "Editar asignación de impuesto de Xero en vivo",
             "helpText": "Seleccione el tipo de impuesto de Xero que se debe exportar para esta región fiscal de Alga.",
-            "deleteTitle": "Eliminar asignación de código fiscal"
+            "deleteTitle": "Eliminar asignación de código fiscal",
+            "unmappedWarningTitle": "{{count}} región(es) fiscal(es) activa(s) sin asignar en Xero",
+            "unmappedWarningDescription": "Regiones fiscales activas sin asignación de tipo de impuesto de Xero: {{regions}}. Las exportaciones de facturas en borrador y finalizadas de Xero que hagan referencia a estas regiones fallarán la validación hasta que se asignen.",
+            "unmappedWarningAction": "Asignar regiones fiscales faltantes",
+            "unmappedTabBadge": "{{count}} sin asignar",
+            "unmappedTabSummary": "{{count}} región(es) fiscal(es) activa(s) de Alga no está(n) asignada(s) en Xero. Las exportaciones de facturas en borrador y finalizadas que hagan referencia a ellas fallarán la validación hasta que se asignen."
           },
           "target": {
             "label": "Asignar a",

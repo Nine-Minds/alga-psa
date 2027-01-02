@@ -41,6 +41,8 @@ type AccountingMappingDialogProps = {
    * the mapping's own entity stays visible, other mapped ones are hidden.
    */
   mappedAlgaIds?: ReadonlySet<string>;
+  /** Optional Alga entity id preselected when opening in add mode. */
+  initialAlgaEntityId?: string | null;
   realmLabel?: string;
 };
 
@@ -54,6 +56,7 @@ export function AccountingMappingDialog({
   algaEntities,
   externalEntities,
   mappedAlgaIds,
+  initialAlgaEntityId,
   realmLabel
 }: AccountingMappingDialogProps) {
   const { t, i18n } = useTranslation('msp/integrations');
@@ -76,7 +79,13 @@ export function AccountingMappingDialog({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const initializedDraft = useRef<string | null>(null);
-  const draftIdentity = JSON.stringify([module.id, context.realmId, context.connectionId, existingMapping?.id]);
+  const draftIdentity = JSON.stringify([
+    module.id,
+    context.realmId,
+    context.connectionId,
+    existingMapping?.id,
+    initialAlgaEntityId ?? null
+  ]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -126,7 +135,7 @@ export function AccountingMappingDialog({
         return [field.key, typeof stored === 'string' ? stored : ''];
       })));
     } else {
-      setSelectedAlgaId('');
+      setSelectedAlgaId(initialAlgaEntityId ?? '');
       setSelectedExternalId('');
       setSelectedKindId(targetConfig?.defaultKindId ?? '');
       setStaleTarget(false);
@@ -135,7 +144,7 @@ export function AccountingMappingDialog({
     }
     setError(null);
     setIsSaving(false);
-  }, [isOpen, draftIdentity, existingMapping, module.metadata, targetConfig, externalEntities, selectedExternalId, selectedKindId]);
+  }, [isOpen, draftIdentity, existingMapping, initialAlgaEntityId, module.metadata, targetConfig, externalEntities, selectedExternalId, selectedKindId]);
 
   const dialogTitle = useMemo(
     () =>
@@ -149,17 +158,37 @@ export function AccountingMappingDialog({
   const saveButtonId = `${dialogId}-save-button`;
 
   const ownAlgaId = existingMapping?.alga_entity_id;
-  const algaOptions = useMemo(
-    () =>
-      algaEntities
-        .filter(
-          (entity) =>
-            !mappedAlgaIds?.has(entity.id) ||
-            (isEditing && entity.id === ownAlgaId)
-        )
-        .map((entity) => ({ value: entity.id, label: entity.name })),
-    [algaEntities, mappedAlgaIds, isEditing, ownAlgaId]
-  );
+  const inactiveSuffix = t('integrations.accounting.modules.alga.inactiveSuffix', {
+    defaultValue: 'Inactive'
+  });
+  const algaOptions = useMemo(() => {
+    const suffixToken = `(${inactiveSuffix})`;
+    const isPaymentTerm = module.algaEntityType === 'payment_term';
+    return algaEntities
+      .filter((entity) => {
+        const isOwnEdited = isEditing && entity.id === ownAlgaId;
+        if (mappedAlgaIds?.has(entity.id) && !isOwnEdited) {
+          return false;
+        }
+        // Keep archived payment terms selectable (legacy payment_term UX); for
+        // other entity types such as tax regions, hide inactive entities in add
+        // mode while allowing the current entity to remain visible in edit mode.
+        if (!isPaymentTerm && entity.active === false && !isOwnEdited) {
+          return false;
+        }
+        return true;
+      })
+      .map((entity) => {
+        const shouldSuffixInactive =
+          !isPaymentTerm &&
+          entity.active === false &&
+          !entity.name.endsWith(suffixToken);
+        return {
+          value: entity.id,
+          label: shouldSuffixInactive ? `${entity.name} ${suffixToken}` : entity.name
+        };
+      });
+  }, [algaEntities, mappedAlgaIds, isEditing, ownAlgaId, module.algaEntityType, inactiveSuffix]);
 
   // A searched Alga side (clients) withholds mapped entities on the server instead of filtering a list.
   const AlgaPicker = module.algaSearch?.Picker;

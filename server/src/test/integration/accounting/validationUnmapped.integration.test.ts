@@ -441,4 +441,145 @@ describe('Accounting export validation – unmapped services', () => {
     const batchAfterValidation = await repo.getBatch(batchId);
     expect(batchAfterValidation?.status).toBe('needs_attention');
   });
+
+  it('flags missing Xero tax mappings for finalized invoices when DEFAULT is mapped and another active region is unmapped, then clears once mapped', async () => {
+    const financeUser = createMockUser('internal', {
+      user_id: ctx.user.user_id,
+      tenant: ctx.tenantId,
+      roles: ctx.user.roles && ctx.user.roles.length > 0 ? ctx.user.roles : [
+        {
+          role_id: 'finance-admin-role',
+          tenant: ctx.tenantId,
+          role_name: 'Finance Admin',
+          permissions: []
+        }
+      ]
+    });
+    setupCommonMocks({
+      tenantId: ctx.tenantId,
+      userId: financeUser.user_id,
+      user: financeUser,
+      permissionCheck: () => true
+    });
+    mockGetCurrentUser(financeUser);
+
+    const now = new Date().toISOString();
+    const xeroRealm = 'xero-conn-val-1';
+    const unmappedRegion = 'US-NY';
+
+    await ctx.db('tax_regions')
+      .insert([
+        { tenant: ctx.tenantId, region_code: 'DEFAULT', region_name: 'Default', is_active: true },
+        { tenant: ctx.tenantId, region_code: unmappedRegion, region_name: 'New York', is_active: true }
+      ])
+      .onConflict(['tenant', 'region_code'])
+      .merge({ region_name: ctx.db.raw('EXCLUDED.region_name'), is_active: true });
+
+    const { serviceId, invoiceId, chargeId } = await seedInvoice({ taxRegion: unmappedRegion });
+    await ctx.db('invoices')
+      .where({ invoice_id: invoiceId, tenant: ctx.tenantId })
+      .update({ status: 'finalized', tax_source: 'internal', updated_at: now });
+    await ctx.db('invoice_charges')
+      .where({ item_id: chargeId, tenant: ctx.tenantId })
+      .update({ is_taxable: true, updated_at: now });
+
+    // Map service + DEFAULT tax region for Xero, leaving US-NY unmapped.
+    await ctx.db('tenant_external_entity_mappings').insert([
+      {
+        id: uuidv4(),
+        tenant: ctx.tenantId,
+        integration_type: 'xero',
+        alga_entity_type: 'service',
+        alga_entity_id: serviceId,
+        external_entity_id: 'XERO-ITEM-1',
+        external_realm_id: xeroRealm,
+        metadata: { xeroTargetKind: 'item' },
+        sync_status: 'synced',
+        created_at: now,
+        updated_at: now
+      },
+      {
+        id: uuidv4(),
+        tenant: ctx.tenantId,
+        integration_type: 'xero',
+        alga_entity_type: 'tax_code',
+        alga_entity_id: 'DEFAULT',
+        external_entity_id: 'OUTPUT',
+        external_realm_id: xeroRealm,
+        sync_status: 'synced',
+        created_at: now,
+        updated_at: now
+      }
+    ]);
+
+    const batchId = uuidv4();
+    await ctx.db('accounting_export_batches').insert({
+      batch_id: batchId,
+      tenant: ctx.tenantId,
+      adapter_type: 'xero',
+      export_type: 'invoice',
+      status: 'pending',
+      target_realm: xeroRealm,
+      queued_at: now,
+      created_at: now,
+      updated_at: now
+    });
+    await ctx.db('accounting_export_lines').insert({
+      line_id: uuidv4(),
+      batch_id: batchId,
+      tenant: ctx.tenantId,
+      document_id: invoiceId,
+      document_line_id: chargeId,
+      client_id: ctx.clientId,
+      amount_cents: 5000,
+      currency_code: 'USD',
+      status: 'pending',
+      payload: { service_period_source: 'financial_document_fallback' },
+      created_at: now,
+      updated_at: now
+    });
+
+    const repo = await stubValidationDependencies();
+    await AccountingExportValidation.ensureMappingsForBatch(batchId);
+
+    const errorsAfterValidation = await repo.listErrors(batchId);
+    const openErrors = errorsAfterValidation.filter((err) => err.resolution_state === 'open');
+    expect(openErrors).toHaveLength(1);
+    expect(openErrors[0].code).toBe('missing_tax_mapping');
+    expect(openErrors[0].message).toContain('INV-1001');
+    expect(openErrors[0].message).toContain('New York (US-NY)');
+    expect(openErrors[0].message).toContain('Settings → Integrations → Accounting → Xero → Tax codes');
+    expect(openErrors[0].message).not.toContain(serviceId);
+    expect(openErrors[0].metadata).toEqual(expect.objectContaining({
+      adapter_type: 'xero',
+      target_realm: xeroRealm,
+      invoice_id: invoiceId,
+      invoice_number: 'INV-1001',
+      invoice_charge_id: chargeId,
+      tax_region: unmappedRegion,
+      tax_region_name: 'New York'
+    }));
+    expect((await repo.getBatch(batchId))?.status).toBe('needs_attention');
+
+    // Insert the missing Xero tax_code mapping -> blocker clears and batch becomes ready.
+    await ctx.db('tenant_external_entity_mappings').insert({
+      id: uuidv4(),
+      tenant: ctx.tenantId,
+      integration_type: 'xero',
+      alga_entity_type: 'tax_code',
+      alga_entity_id: unmappedRegion,
+      external_entity_id: 'OUTPUT2',
+      external_realm_id: xeroRealm,
+      sync_status: 'synced',
+      created_at: now,
+      updated_at: now
+    });
+
+    await AccountingExportValidation.ensureMappingsForBatch(batchId);
+    const remainingOpenErrors = (await repo.listErrors(batchId)).filter(
+      (err) => err.resolution_state === 'open'
+    );
+    expect(remainingOpenErrors).toHaveLength(0);
+    expect((await repo.getBatch(batchId))?.status).toBe('ready');
+  });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -979,6 +980,20 @@ export default function AccountingExportsTab(): React.JSX.Element {
                     onClick={() => void onCancel(selectedBatch.batch_id)}
                   >
                     {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel batch' })}
+                  </Button>
+                )}
+                {selectedBatch.adapter_type === 'xero' &&
+                  (selectedDetail?.errors ?? []).some(
+                    (error) => error.resolution_state === 'open' && error.code === 'missing_tax_mapping'
+                  ) && (
+                  <Button id="accounting-exports-open-xero-tax-mappings" variant="outline" asChild>
+                    <Link
+                      href="/msp/settings/integrations?category=accounting&accounting_integration=xero&xeroMappingTab=xero-live-tax-code-mappings"
+                    >
+                      {t('accountingExports.actions.openXeroTaxMappings', {
+                        defaultValue: 'Configure Xero tax-code mappings',
+                      })}
+                    </Link>
                   </Button>
                 )}
                 {QUICKBOOKS_FILE_ADAPTERS.includes(selectedBatch.adapter_type) &&

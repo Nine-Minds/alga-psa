@@ -210,3 +210,38 @@ describe('AccountingExportsTab copy recipients that did not fit', () => {
     expect(screen.queryByText(/Not added:/)).not.toBeInTheDocument();
   });
 });
+
+describe('AccountingExportsTab Xero missing tax mapping link', () => {
+  it('renders a direct link to Xero tax-code mappings in the batch detail dialog when open missing_tax_mapping errors exist', async () => {
+    const xeroBatch = batch('xero');
+    mocks.list.mockResolvedValue([xeroBatch]);
+    mocks.get.mockResolvedValue({
+      batch: xeroBatch,
+      lines: [],
+      errors: [
+        {
+          error_id: 'err-tax-1',
+          batch_id: 'batch-1',
+          line_id: 'line-1',
+          code: 'missing_tax_mapping',
+          message: 'Invoice INV-1 line "Support" cannot be exported to Xero: tax region New York (US-NY) is not mapped to a Xero tax type.',
+          resolution_state: 'open',
+          created_at: NOW,
+          resolved_at: null,
+        }
+      ],
+    });
+
+    await renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+
+    const link = await waitFor(() => {
+      const el = document.getElementById('accounting-exports-open-xero-tax-mappings') as HTMLAnchorElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(link.getAttribute('href')).toBe(
+      '/msp/settings/integrations?category=accounting&accounting_integration=xero&xeroMappingTab=xero-live-tax-code-mappings'
+    );
+  });
+});

@@ -223,7 +223,8 @@
           "taxRegion": "Alga-Steuerregion",
           "paymentTerm": "Alga-Zahlungsbedingung",
           "automaticDiscounts": "Automatische Vertragsrabatte",
-          "product": "[Produkt] {{name}}"
+          "product": "[Produkt] {{name}}",
+          "inactiveSuffix": "Inaktiv"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Live-Xero-Steuerzuordnung hinzufügen",
             "editTitle": "Live-Xero-Steuerzuordnung bearbeiten",
             "helpText": "Wählen Sie die Xero-Steuerart, die für diese Alga-Steuerregion exportiert werden soll.",
-            "deleteTitle": "Steuercodezuordnung löschen"
+            "deleteTitle": "Steuercodezuordnung löschen",
+            "unmappedWarningTitle": "{{count}} aktive Steuerregion(en) nicht Xero zugeordnet",
+            "unmappedWarningDescription": "Aktive Steuerregionen ohne Xero-Steuerart-Zuordnung: {{regions}}. Entwurfs- und finalisierte Xero-Rechnungsexporte, die auf diese Regionen verweisen, schlagen bei der Validierung fehl, bis sie zugeordnet sind.",
+            "unmappedWarningAction": "Fehlende Steuerregionen zuordnen",
+            "unmappedTabBadge": "{{count}} nicht zugeordnet",
+            "unmappedTabSummary": "{{count}} aktive Alga-Steuerregion(en) sind Xero nicht zugeordnet. Entwurfs- und finalisierte Rechnungsexporte, die darauf verweisen, schlagen bei der Validierung fehl, bis sie zugeordnet sind."
           },
           "target": {
             "label": "Zuordnen zu",

@@ -223,7 +223,8 @@
           "taxRegion": "Região fiscal do Alga",
           "paymentTerm": "Condição de pagamento do Alga",
           "automaticDiscounts": "Descontos automáticos de contrato",
-          "product": "[Produto] {{name}}"
+          "product": "[Produto] {{name}}",
+          "inactiveSuffix": "Inativo"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Adicionar mapeamento fiscal do Xero em tempo real",
             "editTitle": "Editar mapeamento fiscal do Xero em tempo real",
             "helpText": "Selecione o tipo de imposto do Xero a ser exportado para esta região fiscal do Alga.",
-            "deleteTitle": "Excluir mapeamento de código fiscal"
+            "deleteTitle": "Excluir mapeamento de código fiscal",
+            "unmappedWarningTitle": "{{count}} região(ões) fiscal(is) ativa(s) sem mapeamento no Xero",
+            "unmappedWarningDescription": "Regiões fiscais ativas sem mapeamento de tipo de imposto do Xero: {{regions}}. Exportações de faturas em rascunho e finalizadas do Xero que façam referência a estas regiões falharão na validação até serem mapeadas.",
+            "unmappedWarningAction": "Mapear regiões fiscais ausentes",
+            "unmappedTabBadge": "{{count}} sem mapeamento",
+            "unmappedTabSummary": "{{count}} região(ões) fiscal(is) ativa(s) do Alga não está(ão) mapeada(s) no Xero. Exportações de faturas em rascunho e finalizadas que façam referência a elas falharão na validação até serem mapeadas."
           },
           "target": {
             "label": "Mapear para",

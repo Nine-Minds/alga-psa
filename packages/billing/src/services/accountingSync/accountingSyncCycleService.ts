@@ -30,7 +30,11 @@ import {
   type SyncNotificationService
 } from './syncNotificationService';
 import { AccountingExportInvoiceSelector } from '../accountingExportInvoiceSelector';
-import { AccountingExportService, type AccountingExportExecutionResult } from '../accountingExportService';
+import {
+  AccountingExportService,
+  formatValidationFailureMessage,
+  type AccountingExportExecutionResult
+} from '../accountingExportService';
 import { drainApplyCreditOps } from './creditApplicationApplier';
 import { drainVoidInvoiceOps } from './invoiceVoidApplier';
 import { drainRecordPaymentOps } from './paymentPushApplier';
@@ -508,11 +512,78 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       error instanceof AppError && error.code === 'ACCOUNTING_EXPORT_VALIDATION_FAILED';
     const validationErrors =
       isValidationFailure && Array.isArray((error.details as any)?.validationErrors)
-        ? ((error.details as any).validationErrors as Array<{ code: string; message: string }>)
+        ? ((error.details as any).validationErrors as Array<{
+            code: string;
+            message: string;
+            metadata?: Record<string, unknown> | null;
+          }>)
         : undefined;
 
+    const validationErrorsByInvoice = new Map<
+      string,
+      Array<{ code: string; message: string; metadata?: Record<string, unknown> | null }>
+    >();
+    if (validationErrors) {
+      for (const item of validationErrors) {
+        const invoiceId =
+          item.metadata &&
+          typeof item.metadata.invoice_id === 'string' &&
+          item.metadata.invoice_id.trim()
+            ? item.metadata.invoice_id.trim()
+            : null;
+        if (!invoiceId) continue;
+        const list = validationErrorsByInvoice.get(invoiceId) ?? [];
+        list.push(item);
+        validationErrorsByInvoice.set(invoiceId, list);
+      }
+    }
+    const hasScopedValidationErrors = isValidationFailure && validationErrorsByInvoice.size > 0;
+
     for (const op of pending) {
-      const nextStatus = await deps.ops.markFailed(deps.tenantId, op.op_id, message);
+      const scopedInvoiceErrors = hasScopedValidationErrors
+        ? validationErrorsByInvoice.get(op.alga_entity_id)
+        : undefined;
+
+      // When a mixed batch fails validation on specific invoice(s), scope the
+      // validation error and exception strictly to the failing invoice(s) and
+      // give healthy sibling invoices a clean retryable message.
+      if (hasScopedValidationErrors && (!scopedInvoiceErrors || scopedInvoiceErrors.length === 0)) {
+        const siblingMessage =
+          'Batch validation failed on another invoice in this cycle; queued for retry';
+        const nextStatus = await deps.ops.markFailed(deps.tenantId, op.op_id, siblingMessage);
+        deps.stats.opsFailed += 1;
+        if (nextStatus === 'skipped') {
+          const result = await deps.exceptions.createOrUpdate({
+            type: 'accounting_sync_export_error',
+            entityType: 'invoice',
+            entityId: op.alga_entity_id,
+            title: 'Scheduled accounting export keeps failing',
+            context: {
+              alga_invoice_id: op.alga_entity_id,
+              batch_id: batchId,
+              attempts: op.attempts + 1,
+              message: siblingMessage,
+              details: siblingMessage,
+              realm: deps.targetRealm
+            }
+          });
+          if (result.created) {
+            deps.stats.exceptionsCreated += 1;
+          }
+        }
+        continue;
+      }
+
+      const opMessage =
+        scopedInvoiceErrors && scopedInvoiceErrors.length > 0
+          ? formatValidationFailureMessage(scopedInvoiceErrors)
+          : message;
+      const opErrors =
+        scopedInvoiceErrors && scopedInvoiceErrors.length > 0
+          ? scopedInvoiceErrors
+          : validationErrors;
+
+      const nextStatus = await deps.ops.markFailed(deps.tenantId, op.op_id, opMessage);
       deps.stats.opsFailed += 1;
 
       if (isValidationFailure || nextStatus === 'skipped') {
@@ -527,10 +598,10 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
             alga_invoice_id: op.alga_entity_id,
             batch_id: batchId,
             attempts: op.attempts + 1,
-            message,
-            details: validationErrors?.length
-              ? validationErrors.map((item) => `${item.code}: ${item.message}`).join('\n')
-              : message,
+            message: opMessage,
+            details: opErrors?.length
+              ? opErrors.map((item) => `${item.code}: ${item.message}`).join('\n')
+              : opMessage,
             realm: deps.targetRealm
           }
         });

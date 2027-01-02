@@ -409,7 +409,8 @@
       "creating": "Skapar…",
       "cancelBatch": "Avbryt batch",
       "retry": "Försök igen",
-      "resolveUnmapped": "Lös omappade poster"
+      "resolveUnmapped": "Lös omappade poster",
+      "openXeroTaxMappings": "Konfigurera mappningar för Xero-skattekoder"
     },
     "states": {
       "loadingBatches": "Läser in batcher…",

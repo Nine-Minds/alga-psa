@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,8 +15,25 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('./AccountingMappingModuleView', () => ({
-  AccountingMappingModuleView: ({ module }: { module: { id: string } }) => (
-    <div>{`Panel ${module.id}`}</div>
+  AccountingMappingModuleView: ({
+    module,
+    onUnmappedActiveCountChange
+  }: {
+    module: { id: string };
+    onUnmappedActiveCountChange?: (moduleId: string, count: number) => void;
+  }) => (
+    <div>
+      <span>{`Panel ${module.id}`}</span>
+      {onUnmappedActiveCountChange ? (
+        <button
+          type="button"
+          data-testid={`clear-unmapped-${module.id}`}
+          onClick={() => onUnmappedActiveCountChange(module.id, 0)}
+        >
+          Clear unmapped
+        </button>
+      ) : null}
+    </div>
   )
 }));
 
@@ -109,6 +126,72 @@ describe('AccountingMappingManager tab selection', () => {
 
     expect(screen.getByText('Panel tax-mappings')).toBeVisible();
     expect(routerReplaceMock).toHaveBeenCalledWith('/?mappingTab=tax-mappings', { scroll: false });
+  });
+
+  it('shows the Tax codes tab warning badge and cross-tab summary while Items / services is active and clears when resolved', async () => {
+    const loadSummary = vi.fn(async () => ({
+      algaEntities: [
+        { id: 'DEFAULT', name: 'Default', active: true, baseName: 'Default' },
+        { id: 'US-NY', name: 'New York', active: true, baseName: 'New York' },
+        { id: 'US-OLD', name: 'Old Region', active: false, baseName: 'Old Region' }
+      ],
+      mappings: [
+        { id: 'm1', alga_entity_id: 'DEFAULT', external_entity_id: 'OUTPUT', deleted_at: null }
+      ]
+    }));
+
+    const xeroModules = [
+      { id: 'xero-live-service-mappings', labels: { tab: 'Items / services' } },
+      {
+        id: 'xero-live-tax-code-mappings',
+        labels: { tab: 'Tax codes' },
+        unmappedActiveWarning: {
+          alertId: 'xero-live-tax-code-unmapped-warning',
+          title: (count: number) => `${count} active tax region(s) not mapped to Xero`,
+          description: () => 'Unmapped regions',
+          actionLabel: 'Map missing tax regions',
+          tabBadge: (count: number) => `${count} unmapped`,
+          summaryAlertId: 'xero-mapping-unmapped-tax-regions-summary',
+          summaryDescription: (count: number) => `${count} active Alga tax region(s) are not mapped to Xero.`,
+          summaryActionLabel: 'Map missing tax regions',
+          loadSummary
+        }
+      }
+    ] as unknown as AccountingMappingModule[];
+
+    render(
+      <AccountingMappingManager
+        modules={xeroModules}
+        context={{ realmId: 'conn-1', connectionId: 'conn-1' }}
+        defaultTabId="xero-live-service-mappings"
+        urlParamKey="xeroMappingTab"
+      />
+    );
+
+    // Items / services is active, yet the Tax codes badge and summary alert appear immediately.
+    expect(screen.getByText('Panel xero-live-service-mappings')).toBeVisible();
+    const badge = await waitFor(() => {
+      const el = document.getElementById('xero-live-tax-code-mappings-unmapped-tab-badge');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(badge).toHaveTextContent('1 unmapped');
+
+    const summary = document.getElementById('xero-mapping-unmapped-tax-regions-summary');
+    expect(summary).toBeTruthy();
+    expect(summary!.textContent).toContain('1 active Alga tax region(s) are not mapped to Xero.');
+
+    // Clicking the summary action switches directly to the Tax codes tab and updates the URL.
+    fireEvent.click(document.getElementById('xero-mapping-unmapped-tax-regions-summary-action')!);
+    expect(screen.getByText('Panel xero-live-tax-code-mappings')).toBeVisible();
+    expect(routerReplaceMock).toHaveBeenCalledWith('/?xeroMappingTab=xero-live-tax-code-mappings', { scroll: false });
+    expect(document.getElementById('xero-mapping-unmapped-tax-regions-summary')).toBeNull();
+
+    // Once mappings are saved, the module reports count 0 and the tab badge clears immediately.
+    fireEvent.click(screen.getByTestId('clear-unmapped-xero-live-tax-code-mappings'));
+    await waitFor(() => {
+      expect(document.getElementById('xero-live-tax-code-mappings-unmapped-tab-badge')).toBeNull();
+    });
   });
 });
 

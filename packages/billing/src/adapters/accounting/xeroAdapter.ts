@@ -668,7 +668,7 @@ export class XeroAdapter implements AccountingExportAdapter {
                 (serviceLabel ? ` (service "${serviceLabel}")` : '') +
                 ` cannot be taxed by Xero: no tax type is configured` +
                 (chargeTaxRegion ? ` for tax region ${chargeTaxRegion}` : '') +
-                `. Map the region to a Xero tax type, or mark the line explicitly non-taxable.`,
+                `. Map it in Settings → Integrations → Accounting → Xero → Tax codes, or mark the line explicitly non-taxable.`,
               {
                 invoiceId,
                 lineId: line.line_id,

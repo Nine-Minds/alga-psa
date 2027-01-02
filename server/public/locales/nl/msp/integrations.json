@@ -223,7 +223,8 @@
           "taxRegion": "Alga-belastingregio",
           "paymentTerm": "Alga-betalingsvoorwaarde",
           "automaticDiscounts": "Automatische contractkortingen",
-          "product": "[Product] {{name}}"
+          "product": "[Product] {{name}}",
+          "inactiveSuffix": "Inactief"
         },
         "xeroCsv": {
           "clients": {
@@ -333,7 +334,12 @@
             "addTitle": "Live Xero-belastingkoppeling toevoegen",
             "editTitle": "Live Xero-belastingkoppeling bewerken",
             "helpText": "Selecteer het Xero-belastingtype dat voor deze Alga-belastingregio moet worden geëxporteerd.",
-            "deleteTitle": "Belastingcodekoppeling verwijderen"
+            "deleteTitle": "Belastingcodekoppeling verwijderen",
+            "unmappedWarningTitle": "{{count}} actieve belastingregio('s) niet gekoppeld aan Xero",
+            "unmappedWarningDescription": "Actieve belastingregio's zonder Xero-belastingtypekoppeling: {{regions}}. Concept- en definitieve Xero-factuurexports die naar deze regio's verwijzen, mislukken bij de validatie totdat ze zijn gekoppeld.",
+            "unmappedWarningAction": "Ontbrekende belastingregio's koppelen",
+            "unmappedTabBadge": "{{count}} niet gekoppeld",
+            "unmappedTabSummary": "{{count}} actieve Alga-belastingregio('s) zijn niet gekoppeld aan Xero. Concept- en definitieve factuurexports die ernaar verwijzen, mislukken bij de validatie totdat ze zijn gekoppeld."
           },
           "target": {
             "label": "Koppelen aan",

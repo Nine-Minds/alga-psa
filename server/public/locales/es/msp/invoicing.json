@@ -940,7 +940,9 @@
       "acceptTaxRefusedCredit": "No se cambió el impuesto: se aplicó crédito a esta factura.",
       "acceptTaxRefusedExport": "No se cambió el impuesto: hay una exportación contable de esta factura en curso. Vuelva a intentarlo cuando termine.",
       "driftReexportFailed": "Error al volver a exportar.",
-      "driftAcceptFailed": "Error al aceptar."
+      "driftAcceptFailed": "Error al aceptar.",
+      "openXeroTaxMappings": "Configurar asignaciones de códigos fiscales de Xero",
+      "unmappedTaxRegionHint": "Región(es) fiscal(es) sin asignar: {{regions}}"
     },
     "sessionExpired": "La sesión expiró mientras se cargaba esta factura. Inicie sesión de nuevo y vuelva a cargar la vista previa.",
     "title": "Vista previa de factura",
@@ -2513,11 +2515,11 @@
             "labelFontWeight": {
               "label": "Grosor",
               "options": {
-                "default": "Predeterminado",
                 "400": "Normal (400)",
                 "500": "Medio (500)",
                 "600": "Semi-negrita (600)",
-                "700": "Negrita (700)"
+                "700": "Negrita (700)",
+                "default": "Predeterminado"
               }
             },
             "labelFontSize": {

@@ -35,7 +35,7 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
 vi.mock('@alga-psa/integrations/lib/xero/xeroClientService', () => ({ getStoredXeroConnections: vi.fn(async () => ({})) }));
 vi.mock('@alga-psa/integrations/lib/providerDisconnect', () => ({ PROVIDER_XERO: 'xero', PROVIDER_QBO: 'qbo' }));
 
-import { getErroredSyncOperations, getInvoiceSyncOutcome, queueInvoiceSync } from './accountingSyncActions';
+import { getErroredSyncOperations, getInvoiceSyncOutcome, getInvoiceSyncStatuses, queueInvoiceSync } from './accountingSyncActions';
 
 const TENANT = 'tenant-1';
 const USER = { user_id: 'u1', roles: [] } as any;
@@ -43,7 +43,7 @@ const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 function builder(rows: unknown[]): any {
   const b: any = {};
-  for (const m of ['where', 'whereIn', 'orderBy', 'join', 'orWhere']) b[m] = () => b;
+  for (const m of ['where', 'whereIn', 'whereNull', 'whereNot', 'orderBy', 'join', 'orWhere']) b[m] = () => b;
   b.select = (...cols: string[]) => { batchSelectMock(cols); return b; };
   b.first = async () => rows[0];
   b.then = (resolve: (v: unknown[]) => unknown) => Promise.resolve(rows).then(resolve);
@@ -211,5 +211,91 @@ describe('getInvoiceSyncOutcome', () => {
   it('is unknown for a missing or foreign op', async () => {
     expect(await run(undefined)).toEqual({ outcome: 'unknown' });
     expect(await run({ ...base, alga_entity_id: 'other', status: 'done' })).toEqual({ outcome: 'unknown' });
+  });
+});
+
+describe('getInvoiceSyncStatuses', () => {
+  it('surfaces failed ops, export_credit_memo ops, manual batch missing_tax_mapping errors, and structured unmappedTaxRegions', async () => {
+    resolveSyncTargetMock.mockResolvedValue({
+      integration: { adapterType: 'xero', targetRealm: 'xero-conn-1' },
+      adapter: {}
+    });
+
+    mockTables({
+      tenant_external_entity_mappings: [
+        {
+          alga_entity_id: 'inv-synced',
+          external_entity_id: 'xero-inv-9',
+          sync_status: 'synced',
+          last_synced_at: '2026-06-02T00:00:00Z',
+          metadata: { doc_number: 'INV-9' }
+        }
+      ],
+      accounting_sync_operations: [
+        {
+          alga_entity_id: 'inv-failed-op',
+          operation: 'export_credit_memo',
+          status: 'failed',
+          attempts: 1,
+          last_error:
+            'Export validation failed: Invoice CN-100 line "Credit" cannot be exported to Xero: tax region California (US-CA) is not mapped to a Xero tax type. Map it in Settings → Integrations → Accounting → Xero → Tax codes, or mark the line explicitly non-taxable.',
+          created_at: '2026-06-01T12:00:00Z'
+        }
+      ],
+      accounting_export_errors: [
+        {
+          document_id: 'inv-manual-batch',
+          code: 'missing_tax_mapping',
+          message:
+            'Invoice INV-200 line "Support" cannot be exported to Xero: tax region New York (US-NY) is not mapped to a Xero tax type.',
+          metadata: {
+            invoice_id: 'inv-manual-batch',
+            tax_region: 'US-NY',
+            tax_region_name: 'New York'
+          },
+          created_at: '2026-06-01T15:00:00Z',
+          batch_id: 'batch-manual-1',
+          batch_created_at: '2026-06-01T14:59:00Z'
+        },
+        {
+          document_id: 'inv-synced',
+          code: 'missing_tax_mapping',
+          message: 'Old batch error before sync',
+          metadata: { tax_region: 'US-TX', tax_region_name: 'Texas' },
+          created_at: '2026-06-01T00:00:00Z',
+          batch_id: 'batch-old',
+          batch_created_at: '2026-06-01T00:00:00Z'
+        }
+      ]
+    });
+
+    const statuses = await (getInvoiceSyncStatuses as any)(
+      USER,
+      { tenant: TENANT },
+      ['inv-failed-op', 'inv-manual-batch', 'inv-synced']
+    );
+
+    expect(statuses['inv-failed-op']).toEqual(expect.objectContaining({
+      state: 'error',
+      provider: 'xero',
+      errorCode: 'missing_tax_mapping',
+      unmappedTaxRegions: [{ code: 'US-CA', name: 'California' }]
+    }));
+
+    expect(statuses['inv-manual-batch']).toEqual(expect.objectContaining({
+      state: 'error',
+      provider: 'xero',
+      errorCode: 'missing_tax_mapping',
+      unmappedTaxRegions: [{ code: 'US-NY', name: 'New York' }],
+      error: expect.stringContaining('New York (US-NY)')
+    }));
+
+    // Older manual batch error predates mapping.last_synced_at, so synced wins.
+    expect(statuses['inv-synced']).toEqual(expect.objectContaining({
+      state: 'synced',
+      provider: 'xero'
+    }));
+    expect(statuses['inv-synced'].errorCode).toBeUndefined();
+    expect(statuses['inv-synced'].unmappedTaxRegions).toBeUndefined();
   });
 });

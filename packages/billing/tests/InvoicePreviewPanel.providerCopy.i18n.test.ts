@@ -77,6 +77,16 @@ describe('InvoicePreviewPanel provider-aware copy', () => {
       const failed = getLeaf(json, 'invoicePreview.syncFeedback.failed') as string;
       expect(failed, `${locale}:failed`).toContain('{{provider}}');
       expect(failed, `${locale}:failed`).toContain('{{reason}}');
+      const unmappedHint = getLeaf(json, 'invoicePreview.syncFeedback.unmappedTaxRegionHint') as string;
+      expect(unmappedHint, `${locale}:unmappedTaxRegionHint`).toContain('{{regions}}');
+      const openXeroTaxMappings = getLeaf(json, 'invoicePreview.syncFeedback.openXeroTaxMappings') as string;
+      expect(typeof openXeroTaxMappings, `${locale}:openXeroTaxMappings`).toBe('string');
+      expect(openXeroTaxMappings.length, `${locale}:openXeroTaxMappings`).toBeGreaterThan(0);
+
+      const billingJson = readJson<Record<string, unknown>>(`../../../server/public/locales/${locale}/msp/billing.json`);
+      const billingAction = getLeaf(billingJson, 'accountingExports.actions.openXeroTaxMappings') as string;
+      expect(typeof billingAction, `${locale}:billing:openXeroTaxMappings`).toBe('string');
+      expect(billingAction.length, `${locale}:billing:openXeroTaxMappings`).toBeGreaterThan(0);
     }
   });
 });

@@ -332,7 +332,7 @@ export class AccountingExportService {
         });
       } catch (error) {
         for (const cleanup of scopedService?.afterRollback ?? []) await cleanup();
-        const validationErrors = error instanceof AppError && Array.isArray(error.details?.validationErrors)
+        const explicitValidationErrors = error instanceof AppError && Array.isArray(error.details?.validationErrors)
           ? error.details.validationErrors.flatMap((candidate: unknown) => {
               if (typeof candidate !== 'object' || candidate === null) return [];
               const item = candidate as Record<string, unknown>;
@@ -347,6 +347,10 @@ export class AccountingExportService {
               }];
             })
           : [];
+        const validationErrors =
+          explicitValidationErrors.length > 0
+            ? explicitValidationErrors
+            : extractTransformDiagnosticError(error, batch.adapter_type, batch.target_realm);
         await this.repository.failExecution(batchId, executionId,
           error instanceof Error ? error.message : 'Accounting export failed', validationErrors);
         throw error;
@@ -772,6 +776,20 @@ export class AccountingExportService {
       : [];
 
     if (details.length === 0) {
+      const diagnosticErrors = extractTransformDiagnosticError(
+        error,
+        adapterType,
+        context.batch.target_realm
+      );
+      for (const diagnostic of diagnosticErrors) {
+        await this.repository.addError({
+          batch_id: batchId,
+          line_id: diagnostic.line_id,
+          code: diagnostic.code,
+          message: diagnostic.message,
+          metadata: diagnostic.metadata
+        });
+      }
       return;
     }
 
@@ -996,6 +1014,47 @@ function resolveEntityOutcome(
     if (entityId && !failed.has(entityId)) delivered.add(entityId);
   }
   return { deliveredEntityIds: Array.from(delivered), failedEntities: Array.from(failed.values()) };
+}
+
+function extractTransformDiagnosticError(
+  error: unknown,
+  adapterType: string,
+  targetRealm?: string | null
+): Array<{
+  line_id: string | null;
+  code: string;
+  message: string;
+  metadata: Record<string, unknown> | null;
+}> {
+  if (!(error instanceof AppError) || !error.details || typeof error.details !== 'object') {
+    return [];
+  }
+  const details = error.details as Record<string, unknown>;
+  if (Array.isArray(details.errors)) {
+    return [];
+  }
+  if (typeof details.invoiceId !== 'string' && typeof details.taxRegion !== 'string') {
+    return [];
+  }
+  const code = error.code === 'XERO_TAX_TYPE_UNRESOLVED' ? 'missing_tax_mapping' : error.code;
+  const metadata = sanitizeExportErrorMetadata({
+    adapter_type: adapterType,
+    target_realm: targetRealm ?? null,
+    ...(typeof details.invoiceId === 'string' ? { invoice_id: details.invoiceId } : {}),
+    ...(typeof details.itemId === 'string' ? { invoice_charge_id: details.itemId } : {}),
+    ...(typeof details.serviceId === 'string' || details.serviceId === null
+      ? { service_id: details.serviceId }
+      : {}),
+    ...(typeof details.taxRegion === 'string' || details.taxRegion === null
+      ? { tax_region: details.taxRegion }
+      : {})
+  });
+  return [{
+    line_id: typeof details.lineId === 'string' ? details.lineId : null,
+    code,
+    message: sanitizeProviderMessage(error.message),
+    metadata
+  }];
 }
 
 function collectTransactionIds(lines: AccountingExportLine[]): string[] {
