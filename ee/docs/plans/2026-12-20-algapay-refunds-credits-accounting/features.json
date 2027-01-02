@@ -456,7 +456,7 @@
     "prdRefs": [
       "PRD.md §5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F052",
@@ -465,7 +465,7 @@
     "prdRefs": [
       "PRD.md §5"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F053",

@@ -1,3 +1,4 @@
+import { isRefundCreditBlocked } from './adjustmentRefundConflict';
 import type { Knex } from 'knex';
 import {
   algapayAdjustmentTables,
@@ -133,6 +134,9 @@ export async function issueRefundCredit(
 
     const existing = await ledger.effects().findOne({ leg_id: legId, effect_kind: 'credit_issuance' });
     if (existing) return issuanceResult(existing);
+    if (await isRefundCreditBlocked(trx, tenant, adjustment, leg)) {
+      throw new RefundCreditClaimLost('Refund credit is blocked by cash refund evidence');
+    }
 
     if (leaseToken) {
       const latest = await ledger.attempts().latest(adjustmentId, legId);

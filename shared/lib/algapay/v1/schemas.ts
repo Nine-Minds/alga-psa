@@ -980,9 +980,8 @@ export type ListEventsResponse = z.infer<typeof ListEventsResponseSchema>;
 
 // ── Snapshot ─────────────────────────────────────────────────────────────────
 
-export const SnapshotReversalSchema = z.object({
+const SnapshotReversalFieldsSchema = z.object({
   reversal_id: OpaqueReferenceSchema,
-  kind: z.enum(['return', 'refund', 'dispute']),
   transaction_id: OpaqueReferenceSchema,
   allocation_id: OpaqueReferenceSchema,
   original_transaction_id: OpaqueReferenceSchema,
@@ -995,6 +994,16 @@ export const SnapshotReversalSchema = z.object({
   status: z.string().min(1),
   occurred_at: IsoDateTimeSchema,
 }).strict();
+// Refund snapshots may arrive before the payment request route is known.
+const OptionalRefundSnapshotReferenceSchema = OpaqueReferenceSchema.nullish().transform(value => value ?? null);
+export const SnapshotReversalSchema = z.discriminatedUnion('kind', [
+  SnapshotReversalFieldsSchema.extend({
+    kind: z.literal('refund'),
+    request_id: OptionalRefundSnapshotReferenceSchema,
+    external_reference: OptionalRefundSnapshotReferenceSchema,
+  }),
+  SnapshotReversalFieldsSchema.extend({ kind: z.enum(['return', 'dispute']) }),
+]);
 export type SnapshotReversal = z.infer<typeof SnapshotReversalSchema>;
 
 export const SnapshotPageResponseSchema = z.object({

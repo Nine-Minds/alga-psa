@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import {
+  algapayAdjustmentTables,
   algapayTables,
   tenantDb,
   type AlgapayAttemptReservationRow,
@@ -15,6 +16,8 @@ import {
   type AlgapayOnlinePaymentMethod,
   type AlgapayScheduleTiming,
 } from '@alga-psa/db';
+import { REFUND_ENTITLEMENT_ALREADY_PAID } from './adjustmentRefundConflict';
+import { ALGAPAY_OPERATION_REFUND_CREATE, readRefundAcknowledgment } from './refundHandlers';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import {
   resolveInvoiceCollectionOwner,
@@ -852,15 +855,45 @@ function buildSyncTx(
         query = query.whereNotIn('command_id', [...options.excludeCommandIds]);
       }
 
+      query.andWhere(function whereDueOrExpiredLease() {
+        this.where(function whereDuePending() {
+          this.where('status', 'pending').andWhere('next_attempt_at', '<=', options.now);
+        }).orWhere(function whereStaleInFlight() {
+          this.where('status', 'in_flight').andWhere('updated_at', '<=', options.leaseCutoff);
+        });
+      });
+      // The connection lock serializes claims with evidence ingestion. A paid
+      // entitlement can still have an acknowledged command with local work.
+      const contradictoryPayout = trx('algapay_adjustment_attempts as successor')
+        .join('algapay_adjustment_attempts as paid', function () {
+          this.on('paid.tenant', '=', 'successor.tenant')
+            .andOn('paid.adjustment_id', '=', 'successor.adjustment_id')
+            .andOn('paid.leg_id', '=', 'successor.leg_id')
+            .andOn('paid.connection_id', '=', 'successor.connection_id');
+        })
+        .where({ 'successor.tenant': tenant, 'successor.connection_id': connectionId })
+        .whereRaw('?? = ??', ['successor.command_id', 'algapay_command_outbox.command_id'])
+        .whereRaw("paid.outcome_evidence->'contradictory_success' IS NOT NULL")
+        .select(trx.raw('1'));
+      if (!options.operations || options.operations.includes(ALGAPAY_OPERATION_REFUND_CREATE)) {
+        const acknowledged = await query.clone().where('operation', ALGAPAY_OPERATION_REFUND_CREATE)
+          .whereRaw("payload->>'remote_refund_id' IS NOT NULL")
+          .whereExists(contradictoryPayout);
+        const replayable: string[] = [];
+        for (const command of acknowledged) {
+          const attempt = await algapayAdjustmentTables(trx, tenant).attempts().findOne({
+            connection_id: connectionId, command_id: command.command_id,
+          });
+          if (attempt && await readRefundAcknowledgment(trx, tenant, command, attempt)) {
+            replayable.push(command.command_id);
+          }
+        }
+        query.andWhere(eligible => eligible.whereNot('operation', ALGAPAY_OPERATION_REFUND_CREATE)
+          .orWhereNotExists(contradictoryPayout).orWhereIn('command_id', replayable));
+      }
+
       const lastWhenTied = options.lastWhenTiedOperations ?? [];
       const dueRows = (await query
-        .andWhere(function whereDueOrExpiredLease() {
-          this.where(function whereDuePending() {
-            this.where('status', 'pending').andWhere('next_attempt_at', '<=', options.now);
-          }).orWhere(function whereStaleInFlight() {
-            this.where('status', 'in_flight').andWhere('updated_at', '<=', options.leaseCutoff);
-          });
-        })
         .orderBy('next_attempt_at', 'asc')
         // `created_at` has millisecond precision and `command_id` is random, so neither can order
         // two commands queued together.
@@ -909,15 +942,15 @@ function buildSyncTx(
       if (patch.completed_at !== undefined) updatePayload.completed_at = patch.completed_at;
       if (patch.payload !== undefined) updatePayload.payload = JSON.stringify(patch.payload);
 
-      const [row] = await algapayTables(trx, tenant)
-        .commandOutbox()
-        .where({ connection_id: connectionId, command_id: commandId })
-        .update(updatePayload as never)
-        .returning('*');
-      if (!row) {
-        throw new Error(`AlgaPay outbox command ${commandId} not found for connection ${connectionId}.`);
-      }
-      return row as AlgapayCommandOutboxRow;
+      const command = () => algapayTables(trx, tenant).commandOutbox()
+        .where({ connection_id: connectionId, command_id: commandId });
+      // A stale dispatch lease must not put a retired refund back in the queue.
+      const [row] = await command().whereRaw('last_error_code IS DISTINCT FROM ?', [REFUND_ENTITLEMENT_ALREADY_PAID])
+        .update(updatePayload as never).returning('*');
+      if (row) return row as AlgapayCommandOutboxRow;
+      const retired = await command().where({ last_error_code: REFUND_ENTITLEMENT_ALREADY_PAID }).first();
+      if (retired) return retired;
+      throw new Error(`AlgaPay outbox command ${commandId} not found for connection ${connectionId}.`);
     },
 
     async insertEventInbox(tenant, values) {

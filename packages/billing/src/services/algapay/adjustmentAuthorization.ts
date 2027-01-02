@@ -94,7 +94,7 @@ export async function hasAlgaPayAdjustmentScope(
 
 export type AlgaPayAdjustmentOperation =
   | { kind: 'adjust'; mode: AlgapayAdjustmentMode }
-  | { kind: 'retry' | 'convert'; adjustmentId: string; legId: string };
+  | { kind: 'retry' | 'convert' | 'release'; adjustmentId: string; legId: string };
 
 /**
  * Recheck inside the command transaction. For new work, pair the mode decision

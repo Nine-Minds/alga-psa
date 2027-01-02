@@ -1391,8 +1391,10 @@ export class AlgaPaySyncEngine {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
     const { collectionEnabled, collectionUnknown } = await this.resolveCollectionFlag(tenant);
+    // A failure delivery can also post a stored success, so both outcomes need identity.
     const accountingConnections = this.deps.store.rootKnex && events.some(event =>
-      event.type === 'refund.succeeded' && this.registry.resolveEventHandler(event.type))
+      (event.type === 'refund.succeeded' || event.type === 'refund.failed') &&
+      this.registry.resolveEventHandler(event.type))
       ? await prepareAdjustmentAccounting(tenant) : undefined;
     const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
@@ -1685,7 +1687,7 @@ export class AlgaPaySyncEngine {
 
     const { collectionEnabled, collectionUnknown } = await this.resolveCollectionFlag(tenant);
     const accountingConnections = this.deps.store.rootKnex && snapshot.reversals.some(reversal =>
-      reversal.kind === 'refund' && reversal.status.trim().toLowerCase() === 'succeeded')
+      reversal.kind === 'refund' && ['succeeded', 'failed'].includes(reversal.status.trim().toLowerCase()))
       ? await prepareAdjustmentAccounting(tenant) : undefined;
     const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();

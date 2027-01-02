@@ -12,7 +12,7 @@ import {
   createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 import {
-  convertAlgaPayAdjustmentLegAction, discoverAlgaPayCollectionsAdjustmentsAction, discoverAlgaPayInvoiceAdjustmentsAction, quoteAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction, readAlgaPayAdjustmentAction, retryAlgaPayAdjustmentLegAction,
+  convertAlgaPayAdjustmentLegAction, discoverAlgaPayCollectionsAdjustmentsAction, discoverAlgaPayInvoiceAdjustmentsAction, quoteAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction, readAlgaPayAdjustmentAction, releaseAlgaPayAdjustmentLegAction, retryAlgaPayAdjustmentLegAction,
 } from '@alga-psa/billing/actions/algapayAdjustmentActions';
 import { getAlgaPayInvoiceTimelineAction, getAlgaPayOperationsOverviewAction, refundAlgaPayPaymentAction } from '@alga-psa/billing/actions/algapayOperationsActions';
 import { adjustmentQuoteInput } from '@alga-psa/billing/services/algapay/adjustmentActionInput';
@@ -1107,7 +1107,8 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
       expect(stored.commands[0].payload).toMatchObject({
         remote_refund_id: expect.any(String), remote_transaction_id: expect.any(String),
       });
-      expect(stored.legs).toMatchObject([{ state: 'reserved' }]);
+      expect(stored.legs).toMatchObject([{ state: 'unknown' }]);
+      expect(stored.attempts).toMatchObject([{ state: 'unknown', resolved_at: null }]);
       expect(stored.effects).toEqual([]);
     } finally {
       await host.stop();
@@ -1692,6 +1693,16 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
       resolved_at: now, failure_code: 'refund_failed', remote_ref: refundId,
       outcome_evidence: { status: 'failed', refund_id: refundId, transaction_id: transactionId },
     });
+    const release = { ...input, resolution: 'Finance approved abandonment' };
+    expect(await releaseAlgaPayAdjustmentLegAction({ ...release, resolution: ' ' })).toMatchObject({ code: 'invalid_input' });
+    expect(await releaseAlgaPayAdjustmentLegAction(release)).toMatchObject({ code: 'ineligible' });
+    for (const actor of [foreign, portal, creditOnly, restricted]) {
+      expect(await submissionActor.run(actor, () => releaseAlgaPayAdjustmentLegAction(release))).toEqual(denied);
+    }
+    context.admission.mockResolvedValueOnce({ status: 'evaluated', enabled: false });
+    expect(await releaseAlgaPayAdjustmentLegAction(release)).toMatchObject({ code: 'disabled' });
+    context.base.mockResolvedValueOnce(false);
+    expect(await releaseAlgaPayAdjustmentLegAction(release)).toMatchObject({ code: 'disabled' });
     const stored = await rows();
     const outside = await outsideLedger();
     for (const actor of [foreign, portal, refundOnly, creditOnly, restricted]) {

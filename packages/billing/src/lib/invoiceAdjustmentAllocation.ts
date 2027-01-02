@@ -79,7 +79,7 @@ interface LegAmounts {
   discount: number;
 }
 
-interface AllocatedAdjustmentLine extends PriorAdjustmentLine {
+export interface AllocatedAdjustmentLine extends PriorAdjustmentLine {
   source: AdjustmentSourceLine;
   cash: LegAmounts;
   futureCredit: LegAmounts;
@@ -93,7 +93,7 @@ interface AllocatedAdjustmentLine extends PriorAdjustmentLine {
   mapping?: { adjustmentItemId: string; revenueAccountId: string };
 }
 
-interface ResolutionIssue {
+export interface ResolutionIssue {
   code: 'missing_adjustment_item' | 'missing_line_mapping' | 'ambiguous_line_mapping'
     | 'missing_revenue_account' | 'unresolved_tax_treatment';
   lineId?: string;
@@ -175,6 +175,14 @@ function quantityUnits(value: string, code: InvalidCode, lineId: string): bigint
 function quantityText(units: bigint): string {
   const fraction = (units % QUANTITY_UNIT).toString().padStart(QUANTITY_DIGITS, '0').replace(/0+$/, '');
   return fraction ? `${units / QUANTITY_UNIT}.${fraction}` : (units / QUANTITY_UNIT).toString();
+}
+
+/** Split quantities follow the retained share of original gross, at invoice precision. */
+export function retainedCorrectionQuantity(line: PriorAdjustmentLine, gross: number, discount: number): string {
+  const units = quantityUnits(line.quantity, 'prior_correction', line.lineId);
+  const original = BigInt(line.gross || line.discount);
+  if (original === 0n) return line.quantity;
+  return quantityText(units * BigInt(line.gross ? gross : discount) / original);
 }
 
 function compareId(a: string, b: string): number {

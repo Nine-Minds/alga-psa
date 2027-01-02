@@ -24,6 +24,10 @@ import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
 import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
+import {
+  CONTRADICTORY_REFUND, DEFERRED_REFUND_KIND, DEFERRED_REFUND_SUCCESS, REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED,
+  hasUnresolvedRefundIdentity, isRefundIdentityDedupeKey,
+} from './adjustmentRefundConflict';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
 
@@ -591,6 +595,10 @@ async function readPostingEvidence(
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
       || row.original_transaction_id && row.transaction_kind !== 'refund_failed'
         && !DISPUTE_LIFECYCLE.has(row.transaction_kind))) {
+    // Archived observations retain their audit row. The reconciliation
+    // journal owns any remaining hold until definitive evidence covers it.
+    if (txn.transaction_kind === DEFERRED_REFUND_KIND && !txn.applied_at && !txn.metadata?.deferred_refund &&
+      Array.isArray(txn.metadata?.archived_deferred_refunds) && txn.metadata.archived_deferred_refunds.length) continue;
     const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
     const allocation = invoiceAllocations.find(row => row.connection_id === txn.connection_id && row.transaction_id === txn.transaction_id);
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);
@@ -925,6 +933,7 @@ async function loadQuoteStates(
     if (failure.transaction_kind !== 'refund_failed' || !failure.applied_at) continue;
     const original = sourceByTxn(failure.connection_id, failure.original_transaction_id);
     if (!original) continue;
+    requireEvidence(!failure.metadata?.[DEFERRED_REFUND_SUCCESS], 'Reconcile pending AlgaPay refund success evidence.');
     requireEvidence(failure.currency_code === currency
       && (failure.delegation_id == null || failure.delegation_id === original.delegationId)
       && (failure.metadata?.payment_id == null || failure.metadata.payment_id === original.remotePaymentId)
@@ -941,6 +950,10 @@ async function loadQuoteStates(
         'Reconcile conflicting ownership of an AlgaPay refund failure.');
       ownership.claim(original, 'refundIds', refundId);
     }
+  }
+  for (const source of selectedSources) {
+    requireEvidence(!await hasUnresolvedRefundIdentity(trx, tenant, source.connectionId, source.transactionId),
+      'Reconcile the conflicting AlgaPay refund identity before quoting.');
   }
 
   // A verified payment can still name another settlement in its metadata.
@@ -1047,7 +1060,17 @@ async function loadQuoteStates(
   requireEvidence(delegations.every(row => {
     const state = row.coordination_state;
     const policy = holdPolicy(state?.blocked_reason);
-    if (policy === 'blocked' || hasUnresolvedOutsideSettlementMismatch(state)) return false;
+    if (hasUnresolvedOutsideSettlementMismatch(state)) return false;
+    if (state?.blocked_reason === CONTRADICTORY_REFUND) {
+      return discrepancies.some(issue => issue.conflict_kind === 'reversal_mismatch'
+        && issue.connection_id === row.connection_id && issue.delegation_id === row.delegation_id
+        && staffReviewedPayment(issue, invoiceId) && [...ledger.contradictoryRefunds].some(([attemptId, reversal]) =>
+          issue.dedupe_key === `${CONTRADICTORY_REFUND}:${attemptId}`
+          && issue.transaction_id === reversal.transactionId && issue.allocation_id === reversal.allocationId
+          && issue.original_transaction_id === reversal.source.transactionId
+          && Number(issue.actual_amount_minor) === reversal.amount));
+    }
+    if (policy === 'blocked') return false;
     if (!state?.reconciliation_required) return policy === 'unnamed' && state?.pending_action !== 'reconciliation_required';
     if (policy !== 'unnamed') {
       return resolvedPayments.some(issue => issue.connection_id === row.connection_id && issue.delegation_id === row.delegation_id
@@ -1072,10 +1095,29 @@ async function loadQuoteStates(
   const resolvedEvents = pay.reconciliationDiscrepancies()
     .whereIn('connection_id', settlementConnections).where({ status: 'resolved' })
     .whereNotNull('event_id').select('connection_id', 'event_id');
+  // Different observations of the same failed refund share one discrepancy.
+  const verifiedRefundEvents = discrepancies.flatMap(issue =>
+    issue.status === 'resolved' && issue.conflict_kind === 'identity' && isRefundIdentityDedupeKey(issue.dedupe_key) &&
+      Array.isArray(issue.history) && issue.history.at(-1)?.action === REFUND_IDENTITY_VERIFIED
+      ? issue.history.flatMap(entry => entry.action === 'detected' && typeof entry.metadata?.event_id === 'string'
+        ? [[issue.connection_id, entry.metadata.event_id]] : [])
+      : []);
+  // An incoming transaction ID can belong to another invoice. Once the other refund
+  // identities bind the event, only its verified owner should inherit the quarantine.
+  const foreignRefundEvent = pay.reconciliationDiscrepancies()
+    .whereIn('connection_id', settlementConnections)
+    .where({ conflict_kind: 'identity' }).whereNot('invoice_id', invoiceId)
+    .whereRaw('starts_with(dedupe_key, ?)', [REFUND_IDENTITY_PREFIX])
+    .whereRaw('?? = ??', ['algapay_reconciliation_discrepancies.connection_id', 'algapay_event_inbox.connection_id'])
+    .whereRaw(`history @> jsonb_build_array(jsonb_build_object('action', 'detected', 'metadata',
+      jsonb_build_object('event_id', algapay_event_inbox.event_id, 'bound_to_failed_refund', true)))`)
+    .select(trx.raw('1'));
   const unresolvedEvent = await pay.eventInbox().whereIn('connection_id', settlementConnections)
       .whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
       .whereNotIn(['connection_id', 'event_id'], resolvedEvents)
+      .whereNotIn(['connection_id', 'event_id'], verifiedRefundEvents)
+      .whereNotExists(foreignRefundEvent)
       .andWhere(query => {
         query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
           .orWhereIn(inboxReferenceKey, publishedReferences);

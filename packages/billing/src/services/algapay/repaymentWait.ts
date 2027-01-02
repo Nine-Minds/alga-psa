@@ -92,7 +92,9 @@ export async function readRepaymentWaits(
 
     if (leg.state === 'failed') {
       // A failure matters while the invoice is still held and no later refund replaced it.
+      // One that AlgaPay later reported as paid is no longer a failure to show.
       if (index === adjustments.length - 1 && delegation.coordination_state?.repayment_hold_adjustment_id &&
+          !attempt.outcome_evidence?.contradictory_success &&
           await hasConfirmedRefundFailure(conn, tenant, adjustmentId)) {
         waits.push({
           ...base, reason: 'refund_failed', needsAttention: true,

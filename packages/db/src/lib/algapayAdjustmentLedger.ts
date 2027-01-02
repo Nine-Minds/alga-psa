@@ -250,11 +250,11 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
         return db.table<AlgapayAdjustmentAttemptRow>(ALGAPAY_ADJUSTMENT_TABLES.attempts)
           .where({ adjustment_id: adjustmentId, leg_id: legId }).orderBy('attempt_number', 'desc').first();
       },
-      async claimableCreditWork(limit: number) {
+      async claimableCreditWork(limit: number, offset = 0) {
         return db.table<AlgapayAdjustmentAttemptRow>(ALGAPAY_ADJUSTMENT_TABLES.attempts)
           .whereNull('command_id').whereIn('state', ['reserved', 'processing'])
           .andWhere(query => query.whereNull('lease_expires_at').orWhere('lease_expires_at', '<=', conn.fn.now()))
-          .orderBy(['updated_at', 'attempt_id']).limit(limit);
+          .orderBy(['updated_at', 'attempt_id']).limit(limit).offset(offset);
       },
     }),
     effects: effectsTable,

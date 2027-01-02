@@ -1784,7 +1784,7 @@ export async function closeAdjustmentReconciliation(params: {
   if (!binding || !await params.admission() || !await authorize(scope.knex)) return false;
   const current = await context(scope.knex, operation).row().first();
   if (!current || !['review', 'blocked'].includes(current.state) || current.revision !== revision) return false;
-  if (current.pending_inbound.some(issue => issue.ownershipConflict)) return false;
+  if (current.pending_inbound.some((issue: InboundIssue) => issue.ownershipConflict)) return false;
   const work = await workFor(scope, operation, reader, provider.cashNoteRefund);
   if (unavailableWork(work)) return false;
   const records = await recordsFor(scope.knex, operation, binding, work);

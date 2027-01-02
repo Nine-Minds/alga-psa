@@ -11,7 +11,7 @@ import type { z } from 'zod';
 import { deriveSelectedLineGross, getInvoiceAdjustmentLineLimits } from '../lib/invoiceAdjustmentAllocation';
 import {
   adjustmentCollectionsInput, adjustmentConvertInput, adjustmentInvoiceInput, adjustmentPreviewInput,
-  adjustmentReceiptInput, adjustmentRetryInput, adjustmentSourceInput, adjustmentSubmissionInput,
+  adjustmentReceiptInput, adjustmentReleaseInput, adjustmentRetryInput, adjustmentSourceInput, adjustmentSubmissionInput,
 } from '../services/algapay/adjustmentActionInput';
 import {
   isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentAdmissionOpen, isAlgaPayAdjustmentReceiptEnabled, isAlgaPayAdjustmentStaff,
@@ -21,7 +21,7 @@ import {
   calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements,
 } from '../services/algapay/adjustmentQuote';
 import { cashEligibilityError, quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
-import { convertAlgaPayAdjustmentLeg, readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
+import { convertAlgaPayAdjustmentLeg, readAlgaPayAdjustment, releaseAlgaPayAdjustmentLeg, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
 import { algaPayPaymentDisplayReference } from '../services/algapay/paymentDisplayReference';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, maximumSettlementGross, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
@@ -283,12 +283,12 @@ export async function readAlgaPayAdjustmentAction(input: z.input<typeof adjustme
   }
 }
 
-function withAdjustmentRecovery<Result>(
-  schema: typeof adjustmentRetryInput,
-  recover: (knex: Knex, tenant: string, user: IUserWithRoles, input: z.output<typeof schema>) => Promise<Result>,
+function withAdjustmentRecovery<Input, RawInput, Result>(
+  schema: z.ZodType<Input, RawInput>,
+  recover: (knex: Knex, tenant: string, user: IUserWithRoles, input: Input) => Promise<Result>,
 ) {
   return withAuth(async (
-    user: IUserWithRoles, { tenant }, input: z.input<typeof schema>,
+    user: IUserWithRoles, { tenant }, input: RawInput,
   ) => {
     if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
     const parsed = schema.safeParse(input);
@@ -305,3 +305,5 @@ function withAdjustmentRecovery<Result>(
 
 export const retryAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentRetryInput, retryAlgaPayAdjustmentLeg);
 export const convertAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentConvertInput, convertAlgaPayAdjustmentLeg);
+
+export const releaseAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentReleaseInput, releaseAlgaPayAdjustmentLeg);
