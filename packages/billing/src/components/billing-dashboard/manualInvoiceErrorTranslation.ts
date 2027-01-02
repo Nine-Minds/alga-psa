@@ -1,6 +1,7 @@
-import type {
-  ManualInvoiceErrorCode,
-  ManualInvoiceFailure,
+import {
+  taxConfigurationStringKey,
+  type ManualInvoiceErrorCode,
+  type ManualInvoiceFailure,
 } from '../../errors/manualInvoiceErrors';
 
 const translatedManualInvoiceErrorCodes = new Set<ManualInvoiceErrorCode>([
@@ -75,7 +76,7 @@ export function translateManualInvoiceFailure(
   // The tax service names the region only when it knows one.
   const key = result.code === 'TAX_RATE_COVERAGE_GAP' && result.params?.region
     ? 'TAX_RATE_COVERAGE_GAP_REGION'
-    : result.code;
+    : taxConfigurationStringKey(result.code, result.params);
   return t(`manualInvoices.errors.${key}`, {
     ...result.params,
     defaultValue: message,

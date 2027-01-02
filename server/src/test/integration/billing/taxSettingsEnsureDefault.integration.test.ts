@@ -20,8 +20,8 @@ import { TaxService } from '@alga-psa/billing/services';
  * this method still inserted without a profile. For any pre-existing client
  * with profiles but no tax settings row, the insert violated NOT NULL, the
  * auto-configuration in `createInvoiceFromBillingResult` failed, and invoice
- * generation aborted with "Client does not have a default tax region
- * configured" — the exact smoke failure this suite reproduces.
+ * generation was refused for want of a default tax region (a gate since
+ * removed) — the exact smoke failure this suite reproduces.
  */
 
 const HOOK_TIMEOUT = 300_000;

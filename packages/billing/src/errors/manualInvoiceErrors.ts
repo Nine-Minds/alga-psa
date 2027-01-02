@@ -80,13 +80,39 @@ export function isTaxConfigurationError(error: unknown): error is ManualInvoiceE
   return error instanceof ManualInvoiceError && TAX_CONFIGURATION_ERROR_CODES.has(error.code);
 }
 
+/** Reasons that have their own locale string, per code. */
+const DEFAULT_RATE_REASON_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  INVALID_DEFAULT_TAX_RATE: {
+    ended: 'INVALID_DEFAULT_TAX_RATE_ENDED',
+    not_started: 'INVALID_DEFAULT_TAX_RATE_NOT_STARTED',
+    inactive: 'INVALID_DEFAULT_TAX_RATE_INACTIVE',
+    region_inactive: 'INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE',
+    currency: 'INVALID_DEFAULT_TAX_RATE_CURRENCY',
+    location_only: 'INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY',
+  },
+  NO_TAX_RATE: {
+    ended: 'NO_TAX_RATE_DEFAULT_ENDED',
+    inactive: 'NO_TAX_RATE_DEFAULT_INACTIVE',
+  },
+};
+
+/**
+ * The `manualInvoices.errors` string that says why: a translation cannot take the
+ * English reason as a parameter, so each reason has its own. Falls back to the
+ * code's own string when no rate is named.
+ */
+export function taxConfigurationStringKey(code: string, params?: Record<string, unknown>): string {
+  const problem = typeof params?.rateProblem === 'string' ? params.rateProblem : '';
+  return (params?.rate ? DEFAULT_RATE_REASON_KEYS[code]?.[problem] : undefined) ?? code;
+}
+
 /**
  * Translation key for a tax configuration error, or undefined when the locale
  * string cannot be filled: a period-based NO_TAX_RATE carries no single date.
  */
 export function taxConfigurationMessageKey(error: ManualInvoiceError): string | undefined {
   if (error.code === 'INVALID_DEFAULT_TAX_RATE' || (error.code === 'NO_TAX_RATE' && error.params.date)) {
-    return `msp/invoicing:manualInvoices.errors.${error.code}`;
+    return `msp/invoicing:manualInvoices.errors.${taxConfigurationStringKey(error.code, error.params)}`;
   }
   return undefined;
 }

@@ -9,6 +9,7 @@ import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/rem
 import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
 import { taxProviderFinalizationBlock } from '@alga-psa/billing/lib/tax-provider/finalizationBlock';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { resolveInitialInvoiceTaxSource } from '@alga-psa/shared/billingClients/taxSettings';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
@@ -140,6 +141,7 @@ import {
   recomputeInvoiceHeaderTotals
 } from '@alga-psa/billing/services/invoiceService';
 import { isTaxConfigurationError } from '@alga-psa/billing/errors/manualInvoiceErrors';
+import { handledRecurringFailureFromActionError } from '@alga-psa/billing/actions/recurringBillingRunFailure';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
 import { applyDraftBillingProfileChange } from '@alga-psa/billing/lib/billing/applyDraftBillingProfileChange';
 import {
@@ -189,7 +191,6 @@ function throwRecurringInvoiceApiError(error: unknown): never {
     message.startsWith('Cannot generate invoice: No billing email address for ') ||
     message.startsWith('Blocked until approval: ') ||
     /^Service ".+" has an undefined rate$/.test(message) ||
-    /^Client '.+' does not have a default tax region configured\. Please set one before generating invoices\.$/.test(message) ||
     message === 'Purchase Order is required for this contract but has not been provided. Please add a PO number to the contract before generating invoices.'
   ) {
     throw new ConflictError(message);
@@ -242,7 +243,11 @@ const RECURRING_CONFLICT_MESSAGE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 type ReturnedActionError =
-  | { readonly actionError: string; readonly messageKey?: string }
+  | {
+      readonly actionError: string;
+      readonly messageKey?: string;
+      readonly messageParams?: Record<string, string | number>;
+    }
   | { readonly permissionError: string };
 
 function isReturnedActionError(value: unknown): value is ReturnedActionError {
@@ -262,6 +267,13 @@ function throwReturnedActionError(error: ReturnedActionError): never {
   }
   if ('actionError' in error && error.messageKey && RECURRING_CONFLICT_MESSAGE_KEYS.has(error.messageKey)) {
     throw new ConflictError(error.actionError);
+  }
+  if ('actionError' in error) {
+    // The same 422 `withTaxConfigurationAs422` gives a one-off invoice.
+    const { code, params } = handledRecurringFailureFromActionError(error);
+    if (code === 'NO_TAX_RATE' || code === 'INVALID_DEFAULT_TAX_RATE') {
+      throw new UnprocessableEntityError(error.actionError, { code, ...params });
+    }
   }
   throwRecurringInvoiceApiError(new Error('permissionError' in error ? error.permissionError : error.actionError));
 }
@@ -791,7 +803,8 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
-    const taxProviderStamp = await resolveTaxProviderStamp(knex, context.tenant, data.client_id);
+    const taxSource = await resolveInitialInvoiceTaxSource(knex, context.tenant, data.client_id);
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, context.tenant, data.client_id, taxSource);
     
     const invoiceId = await withTransaction(knex, async (trx) => {
       // Generate invoice number
@@ -848,7 +861,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       // Insert invoice
       const [invoice] = await tenantDb(trx, context.tenant).table('invoices')
-        .insert({ ...invoiceData, ...taxProviderStamp })
+        .insert({ ...invoiceData, tax_source: taxSource, ...taxProviderStamp })
         .returning('*');
 
       // Create line items if provided
@@ -859,8 +872,9 @@ export class InvoiceService extends BaseService<IInvoice> {
 
         // Totals come from the charges through the billing engine (the same tax
         // distribution + header-totals derivation invoice generation and manual
-        // invoices use). A client with no configured tax region simply gets no tax;
-        // we do not fabricate a region.
+        // invoices use). A client with no tax setup gets no tax; a taxable line
+        // that depends on an unusable default rate is refused. We do not
+        // fabricate a region.
         const client = await getClientDetails(trx, context.tenant, invoice.client_id);
         await withTaxConfigurationAs422(() =>
           calculateAndDistributeTax(trx, invoice.invoice_id, client, this.taxService, context.tenant));
@@ -2712,7 +2726,8 @@ export class InvoiceService extends BaseService<IInvoice> {
     const sessionLike = { user: { id: context.userId } } as { user: { id: string } };
 
     let createdInvoice: InvoiceViewModel | null = null;
-    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, data.clientId);
+    const taxSource = await resolveInitialInvoiceTaxSource(knex, tenant, data.clientId);
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, data.clientId, taxSource);
 
     try {
       await withTransaction(knex, async (trx) => {
@@ -2746,6 +2761,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
         await tenantDb(trx, tenant).table('invoices').insert({
           ...taxProviderStamp,
+          tax_source: taxSource,
           invoice_id: invoiceId,
           tenant,
           client_id: data.clientId,

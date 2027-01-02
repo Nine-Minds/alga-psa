@@ -524,6 +524,21 @@ describe('quoteActions', () => {
     });
   });
 
+  it('returns the rate to fix when converting to an invoice is refused for tax', async () => {
+    const { ManualInvoiceError } = await import('../../src/errors/manualInvoiceErrors');
+    const params = { rate: 'New York Tax 8.875% (US-NY)', rateProblem: 'ended', rateDate: '2026-12-01' };
+    convertQuoteInvoiceMock.mockRejectedValue(new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE',
+      'The default tax rate New York Tax 8.875% (US-NY) ended on 2026-12-01.', params));
+    vi.mocked(Quote.getById).mockResolvedValue({ quote_id: QUOTE_ID, tenant: TENANT_ID, client_id: CLIENT_ID } as any);
+    const { convertQuoteToInvoice } = await import('../../src/actions/quoteActions');
+
+    expect(await convertQuoteToInvoice(QUOTE_ID)).toMatchObject({
+      actionError: 'The default tax rate New York Tax 8.875% (US-NY) ended on 2026-12-01.',
+      messageKey: 'msp/invoicing:manualInvoices.errors.INVALID_DEFAULT_TAX_RATE_ENDED',
+      messageParams: params,
+    });
+  });
+
   it('T042: createQuote requires billing:create permission', async () => {
     hasPermissionMock.mockResolvedValue(false);
 

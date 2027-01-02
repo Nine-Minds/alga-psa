@@ -27,7 +27,15 @@ import type {
   ISO8601String,
 } from '@alga-psa/types';
 
-import { effectiveDefaultTaxRateId, InvalidDefaultTaxRateError, planClientDefaultTaxRate } from './defaultTaxRate';
+import {
+  currentAssignmentDate,
+  describeUnusableRate,
+  InvalidDefaultTaxRateError,
+  planClientDefaultTaxRate,
+  unusableDefaultRateMessage,
+  type ClientDefaultTaxPlan,
+  type UnusableDefaultRate,
+} from './defaultTaxRate';
 import { divideRational, multiplyRational, normalizeTaxCapAmount, rationalInteger, regionalTaxAmount, toRational } from './taxCapMath';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -177,14 +185,16 @@ export interface UnresolvedNoRateTax {
   reason: 'no_rate';
   regionCode: string;
   date: ISO8601String;
+  /** The client's unusable default rate, when it belongs to this region. */
+  rate?: UnusableDefaultRate;
 }
 
 /**
- * The client has no tax settings and no region, and the tenant default rate
- * cannot be provisioned for it (a location-specific association already holds
- * the rate, or the configured default is invalid). Only a non-provisioning
- * caller sees this; `TaxService` provisions and so still throws
- * `InvalidDefaultTaxRateError`. `message` is that error's actionable text.
+ * A taxable amount with no region depends on a default rate that cannot be used:
+ * it is expired, inactive or otherwise unusable with no other rate in its
+ * region, or it cannot be provisioned for the client (a location-specific
+ * association already holds it). `message` is actionable text and `rate` names
+ * the rate to fix when one is known.
  */
 export interface UnresolvedInvalidDefaultTax {
   resolved: false;
@@ -192,6 +202,7 @@ export interface UnresolvedInvalidDefaultTax {
   clientId: string;
   message: string;
   date: ISO8601String;
+  rate?: UnusableDefaultRate;
 }
 
 export type UnresolvedTax = UnresolvedNoRateTax | UnresolvedInvalidDefaultTax;
@@ -266,9 +277,18 @@ export interface TaxPeriodCalculationInput {
   provisionMissingSettings?: () => Promise<IClientTaxSettings>;
 }
 
-/** Message `TaxService` has always raised for a region with no rate on a date. */
-export function noTaxRateMessage(regionCode: string, date: ISO8601String): string {
-  return `No active tax rate(s) found for region ${regionCode} on date ${date}`;
+/**
+ * Message `TaxService` has always raised for a region with no rate on a date,
+ * followed by the client's default rate when that is what ended or was switched
+ * off. The opening words are matched by API callers; keep them.
+ */
+export function noTaxRateMessage(regionCode: string, date: ISO8601String, rate?: UnusableDefaultRate): string {
+  const message = `No active tax rate(s) found for region ${regionCode} on date ${date}`;
+  if (!rate?.label) return message;
+  const subject = `This client's default rate, ${rate.label},`;
+  if (rate.problem === 'ended') return `${message}. ${subject} ended on ${rate.date}.`;
+  if (rate.problem === 'inactive') return `${message}. ${subject} is inactive.`;
+  return message;
 }
 
 /**
@@ -537,54 +557,45 @@ async function calculateSimpleTax(
 
 /**
  * Settings for a calculation: the stored row, else what the caller provisions,
- * else defaults in memory. `inMemoryDefaults` is true only for the last case:
- * no row was stored and nothing was provisioned, so the client's default rate
- * association may also be missing and must be planned, not assumed absent.
+ * else defaults in memory. Provisioning fails when the tenant default rate is
+ * unusable; whether this line needs that rate is not known yet, so the defaults
+ * are read in memory and the default-rate path decides.
  */
 async function settingsForCalculation(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   input: { clientId: string; billingProfileId?: string; provisionMissingSettings?: () => Promise<IClientTaxSettings> },
-): Promise<{ settings: IClientTaxSettings; inMemoryDefaults: boolean }> {
+): Promise<IClientTaxSettings> {
   const row = await findClientTaxSettingsRow(knexOrTrx, tenant, input.clientId, input.billingProfileId);
-  if (row) return { settings: row, inMemoryDefaults: false };
+  if (row) return row;
   if (input.provisionMissingSettings) {
-    return { settings: await input.provisionMissingSettings(), inMemoryDefaults: false };
+    try {
+      return await input.provisionMissingSettings();
+    } catch (error) {
+      if (!(error instanceof InvalidDefaultTaxRateError)) throw error;
+    }
   }
-  return {
-    settings: await readClientTaxSettings(knexOrTrx, tenant, input.clientId, input.billingProfileId),
-    inMemoryDefaults: true,
-  };
+  return readClientTaxSettings(knexOrTrx, tenant, input.clientId, input.billingProfileId);
 }
 
-/**
- * The client-wide default rate id the default-rate fallback charges, or null.
- * With stored (or provisioned) settings it is the stored association. With no
- * settings row and no provisioning hook it is what provisioning would create,
- * planned read-only by `planClientDefaultTaxRate` (the initializer's own rules),
- * so a non-provisioning caller prices the client exactly as invoices do.
- */
+/** What the default-rate path has to work with. */
 type ClientDefaultTaxRateLookup =
-  | { invalid?: undefined; taxRateId: string | null }
-  | { invalid: string; taxRateId?: undefined };
+  | { kind: 'rate'; taxRateId: string; source: 'client' | 'tenant' }
+  | { kind: 'invalid'; message: string; rate?: UnusableDefaultRate }
+  | { kind: 'none'; lastEndedRate?: UnusableDefaultRate };
 
-async function clientDefaultTaxRateId(
+/**
+ * The client's own client-wide default, else what provisioning would make it:
+ * planned read-only by `planClientDefaultTaxRate` (the initializer's own
+ * rules), so a client without an association is priced at the tenant default
+ * whether or not it has a settings row. An `InvalidDefaultTaxRateError` is
+ * reported, not thrown; any other error propagates.
+ */
+async function lookupClientDefaultTaxRate(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
-  inMemoryDefaults: boolean,
 ): Promise<ClientDefaultTaxRateLookup> {
-  if (inMemoryDefaults) {
-    // Provisioning would raise InvalidDefaultTaxRateError here; a read-only
-    // caller reports that as unresolved (`invalid`, carrying the error's
-    // message) instead of throwing. Any other error propagates.
-    try {
-      return { taxRateId: effectiveDefaultTaxRateId(await planClientDefaultTaxRate(knexOrTrx, tenant, clientId)) };
-    } catch (error) {
-      if (error instanceof InvalidDefaultTaxRateError) return { invalid: error.message };
-      throw error;
-    }
-  }
   const assoc = await tenantDb(knexOrTrx, tenant).table('client_tax_rates')
     .where({
       client_id: clientId,
@@ -593,7 +604,36 @@ async function clientDefaultTaxRateId(
     .whereNull('location_id')
     .select('tax_rate_id')
     .first();
-  return { taxRateId: assoc ? (assoc.tax_rate_id as string) : null };
+  if (assoc) return { kind: 'rate', taxRateId: assoc.tax_rate_id as string, source: 'client' };
+
+  let plan: ClientDefaultTaxPlan;
+  try {
+    plan = await planClientDefaultTaxRate(knexOrTrx, tenant, clientId);
+  } catch (error) {
+    if (error instanceof InvalidDefaultTaxRateError) {
+      return { kind: 'invalid', message: unusableDefaultRateMessage(error.detail) ?? error.message, rate: error.detail };
+    }
+    throw error;
+  }
+  if (plan.action === 'none') return { kind: 'none', lastEndedRate: plan.lastEndedRate };
+  return { kind: 'rate', taxRateId: plan.taxRateId, source: 'tenant' };
+}
+
+/** The client's default rate, if it is unusable and belongs to `regionCode`. */
+async function unusableDefaultInRegion(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  regionCode: string,
+  date: ISO8601String,
+  currencyCode: string | null | undefined,
+): Promise<UnusableDefaultRate | undefined> {
+  const lookup = await lookupClientDefaultTaxRate(knexOrTrx, tenant, clientId);
+  const rate = lookup.kind === 'rate'
+    ? await describeUnusableRate(knexOrTrx, tenant, lookup.taxRateId, date, currencyCode ?? null, lookup.source)
+    : lookup.kind === 'invalid' ? lookup.rate : lookup.lastEndedRate;
+  // A location-only rate is usable; it is never why its region has no rate.
+  return rate && rate.problem !== 'location_only' && rate.regionCode === regionCode ? rate : undefined;
 }
 
 async function isClientTaxExempt(
@@ -635,103 +675,155 @@ export async function calculateTaxForAmount(
 
   // Check reverse charge applicability BEFORE any tax calculation
   // Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions)
-  const { settings: taxSettings, inMemoryDefaults } = await settingsForCalculation(knexOrTrx, tenant, input);
+  const taxSettings = await settingsForCalculation(knexOrTrx, tenant, input);
   if (taxSettings.is_reverse_charge_applicable) {
     return { resolved: true, taxAmount: 0, taxRate: 0 };
   }
 
   // If regionCode is provided, use that to calculate tax directly, handling composite rates.
   if (regionCode) {
-    const applicableRates: Pick<ITaxRate, 'tax_percentage' | 'cap_amount'>[] = await db.table('tax_rates')
+    const regional = await calculateRegionalTax(knexOrTrx, tenant, regionCode, netAmount, date, currencyCode);
+    if (regional) return regional;
+    const rate = netAmount > 0
+      ? await unusableDefaultInRegion(knexOrTrx, tenant, clientId, regionCode, date, currencyCode)
+      : undefined;
+    return { resolved: false, reason: 'no_rate', regionCode, date, ...(rate ? { rate } : {}) };
+  }
+
+  // Fallback: the client's default rate when no regionCode is provided.
+  const lookup = await lookupClientDefaultTaxRate(knexOrTrx, tenant, clientId);
+  let unusable: UnusableDefaultRate | undefined;
+  let invalidMessage: string | undefined;
+
+  if (lookup.kind === 'rate') {
+    // Fetch the actual tax rate details using the ID found
+    const taxRate = await db.table<ITaxRate>('tax_rates')
       .where({
-        region_code: regionCode,
-        is_active: true
+        tax_rate_id: lookup.taxRateId,
+        is_active: true // Ensure the default rate is active
       })
+      // Add date validity check similar to regionCode logic
       .andWhere('start_date', '<=', date)
       .andWhere(function() {
         this.whereNull('end_date')
           .orWhere('end_date', '>', date);
       })
       .andWhere(function() {
-        // Currency check: Match specific currency or allow universal (null)
         this.whereNull('currency_code');
         if (currencyCode) {
           this.orWhere('currency_code', currencyCode);
         }
       })
-      .select('tax_percentage', 'cap_amount');
+      .first();
 
-    if (!applicableRates || applicableRates.length === 0) {
-      return { resolved: false, reason: 'no_rate', regionCode, date };
+    if (taxRate) {
+      const result = taxRate.is_composite
+        ? await calculateCompositeTax(knexOrTrx, tenant, taxRate, netAmount, date)
+        : await calculateSimpleTax(knexOrTrx, tenant, taxRate, netAmount);
+      return { resolved: true, ...result };
     }
-
-    // Sum percentages for the reported combined rate
-    const combinedTaxRate = applicableRates.reduce(
-      (sum, rate) => sum + normalizePercentage(rate.tax_percentage),
-      0,
-    );
-
-    // Cap each rate's contribution; no binding cap keeps the original
-    // combined-rate expression, and capped sums use exact rational math.
-    const taxAmount = regionalTaxAmount(
-      netAmount,
-      toRational(netAmount),
-      applicableRates.map(rate => ({
-        percentage: normalizePercentage(rate.tax_percentage),
-        cap: normalizeTaxCapAmount(rate.cap_amount),
-      })),
-      combinedTaxRate,
-    );
-
-    return {
-      resolved: true,
-      taxAmount,
-      taxRate: combinedTaxRate // Return the combined rate
-    };
-  }
-
-  // Fallback: Get the client's default tax rate if no regionCode provided
-  // Find the default tax rate association
-  const defaultLookup = await clientDefaultTaxRateId(knexOrTrx, tenant, clientId, inMemoryDefaults);
-  if (defaultLookup.invalid !== undefined) {
-    return { resolved: false, reason: 'invalid_default_rate', clientId, message: defaultLookup.invalid, date };
-  }
-  const defaultTaxRateId = defaultLookup.taxRateId;
-
-  if (!defaultTaxRateId) {
-    // No default rate configured: zero tax, not unresolved (no region to name).
+  } else if (lookup.kind === 'invalid') {
+    unusable = lookup.rate;
+    invalidMessage = lookup.message;
+  } else if (lookup.lastEndedRate) {
+    unusable = lookup.lastEndedRate;
+  } else {
+    // No tax setup, or every rate deliberately switched off: zero tax.
     return { resolved: true, taxAmount: 0, taxRate: 0 };
   }
 
-  // Fetch the actual tax rate details using the ID found
-  const taxRate = await db.table<ITaxRate>('tax_rates')
+  // The default is unusable. Nothing is owed on a zero amount, so nothing to refuse.
+  if (netAmount <= 0) {
+    return { resolved: true, taxAmount: 0, taxRate: 0 };
+  }
+  if (lookup.kind === 'rate') {
+    unusable = (await describeUnusableRate(
+      knexOrTrx, tenant, lookup.taxRateId, date, currencyCode ?? null, lookup.source,
+    )) ?? undefined;
+  }
+  // A newer rate in the default's region stands in for it. A switched-off region
+  // does not, and with no default set there is no region to follow. Nor may the
+  // region hide a location-only conflict, which the client has to resolve.
+  if (
+    unusable?.regionCode && unusable.problem !== 'region_inactive' && unusable.problem !== 'location_only'
+    && unusable.source !== 'none_set'
+  ) {
+    const regional = await calculateRegionalTax(knexOrTrx, tenant, unusable.regionCode, netAmount, date, currencyCode);
+    if (regional) return regional;
+  }
+
+  // Only a rate that cannot be used today is refused. A quote dated before the
+  // default started keeps its zero: nothing about that rate needs fixing.
+  if (unusable?.problem === 'not_started' && unusable.date! <= currentAssignmentDate()) {
+    return { resolved: true, taxAmount: 0, taxRate: 0 };
+  }
+
+  return {
+    resolved: false,
+    reason: 'invalid_default_rate',
+    clientId,
+    date,
+    message: unusableDefaultRateMessage(unusable) ?? invalidMessage
+      ?? "The client's default tax rate cannot be used. Choose another default, then try again.",
+    ...(unusable ? { rate: unusable } : {}),
+  };
+}
+
+/** Tax at every active rate of a region on a date, or null when it has none. */
+async function calculateRegionalTax(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  regionCode: string,
+  netAmount: number,
+  date: ISO8601String,
+  currencyCode: string | null | undefined,
+): Promise<({ resolved: true } & ITaxCalculationResult) | null> {
+  const applicableRates: Pick<ITaxRate, 'tax_percentage' | 'cap_amount'>[] = await tenantDb(knexOrTrx, tenant).table('tax_rates')
     .where({
-      tax_rate_id: defaultTaxRateId,
-      is_active: true // Ensure the default rate is active
+      region_code: regionCode,
+      is_active: true
     })
-    // Add date validity check similar to regionCode logic
     .andWhere('start_date', '<=', date)
     .andWhere(function() {
       this.whereNull('end_date')
         .orWhere('end_date', '>', date);
     })
     .andWhere(function() {
+      // Currency check: Match specific currency or allow universal (null)
       this.whereNull('currency_code');
       if (currencyCode) {
         this.orWhere('currency_code', currencyCode);
       }
     })
-    .first();
+    .select('tax_percentage', 'cap_amount');
 
-  if (!taxRate) {
-    // Default rate inactive or invalid for the date: zero tax, as before.
-    return { resolved: true, taxAmount: 0, taxRate: 0 };
+  if (!applicableRates || applicableRates.length === 0) {
+    return null;
   }
 
-  const result = taxRate.is_composite
-    ? await calculateCompositeTax(knexOrTrx, tenant, taxRate, netAmount, date)
-    : await calculateSimpleTax(knexOrTrx, tenant, taxRate, netAmount);
-  return { resolved: true, ...result };
+  // Sum percentages for the reported combined rate
+  const combinedTaxRate = applicableRates.reduce(
+    (sum, rate) => sum + normalizePercentage(rate.tax_percentage),
+    0,
+  );
+
+  // Cap each rate's contribution; no binding cap keeps the original
+  // combined-rate expression, and capped sums use exact rational math.
+  const taxAmount = regionalTaxAmount(
+    netAmount,
+    toRational(netAmount),
+    applicableRates.map(rate => ({
+      percentage: normalizePercentage(rate.tax_percentage),
+      cap: normalizeTaxCapAmount(rate.cap_amount),
+    })),
+    combinedTaxRate,
+  );
+
+  return {
+    resolved: true,
+    taxAmount,
+    taxRate: combinedTaxRate // Return the combined rate
+  };
 }
 
 /**
@@ -793,7 +885,7 @@ export async function calculateTaxForPeriod(
     return { resolved: true, ...emptyPeriodResult() };
   }
 
-  const { settings: taxSettings, inMemoryDefaults } = await settingsForCalculation(knexOrTrx, tenant, input);
+  const taxSettings = await settingsForCalculation(knexOrTrx, tenant, input);
   if (taxSettings.is_reverse_charge_applicable) {
     return { resolved: true, ...emptyPeriodResult() };
   }
@@ -867,22 +959,23 @@ export async function calculateTaxForPeriod(
   }
 
   // Default-rate fallback, mirroring the single-date calculation's precedence.
-  const defaultLookup = await clientDefaultTaxRateId(knexOrTrx, tenant, clientId, inMemoryDefaults);
-  if (defaultLookup.invalid !== undefined) {
+  const lookup = await lookupClientDefaultTaxRate(knexOrTrx, tenant, clientId);
+  const lastEnded = lookup.kind === 'none' ? lookup.lastEndedRate : undefined;
+  if (lookup.kind === 'invalid' || lastEnded) {
     return {
       resolved: false,
       reason: 'invalid_default_rate',
       clientId,
-      message: defaultLookup.invalid,
+      message: lookup.kind === 'invalid' ? lookup.message : unusableDefaultRateMessage(lastEnded)!,
       startDate: normalizedStart,
       endDate: normalizedEnd,
     };
   }
-  const defaultTaxRateId = defaultLookup.taxRateId;
 
-  if (!defaultTaxRateId) {
+  if (lookup.kind === 'none') {
     return { resolved: false, reason: 'no_default_rate', clientId, startDate: normalizedStart, endDate: normalizedEnd };
   }
+  const defaultTaxRateId = lookup.taxRateId;
 
   const taxRate = await db.table<ITaxRate>('tax_rates')
     .where({

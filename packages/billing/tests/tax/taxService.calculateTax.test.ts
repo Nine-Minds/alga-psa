@@ -314,9 +314,12 @@ describe('TaxService.calculateTax', () => {
 
   describe('default-rate fallback (no region code)', () => {
     it('returns zero tax when the client has no default tax rate association', async () => {
+      // No association and no tenant default to plan one from: no rates at all.
       setupKnex({
         clients: [[{ is_tax_exempt: false }]],
-        client_tax_rates: [[]],
+        client_tax_rates: [[], []],
+        tenant_settings: [[]],
+        tax_rates: [[], []],
       });
 
       const result = await new TaxService().calculateTax('client-1', 10000, DATE);
@@ -324,16 +327,26 @@ describe('TaxService.calculateTax', () => {
       expect(result).toEqual({ taxAmount: 0, taxRate: 0 });
     });
 
-    it('returns zero tax when the default rate is inactive or invalid for the date', async () => {
+    it('refuses and names the default rate when it is inactive and its region has no other', async () => {
       setupKnex({
         clients: [[{ is_tax_exempt: false }]],
         client_tax_rates: [[{ tax_rate_id: 'rate-1' }]],
-        tax_rates: [[]],
+        // The charging query, the description of the rate, then its region's rates.
+        tax_rates: [
+          [],
+          [{
+            tax_rate_id: 'rate-1', description: 'New York Tax', tax_percentage: '8.8750',
+            region_code: 'US-NY', start_date: '2020-01-01', is_active: false,
+          }],
+          [],
+        ],
+        tax_regions: [[{ region_name: 'New York', is_active: true }]],
       });
 
-      const result = await new TaxService().calculateTax('client-1', 10000, DATE);
-
-      expect(result).toEqual({ taxAmount: 0, taxRate: 0 });
+      await expect(new TaxService().calculateTax('client-1', 10000, DATE)).rejects.toMatchObject({
+        code: 'INVALID_DEFAULT_TAX_RATE',
+        params: { rate: 'New York Tax 8.875% (US-NY)', rateProblem: 'inactive' },
+      });
     });
 
     it('calculates simple tax from the default rate with ceil rounding', async () => {

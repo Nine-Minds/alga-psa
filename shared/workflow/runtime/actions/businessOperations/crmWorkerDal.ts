@@ -46,6 +46,7 @@ import {
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
+import { isTaxCalculatedOutsideAlga } from '../../../../billingClients/isTaxCalculatedOutsideAlga';
 import { markInvoiceTaxPending, providerQuoteLineTaxResolver } from '../../../../billingClients/taxProvider/invoiceTaxPending';
 import { calculateWorkflowInvoiceTaxAfterCommit } from '../../registries/workflowInvoiceTaxRegistry';
 import { resolveTaxProviderStamp } from '../../../../billingClients/taxProvider/resolveEffectiveTaxProvider';
@@ -381,16 +382,21 @@ async function resolveQuoteConversionTaxOrRefuse(
     quote as Parameters<typeof resolveQuoteConversionTax>[2],
     (quote.quote_items ?? []) as unknown as Parameters<typeof resolveQuoteConversionTax>[3],
   );
-  if (resolved.blocker) {
+  // A client taxed outside Alga is not refused, as in the billing conversion:
+  // their invoice takes no tax from the quote or from an Alga rate.
+  if (
+    resolved.blocker
+    && !(quote.client_id && await isTaxCalculatedOutsideAlga(knexOrTrx, tenant, quote.client_id))
+  ) {
     if (resolved.blocker.reason === 'invalid_default_rate') {
       throw Object.assign(new Error(resolved.blocker.message), {
         code: 'INVALID_DEFAULT_TAX_RATE',
-        params: { date: resolved.blocker.date },
+        params: resolved.blocker.params,
       });
     }
     throw Object.assign(new Error(resolved.blocker.message), {
       code: 'NO_TAX_RATE',
-      params: { region: resolved.blocker.region, date: resolved.blocker.date },
+      params: resolved.blocker.params,
     });
   }
   return resolved;

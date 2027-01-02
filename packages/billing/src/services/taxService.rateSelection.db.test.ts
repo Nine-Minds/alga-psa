@@ -417,14 +417,21 @@ describe('TaxService PostgreSQL rate selection', () => {
       expect(await new TaxService().calculateTax(clientId, 10000, '2026-08-01', region, true, currency)).toEqual({ taxAmount: taxRate * 100, taxRate });
     },
   );
-  it.each([['2025-12-31', 0], ['2026-01-01', 5], ['2026-07-01', 0]] as const)(
+  // Before the default starts: zero. Once it ends, the region's next rate stands in.
+  it.each([['2025-12-31', 0], ['2026-01-01', 5], ['2026-07-01', 7]] as const)(
     'applies default-rate start and exclusive end dates (%s)', async (date, taxRate) => {
       expect(await new TaxService().calculateTax(clientId, 10000, date)).toEqual({ taxAmount: taxRate * 100, taxRate });
     },
   );
-  it.each([['USD', 5], ['EUR', 0]] as const)('filters the default rate by currency (%s)', async (currency, taxRate) => {
+  it('filters the default rate by currency, refusing one the region cannot serve', async () => {
     await context.db!('tax_rates').where({ tenant: context.tenant, tax_rate_id: defaultRateId }).update({ currency_code: 'USD' });
-    expect(await new TaxService().calculateTax(clientId, 10000, '2026-06-01', undefined, true, currency)).toEqual({ taxAmount: taxRate * 100, taxRate });
+    const calculate = (currency: string) =>
+      new TaxService().calculateTax(clientId, 10000, '2026-06-01', undefined, true, currency);
+
+    expect(await calculate('USD')).toEqual({ taxAmount: 500, taxRate: 5 });
+    await expect(calculate('EUR')).rejects.toMatchObject({
+      code: 'INVALID_DEFAULT_TAX_RATE', params: { rateProblem: 'currency' },
+    });
   });
   it.each([[0, 0], [-10000, 0], [333, 17]])('normalizes the PostgreSQL default percentage for %s cents', async (amount, taxAmount) => {
     expect(await new TaxService().calculateTax(clientId, amount, '2026-06-01')).toEqual({ taxAmount, taxRate: 5 });
