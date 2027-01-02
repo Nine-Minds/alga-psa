@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreVertical } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useActivityDrawer } from "./ActivityDrawerProvider";
+import { dispatchAccountingExceptionsChanged } from "./AccountingExceptionDetailsPanel";
 import { MoveToGroupSubmenu, MoveToNewGroupDialog } from "./MoveToGroupSubmenu";
 import {
   updateActivityStatus,
@@ -141,9 +142,6 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
       case ActivityType.TIME_ENTRY:
         router.push(`/msp/time-management/entries/${activity.id}`);
         break;
-      case ActivityType.WORKFLOW_TASK:
-        router.push(`/msp/workflow/tasks/${activity.id}`);
-        break;
     }
   };
 
@@ -159,6 +157,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
       } else {
         // For workflow tasks without forms, mark as completed
         await updateActivityStatus(activity.id, activity.type, 'completed');
+        dispatchAccountingExceptionsChanged();
       }
     } else {
       // For other activity types, update status to completed
@@ -170,6 +169,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
   const handleCancelAction = async () => {
     if (activity.type === ActivityType.WORKFLOW_TASK) {
       await cancelWorkflowTask(activity.id);
+      dispatchAccountingExceptionsChanged();
     } else {
       await updateActivityStatus(activity.id, activity.type, 'cancelled');
     }
@@ -187,6 +187,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
     if (activity.type === ActivityType.WORKFLOW_TASK) {
       try {
         await crossFeature.dismissTask?.(activity.id);
+        dispatchAccountingExceptionsChanged();
       } catch (error) {
         console.error(`Error dismissing task:`, error);
         alert(t('drawer.menu.dismissError', {
@@ -231,9 +232,9 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
 
   // Helper function to determine if an action should be shown
   const shouldShowAction = (actionId: string) => {
-    // For 'edit' action, only show for tickets and workflow tasks
+    // For 'edit' action, only show for tickets and project tasks (workflow tasks open in drawer).
     if (actionId === 'edit') {
-      return activity.type === ActivityType.TICKET || activity.type === ActivityType.WORKFLOW_TASK || activity.type === ActivityType.PROJECT_TASK;
+      return activity.type === ActivityType.TICKET || activity.type === ActivityType.PROJECT_TASK;
     }
     
     // For workflow task specific actions, only show for workflow tasks

@@ -436,5 +436,68 @@
       "move": "Ihre Gruppe konnte nicht geändert werden. Versuchen Sie es erneut.",
       "create": "Die Gruppe konnte nicht erstellt werden. Versuchen Sie es erneut."
     }
+  },
+  "accountingExceptions": {
+    "title": "Buchhaltungs-Synchronisierungsausnahmen",
+    "drawerTitle": "Buchhaltungs-Synchronisierungsausnahme",
+    "banner": "Offene {{provider}}-Synchronisierungsausnahmen für {{organisation}} werden angezeigt. Ihre gespeicherten Aktivitätsfilter und Ansichten sind vorübergehend umgangen.",
+    "showAllActivities": "Alle Aktivitäten anzeigen",
+    "status": {
+      "pending": "Offen",
+      "claimed": "Übernommen",
+      "in_progress": "In Bearbeitung",
+      "completed": "Abgeschlossen",
+      "cancelled": "Storniert",
+      "canceled": "Storniert",
+      "expired": "Abgelaufen"
+    },
+    "direction": {
+      "inbound": "Eingehend ({{provider}} → Alga)",
+      "outbound": "Ausgehend (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Aufgabe übernehmen",
+      "unclaim": "Übernahme aufheben",
+      "dismiss": "Verwerfen",
+      "complete": "Aufgabe abschließen"
+    },
+    "toast": {
+      "claimed": "Aufgabe übernommen",
+      "claimFailed": "Aufgabe konnte nicht übernommen werden",
+      "unclaimed": "Übernahme aufgehoben",
+      "unclaimFailed": "Übernahme konnte nicht aufgehoben werden",
+      "dismissed": "Ausnahme verworfen",
+      "dismissFailed": "Aufgabe konnte nicht verworfen werden",
+      "completed": "Ausnahme abgeschlossen",
+      "completeFailed": "Aufgabe konnte nicht abgeschlossen werden"
+    },
+    "sections": {
+      "affectedRecords": "Betroffene Datensätze",
+      "impact": "Auswirkung",
+      "nextStep": "Nächste Schritte"
+    },
+    "fields": {
+      "claimedBy": "Übernommen von {{name}}",
+      "createdAt": "Erstellt {{date}}",
+      "lastSeenAt": "Zuletzt gesehen {{date}}",
+      "direction": "Richtung",
+      "occurredAt": "Aufgetreten",
+      "amount": "Betrag",
+      "client": "Kunde",
+      "providerCustomer": "{{provider}}-Kunde (nicht verknüpft)",
+      "providerPaymentId": "{{provider}}-Zahlungs-ID",
+      "paymentReference": "Zahlungsreferenz",
+      "algaInvoiceNumber": "Alga-Rechnungsnummer",
+      "providerInvoiceId": "{{provider}}-Rechnungs-ID",
+      "invoiceNumber": "Rechnungsnummer",
+      "unmappedInvoices": "Nicht zugeordnete {{provider}}-Rechnungen dieser Zahlung"
+    },
+    "links": {
+      "openInvoice": "Rechnung öffnen",
+      "openClient": "Kunde öffnen",
+      "openBatch": "Export-Batch öffnen",
+      "openSettings": "{{provider}}-Einstellungen öffnen"
+    },
+    "bannerNoOrg": "Offene {{provider}}-Synchronisierungsausnahmen werden angezeigt. Ihre gespeicherten Aktivitätsfilter und -ansichten werden vorübergehend umgangen."
   }
 }

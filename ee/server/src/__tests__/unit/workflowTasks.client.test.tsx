@@ -9,6 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   taskFormProps: [] as Array<Record<string, unknown>>,
   getTaskDetails: vi.fn(),
+  claimTask: vi.fn(),
+  unclaimTask: vi.fn(),
+  submitTaskForm: vi.fn(),
   dismissTask: vi.fn(),
   hideTask: vi.fn(),
   unhideTask: vi.fn(),
@@ -16,6 +19,9 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/workflows/actions/workflow-actions/taskInboxActions', () => ({
   getTaskDetails: hoisted.getTaskDetails,
+  claimTask: hoisted.claimTask,
+  unclaimTask: hoisted.unclaimTask,
+  submitTaskForm: hoisted.submitTaskForm,
   dismissTask: hoisted.dismissTask,
   hideTask: hoisted.hideTask,
   unhideTask: hoisted.unhideTask,
@@ -92,11 +98,17 @@ describe('EE workflowTasks.client', () => {
     const members = getWorkflowTaskCrossFeatureMembers();
 
     await members.getTaskDetails!('task-1');
+    await members.claimTask!('task-1');
+    await members.unclaimTask!('task-1');
+    await members.completeTask!('task-1', { message: 'done' });
     await members.dismissTask!('task-2');
     await members.hideTask!('task-3');
     await members.unhideTask!('task-4');
 
     expect(hoisted.getTaskDetails).toHaveBeenCalledWith('task-1');
+    expect(hoisted.claimTask).toHaveBeenCalledWith('task-1');
+    expect(hoisted.unclaimTask).toHaveBeenCalledWith('task-1');
+    expect(hoisted.submitTaskForm).toHaveBeenCalledWith({ taskId: 'task-1', formData: { message: 'done' } });
     expect(hoisted.dismissTask).toHaveBeenCalledWith('task-2');
     expect(hoisted.hideTask).toHaveBeenCalledWith('task-3');
     expect(hoisted.unhideTask).toHaveBeenCalledWith('task-4');

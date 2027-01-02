@@ -2,11 +2,16 @@ import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { resolveMspAdminRoleId, tenantDb } from '@alga-psa/db';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+import {
+  accountingProviderLabel,
+  buildAccountingExceptionsActivitiesHref,
+} from '@shared/workflow/persistence/accountingExceptionScope';
+import { buildAccountingSettingsHref } from './syncExceptionService';
 
 /**
  * Targeted notifications for accounting sync events: connection failures,
  * refresh-token expiry countdown, and per-cycle exception summaries.
- * Recipients are the tenant's internal admins (the population that holds
+ * Recipients are the tenant's internal MSP admins (the population that holds
  * billing_settings update).
  *
  * Threshold notices are remembered in tenant_settings.settings.accountingSync
@@ -15,10 +20,20 @@ import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/
 
 export const TOKEN_EXPIRY_THRESHOLD_DAYS = [14, 7, 2] as const;
 
+export interface SyncNotificationContext {
+  adapterType?: string | null;
+  organisationName?: string | null;
+}
+
 export interface SyncNotificationService {
-  notifyConnectionExpired(realm: string, detail: string): Promise<void>;
-  notifyTokenExpiring(realm: string, daysLeft: number, thresholdDays: number): Promise<void>;
-  notifyNewExceptions(realm: string, count: number): Promise<void>;
+  notifyConnectionExpired(realm: string, detail: string, context?: SyncNotificationContext): Promise<void>;
+  notifyTokenExpiring(
+    realm: string,
+    daysLeft: number,
+    thresholdDays: number,
+    context?: SyncNotificationContext
+  ): Promise<void>;
+  notifyNewExceptions(realm: string, count: number, context?: SyncNotificationContext): Promise<void>;
 }
 
 export async function findAdminUserIds(knex: Knex, tenantId: string): Promise<string[]> {
@@ -45,7 +60,15 @@ export class DefaultSyncNotificationService implements SyncNotificationService {
     private readonly tenantId: string
   ) {}
 
-  private async broadcast(params: { title: string; message: string; link?: string }): Promise<void> {
+  private async broadcast(params: {
+    templateName: string;
+    data: Record<string, unknown>;
+    fallbackTitle: string;
+    fallbackMessage: string;
+    type: 'info' | 'warning' | 'error';
+    link: string;
+    metadata: Record<string, unknown>;
+  }): Promise<void> {
     let userIds: string[] = [];
     try {
       userIds = await findAdminUserIds(this.knex, this.tenantId);
@@ -59,44 +82,138 @@ export class DefaultSyncNotificationService implements SyncNotificationService {
 
     for (const userId of userIds) {
       try {
-        // 'system-announcement' renders its message from {{announcementTitle}}.
         await createNotificationFromTemplateInternal(this.knex, {
           tenant: this.tenantId,
           user_id: userId,
-          template_name: 'system-announcement',
-          data: { announcementTitle: `${params.title} — ${params.message}` },
-          link: params.link ?? '/msp/settings?tab=integrations&category=accounting'
+          template_name: params.templateName,
+          data: params.data,
+          type: params.type,
+          link: params.link,
+          metadata: params.metadata
         } as any);
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        // Fallback for environments where the new template migration has not yet run.
+        if (/Template 'accounting-sync-[^']+' not found/.test(message)) {
+          try {
+            await createNotificationFromTemplateInternal(this.knex, {
+              tenant: this.tenantId,
+              user_id: userId,
+              template_name: 'system-announcement',
+              data: { announcementTitle: `${params.fallbackTitle} — ${params.fallbackMessage}` },
+              type: params.type,
+              link: params.link,
+              metadata: params.metadata
+            } as any);
+            continue;
+          } catch (fallbackError) {
+            logger.warn('[accountingSync] Failed to deliver fallback sync notification', {
+              tenantId: this.tenantId,
+              userId,
+              error: fallbackError instanceof Error ? fallbackError.message : fallbackError
+            });
+            continue;
+          }
+        }
         // Notification delivery is best-effort; the exception task is the durable record.
         logger.warn('[accountingSync] Failed to deliver sync notification', {
           tenantId: this.tenantId,
           userId,
-          error: error instanceof Error ? error.message : error
+          error: message
         });
       }
     }
   }
 
-  async notifyConnectionExpired(realm: string, detail: string): Promise<void> {
+  async notifyConnectionExpired(
+    realm: string,
+    detail: string,
+    context?: SyncNotificationContext
+  ): Promise<void> {
+    const providerName = accountingProviderLabel(context?.adapterType);
+    const organisation = context?.organisationName?.trim() || realm;
+    const link = buildAccountingSettingsHref(context?.adapterType);
     await this.broadcast({
-      title: 'Accounting connection needs attention',
-      message: `The QuickBooks connection for company ${realm} failed authentication and sync is paused: ${detail}. Reconnect from Settings → Integrations → Accounting.`
+      templateName: 'accounting-sync-connection-expired',
+      data: { providerName, organisation, detail },
+      fallbackTitle: `${providerName} connection needs attention`,
+      fallbackMessage: `The ${providerName} connection for ${organisation} failed authentication and sync is paused: ${detail}. Reconnect from Settings → Integrations → Accounting.`,
+      type: 'error',
+      link,
+      metadata: {
+        adapterType: context?.adapterType ?? null,
+        providerName,
+        realm,
+        organisationName: organisation,
+        detail,
+        link
+      }
     });
   }
 
-  async notifyTokenExpiring(realm: string, daysLeft: number, thresholdDays: number): Promise<void> {
+  async notifyTokenExpiring(
+    realm: string,
+    daysLeft: number,
+    thresholdDays: number,
+    context?: SyncNotificationContext
+  ): Promise<void> {
+    const providerName = accountingProviderLabel(context?.adapterType);
+    const organisation = context?.organisationName?.trim() || realm;
+    const link = buildAccountingSettingsHref(context?.adapterType);
     await this.broadcast({
-      title: `Accounting connection expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`,
-      message: `The QuickBooks connection for company ${realm} will stop working in about ${daysLeft} days unless someone reconnects (threshold: ${thresholdDays}d). Reconnect from Settings → Integrations → Accounting.`
+      templateName: 'accounting-sync-token-expiring',
+      data: {
+        providerName,
+        organisation,
+        daysLeft: String(daysLeft),
+        thresholdDays: String(thresholdDays),
+      },
+      fallbackTitle: `${providerName} connection expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`,
+      fallbackMessage: `The ${providerName} connection for ${organisation} will stop working in about ${daysLeft} day${daysLeft === 1 ? '' : 's'} unless someone reconnects (threshold: ${thresholdDays}d). Reconnect from Settings → Integrations → Accounting.`,
+      type: 'warning',
+      link,
+      metadata: {
+        adapterType: context?.adapterType ?? null,
+        providerName,
+        realm,
+        organisationName: organisation,
+        daysLeft,
+        thresholdDays,
+        link
+      }
     });
   }
 
-  async notifyNewExceptions(realm: string, count: number): Promise<void> {
+  async notifyNewExceptions(
+    realm: string,
+    count: number,
+    context?: SyncNotificationContext
+  ): Promise<void> {
+    const providerName = accountingProviderLabel(context?.adapterType);
+    const organisation = context?.organisationName?.trim() || realm;
+    const link = buildAccountingExceptionsActivitiesHref({
+      adapterType: context?.adapterType ?? 'quickbooks_online',
+      targetRealm: realm,
+    });
     await this.broadcast({
-      title: `${count} new accounting sync exception${count === 1 ? '' : 's'}`,
-      message: `The latest QuickBooks sync cycle for company ${realm} filed ${count} new exception${count === 1 ? '' : 's'} in the task inbox.`,
-      link: '/msp/user-activities'
+      templateName: 'accounting-sync-new-exceptions',
+      data: {
+        providerName,
+        organisation,
+        count: String(count),
+      },
+      fallbackTitle: `${count} new ${providerName} sync exception${count === 1 ? '' : 's'}`,
+      fallbackMessage: `The latest ${providerName} sync cycle for ${organisation} filed ${count} new exception${count === 1 ? '' : 's'} in User Activities.`,
+      type: 'warning',
+      link,
+      metadata: {
+        adapterType: context?.adapterType ?? null,
+        providerName,
+        realm,
+        organisationName: organisation,
+        count,
+        link
+      }
     });
   }
 }

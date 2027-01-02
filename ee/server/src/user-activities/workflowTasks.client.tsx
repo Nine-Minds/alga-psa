@@ -14,6 +14,9 @@ import type {
 import dynamic from 'next/dynamic';
 import {
   getTaskDetails,
+  claimTask,
+  unclaimTask,
+  submitTaskForm,
   dismissTask,
   hideTask,
   unhideTask,
@@ -31,12 +34,23 @@ const TaskForm = dynamic(
 
 type WorkflowTaskCrossFeatureMembers = Pick<
   ActivityCrossFeatureCallbacks,
-  'getTaskDetails' | 'dismissTask' | 'hideTask' | 'unhideTask' | 'renderWorkflowTaskForm'
+  | 'getTaskDetails'
+  | 'claimTask'
+  | 'unclaimTask'
+  | 'completeTask'
+  | 'dismissTask'
+  | 'hideTask'
+  | 'unhideTask'
+  | 'renderWorkflowTaskForm'
 >;
 
 export function getWorkflowTaskCrossFeatureMembers(): WorkflowTaskCrossFeatureMembers {
   return {
     getTaskDetails: (taskId: string) => getTaskDetails(taskId),
+    claimTask: (taskId: string) => claimTask(taskId),
+    unclaimTask: (taskId: string) => unclaimTask(taskId),
+    completeTask: (taskId: string, formData: Record<string, any> = {}) =>
+      submitTaskForm({ taskId, formData }),
     dismissTask: (taskId: string) => dismissTask(taskId),
     hideTask: (taskId: string) => hideTask(taskId),
     unhideTask: (taskId: string) => unhideTask(taskId),

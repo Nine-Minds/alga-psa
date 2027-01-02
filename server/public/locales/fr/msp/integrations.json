@@ -2990,7 +2990,7 @@
         "defaultOrganisationDescription": "L’organisation par défaut est utilisée pour la synchronisation, les exports et les correspondances.",
         "outstandingItems": "Éléments en attente",
         "outstandingItemsDescription": "Éléments nécessitant encore une vérification ou une nouvelle tentative de synchronisation.",
-        "outstandingItemsReconnect": "Pour toutes les organisations liées. Ces éléments sont conservés jusqu’à la reconnexion de Xero.",
+        "outstandingItemsReconnect": "Pour toutes les organisations liées. Ces éléments sont conservés jusqu’à la reconnexion de {{provider}}.",
         "refreshTokenValidUntilProvider": "Autorisation {{provider}} valide jusqu’au {{date}}. Les jetons sont renouvelés automatiquement.",
         "syncSucceeded": "Synchronisation terminée",
         "syncStopped": "Synchronisation arrêtée",

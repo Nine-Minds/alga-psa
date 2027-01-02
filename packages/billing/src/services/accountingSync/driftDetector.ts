@@ -6,6 +6,7 @@ import type { AccountingExternalChange } from '@alga-psa/types';
 import { SyncMappingLedger } from './syncMappingLedger';
 import { MAPPING_SYNC_STATUS, type AccountingSyncCycleStats } from './accountingSync.types';
 import type { SyncExceptionService } from './syncExceptions.types';
+import { buildAccountingSettingsHref } from './syncExceptionService';
 import { isNormalizedDocumentPayload, providerForAdapterType } from './normalizedChange';
 import type { ExternalVoidOutcome } from './externalVoidApplier';
 import { distributeExternalTaxToFixedDetails } from '../delegatedFixedDetailTax';
@@ -28,6 +29,7 @@ import { findInvoiceExportInProgress } from './invoiceExportGuards';
 export interface DriftDetectorDeps {
   tenantId: string;
   targetRealm: string;
+  organisationName?: string | null;
   ledger: SyncMappingLedger;
   exceptions: SyncExceptionService;
   stats: AccountingSyncCycleStats;
@@ -595,9 +597,36 @@ export async function applyExternalDocumentChange(
   const metadata = mapping.metadata ?? {};
 
   const normalized = isNormalizedDocumentPayload(change.normalized) ? change.normalized : null;
-  const providerLabel = providerForAdapterType(deps.adapterType ?? 'quickbooks_online') === 'xero'
+  const adapterType = deps.adapterType ?? 'quickbooks_online';
+  const providerLabel = providerForAdapterType(adapterType) === 'xero'
     ? 'Xero'
     : 'QuickBooks';
+
+  const lookupInvoiceAndClient = async (invoiceId: string) => {
+    if (!deps.knex) return { invoiceNumber: null, clientId: null, clientName: null, currencyCode: null };
+    try {
+      const inv = await tenantDb(deps.knex, deps.tenantId)
+        .table('invoices')
+        .where({ invoice_id: invoiceId })
+        .select('invoice_number', 'client_id', 'currency_code')
+        .first<{ invoice_number?: string | null; client_id?: string | null; currency_code?: string | null } | undefined>();
+      const client = inv?.client_id
+        ? await tenantDb(deps.knex, deps.tenantId)
+            .table('clients')
+            .where({ client_id: inv.client_id })
+            .select('client_name')
+            .first<{ client_name?: string | null } | undefined>()
+        : undefined;
+      return {
+        invoiceNumber: inv?.invoice_number ?? null,
+        clientId: inv?.client_id ?? null,
+        clientName: client?.client_name ?? null,
+        currencyCode: inv?.currency_code ?? null,
+      };
+    } catch {
+      return { invoiceNumber: null, clientId: null, clientName: null, currencyCode: null };
+    }
+  };
 
   // QBO voids arrive as plain updates (TotalAmt 0 + PrivateNote "Voided"),
   // not as CDC-deleted entities — treat them as external voids, not drift.
@@ -627,7 +656,10 @@ export async function applyExternalDocumentChange(
       });
       deps.stats.externalVoidsApplied += 1;
       // An earlier drift exception on this invoice is moot once it is void.
-      await deps.exceptions.resolve('accounting_sync_drift', 'invoice', mapping.alga_entity_id);
+      await deps.exceptions.resolve('accounting_sync_drift', 'invoice', mapping.alga_entity_id, {
+        adapterType,
+        targetRealm: deps.targetRealm,
+      });
       logger.info('[accountingSync] External void mirrored to Alga invoice', {
         tenantId: deps.tenantId,
         invoiceId: mapping.alga_entity_id,
@@ -652,14 +684,36 @@ export async function applyExternalDocumentChange(
     });
     deps.stats.driftFound += 1;
 
+    const invInfo = await lookupInvoiceAndClient(mapping.alga_entity_id);
+    const invoiceNumber = invInfo.invoiceNumber ?? (metadata.doc_number ? String(metadata.doc_number) : null);
+    const exportedTotalCents =
+      metadata.exported_total !== null && metadata.exported_total !== undefined && Number.isFinite(Number(metadata.exported_total))
+        ? Math.round(Number(metadata.exported_total) * 100)
+        : null;
+
     const result = await deps.exceptions.createOrUpdate({
       type: 'accounting_sync_drift',
       entityType: 'invoice',
       entityId: mapping.alga_entity_id,
       title: `Exported invoice was voided or deleted in ${providerLabel} but could not be voided in Alga`,
       context: {
+        adapter_type: adapterType,
+        provider_label: providerLabel,
+        organisation_name: deps.organisationName ?? null,
+        direction: 'inbound',
+        occurred_at: change.updatedAt ?? observedAt,
+        summary_code: 'external_voided',
+        what_happened: `Invoice${invoiceNumber ? ` ${invoiceNumber}` : ''} (${providerLabel} Invoice ID: ${change.externalId}) was voided or deleted in ${providerLabel}, but Alga could not void it automatically: ${outcome.reason}`,
+        impact: `The invoice remains active in Alga while voided in ${providerLabel}.`,
+        next_step: `${outcome.reason} Then void the invoice in Alga.`,
         alga_invoice_id: mapping.alga_entity_id,
+        alga_invoice_number: invoiceNumber,
+        alga_client_id: invInfo.clientId,
+        client_name: invInfo.clientName,
         external_invoice_id: change.externalId,
+        external_invoice_number: metadata.doc_number ?? null,
+        amount_cents: exportedTotalCents,
+        currency_code: invInfo.currencyCode,
         drift_kind: 'external_voided',
         local_void_blocked_reason: blockedReason,
         resolution_hint: `${outcome.reason} Then void the invoice in Alga.`,
@@ -667,7 +721,12 @@ export async function applyExternalDocumentChange(
           total: metadata.exported_total ?? null,
           doc_number: metadata.doc_number ?? null
         },
-        realm: deps.targetRealm
+        realm: deps.targetRealm,
+        record_links: {
+          client_href: invInfo.clientId ? `/msp/clients/${encodeURIComponent(invInfo.clientId)}` : null,
+          invoice_href: `/msp/invoices/${encodeURIComponent(mapping.alga_entity_id)}`,
+          settings_href: buildAccountingSettingsHref(adapterType),
+        }
       }
     });
     if (result.created) {
@@ -760,19 +819,48 @@ export async function applyExternalDocumentChange(
   });
   deps.stats.driftFound += 1;
 
+  const driftKind = docNumberChanged && !totalChanged ? 'doc_number_changed' : 'total_changed';
+  const invInfo = await lookupInvoiceAndClient(mapping.alga_entity_id);
+  const invoiceNumber = invInfo.invoiceNumber ?? (snapshotDocNumber ? String(snapshotDocNumber) : null);
+  const externalTotalCents =
+    externalTotal !== null && Number.isFinite(externalTotal) ? Math.round(externalTotal * 100) : null;
+
   const result = await deps.exceptions.createOrUpdate({
     type: 'accounting_sync_drift',
     entityType: 'invoice',
     entityId: mapping.alga_entity_id,
     title: `Exported invoice was changed in ${providerLabel}`,
     context: {
+      adapter_type: adapterType,
+      provider_label: providerLabel,
+      organisation_name: deps.organisationName ?? null,
+      direction: 'inbound',
+      occurred_at: change.updatedAt ?? new Date().toISOString(),
+      summary_code: driftKind === 'doc_number_changed' ? 'drift_doc_number_changed' : 'drift_total_changed',
+      what_happened:
+        driftKind === 'doc_number_changed'
+          ? `Invoice${invoiceNumber ? ` ${invoiceNumber}` : ''} (${providerLabel} Invoice ID: ${change.externalId}) changed its document number in ${providerLabel} from ${snapshotDocNumber ?? '—'} to ${externalDocNumber ?? '—'}.`
+          : `Invoice${invoiceNumber ? ` ${invoiceNumber}` : ''} (${providerLabel} Invoice ID: ${change.externalId}) changed in ${providerLabel} (exported total ${snapshotTotal ?? '—'} vs ${providerLabel} total ${externalTotal ?? '—'}).`,
+      impact: `Alga and ${providerLabel} now disagree on this invoice; automatic updates are paused until resolved.`,
+      next_step: `Open the invoice in Alga to compare with ${providerLabel}, then accept the ${providerLabel} version or re-export from Alga.`,
       alga_invoice_id: mapping.alga_entity_id,
+      alga_invoice_number: invoiceNumber,
+      alga_client_id: invInfo.clientId,
+      client_name: invInfo.clientName,
       external_invoice_id: change.externalId,
-      drift_kind: docNumberChanged && !totalChanged ? 'doc_number_changed' : 'total_changed',
+      external_invoice_number: externalDocNumber ? String(externalDocNumber) : null,
+      amount_cents: externalTotalCents,
+      currency_code: invInfo.currencyCode,
+      drift_kind: driftKind,
       alga_snapshot: { total: snapshotTotal, doc_number: snapshotDocNumber },
       external_observed: { total: externalTotal, doc_number: externalDocNumber },
       tax_refresh_refused_reason: metadata.tax_refresh_refused_reason ?? null,
-      realm: deps.targetRealm
+      realm: deps.targetRealm,
+      record_links: {
+        client_href: invInfo.clientId ? `/msp/clients/${encodeURIComponent(invInfo.clientId)}` : null,
+        invoice_href: `/msp/invoices/${encodeURIComponent(mapping.alga_entity_id)}`,
+        settings_href: buildAccountingSettingsHref(adapterType),
+      }
     }
   });
   if (result.created) {

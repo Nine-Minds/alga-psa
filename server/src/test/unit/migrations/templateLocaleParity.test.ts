@@ -216,7 +216,8 @@ function internalTemplateDefs() {
   // Templates added after that migration froze its list.
   const { ALL_SCHEDULE_REMINDER_TEMPLATES } = require(path.join(migrationsDir, 'utils/templates/internal/scheduleEntryReminder.cjs'));
   const { TEMPLATES: ASSET_CHECKOUT_TEMPLATES } = require(path.join(migrationsDir, 'utils/templates/internal/assets.cjs'));
-  return [...ALL_TEMPLATES, ...ALL_SCHEDULE_REMINDER_TEMPLATES, ...ASSET_CHECKOUT_TEMPLATES];
+  const { TEMPLATES: ACCOUNTING_SYNC_TEMPLATES } = require(path.join(migrationsDir, 'utils/templates/internal/accountingSync.cjs'));
+  return [...ALL_TEMPLATES, ...ALL_SCHEDULE_REMINDER_TEMPLATES, ...ASSET_CHECKOUT_TEMPLATES, ...ACCOUNTING_SYNC_TEMPLATES];
 }
 
 /**

@@ -9,6 +9,7 @@ import { MAPPING_SYNC_STATUS } from './accountingSync.types';
 import type { SyncOperationsRepository } from './syncOperationsRepository';
 import type { SyncMappingLedger } from './syncMappingLedger';
 import type { SyncExceptionService } from './syncExceptions.types';
+import { buildAccountingSettingsHref } from './syncExceptionService';
 import { adapterSupportsOutbound } from './normalizedChange';
 import { failUnsupportedOperations } from './unsupportedOperations';
 import { findAdjustmentVoidHold } from './algapayAccounting';
@@ -18,6 +19,7 @@ interface DrainDeps {
   tenantId: string;
   adapterType: string;
   targetRealm: string;
+  organisationName?: string | null;
   ops: SyncOperationsRepository;
   ledger: SyncMappingLedger;
   exceptions: SyncExceptionService;
@@ -123,14 +125,29 @@ export async function drainVoidInvoiceOps(deps: DrainDeps): Promise<void> {
             entityId: op.alga_entity_id,
             title: 'Invoice void blocked — mapping is unlinked or points at another company',
             context: {
+              adapter_type: deps.adapterType,
+              provider_label: providerLabel,
+              organisation_name: deps.organisationName ?? null,
+              direction: 'outbound',
+              occurred_at: new Date().toISOString(),
+              summary_code: 'invoice_void_mapping_non_consumable',
+              what_happened: message,
+              impact: `The remote ${providerLabel} document was not touched.`,
+              next_step: `Relink the invoice in Accounting settings, then retry the void.`,
               alga_entity_id: op.alga_entity_id,
+              alga_invoice_id: op.alga_entity_id,
               external_entity_id: blocked.external_entity_id,
+              external_invoice_id: blocked.external_entity_id,
               attempts: op.attempts + 1,
               message,
               details:
                 `${message} The remote document was not touched. ` +
                 'Relink the invoice in the accounting mapping screen, then retry the void.',
-              realm: deps.targetRealm
+              realm: deps.targetRealm,
+              record_links: {
+                invoice_href: `/msp/invoices/${encodeURIComponent(op.alga_entity_id)}`,
+                settings_href: buildAccountingSettingsHref(deps.adapterType),
+              }
             }
           });
           deps.stats.exceptionsCreated += 1;
@@ -288,14 +305,29 @@ export async function drainVoidInvoiceOps(deps: DrainDeps): Promise<void> {
           type: 'accounting_sync_export_error',
           entityType: 'invoice',
           entityId: op.alga_entity_id,
-          title: 'Invoice void keeps failing in accounting',
+          title: `Invoice void keeps failing in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'invoice_void_failed',
+            what_happened: message,
+            impact: `The invoice is voided in Alga but could not be voided in ${providerLabel}.`,
+            next_step: `Void the invoice directly in ${providerLabel} or resolve the error, then complete this task.`,
             alga_entity_id: op.alga_entity_id,
+            alga_invoice_id: op.alga_entity_id,
             external_entity_id: externalId,
+            external_invoice_id: externalId,
             attempts: op.attempts + 1,
             message,
             details: message,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(op.alga_entity_id)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;

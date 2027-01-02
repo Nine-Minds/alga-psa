@@ -3010,7 +3010,7 @@
         "defaultOrganisationDescription": "A organização padrão é utilizada para sincronização, exportações e mapeamentos.",
         "outstandingItems": "Itens pendentes",
         "outstandingItemsDescription": "Itens que ainda precisam de revisão ou de outra tentativa de sincronização.",
-        "outstandingItemsReconnect": "Em todas as organizações associadas. Estes itens são preservados até reconectar o Xero.",
+        "outstandingItemsReconnect": "Em todas as organizações associadas. Estes itens são preservados até reconectar o {{provider}}.",
         "refreshTokenExpiredProvider": "Token do {{provider}} expirado — reconecte para retomar a sincronização.",
         "refreshTokenExpiryProvider": "O token do {{provider}} expira em {{date}}",
         "refreshTokenValidUntilProvider": "Autorização {{provider}} válida até {{date}}. Os tokens são renovados automaticamente.",

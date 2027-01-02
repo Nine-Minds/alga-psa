@@ -9,6 +9,7 @@ import type { AccountingSyncCycleStats } from './accountingSync.types';
 import type { SyncOperationsRepository } from './syncOperationsRepository';
 import type { SyncMappingLedger } from './syncMappingLedger';
 import type { SyncExceptionService } from './syncExceptions.types';
+import { buildAccountingSettingsHref } from './syncExceptionService';
 import { getDepositAccountRef } from './accountingSyncSettings';
 import { adapterSupportsOutbound } from './normalizedChange';
 import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
@@ -19,6 +20,7 @@ interface DrainDeps {
   tenantId: string;
   adapterType: string;
   targetRealm: string;
+  organisationName?: string | null;
   ops: SyncOperationsRepository;
   ledger: SyncMappingLedger;
   exceptions: SyncExceptionService;
@@ -148,9 +150,9 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
       const blocked = await deps.ledger.findNonConsumable('invoice', payload.invoiceId, deps.targetRealm);
       const message = blocked
         ? `Cannot push payment: ${blocked.deleted_at
-            ? 'invoice was unlinked from QuickBooks'
-            : 'invoice maps to a different QuickBooks company'}. Relink the invoice mapping to this company first.`
-        : `No QBO invoice mapping found for invoice ${payload.invoiceId}`;
+            ? `invoice was unlinked from ${providerLabel}`
+            : `invoice maps to a different ${providerLabel} company`}. Relink the invoice mapping to this company first.`
+        : `No ${providerLabel} invoice mapping found for invoice ${payload.invoiceId}`;
       logger.warn('[paymentPushApplier] Invoice mapping missing or non-consumable; marking failed', {
         opId: op.op_id,
         invoiceId: payload.invoiceId,
@@ -159,18 +161,47 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
       const nextStatus = await deps.ops.markFailed(deps.tenantId, op.op_id, message);
       deps.stats.opsFailed += 1;
       if (nextStatus === 'skipped') {
+        const invMeta = await tenantDb(deps.knex, deps.tenantId)
+          .table('invoices')
+          .where({ invoice_id: payload.invoiceId })
+          .select('invoice_number', 'client_id', 'currency_code')
+          .first<{ invoice_number?: string | null; client_id?: string | null; currency_code?: string | null } | undefined>()
+          .catch(() => undefined);
+        const clientRow = invMeta?.client_id
+          ? await tenantDb(deps.knex, deps.tenantId).table('clients').where({ client_id: invMeta.client_id }).first<{ client_name?: string | null } | undefined>('client_name').catch(() => undefined)
+          : undefined;
         await deps.exceptions.createOrUpdate({
           type: 'accounting_sync_export_error',
           entityType: 'invoice_payment',
           entityId: paymentId,
-          title: 'Payment push keeps failing — invoice not mapped in QBO',
+          title: `Payment push keeps failing — invoice not mapped in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'payment_push_invoice_unmapped',
+            what_happened: message,
+            impact: `The Alga payment was not pushed to ${providerLabel}.`,
+            next_step: `Link or export the invoice to ${providerLabel} in Accounting settings, then retry the payment push.`,
             alga_payment_id: paymentId,
+            payment_reference: payload.referenceNumber,
             alga_invoice_id: payload.invoiceId,
+            alga_invoice_number: invMeta?.invoice_number ?? null,
+            alga_client_id: invMeta?.client_id ?? null,
+            client_name: clientRow?.client_name ?? null,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? invMeta?.currency_code ?? null,
             attempts: op.attempts + 1,
             message,
             details: message,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              client_href: invMeta?.client_id ? `/msp/clients/${encodeURIComponent(invMeta.client_id)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;
@@ -178,12 +209,12 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
       continue;
     }
 
-    // ── Resolve client/customer mapping (QBO Customer ID) ────────────────
+    // ── Resolve client/customer mapping (Customer ID) ────────────────────
     // The client_id lives on the invoice row; the customer mapping is keyed by it.
     const invoiceRow = await tenantDb(deps.knex, deps.tenantId).table('invoices')
       .where({ invoice_id: payload.invoiceId })
-      .select('client_id')
-      .first<{ client_id: string } | undefined>();
+      .select('client_id', 'invoice_number', 'currency_code')
+      .first<{ client_id: string; invoice_number?: string | null; currency_code?: string | null } | undefined>();
 
     const clientId = invoiceRow?.client_id;
     const customerMapping = clientId
@@ -191,7 +222,7 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
       : undefined;
 
     if (!customerMapping) {
-      const message = `No QBO customer mapping found for client ${clientId ?? '(unknown)'} on invoice ${payload.invoiceId}`;
+      const message = `No ${providerLabel} customer mapping found for client ${clientId ?? '(unknown)'} on invoice ${invoiceRow?.invoice_number ?? payload.invoiceId}`;
       logger.debug('[paymentPushApplier] Customer mapping missing; marking failed', {
         opId: op.op_id,
         invoiceId: payload.invoiceId,
@@ -200,19 +231,41 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
       const nextStatus = await deps.ops.markFailed(deps.tenantId, op.op_id, message);
       deps.stats.opsFailed += 1;
       if (nextStatus === 'skipped') {
+        const clientRow = clientId
+          ? await tenantDb(deps.knex, deps.tenantId).table('clients').where({ client_id: clientId }).first<{ client_name?: string | null } | undefined>('client_name').catch(() => undefined)
+          : undefined;
         await deps.exceptions.createOrUpdate({
           type: 'accounting_sync_export_error',
           entityType: 'invoice_payment',
           entityId: paymentId,
-          title: 'Payment push keeps failing — customer not mapped in QBO',
+          title: `Payment push keeps failing — customer not mapped in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'payment_push_customer_unmapped',
+            what_happened: message,
+            impact: `The Alga payment was not pushed to ${providerLabel}.`,
+            next_step: `Map the client to a ${providerLabel} customer in Accounting settings, then retry the payment push.`,
             alga_payment_id: paymentId,
+            payment_reference: payload.referenceNumber,
             alga_invoice_id: payload.invoiceId,
-            alga_client_id: clientId,
+            alga_invoice_number: invoiceRow?.invoice_number ?? null,
+            alga_client_id: clientId ?? null,
+            client_name: clientRow?.client_name ?? null,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? invoiceRow?.currency_code ?? null,
             attempts: op.attempts + 1,
             message,
             details: message,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              client_href: clientId ? `/msp/clients/${encodeURIComponent(clientId)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;
@@ -251,13 +304,32 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
           entityId: paymentId,
           title: `Payment push keeps failing — ${providerLabel} invoice could not be verified`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'payment_push_invoice_verify_failed',
+            what_happened: readMessage,
+            impact: `The Alga payment was not pushed to ${providerLabel}.`,
+            next_step: `Check the ${providerLabel} connection and invoice mapping, then retry sync.`,
             alga_payment_id: paymentId,
+            payment_reference: payload.referenceNumber,
             alga_invoice_id: payload.invoiceId,
+            alga_invoice_number: invoiceRow?.invoice_number ?? null,
+            alga_client_id: clientId ?? null,
             external_invoice_id: invoiceExternalId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? invoiceRow?.currency_code ?? null,
             attempts: op.attempts + 1,
             message: readMessage,
             details: readMessage,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              client_href: clientId ? `/msp/clients/${encodeURIComponent(clientId)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;
@@ -281,14 +353,33 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
           entityId: paymentId,
           title: `Payment push blocked — ${providerLabel} invoice is missing`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'payment_push_invoice_missing',
+            what_happened: message,
+            impact: `The Alga payment was not pushed to ${providerLabel}.`,
+            next_step: `Re-link the invoice in Accounting settings, then retry the payment push.`,
             alga_payment_id: paymentId,
+            payment_reference: payload.referenceNumber,
             alga_invoice_id: payload.invoiceId,
+            alga_invoice_number: invoiceRow?.invoice_number ?? null,
+            alga_client_id: clientId ?? null,
             external_invoice_id: invoiceExternalId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? invoiceRow?.currency_code ?? null,
             attempts: op.attempts + 1,
             message,
             details:
               `${message}. Re-link the invoice in the accounting mapping screen, then retry the payment push.`,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              client_href: clientId ? `/msp/clients/${encodeURIComponent(clientId)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;
@@ -394,12 +485,27 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
           entityId: paymentId,
           title: `Pushed payment was not applied to its invoice in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'pushed_payment_unapplied',
+            what_happened:
+              `${providerLabel} accepted the payment (${providerLabel} Payment ID: ${externalPaymentId}) ` +
+              `but recorded it as unapplied customer credit because ${providerLabel} Invoice ID ${invoiceExternalId} had no open balance.`,
+            impact: `The payment exists in ${providerLabel} as unapplied credit instead of settling the invoice.`,
+            next_step: `Open ${providerLabel} to apply or refund the unapplied credit, then resolve this task.`,
             reason: 'pushed_payment_unapplied',
             alga_payment_id: paymentId,
+            payment_reference: payload.referenceNumber,
             alga_invoice_id: payload.invoiceId,
+            alga_invoice_number: invoiceRow?.invoice_number ?? null,
+            alga_client_id: clientId ?? null,
             external_payment_id: externalPaymentId,
             external_invoice_id: invoiceExternalId,
             amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? invoiceRow?.currency_code ?? null,
             unapplied_amount_cents: unappliedCents,
             ...(providerOps ? {} : { unapplied_amount: fromMinorUnits(unappliedCents, 'en-US', currency) }),
             message:
@@ -408,7 +514,12 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
             details:
               `Payment ${externalPaymentId} for invoice ${invoiceExternalId}: ` +
               `unapplied=${unappliedCents} cents`,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              client_href: clientId ? `/msp/clients/${encodeURIComponent(clientId)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         if (result.created) {
@@ -437,14 +548,34 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
           type: 'accounting_sync_export_error',
           entityType: 'invoice_payment',
           entityId: paymentId,
-          title: 'Payment push keeps failing in accounting',
+          title: `Payment push keeps failing in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'payment_push_failed',
+            what_happened: message,
+            impact: `The Alga payment could not be pushed to ${providerLabel} after ${op.attempts + 1} attempts.`,
+            next_step: `Review the error details and ${providerLabel} settings, then retry sync.`,
             alga_payment_id: paymentId,
+            payment_reference: payload.referenceNumber,
             alga_invoice_id: payload.invoiceId,
+            alga_invoice_number: invoiceRow?.invoice_number ?? null,
+            alga_client_id: clientId ?? null,
+            external_invoice_id: invoiceExternalId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? invoiceRow?.currency_code ?? null,
             attempts: op.attempts + 1,
             message,
             details: message,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              client_href: clientId ? `/msp/clients/${encodeURIComponent(clientId)}` : null,
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.invoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;

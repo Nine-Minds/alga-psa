@@ -12,13 +12,16 @@ const mocks = vi.hoisted(() => ({
   filterPrefInstances: 0,
   setSavedFilters: vi.fn(),
   setViewMode: vi.fn(),
+  replace: vi.fn(),
+  search: '',
+  savedFilters: null as any,
   cards: null as any,
   table: null as any,
 }));
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(''),
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(mocks.search),
+  useRouter: () => ({ replace: mocks.replace, push: vi.fn() }),
   usePathname: () => '/msp/user-activities',
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -28,7 +31,7 @@ vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: (key: string, opts: any) => {
     if (key === 'activitiesTableFilters') {
       mocks.filterPrefInstances += 1;
-      return { value: opts.defaultValue, setValue: mocks.setSavedFilters, hasLoadedInitial: true, hasResolved: true };
+      return { value: mocks.savedFilters ?? opts.defaultValue, setValue: mocks.setSavedFilters, hasLoadedInitial: true, hasResolved: true };
     }
     return { value: 'cards', setValue: mocks.setViewMode, hasLoadedInitial: true, hasResolved: true };
   },
@@ -56,8 +59,11 @@ const click = (container: HTMLElement, sel: string) => act(() => { (container.qu
 beforeEach(() => {
   mocks.cards = null;
   mocks.table = null;
+  mocks.search = '';
+  mocks.savedFilters = null;
   mocks.setSavedFilters.mockReset();
   mocks.setViewMode.mockReset();
+  mocks.replace.mockReset();
 });
 afterEach(cleanup);
 
@@ -126,5 +132,40 @@ describe('UserActivitiesDashboard shared filters', () => {
     click(container, '#to-cards');
     expect(mocks.cards.filterState.hasOverride).toBe(false);
     expect(mocks.cards.filterState.filters.types).toEqual(DEFAULT_TABLE_TYPES);
+  });
+
+  it('accounting-exceptions deep link bypasses unrelated saved filters and cards mode without persisting, and clearing restores saved state', () => {
+    const unrelatedSaved = {
+      types: [ActivityType.TICKET],
+      clientIds: ['c1'],
+      isClosed: true,
+      search: 'unrelated',
+    };
+    mocks.savedFilters = unrelatedSaved;
+    mocks.search = 'scope=accounting-exceptions&provider=quickbooks_online&realm=r1';
+
+    const { container } = render(<UserActivitiesDashboard />);
+
+    expect(container.querySelector('#table')).toBeTruthy();
+    expect(mocks.table.filterState.hasOverride).toBe(true);
+    expect(mocks.table.filterState.isReady).toBe(true);
+    expect(mocks.table.filterState.filters).toEqual({
+      types: [ActivityType.WORKFLOW_TASK],
+      isClosed: false,
+      taskScope: 'accounting_exceptions',
+      accountingProvider: 'quickbooks_online',
+      accountingRealm: 'r1',
+    });
+    expect(mocks.setSavedFilters).not.toHaveBeenCalled();
+    expect(mocks.setViewMode).not.toHaveBeenCalled();
+
+    act(() => { mocks.table.onClearAccountingExceptionScope(); });
+
+    expect(mocks.replace).toHaveBeenCalledWith('/msp/user-activities', { scroll: false });
+    expect(container.querySelector('#cards')).toBeTruthy();
+    expect(mocks.cards.filterState.hasOverride).toBe(false);
+    expect(mocks.cards.filterState.filters).toEqual(unrelatedSaved);
+    expect(mocks.setSavedFilters).not.toHaveBeenCalled();
+    expect(mocks.setViewMode).not.toHaveBeenCalled();
   });
 });

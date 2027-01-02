@@ -31,6 +31,7 @@ export type AccountingExternalChangeEntity = 'Customer' | 'Payment' | 'Invoice' 
 /** Provider-neutral allocation of an external payment/credit to an invoice. */
 export interface NormalizedExternalPaymentAllocation {
   externalInvoiceId: string;
+  externalInvoiceNumber?: string | null;
   amountCents: number;
 }
 
@@ -44,6 +45,10 @@ export interface NormalizedExternalPaymentPayload {
   currency?: string;
   /** Bookkeeping date recorded by the provider (ISO 8601). */
   txnDate?: string;
+  /** Provider-side customer/contact ID when reported on the payment. */
+  customerExternalId?: string | null;
+  /** Provider-side customer/contact display name when reported on the payment. */
+  customerName?: string | null;
   totalCents?: number;
   unappliedCents?: number;
   allocations: NormalizedExternalPaymentAllocation[];

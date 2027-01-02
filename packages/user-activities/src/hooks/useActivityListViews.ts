@@ -22,7 +22,9 @@ import {
   ACTIVITY_LIST_ADDRESS,
   ACTIVITY_LIST_PARAMS,
   activityFiltersFromAddress,
+  buildAccountingExceptionOverrideFilters,
   LEFT_OUT,
+  parseAccountingExceptionAddress,
   toActivityFilterValues,
   type ActivityFilterValues,
 } from '../lib/activityFilterValues';
@@ -83,7 +85,13 @@ const PRIORITY_TYPES = { ticket: ActivityType.TICKET, project_task: ActivityType
 /** How the page was opened. `initial` is undefined for a view that has to be loaded first. */
 function readOpening(loaded: LoadedActivityListViews | undefined, given: URLSearchParams) {
   const address = upgradeListAddress(given, ACTIVITY_LIST_ADDRESS);
-  const asked = addressedListView(address, ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS);
+  const accountingException = parseAccountingExceptionAddress(address);
+  const accountingOverride = accountingException
+    ? buildAccountingExceptionOverrideFilters(accountingException)
+    : undefined;
+  const asked = accountingException
+    ? undefined
+    : addressedListView(address, ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS);
   const collection = loaded?.collection ?? NO_VIEWS;
   const initial: LoadedActivityListViews | undefined = loaded && asked
     ? listViewsAtAddress(loaded, address, ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS)
@@ -92,12 +100,17 @@ function readOpening(loaded: LoadedActivityListViews | undefined, given: URLSear
   const viewFilters = activityViewFilters(settings);
   return {
     address,
+    accountingOverride,
     initial,
     live: settings && createActivityListViewAdapter().apply(settings, { filters: viewFilters, pageSize: DEFAULT_ACTIVITY_PAGE_SIZE }),
-    filters: settings ? activityFiltersFromAddress(address, viewFilters) ?? viewFilters : undefined,
+    filters: accountingException
+      ? undefined
+      : (settings ? activityFiltersFromAddress(address, viewFilters) ?? viewFilters : undefined),
     // The links to one activity and to the notifications open the page as it was left.
+    // Note: accounting-exception links hold `base.hasOverride = true` while active (so start
+    // view is skipped until cleared), and once cleared the user's saved view restores cleanly.
     skipsStartView: Boolean(parseActivityKey(address.get(ACTIVITY_BOARD_PARAM))) || address.has('focus'),
-    isDecided: Boolean(initial) && (
+    isDecided: Boolean(initial) && !accountingException && (
       collection.views.length === 0 || asked === null || Boolean(settings)
       || pickListAddress(address, ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS) !== ''
     ),
@@ -118,7 +131,11 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
   const searchParams = useSearchParams();
   const [opened] = useState(() => readOpening(loaded, new URLSearchParams(searchParams?.toString())));
   const report = useDroppedActivityReport();
-  const base = useActivityFilterState({ initialAddressFilters: opened.filters, onDropped: report });
+  const base = useActivityFilterState({
+    initialOverride: opened.accountingOverride,
+    initialAddressFilters: opened.filters,
+    onDropped: report,
+  });
   const filterOptions = useActivityFilterOptions(base.filters.types);
   const table = useActivityTableState(opened.live ?? undefined);
   const { value: remembered, setValue: remember, hasResolved: isRememberedResolved } = useUserPreference<AppliedListView | null>(
@@ -231,7 +248,7 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
 
   // ── What the page opens with ──────────────────────────────────────────────
   useEffect(() => {
-    if (isDecided || isLoading) return;
+    if (isDecided || isLoading || base.hasOverride) return;
     if (!base.isEdited && !activeView && base.layer !== 'address') {
       const visible = (viewId: string | null | undefined) => views.find((view) => view.view_id === viewId);
       const asked = opened.initial ? undefined : visible(opened.address.get(LIST_VIEW_URL_PARAM));
@@ -368,7 +385,19 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
   const appliedValues = toActivityFilterValues(activityViewFilters(appliedSettings));
   const addressText = searchParams?.toString() ?? '';
   useEffect(() => {
-    if (!loaded || !isSettled) return;
+    const target = parseAccountingExceptionAddress(new URLSearchParams(addressText));
+    if (target) {
+      const next = buildAccountingExceptionOverrideFilters(target);
+      if (
+        latest.current.filters.taskScope !== next.taskScope ||
+        latest.current.filters.accountingProvider !== next.accountingProvider ||
+        latest.current.filters.accountingRealm !== next.accountingRealm
+      ) {
+        latest.current.setOverrideFilters(next);
+      }
+      return;
+    }
+    if (!loaded || !isSettled || latest.current.hasOverride) return;
     const asked = addressedListView(new URLSearchParams(window.location.search), ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS);
     const params = listViewParam(viewId, defaultViewId);
     if (asked === undefined && params[LIST_VIEW_URL_PARAM]) row.current?.viewSaved({ values: appliedValues }, params);

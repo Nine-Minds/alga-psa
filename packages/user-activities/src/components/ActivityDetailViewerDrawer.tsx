@@ -34,6 +34,10 @@ import { PartialBlock } from '@blocknote/core';
 import { useActivityCrossFeature } from "@alga-psa/ui/context";
 import { AdHocDetailPanel } from "./AdHocDetailPanel";
 import { OpportunityActivityPanel } from "./OpportunityActivityPanel";
+import {
+  WorkflowTaskDetailPanel,
+  dispatchAccountingExceptionsChanged,
+} from "./AccountingExceptionDetailsPanel";
 import { DrawerBack, DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Pencil } from 'lucide-react';
 
@@ -484,7 +488,7 @@ export function ActivityDetailViewerDrawer({
             setContent(
               <div className="h-full">
                 <DrawerHeader title={t('drawer.workflowTaskTitle', { defaultValue: 'Workflow task' })} />
-                <div className="bg-gray-50 p-tile rounded-md">
+                <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
                   {t('drawer.enterpriseOnly', { defaultValue: 'Workflow tasks are a Pro feature.' })}
                 </div>
               </div>
@@ -493,47 +497,69 @@ export function ActivityDetailViewerDrawer({
           }
 
           const taskDetails = await ctx.getTaskDetails(activityId);
-
-          if (taskDetails.formId && taskDetails.formSchema && taskDetails.formSchema.jsonSchema) {
-            let initialDataForForm = taskDetails.responseData || {};
-            if (!taskDetails.responseData || Object.keys(taskDetails.responseData).length === 0) {
-              if (taskDetails.formSchema.defaultValues) {
-                initialDataForForm = processTemplateVariables(
-                  taskDetails.formSchema.defaultValues,
-                  taskDetails.contextData
-                );
-              }
+          const hasForm = Boolean(taskDetails.formId && taskDetails.formSchema && taskDetails.formSchema.jsonSchema);
+          let initialDataForForm = taskDetails.responseData || {};
+          if (hasForm && (!taskDetails.responseData || Object.keys(taskDetails.responseData).length === 0)) {
+            if (taskDetails.formSchema.defaultValues) {
+              initialDataForForm = processTemplateVariables(
+                taskDetails.formSchema.defaultValues,
+                taskDetails.contextData
+              );
             }
-
-            setContent(
-              <div className="h-full">
-                <DrawerHeader title={t('drawer.workflowTaskTitle', { defaultValue: 'Workflow task' })} />
-                {ctx.renderWorkflowTaskForm({
-                  taskId: activityId,
-                  schema: taskDetails.formSchema.jsonSchema || {},
-                  uiSchema: taskDetails.formSchema.uiSchema || {},
-                  initialFormData: initialDataForForm,
-                  onComplete: () => {
-                    // Invalidate cache for this activity type
-                    invalidateCache(ActivityType.WORKFLOW_TASK);
-                    onActionComplete?.();
-                  },
-                  contextData: taskDetails.contextData,
-                  executionId: taskDetails.executionId,
-                  isInDrawer: true,
-                })}
-              </div>
-            );
-          } else {
-            setContent(
-              <div className="h-full">
-                <DrawerHeader title={t('drawer.workflowTaskTitle', { defaultValue: 'Workflow task' })} />
-                <div className="bg-gray-50 p-tile rounded-md">
-                  {taskDetails.description || t('drawer.noAdditionalDetails', { defaultValue: 'No additional details available.' })}
-                </div>
-              </div>
-            );
           }
+
+          const refreshWorkflowTask = async () => {
+            invalidateCache(ActivityType.WORKFLOW_TASK);
+            notifyInvalidated();
+            await loadContent();
+          };
+
+          const closeAndRefreshWorkflowTask = () => {
+            invalidateCache(ActivityType.WORKFLOW_TASK);
+            notifyInvalidated();
+            onActionComplete?.();
+          };
+
+          const claimTask = ctx.claimTask;
+          const unclaimTask = ctx.unclaimTask;
+          const completeTask = ctx.completeTask;
+          const dismissTask = ctx.dismissTask;
+          const renderWorkflowTaskForm = ctx.renderWorkflowTaskForm;
+
+          setContent(
+            <WorkflowTaskDetailPanel
+              taskDetails={taskDetails}
+              currentUserId={currentUser.user_id}
+              onClaim={claimTask ? async () => { await claimTask(activityId); } : undefined}
+              onUnclaim={unclaimTask ? async () => { await unclaimTask(activityId); } : undefined}
+              onComplete={
+                completeTask
+                  ? async (formData) => { await completeTask(activityId, formData); }
+                  : undefined
+              }
+              onDismiss={dismissTask ? async () => { await dismissTask(activityId); } : undefined}
+              onRefresh={refreshWorkflowTask}
+              onCloseAndRefresh={closeAndRefreshWorkflowTask}
+              renderForm={
+                hasForm && renderWorkflowTaskForm
+                  ? () =>
+                      renderWorkflowTaskForm({
+                        taskId: activityId,
+                        schema: taskDetails.formSchema.jsonSchema || {},
+                        uiSchema: taskDetails.formSchema.uiSchema || {},
+                        initialFormData: initialDataForForm,
+                        onComplete: () => {
+                          dispatchAccountingExceptionsChanged();
+                          closeAndRefreshWorkflowTask();
+                        },
+                        contextData: taskDetails.contextData,
+                        executionId: taskDetails.executionId,
+                        isInDrawer: true,
+                      })
+                  : undefined
+              }
+            />
+          );
           break;
         }
 

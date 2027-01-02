@@ -2009,19 +2009,34 @@ function normalizeXeroPayment(record: Record<string, any>): AccountingExternalCh
   const amountCents = toMinorUnits(Number(record?.Amount), 'en-US', currency ?? 'USD');
   const allocations: NormalizedExternalPaymentPayload['allocations'] = [];
   const invoiceId = record?.Invoice?.InvoiceID;
+  const externalInvoiceNumber =
+    typeof record?.Invoice?.InvoiceNumber === 'string' && record.Invoice.InvoiceNumber.trim().length > 0
+      ? record.Invoice.InvoiceNumber.trim()
+      : null;
   if (invoiceId && Number.isFinite(amountCents) && amountCents > 0) {
-    allocations.push({ externalInvoiceId: String(invoiceId), amountCents });
+    allocations.push({
+      externalInvoiceId: String(invoiceId),
+      ...(externalInvoiceNumber ? { externalInvoiceNumber } : {}),
+      amountCents
+    });
   }
   const isCreditApplication = Boolean(record?.CreditNote?.CreditNoteID);
   const reference =
     typeof record?.Reference === 'string' && record.Reference.trim().length > 0
       ? record.Reference.trim()
       : externalId;
+  const contact = record?.Invoice?.Contact ?? record?.Contact;
+  const customerExternalId =
+    contact?.ContactID !== undefined && contact?.ContactID !== null ? String(contact.ContactID) : null;
+  const customerName =
+    typeof contact?.Name === 'string' && contact.Name.trim().length > 0 ? contact.Name.trim() : null;
 
   const normalized: NormalizedExternalPaymentPayload = {
     reference,
     currency,
     txnDate: xeroDateToIso(record?.Date) ?? undefined,
+    customerExternalId,
+    customerName,
     totalCents: Number.isFinite(amountCents) ? amountCents : undefined,
     allocations,
     isCreditApplication,
@@ -2046,6 +2061,7 @@ function normalizeXeroPayment(record: Record<string, any>): AccountingExternalCh
 interface NormalizedXeroAllocation {
   allocationId: string | null;
   invoiceId: string;
+  invoiceNumber?: string | null;
   amountCents: number;
   date: string | null;
 }
@@ -2053,14 +2069,30 @@ interface NormalizedXeroAllocation {
 function makeCreditAllocationChange(
   record: Record<string, any>,
   externalId: string,
-  allocation: { invoiceId: string; amountCents: number; date: string | null },
+  allocation: { invoiceId: string; invoiceNumber?: string | null; amountCents: number; date: string | null },
   providerMetadata: Record<string, unknown>
 ): AccountingExternalChange {
+  const customerExternalId =
+    record?.Contact?.ContactID !== undefined && record?.Contact?.ContactID !== null
+      ? String(record.Contact.ContactID)
+      : null;
+  const customerName =
+    typeof record?.Contact?.Name === 'string' && record.Contact.Name.trim().length > 0
+      ? record.Contact.Name.trim()
+      : null;
+  const currency = typeof record?.CurrencyCode === 'string' ? String(record.CurrencyCode) : undefined;
   const normalized: NormalizedExternalPaymentPayload = {
     reference: `Xero credit note ${record?.CreditNoteNumber ?? record?.CreditNoteID ?? ''}`,
+    currency,
     txnDate: allocation.date ?? undefined,
+    customerExternalId,
+    customerName,
     totalCents: allocation.amountCents,
-    allocations: [{ externalInvoiceId: allocation.invoiceId, amountCents: allocation.amountCents }],
+    allocations: [{
+      externalInvoiceId: allocation.invoiceId,
+      ...(allocation.invoiceNumber ? { externalInvoiceNumber: allocation.invoiceNumber } : {}),
+      amountCents: allocation.amountCents,
+    }],
     isCreditApplication: true,
     providerMetadata
   };
@@ -2111,6 +2143,10 @@ function normalizeXeroCreditAllocations(record: Record<string, any>): Accounting
     allocations.push({
       allocationId: typeof allocation?.AllocationID === 'string' ? allocation.AllocationID : null,
       invoiceId: String(invoiceId),
+      invoiceNumber:
+        typeof allocation?.Invoice?.InvoiceNumber === 'string' && allocation.Invoice.InvoiceNumber.trim().length > 0
+          ? allocation.Invoice.InvoiceNumber.trim()
+          : null,
       amountCents,
       date: xeroDateToIso(allocation?.Date)
     });

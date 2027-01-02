@@ -2,15 +2,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, any>;
 
+interface RecordedQuery {
+  table: string;
+  wheres: Array<unknown>;
+  joins: Array<string>;
+}
+
+const createNotificationMock = vi.hoisted(() =>
+  vi.fn<(_knex: unknown, payload: Record<string, unknown>) => Promise<{ internal_notification_id: string }>>(
+    async () => ({ internal_notification_id: 'n1' })
+  )
+);
+
 const world = {
   roles: [] as Row[],
   users: [] as Row[],
   user_roles: [] as Row[],
+  queries: [] as RecordedQuery[],
 };
 
 function makeBuilder(table: string) {
   const joins: string[] = [];
   const filters: Array<(row: Row) => boolean> = [];
+  const record: RecordedQuery = { table, wheres: [], joins };
+  world.queries.push(record);
   let distinctCol: string | null = null;
 
   const unqualify = (column: string) => column.replace(/^[^.]+\./, '');
@@ -61,16 +76,19 @@ function makeBuilder(table: string) {
     },
     where(criteria: Row | string, value?: unknown) {
       if (typeof criteria === 'string') {
+        record.wheres.push([criteria, value]);
         const col = unqualify(criteria);
         filters.push((row) => row[col] === value);
         return builder;
       }
+      record.wheres.push([criteria]);
       filters.push((row) =>
         Object.entries(criteria).every(([col, expected]) => row[unqualify(col)] === expected)
       );
       return builder;
     },
     whereNot(column: string, value: unknown) {
+      record.wheres.push({ not: [column, value] });
       const col = unqualify(column);
       filters.push((row) => row[col] !== value);
       return builder;
@@ -102,32 +120,38 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions', () => ({
-  createNotificationFromTemplateInternal: vi.fn(async () => undefined),
+  createNotificationFromTemplateInternal: createNotificationMock,
 }));
 
-import { findAdminUserIds } from './syncNotificationService';
+import { DefaultSyncNotificationService, findAdminUserIds } from './syncNotificationService';
+
+function resetWorld() {
+  world.queries = [];
+  world.roles = [
+    { role_id: 'role-portal-admin', role_name: 'Admin', msp: false, client: true, system_role_key: null },
+    { role_id: 'role-fake-msp-admin', role_name: 'Admin', msp: true, client: false, system_role_key: null },
+    { role_id: 'role-keyed-admin', role_name: 'Admin', msp: true, client: false, system_role_key: 'msp_admin' },
+  ];
+  world.users = [
+    { user_id: 'active-admin', user_type: 'internal', is_inactive: false },
+    { user_id: 'inactive-admin', user_type: 'internal', is_inactive: true },
+    { user_id: 'client-on-admin', user_type: 'client', is_inactive: false },
+    { user_id: 'fake-admin-holder', user_type: 'internal', is_inactive: false },
+    { user_id: 'portal-admin-holder', user_type: 'internal', is_inactive: false },
+  ];
+  world.user_roles = [
+    { user_id: 'active-admin', role_id: 'role-keyed-admin' },
+    { user_id: 'inactive-admin', role_id: 'role-keyed-admin' },
+    { user_id: 'client-on-admin', role_id: 'role-keyed-admin' },
+    { user_id: 'fake-admin-holder', role_id: 'role-fake-msp-admin' },
+    { user_id: 'portal-admin-holder', role_id: 'role-portal-admin' },
+  ];
+}
 
 describe('findAdminUserIds', () => {
   beforeEach(() => {
-    world.roles = [
-      { role_id: 'role-portal-admin', role_name: 'Admin', msp: false, client: true, system_role_key: null },
-      { role_id: 'role-fake-msp-admin', role_name: 'Admin', msp: true, client: false, system_role_key: null },
-      { role_id: 'role-keyed-admin', role_name: 'Admin', msp: true, client: false, system_role_key: 'msp_admin' },
-    ];
-    world.users = [
-      { user_id: 'active-admin', user_type: 'internal', is_inactive: false },
-      { user_id: 'inactive-admin', user_type: 'internal', is_inactive: true },
-      { user_id: 'client-on-admin', user_type: 'client', is_inactive: false },
-      { user_id: 'fake-admin-holder', user_type: 'internal', is_inactive: false },
-      { user_id: 'portal-admin-holder', user_type: 'internal', is_inactive: false },
-    ];
-    world.user_roles = [
-      { user_id: 'active-admin', role_id: 'role-keyed-admin' },
-      { user_id: 'inactive-admin', role_id: 'role-keyed-admin' },
-      { user_id: 'client-on-admin', role_id: 'role-keyed-admin' },
-      { user_id: 'fake-admin-holder', role_id: 'role-fake-msp-admin' },
-      { user_id: 'portal-admin-holder', role_id: 'role-portal-admin' },
-    ];
+    vi.clearAllMocks();
+    resetWorld();
   });
 
   it('returns only active internal holders of the keyed MSP Admin role', async () => {
@@ -149,5 +173,83 @@ describe('findAdminUserIds', () => {
 
     const ids = await findAdminUserIds({} as any, 'tenant-1');
     expect(ids).toEqual([]);
+  });
+});
+
+describe('DefaultSyncNotificationService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetWorld();
+  });
+
+  it('scopes admin recipients to the resolved keyed MSP Admin role and emits localized QBO exception link', async () => {
+    const service = new DefaultSyncNotificationService({} as any, 'tenant-1');
+    await service.notifyNewExceptions('realm-qbo-1', 4, {
+      adapterType: 'quickbooks_online',
+      organisationName: 'Acme QBO Co',
+    });
+
+    const userQuery = world.queries.find((q) => q.table === 'users');
+    expect(userQuery?.wheres).toContainEqual(['users.user_type', 'internal']);
+    expect(userQuery?.wheres).toContainEqual(['user_roles.role_id', 'role-keyed-admin']);
+    expect(userQuery?.joins).toEqual(['user_roles']);
+
+    expect(createNotificationMock).toHaveBeenCalledTimes(1);
+    expect(createNotificationMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tenant: 'tenant-1',
+        user_id: 'active-admin',
+        template_name: 'accounting-sync-new-exceptions',
+        type: 'warning',
+        data: {
+          providerName: 'QuickBooks',
+          organisation: 'Acme QBO Co',
+          count: '4',
+        },
+        link: '/msp/user-activities?scope=accounting-exceptions&provider=quickbooks_online&realm=realm-qbo-1',
+        metadata: expect.objectContaining({
+          adapterType: 'quickbooks_online',
+          providerName: 'QuickBooks',
+          realm: 'realm-qbo-1',
+          organisationName: 'Acme QBO Co',
+          count: 4,
+        }),
+      })
+    );
+  });
+
+  it('labels Xero notifications as Xero with Xero deep-link and never hardcodes QuickBooks', async () => {
+    const service = new DefaultSyncNotificationService({} as any, 'tenant-1');
+    await service.notifyNewExceptions('xero-conn-3', 2, {
+      adapterType: 'xero',
+      organisationName: 'Northwind Xero',
+    });
+    await service.notifyConnectionExpired('xero-conn-3', 'refresh token expired', {
+      adapterType: 'xero',
+      organisationName: 'Northwind Xero',
+    });
+    await service.notifyTokenExpiring('xero-conn-3', 5, 7, {
+      adapterType: 'xero',
+      organisationName: 'Northwind Xero',
+    });
+
+    expect(createNotificationMock).toHaveBeenCalledTimes(3);
+    expect(createNotificationMock.mock.calls[0]?.[1]).toMatchObject({
+      template_name: 'accounting-sync-new-exceptions',
+      data: { providerName: 'Xero', organisation: 'Northwind Xero', count: '2' },
+      link: '/msp/user-activities?scope=accounting-exceptions&provider=xero&realm=xero-conn-3',
+    });
+    expect(createNotificationMock.mock.calls[1]?.[1]).toMatchObject({
+      template_name: 'accounting-sync-connection-expired',
+      data: { providerName: 'Xero', organisation: 'Northwind Xero', detail: 'refresh token expired' },
+      link: '/msp/settings?tab=integrations&category=accounting&accounting_integration=xero',
+    });
+    expect(createNotificationMock.mock.calls[2]?.[1]).toMatchObject({
+      template_name: 'accounting-sync-token-expiring',
+      data: { providerName: 'Xero', organisation: 'Northwind Xero', daysLeft: '5', thresholdDays: '7' },
+      link: '/msp/settings?tab=integrations&category=accounting&accounting_integration=xero',
+    });
+    expect(JSON.stringify(createNotificationMock.mock.calls)).not.toContain('QuickBooks');
   });
 });

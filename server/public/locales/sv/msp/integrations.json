@@ -3010,7 +3010,7 @@
         "defaultOrganisationDescription": "Standardorganisationen används för synkronisering, exporter och mappningar.",
         "outstandingItems": "Utestående poster",
         "outstandingItemsDescription": "Poster som fortfarande behöver granskas eller synkroniseras igen.",
-        "outstandingItemsReconnect": "För alla länkade organisationer. Dessa poster behålls tills du återansluter Xero.",
+        "outstandingItemsReconnect": "För alla länkade organisationer. Dessa poster behålls tills du återansluter {{provider}}.",
         "refreshTokenExpiredProvider": "Token för {{provider}} har gått ut – anslut igen för att återuppta synkroniseringen.",
         "refreshTokenExpiryProvider": "Token för {{provider}} går ut {{date}}",
         "refreshTokenValidUntilProvider": "Auktorisering för {{provider}} är giltig till {{date}}. Token förnyas automatiskt.",

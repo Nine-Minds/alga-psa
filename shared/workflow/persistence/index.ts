@@ -57,6 +57,23 @@ export {
   WorkflowTaskNotFoundError,
 } from './workflowTaskAccess';
 export type { WorkflowTaskAccessFields, WorkflowTaskSubject } from './workflowTaskAccess';
+export {
+  ACCOUNTING_EXCEPTION_TASK_TYPES,
+  ACCOUNTING_EXCEPTIONS_CHANGED_EVENT,
+  ACCOUNTING_EXCEPTIONS_TASK_SCOPE,
+  ACCOUNTING_EXCEPTIONS_URL_SCOPE,
+  OPEN_EXCEPTION_STATUSES,
+  accountingProviderLabel,
+  applyAccountingExceptionScope,
+  buildAccountingExceptionsActivitiesHref,
+  isAccountingExceptionProvider,
+  isAccountingExceptionTaskType,
+} from './accountingExceptionScope';
+export type {
+  AccountingExceptionProvider,
+  AccountingExceptionScopeFilter,
+  AccountingExceptionTaskType,
+} from './accountingExceptionScope';
 export { listPublishedWorkflowDefinitions } from './publishedWorkflowLookup';
 
 export { WORKFLOW_DRAFT_TAG_REFERRER, WORKFLOW_VERSION_TAG_REFERRER, writeWorkflowTagReferences, exportWorkflowTagSelections } from './workflowTagReferences';

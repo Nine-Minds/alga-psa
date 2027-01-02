@@ -102,7 +102,12 @@ describe('driftDetector', () => {
     expect(stats.driftFound).toBe(0);
     expect(exceptions.createOrUpdate).not.toHaveBeenCalled();
     // A drift exception filed earlier on this invoice is moot once it is void.
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_drift', 'invoice', 'alga-inv-001');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_drift',
+      'invoice',
+      'alga-inv-001',
+      { adapterType: 'quickbooks_online', targetRealm: 'r1' }
+    );
   });
 
   it('QBO void (TotalAmt 0 + PrivateNote "Voided") arrives as a plain update and is mirrored', async () => {

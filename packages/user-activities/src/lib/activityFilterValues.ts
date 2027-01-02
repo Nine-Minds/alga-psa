@@ -15,6 +15,34 @@ import {
 } from '@alga-psa/ui/lib/listAddress';
 import { DEFAULT_TABLE_TYPES } from '../components/constants';
 import { activityClientIds } from './activityClientIds';
+import {
+  ACCOUNTING_EXCEPTION_LINK_PARAMS,
+  parseAccountingExceptionAddress,
+  type AccountingExceptionAddressTarget,
+} from './activityBoardLink';
+import { ACCOUNTING_EXCEPTIONS_TASK_SCOPE } from '@alga-psa/shared/workflow/persistence/accountingExceptionLinks';
+
+export {
+  ACCOUNTING_EXCEPTION_LINK_PARAMS,
+  parseAccountingExceptionAddress,
+  type AccountingExceptionAddressTarget,
+};
+
+/**
+ * Build an ephemeral visit-only filter override for the accounting-exceptions deep link.
+ * Intentionally omits all unrelated saved filters so nothing can hide the exact exceptions.
+ */
+export function buildAccountingExceptionOverrideFilters(
+  target: AccountingExceptionAddressTarget,
+): ActivityFilters {
+  return {
+    types: [ActivityType.WORKFLOW_TASK],
+    isClosed: false,
+    taskScope: ACCOUNTING_EXCEPTIONS_TASK_SCOPE,
+    accountingProvider: target.provider,
+    accountingRealm: target.realm,
+  };
+}
 
 /**
  * The activity filters as the filter row shows them and the page address holds them. The saved

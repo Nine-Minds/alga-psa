@@ -446,5 +446,68 @@
       "move": "Nie udało się zmienić grupy. Spróbuj ponownie.",
       "create": "Nie udało się utworzyć grupy. Spróbuj ponownie."
     }
+  },
+  "accountingExceptions": {
+    "title": "Wyjątki synchronizacji księgowej",
+    "drawerTitle": "Wyjątek synchronizacji księgowej",
+    "banner": "Wyświetlanie otwartych wyjątków synchronizacji {{provider}} dla {{organisation}}. Zapisane filtry i widoki aktywności są tymczasowo pomijane.",
+    "showAllActivities": "Pokaż wszystkie aktywności",
+    "status": {
+      "pending": "Otwarte",
+      "claimed": "Przejęte",
+      "in_progress": "W toku",
+      "completed": "Zakończone",
+      "cancelled": "Anulowane",
+      "canceled": "Anulowane",
+      "expired": "Wygasłe"
+    },
+    "direction": {
+      "inbound": "Przychodzące ({{provider}} → Alga)",
+      "outbound": "Wychodzące (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Przejmij zadanie",
+      "unclaim": "Zwolnij zadanie",
+      "dismiss": "Odrzuć",
+      "complete": "Zakończ zadanie"
+    },
+    "toast": {
+      "claimed": "Zadanie przejęte",
+      "claimFailed": "Nie udało się przejąć zadania",
+      "unclaimed": "Zadanie zwolnione",
+      "unclaimFailed": "Nie udało się zwolnić zadania",
+      "dismissed": "Wyjątek odrzucony",
+      "dismissFailed": "Nie udało się odrzucić zadania",
+      "completed": "Wyjątek oznaczony jako zakończony",
+      "completeFailed": "Nie udało się zakończyć zadania"
+    },
+    "sections": {
+      "affectedRecords": "Powiązane rekordy",
+      "impact": "Wpływ",
+      "nextStep": "Co zrobić dalej"
+    },
+    "fields": {
+      "claimedBy": "Przejęte przez {{name}}",
+      "createdAt": "Utworzono {{date}}",
+      "lastSeenAt": "Ostatnio widziano {{date}}",
+      "direction": "Kierunek",
+      "occurredAt": "Wystąpiło",
+      "amount": "Kwota",
+      "client": "Klient",
+      "providerCustomer": "Klient {{provider}} (niepowiązany)",
+      "providerPaymentId": "ID płatności {{provider}}",
+      "paymentReference": "Numer referencyjny płatności",
+      "algaInvoiceNumber": "Numer faktury Alga",
+      "providerInvoiceId": "ID faktury {{provider}}",
+      "invoiceNumber": "Numer faktury",
+      "unmappedInvoices": "Niezmapowane faktury {{provider}} powiązane z tą płatnością"
+    },
+    "links": {
+      "openInvoice": "Otwórz fakturę",
+      "openClient": "Otwórz klienta",
+      "openBatch": "Otwórz partię eksportu",
+      "openSettings": "Otwórz ustawienia {{provider}}"
+    },
+    "bannerNoOrg": "Wyświetlanie otwartych wyjątków synchronizacji {{provider}}. Zapisane filtry i widoki aktywności są tymczasowo pomijane."
   }
 }

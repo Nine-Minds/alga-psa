@@ -12,7 +12,14 @@ import type { ActivityCrossFeatureCallbacks } from '@alga-psa/ui/context';
  */
 export type WorkflowTaskCrossFeatureMembers = Pick<
   ActivityCrossFeatureCallbacks,
-  'getTaskDetails' | 'dismissTask' | 'hideTask' | 'unhideTask' | 'renderWorkflowTaskForm'
+  | 'getTaskDetails'
+  | 'claimTask'
+  | 'unclaimTask'
+  | 'completeTask'
+  | 'dismissTask'
+  | 'hideTask'
+  | 'unhideTask'
+  | 'renderWorkflowTaskForm'
 >;
 
 /**

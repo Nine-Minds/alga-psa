@@ -450,6 +450,7 @@ function createRecordingExceptionService() {
       recorded.push(input);
       return { id: randomUUID(), created: true };
     }),
+    resolve: vi.fn(async () => undefined),
     resolveByEntity: vi.fn(async () => 0),
   } as unknown as SyncExceptionService;
   return { service, recorded };

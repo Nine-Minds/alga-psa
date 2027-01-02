@@ -51,6 +51,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_TABLE_TYPES } from './constants';
 import { collapseRecurringSeries } from '../lib/recurringSeries';
 import { sortActivityResults } from '../lib/activityOrdering';
+import {
+  ACCOUNTING_EXCEPTIONS_TASK_SCOPE,
+  accountingProviderLabel,
+} from '@alga-psa/shared/workflow/persistence/accountingExceptionLinks';
 
 interface ActivitiesDataTableSectionProps {
   title?: string;
@@ -64,6 +68,8 @@ interface ActivitiesDataTableSectionProps {
   focusActivityKey?: string | null;
   /** Called once the deep link has been resolved (found + highlighted, or reported not found). */
   onFocusConsumed?: () => void;
+  /** Called when the operator clears the accounting-exceptions deep-link scope. */
+  onClearAccountingExceptionScope?: () => void;
   /**
    * Lifted filter state (the dashboard owns it so the cards and table views share one model).
    * When omitted — together with `filterOptions` — the section manages its own.
@@ -124,6 +130,7 @@ function ControlledActivitiesDataTableSection({
   id = "activities-data-table-section",
   focusActivityKey = null,
   onFocusConsumed,
+  onClearAccountingExceptionScope,
   filterState,
   filterOptions,
   table: liftedTable,
@@ -168,12 +175,14 @@ function formatActivityPrintDate(dateString?: string): string {
       debounceMs: 300,
     }
   );
-  // Deep link: grouped mode for this visit only. Never written to the saved preference; an
-  // explicit ViewSwitcher choice replaces it.
+  const isAccountingExceptionScope = filters.taskScope === ACCOUNTING_EXCEPTIONS_TASK_SCOPE;
+  // Deep link: grouped mode for activity focus, flat table mode for accounting exceptions.
+  // Never written to the saved preference; an explicit ViewSwitcher choice replaces it.
   const [ephemeralListViewMode, setEphemeralListViewMode] = useState<ListViewMode | null>(
-    focusActivityKey ? 'grouped' : null
+    focusActivityKey ? 'grouped' : isAccountingExceptionScope ? 'flat' : null
   );
-  const listViewMode: ListViewMode = ephemeralListViewMode ?? savedListViewMode;
+  const listViewMode: ListViewMode =
+    ephemeralListViewMode ?? (isAccountingExceptionScope ? 'flat' : savedListViewMode);
 
   // Deep-link focus: the key waiting to be scrolled to, and the "not in view" alert state.
   const [pendingFocusKey, setPendingFocusKey] = useState<string | null>(focusActivityKey);
@@ -524,10 +533,38 @@ function formatActivityPrintDate(dateString?: string): string {
     }
   }, [adHocTitle, isAddingAdHoc, invalidateCache, loadActivities, resetBufferedScheduleRead, t]);
 
-  const handleFilterChange = useCallback((newFilters: ActivityFilters) => {
-    filterState.setFilters(newFilters);
+  const accountingScopeOrganisation = useMemo(() => {
+    if (!isAccountingExceptionScope) return null;
+    for (const item of activities) {
+      if (item.type === ActivityType.WORKFLOW_TASK) {
+        const orgName = (item as { contextData?: Record<string, unknown> }).contextData?.organisation_name;
+        if (typeof orgName === 'string' && orgName.trim()) {
+          return orgName.trim();
+        }
+      }
+    }
+    return filters.accountingRealm ?? null;
+  }, [activities, filters.accountingRealm, isAccountingExceptionScope]);
+
+  const handleClearAccountingScope = useCallback(() => {
+    setEphemeralListViewMode(null);
+    if (onClearAccountingExceptionScope) {
+      onClearAccountingExceptionScope();
+    } else {
+      filterState.clearOverride();
+    }
     setCurrentPage(1);
-  }, [filterState]);
+  }, [filterState, onClearAccountingExceptionScope]);
+
+  const handleFilterChange = useCallback((newFilters: ActivityFilters) => {
+    if (isAccountingExceptionScope) {
+      const { taskScope: _ts, accountingProvider: _ap, accountingRealm: _ar, ...cleaned } = newFilters;
+      filterState.setFilters(cleaned);
+    } else {
+      filterState.setFilters(newFilters);
+    }
+    setCurrentPage(1);
+  }, [filterState, isAccountingExceptionScope]);
 
   const handleAddressFilters = useCallback((addressFilters: ActivityFilters | null) => {
     filterState.setAddressFilters(addressFilters);
@@ -770,6 +807,35 @@ function formatActivityPrintDate(dateString?: string): string {
               />
             )}
           </div>
+        )}
+        {isAccountingExceptionScope && (
+          <Alert id={`${id}-accounting-exceptions-banner`} variant="info" className="mb-block">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-block">
+              <span>
+                {accountingScopeOrganisation
+                  ? t('accountingExceptions.banner', {
+                      provider: accountingProviderLabel(filters.accountingProvider),
+                      organisation: accountingScopeOrganisation,
+                      defaultValue:
+                        'Showing open {{provider}} sync exceptions for {{organisation}}. Your saved activity filters and views are temporarily bypassed.',
+                    })
+                  : t('accountingExceptions.bannerNoOrg', {
+                      provider: accountingProviderLabel(filters.accountingProvider),
+                      defaultValue:
+                        'Showing open {{provider}} sync exceptions. Your saved activity filters and views are temporarily bypassed.',
+                    })}
+              </span>
+              <Button
+                id={`${id}-clear-accounting-exception-scope`}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleClearAccountingScope}
+              >
+                {t('accountingExceptions.showAllActivities', { defaultValue: 'Show all activities' })}
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
         {focusAlert && (
           <Alert id={`${id}-deep-link-alert`} variant="info" className="mb-block">

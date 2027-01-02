@@ -8,6 +8,7 @@ import type { AccountingSyncCycleStats } from './accountingSync.types';
 import type { SyncOperationsRepository } from './syncOperationsRepository';
 import type { SyncMappingLedger } from './syncMappingLedger';
 import type { SyncExceptionService } from './syncExceptions.types';
+import { buildAccountingSettingsHref } from './syncExceptionService';
 import { adapterSupportsOutbound } from './normalizedChange';
 import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
 import { failUnsupportedOperations } from './unsupportedOperations';
@@ -17,6 +18,7 @@ interface DrainDeps {
   tenantId: string;
   adapterType: string;
   targetRealm: string;
+  organisationName?: string | null;
   ops: SyncOperationsRepository;
   ledger: SyncMappingLedger;
   exceptions: SyncExceptionService;
@@ -171,28 +173,46 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
     if (nonCreditMemoSource) {
       const isProjectDeposit = nonCreditMemoSource === 'project_deposit';
       const message = isProjectDeposit
-        ? 'Credit drawn from a project deposit cannot sync as a QuickBooks CreditMemo because its source document exports as a positive invoice.'
-        : 'Credit drawn from a prepayment cannot sync because prepayment invoices are not exported to QuickBooks.';
+        ? `Credit drawn from a project deposit cannot sync as a ${providerLabel} credit note because its source document exports as a positive invoice.`
+        : `Credit drawn from a prepayment cannot sync because prepayment invoices are not exported to ${providerLabel}.`;
       const result = await deps.exceptions.createOrUpdate({
         type: 'accounting_sync_export_error',
         entityType: 'credit_allocation',
         entityId: op.alga_entity_id,
         title: isProjectDeposit
-          ? 'Project deposit credit applied to a synced invoice — QuickBooks not updated'
-          : 'Prepayment credit applied to a synced invoice — QuickBooks not updated',
+          ? `Project deposit credit applied to a synced invoice — ${providerLabel} not updated`
+          : `Prepayment credit applied to a synced invoice — ${providerLabel} not updated`,
         context: {
+          adapter_type: deps.adapterType,
+          provider_label: providerLabel,
+          organisation_name: deps.organisationName ?? null,
+          direction: 'outbound',
+          occurred_at: new Date().toISOString(),
+          summary_code: isProjectDeposit
+            ? 'project_deposit_credit_not_syncable'
+            : 'prepayment_credit_not_syncable',
+          what_happened: message,
+          impact: `The credit application was not pushed to ${providerLabel}.`,
+          next_step: `Settle the invoice inside ${providerLabel} (apply the customer's credit or record the payment there) so both systems agree, then resolve this task.`,
           reason: isProjectDeposit
             ? 'project_deposit_credit_not_syncable'
             : 'prepayment_credit_not_syncable',
           alga_entity_id: op.alga_entity_id,
           alga_credit_note_invoice_id: payload.creditNoteInvoiceId,
           alga_target_invoice_id: payload.targetInvoiceId,
+          alga_invoice_id: payload.targetInvoiceId,
+          amount_cents: payload.amountCents,
+          currency_code: payload.currencyCode ?? null,
           requested_amount_cents: payload.amountCents,
           message,
           details:
-            `${message} Settle the invoice inside QuickBooks (apply the customer's credit or record the ` +
+            `${message} Settle the invoice inside ${providerLabel} (apply the customer's credit or record the ` +
             'payment there) so both systems agree, then resolve this exception.',
-          realm: deps.targetRealm
+          realm: deps.targetRealm,
+          record_links: {
+            invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+            settings_href: buildAccountingSettingsHref(deps.adapterType),
+          }
         }
       });
       if (result.created) {
@@ -220,8 +240,8 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
       if (blockedCredit || blockedInvoice) {
         const blockedName = blockedCredit ? 'credit note' : 'invoice';
         const reason = (blockedCredit ?? blockedInvoice)!.deleted_at
-          ? 'was unlinked from QuickBooks'
-          : 'maps to a different QuickBooks company';
+          ? `was unlinked from ${providerLabel}`
+          : `maps to a different ${providerLabel} company`;
         const message = `Cannot apply credit: the ${blockedName} ${reason}. Relink it to this company first.`;
         logger.warn('[creditApplicationApplier] Credit application blocked by non-consumable mapping', {
           opId: op.op_id,
@@ -237,16 +257,32 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
           entityId: op.alga_entity_id,
           title: 'Credit application blocked — document mapping is unlinked or points at another company',
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'credit_application_mapping_non_consumable',
+            what_happened: message,
+            impact: `No ${providerLabel} document was touched.`,
+            next_step: `Relink the document in Accounting settings, then retry the credit application.`,
             reason: 'credit_application_mapping_non_consumable',
             alga_entity_id: op.alga_entity_id,
             alga_credit_note_invoice_id: payload.creditNoteInvoiceId,
             alga_target_invoice_id: payload.targetInvoiceId,
+            alga_invoice_id: payload.targetInvoiceId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? null,
             requested_amount_cents: payload.amountCents,
             message,
             details:
-              `${message} No QuickBooks document was touched. Relink the document in the accounting ` +
+              `${message} No ${providerLabel} document was touched. Relink the document in the accounting ` +
               'mapping screen, then retry the credit application.',
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;
@@ -265,18 +301,34 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
           entityId: op.alga_entity_id,
           title: 'Credit application has been waiting on an invoice export for over a week',
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: String(op.created_at ?? new Date().toISOString()),
+            summary_code: 'apply_credit_stalled',
+            what_happened: `This credit application is waiting for a document that has not exported to ${providerLabel}.`,
+            impact: `The credit remains unapplied in ${providerLabel} until both the credit note and target invoice are mapped.`,
+            next_step: `Check why the credit note or target invoice has not synced to ${providerLabel} (export exceptions, go-live cutoff, or automatic sync toggle). The application pushes automatically once both documents are mapped.`,
             reason: 'apply_credit_stalled',
             alga_entity_id: op.alga_entity_id,
             alga_credit_note_invoice_id: payload.creditNoteInvoiceId,
             alga_target_invoice_id: payload.targetInvoiceId,
+            alga_invoice_id: payload.targetInvoiceId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? null,
             has_credit_memo_mapping: Boolean(creditMemoMapping),
             has_invoice_mapping: Boolean(invoiceMapping),
             op_created_at: op.created_at,
             details:
-              'This credit application is waiting for a document that has not exported to QuickBooks. ' +
+              `This credit application is waiting for a document that has not exported to ${providerLabel}. ` +
               'Check why the credit note or target invoice has not synced (export exceptions, go-live cutoff, ' +
               'auto-sync toggle); the application pushes automatically once both documents are mapped.',
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         if (result.created) {
@@ -335,22 +387,41 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
           type: 'accounting_sync_export_error',
           entityType: 'credit_allocation',
           entityId: op.alga_entity_id,
-          title: 'Credit was already applied in QuickBooks — Alga application not synced',
+          title: `Credit was already applied in ${providerLabel} — Alga application not synced`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'qbo_credit_already_consumed',
+            what_happened: message,
+            impact: `Alga did not push the credit application to avoid double-applying the credit in ${providerLabel}.`,
+            next_step:
+              deps.adapterType === 'quickbooks_online'
+                ? `Check QuickBooks Account and Settings → Advanced → Automation → 'Automatically apply credits' and reconcile which invoice should carry the credit. Once freed in QuickBooks, the application retries automatically.`
+                : `Reconcile which invoice carries the credit in ${providerLabel}. Once freed, the application retries automatically.`,
             reason: 'qbo_credit_already_consumed',
             alga_entity_id: op.alga_entity_id,
             alga_credit_note_invoice_id: payload.creditNoteInvoiceId,
             alga_target_invoice_id: payload.targetInvoiceId,
+            alga_invoice_id: payload.targetInvoiceId,
+            external_invoice_id: qboInvoiceId,
             qbo_credit_memo_id: qboCreditMemoId,
             qbo_invoice_id: qboInvoiceId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? null,
             requested_amount_cents: payload.amountCents,
             remaining_credit_cents: remainingCents,
             message,
             details:
-              `${message}. Check QuickBooks Account and Settings → Advanced → Automation → ` +
-              `'Automatically apply credits' and reconcile which invoice should carry the credit. ` +
-              `Once the credit is freed in QuickBooks, the application retries automatically.`,
-            realm: deps.targetRealm
+              `${message}. Reconcile which invoice should carry the credit in ${providerLabel}. ` +
+              `Once the credit is freed in ${providerLabel}, the application retries automatically.`,
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         if (result.created) {
@@ -407,19 +478,36 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
         type: 'accounting_sync_export_error',
         entityType: 'credit_allocation',
         entityId: op.alga_entity_id,
-        title: 'Credit application blocked — QuickBooks invoice is missing',
+        title: `Credit application blocked — ${providerLabel} invoice is missing`,
         context: {
+          adapter_type: deps.adapterType,
+          provider_label: providerLabel,
+          organisation_name: deps.organisationName ?? null,
+          direction: 'outbound',
+          occurred_at: new Date().toISOString(),
+          summary_code: 'credit_application_invoice_missing',
+          what_happened: message,
+          impact: `No credit application was created in ${providerLabel}.`,
+          next_step: `Re-link the invoice in Accounting settings, then retry the credit application.`,
           reason: 'credit_application_invoice_missing',
           alga_entity_id: op.alga_entity_id,
           alga_credit_note_invoice_id: payload.creditNoteInvoiceId,
           alga_target_invoice_id: payload.targetInvoiceId,
+          alga_invoice_id: payload.targetInvoiceId,
+          external_invoice_id: qboInvoiceId,
           qbo_credit_memo_id: qboCreditMemoId,
           qbo_invoice_id: qboInvoiceId,
+          amount_cents: payload.amountCents,
+          currency_code: payload.currencyCode ?? null,
           requested_amount_cents: payload.amountCents,
           message,
           details:
             `${message}. Re-link the invoice in the accounting mapping screen, then retry the credit application.`,
-          realm: deps.targetRealm
+          realm: deps.targetRealm,
+          record_links: {
+            invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+            settings_href: buildAccountingSettingsHref(deps.adapterType),
+          }
         }
       });
       deps.stats.exceptionsCreated += 1;
@@ -451,13 +539,29 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
           type: 'accounting_sync_export_error',
           entityType: 'credit_allocation',
           entityId: op.alga_entity_id,
-          title: 'Credit application keeps failing in accounting',
+          title: `Credit application keeps failing in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'credit_application_customer_missing',
+            what_happened: message,
+            impact: `The credit application could not be pushed to ${providerLabel}.`,
+            next_step: `Check the customer and invoice mappings in Accounting settings, then retry sync.`,
             alga_entity_id: op.alga_entity_id,
+            alga_invoice_id: payload.targetInvoiceId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? null,
             attempts: op.attempts + 1,
             message,
             details: message,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;
@@ -524,7 +628,10 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
       deps.stats.opsProcessed += 1;
 
       // The application landed, so any earlier conflict exception is moot.
-      await deps.exceptions.resolve('accounting_sync_export_error', 'credit_allocation', op.alga_entity_id);
+      await deps.exceptions.resolve('accounting_sync_export_error', 'credit_allocation', op.alga_entity_id, {
+        adapterType: deps.adapterType,
+        targetRealm: deps.targetRealm,
+      });
 
       logger.info('[creditApplicationApplier] Credit application synced to accounting provider', {
         tenantId: deps.tenantId,
@@ -548,13 +655,30 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
           type: 'accounting_sync_export_error',
           entityType: 'credit_allocation',
           entityId: op.alga_entity_id,
-          title: 'Credit application keeps failing in accounting',
+          title: `Credit application keeps failing in ${providerLabel}`,
           context: {
+            adapter_type: deps.adapterType,
+            provider_label: providerLabel,
+            organisation_name: deps.organisationName ?? null,
+            direction: 'outbound',
+            occurred_at: new Date().toISOString(),
+            summary_code: 'credit_application_failed',
+            what_happened: message,
+            impact: `The credit application could not be pushed to ${providerLabel}.`,
+            next_step: `Review the error details and ${providerLabel} settings, then retry sync.`,
             alga_entity_id: op.alga_entity_id,
+            alga_invoice_id: payload.targetInvoiceId,
+            external_invoice_id: qboInvoiceId,
+            amount_cents: payload.amountCents,
+            currency_code: payload.currencyCode ?? null,
             attempts: op.attempts + 1,
             message,
             details: message,
-            realm: deps.targetRealm
+            realm: deps.targetRealm,
+            record_links: {
+              invoice_href: `/msp/invoices/${encodeURIComponent(payload.targetInvoiceId)}`,
+              settings_href: buildAccountingSettingsHref(deps.adapterType),
+            }
           }
         });
         deps.stats.exceptionsCreated += 1;

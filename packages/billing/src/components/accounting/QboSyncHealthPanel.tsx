@@ -33,6 +33,10 @@ import { getQboAccounts, getQboClasses, getQboDepartments } from '@alga-psa/inte
 import type { QboAccount, QboClass, QboDepartment } from '@alga-psa/integrations/actions/qboActions';
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- billing panel gates its controls on the same capability hook the integrations settings panels use
 import { useAccountingCapabilities } from '@alga-psa/integrations/components/settings/integrations/useAccountingCapabilities';
+import {
+  ACCOUNTING_EXCEPTIONS_CHANGED_EVENT,
+  buildAccountingExceptionsActivitiesHref,
+} from '@alga-psa/shared/workflow/persistence/accountingExceptionLinks';
 
 interface SyncHealthPanelProps {
   adapterType?: 'quickbooks_online' | 'xero';
@@ -92,6 +96,16 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   }, [loadHealth]);
 
   React.useEffect(() => {
+    const handleExceptionsChanged = () => {
+      void loadHealth();
+    };
+    window.addEventListener(ACCOUNTING_EXCEPTIONS_CHANGED_EVENT, handleExceptionsChanged);
+    return () => {
+      window.removeEventListener(ACCOUNTING_EXCEPTIONS_CHANGED_EVENT, handleExceptionsChanged);
+    };
+  }, [loadHealth]);
+
+  React.useEffect(() => {
     // The sync-configuration pickers are connection administration
     // (connections_manage), so only load the QBO catalogs they need when the
     // user can actually change those settings. Xero has no QBO catalog, so
@@ -127,11 +141,15 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
   const multiRealm = health.realms.length > 1;
   const isXero = health.adapterType === 'xero';
   const providerLabel = isXero ? 'Xero' : 'QuickBooks';
+  const openExceptionsHref = buildAccountingExceptionsActivitiesHref({
+    adapterType: health.adapterType ?? adapterType ?? 'quickbooks_online',
+    targetRealm: defaultRealm,
+  });
   const nonzeroCounts = [
     { value: health.pendingOps, label: t('integrations.qbo.sync.pendingOps', { defaultValue: 'Pending ops' }) },
     { value: health.erroredOps, label: t('integrations.qbo.sync.erroredOps', { defaultValue: 'Errored ops' }), onClick: canExecuteExports ? () => setErroredOpsOpen(true) : undefined, buttonId: canExecuteExports ? 'qbo-sync-errored-ops-button' : undefined },
     { value: health.driftCount, label: t('integrations.qbo.sync.driftCount', { defaultValue: 'Drift' }) },
-    { value: health.openExceptions, label: t('integrations.qbo.sync.openExceptions', { defaultValue: 'Open exceptions' }), href: '/msp/user-activities' }
+    { value: health.openExceptions, label: t('integrations.qbo.sync.openExceptions', { defaultValue: 'Open exceptions' }), href: openExceptionsHref, linkId: 'qbo-sync-open-exceptions-link' }
   ].filter((item) => item.value > 0);
 
   return (
@@ -227,14 +245,17 @@ function SyncHealthPanel({ adapterType }: SyncHealthPanelProps) {
         <SettingsPart
           title={t('integrations.qbo.sync.outstandingItems', { defaultValue: 'Outstanding items' })}
           help={health.reconnectRequired
-            ? t('integrations.qbo.sync.outstandingItemsReconnect', { defaultValue: 'Across all linked organisations. These items are preserved until you reconnect Xero.' })
+            ? t('integrations.qbo.sync.outstandingItemsReconnect', {
+                provider: providerLabel,
+                defaultValue: 'Across all linked organisations. These items are preserved until you reconnect {{provider}}.'
+              })
             : t('integrations.qbo.sync.outstandingItemsDescription', { defaultValue: 'Items that still need review or another sync attempt.' })}
         >
           <div className="grid grid-cols-2 gap-block sm:grid-cols-3 text-sm">
             {nonzeroCounts.map((item) => (
               <div key={item.label} className="rounded border bg-muted/10 p-inset text-center">
                 <div className="text-2xl font-semibold">
-                  {item.href ? <Link href={item.href} className="underline">{item.value}</Link> : item.onClick ? (
+                  {item.href ? <Link id={item.linkId} href={item.href} className="underline">{item.value}</Link> : item.onClick ? (
                     <button
                       type="button"
                       id={item.buttonId}

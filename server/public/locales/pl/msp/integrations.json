@@ -2998,7 +2998,7 @@
         "defaultOrganisationDescription": "Domyślna organizacja jest używana do synchronizacji, eksportu i mapowania.",
         "outstandingItems": "Elementy oczekujące",
         "outstandingItemsDescription": "Elementy wymagające jeszcze sprawdzenia lub kolejnej próby synchronizacji.",
-        "outstandingItemsReconnect": "We wszystkich połączonych organizacjach. Te elementy są zachowywane do czasu ponownego połączenia z Xero.",
+        "outstandingItemsReconnect": "We wszystkich połączonych organizacjach. Te elementy są zachowywane do czasu ponownego połączenia z {{provider}}.",
         "refreshTokenValidUntilProvider": "Autoryzacja {{provider}} ważna do {{date}}. Tokeny są odnawiane automatycznie.",
         "syncSucceeded": "Synchronizacja zakończona",
         "syncStopped": "Synchronizacja zatrzymana",

@@ -615,6 +615,11 @@ describe('drainApplyCreditOps', () => {
       stats: makeStats()
     });
 
-    expect(exceptions.resolve).toHaveBeenCalledWith('accounting_sync_export_error', 'credit_allocation', 'alloc-1');
+    expect(exceptions.resolve).toHaveBeenCalledWith(
+      'accounting_sync_export_error',
+      'credit_allocation',
+      'alloc-1',
+      { adapterType: ADAPTER, targetRealm: REALM }
+    );
   });
 });

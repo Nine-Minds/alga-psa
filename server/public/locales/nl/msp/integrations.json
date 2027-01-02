@@ -2990,7 +2990,7 @@
         "defaultOrganisationDescription": "De standaardorganisatie wordt gebruikt voor synchronisatie, exports en koppelingen.",
         "outstandingItems": "Openstaande items",
         "outstandingItemsDescription": "Items die nog moeten worden gecontroleerd of opnieuw gesynchroniseerd.",
-        "outstandingItemsReconnect": "Voor alle gekoppelde organisaties. Deze items blijven bewaard totdat u Xero opnieuw verbindt.",
+        "outstandingItemsReconnect": "Voor alle gekoppelde organisaties. Deze items blijven bewaard totdat u {{provider}} opnieuw verbindt.",
         "refreshTokenValidUntilProvider": "{{provider}}-autorisatie geldig tot {{date}}. Tokens worden automatisch vernieuwd.",
         "syncSucceeded": "Synchronisatie voltooid",
         "syncStopped": "Synchronisatie gestopt",

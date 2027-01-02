@@ -436,5 +436,68 @@
       "move": "Uw groep kon niet worden gewijzigd. Probeer het opnieuw.",
       "create": "De groep kon niet worden aangemaakt. Probeer het opnieuw."
     }
+  },
+  "accountingExceptions": {
+    "title": "Boekhoudsynchronisatie-uitzonderingen",
+    "drawerTitle": "Boekhoudsynchronisatie-uitzondering",
+    "banner": "Open {{provider}}-synchronisatie-uitzonderingen voor {{organisation}} worden weergegeven. Uw opgeslagen filters en weergaven worden tijdelijk overgeslagen.",
+    "showAllActivities": "Alle activiteiten tonen",
+    "status": {
+      "pending": "Open",
+      "claimed": "Geclaimd",
+      "in_progress": "Bezig",
+      "completed": "Voltooid",
+      "cancelled": "Geannuleerd",
+      "canceled": "Geannuleerd",
+      "expired": "Verlopen"
+    },
+    "direction": {
+      "inbound": "Inkomend ({{provider}} → Alga)",
+      "outbound": "Uitgaand (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Taak claimen",
+      "unclaim": "Claim opheffen",
+      "dismiss": "Negeren",
+      "complete": "Taak voltooien"
+    },
+    "toast": {
+      "claimed": "Taak geclaimd",
+      "claimFailed": "Taak claimen mislukt",
+      "unclaimed": "Claim opgeheven",
+      "unclaimFailed": "Claim opheffen mislukt",
+      "dismissed": "Uitzondering genegeerd",
+      "dismissFailed": "Taak negeren mislukt",
+      "completed": "Uitzondering voltooid",
+      "completeFailed": "Taak voltooien mislukt"
+    },
+    "sections": {
+      "affectedRecords": "Betrokken records",
+      "impact": "Impact",
+      "nextStep": "Volgende stap"
+    },
+    "fields": {
+      "claimedBy": "Geclaimd door {{name}}",
+      "createdAt": "Aangemaakt {{date}}",
+      "lastSeenAt": "Laatst gezien {{date}}",
+      "direction": "Richting",
+      "occurredAt": "Opgetreden",
+      "amount": "Bedrag",
+      "client": "Klant",
+      "providerCustomer": "{{provider}}-klant (niet gekoppeld)",
+      "providerPaymentId": "{{provider}}-betalings-ID",
+      "paymentReference": "Betalingsreferentie",
+      "algaInvoiceNumber": "Alga-factuurnummer",
+      "providerInvoiceId": "{{provider}}-factuur-ID",
+      "invoiceNumber": "Factuurnummer",
+      "unmappedInvoices": "Niet-gekoppelde {{provider}}-facturen waarnaar deze betaling verwijst"
+    },
+    "links": {
+      "openInvoice": "Factuur openen",
+      "openClient": "Klant openen",
+      "openBatch": "Exportbatch openen",
+      "openSettings": "{{provider}}-instellingen openen"
+    },
+    "bannerNoOrg": "Openstaande {{provider}}-synchronisatie-uitzonderingen worden weergegeven. Uw opgeslagen activiteitsfilters en weergaven worden tijdelijk overgeslagen."
   }
 }

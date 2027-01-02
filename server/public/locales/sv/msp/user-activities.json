@@ -436,5 +436,68 @@
       "move": "Det gick inte att ändra din grupp. Försök igen.",
       "create": "Det gick inte att skapa gruppen. Försök igen."
     }
+  },
+  "accountingExceptions": {
+    "title": "Undantag för bokföringssynkronisering",
+    "drawerTitle": "Undantag för bokföringssynkronisering",
+    "banner": "Visar öppna {{provider}}-synkroniseringsundantag för {{organisation}}. Dina sparade aktivitetsfilter och vyer förbigås tillfälligt.",
+    "showAllActivities": "Visa alla aktiviteter",
+    "status": {
+      "pending": "Öppen",
+      "claimed": "Tilldelad",
+      "in_progress": "Pågående",
+      "completed": "Slutförd",
+      "cancelled": "Avbruten",
+      "canceled": "Avbruten",
+      "expired": "Utgången"
+    },
+    "direction": {
+      "inbound": "Inkommande ({{provider}} → Alga)",
+      "outbound": "Utgående (Alga → {{provider}})"
+    },
+    "actions": {
+      "claim": "Ta över uppgift",
+      "unclaim": "Släpp uppgift",
+      "dismiss": "Avfärda",
+      "complete": "Slutför uppgift"
+    },
+    "toast": {
+      "claimed": "Uppgift övertagen",
+      "claimFailed": "Det gick inte att ta över uppgiften",
+      "unclaimed": "Uppgift släppt",
+      "unclaimFailed": "Det gick inte att släppa uppgiften",
+      "dismissed": "Undantag avfärdat",
+      "dismissFailed": "Det gick inte att avfärda uppgiften",
+      "completed": "Undantag markerat som slutfört",
+      "completeFailed": "Det gick inte att slutföra uppgiften"
+    },
+    "sections": {
+      "affectedRecords": "Berörda poster",
+      "impact": "Påverkan",
+      "nextStep": "Nästa steg"
+    },
+    "fields": {
+      "claimedBy": "Övertagen av {{name}}",
+      "createdAt": "Skapad {{date}}",
+      "lastSeenAt": "Senast sedd {{date}}",
+      "direction": "Riktning",
+      "occurredAt": "Inträffade",
+      "amount": "Belopp",
+      "client": "Kund",
+      "providerCustomer": "{{provider}}-kund (ej länkad)",
+      "providerPaymentId": "{{provider}} betalnings-ID",
+      "paymentReference": "Betalningsreferens",
+      "algaInvoiceNumber": "Alga fakturanummer",
+      "providerInvoiceId": "{{provider}} faktura-ID",
+      "invoiceNumber": "Fakturanummer",
+      "unmappedInvoices": "Omappade {{provider}}-fakturor som hänvisas till av denna betalning"
+    },
+    "links": {
+      "openInvoice": "Öppna faktura",
+      "openClient": "Öppna kund",
+      "openBatch": "Öppna exportbatch",
+      "openSettings": "Öppna {{provider}}-inställningar"
+    },
+    "bannerNoOrg": "Visar öppna synkroniseringsundantag för {{provider}}. Dina sparade aktivitetsfilter och vyer förbigås tillfälligt."
   }
 }

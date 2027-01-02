@@ -9,6 +9,9 @@ describe('CE workflow-tasks stub', () => {
     expect(members).toEqual({});
     expect(members.renderWorkflowTaskForm).toBeUndefined();
     expect(members.getTaskDetails).toBeUndefined();
+    expect(members.claimTask).toBeUndefined();
+    expect(members.unclaimTask).toBeUndefined();
+    expect(members.completeTask).toBeUndefined();
     expect(members.dismissTask).toBeUndefined();
     expect(members.hideTask).toBeUndefined();
     expect(members.unhideTask).toBeUndefined();

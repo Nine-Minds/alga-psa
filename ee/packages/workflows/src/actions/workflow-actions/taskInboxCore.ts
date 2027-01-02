@@ -304,6 +304,23 @@ export async function getTaskDetailsForApi(
     const formRegistry = getFormRegistry();
     const form = await formRegistry.getForm(knex, tenant, taskDefinition.form_id);
 
+    let claimedByName: string | undefined;
+    if (task.claimed_by) {
+      const claimant = await withTransaction(knex, async (trx: Knex.Transaction) =>
+        workflowTenantTable(trx, tenant, 'users')
+          .where({ user_id: task.claimed_by })
+          .first<{ first_name?: string | null; last_name?: string | null; username?: string | null } | undefined>(
+            'first_name',
+            'last_name',
+            'username'
+          )
+      ).catch(() => undefined);
+      if (claimant) {
+        const fullName = `${claimant.first_name ?? ''} ${claimant.last_name ?? ''}`.trim();
+        claimedByName = fullName || claimant.username || undefined;
+      }
+    }
+
     // Return task details
     return {
       taskId: task.task_id,
@@ -328,8 +345,10 @@ export async function getTaskDetailsForApi(
       createdBy: task.created_by,
       claimedAt: task.claimed_at,
       claimedBy: task.claimed_by,
+      claimedByName,
       completedAt: task.completed_at,
       completedBy: task.completed_by,
+      systemTaskType: task.system_task_definition_task_type || undefined,
       responseData: task.response_data,
     };
   } catch (error) {

@@ -47,6 +47,8 @@
     "./workflow/runtime/designer/draftFromTicket": "./dist/workflow/runtime/designer/draftFromTicket.js",
     "./workflow/runtime/designer/draftFromTicket.js": "./dist/workflow/runtime/designer/draftFromTicket.js",
     "./workflow/persistence": "./dist/workflow/persistence/index.js",
+    "./workflow/persistence/accountingExceptionLinks": "./dist/workflow/persistence/accountingExceptionLinks.js",
+    "./workflow/persistence/accountingExceptionScope": "./dist/workflow/persistence/accountingExceptionScope.js",
     "./workflow/streams": "./dist/workflow/streams/index.js",
     "./workflow/streams/redisStreamClient.js": "./dist/workflow/streams/redisStreamClient.js",
     "./workflow/streams/domainEventBuilders/documentStorageEventBuilders": "./dist/workflow/streams/domainEventBuilders/documentStorageEventBuilders.js",
