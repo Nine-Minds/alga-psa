@@ -31,8 +31,12 @@ function parseRefundPayload(
 
   if (!isObject(payload)) throw invalid('payload is missing');
   const { inputVersion, refundInput } = payload;
-  if (inputVersion !== undefined && (typeof inputVersion !== 'number' || !Number.isSafeInteger(inputVersion))) {
-    throw invalid('inputVersion is not an integer');
+  let parsedInputVersion: number | undefined;
+  if (inputVersion !== undefined) {
+    if (typeof inputVersion !== 'number' || !Number.isSafeInteger(inputVersion)) {
+      throw invalid('inputVersion is not an integer');
+    }
+    parsedInputVersion = inputVersion;
   }
   if (!isObject(refundInput)) throw invalid('refundInput is missing');
 
@@ -69,7 +73,7 @@ function parseRefundPayload(
   }
 
   return {
-    inputVersion,
+    inputVersion: parsedInputVersion,
     refundInput: refundInput as unknown as TaxProviderRefundInput,
   };
 }
