@@ -1486,6 +1486,7 @@ export interface ITagDefinition {
   background_color?: string | null;
   text_color?: string | null;
   created_at?: Date;
+  created_by?: string | null;
 }
 
 export interface ITagMapping {

@@ -2,6 +2,16 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Billing values on client create need `billing:update`
+
+**Affected endpoints:** `POST /api/v1/clients`
+
+**Changes:**
+
+- **Permission.** Saving billing values on a new client needs `billing:update` as well as `client:create`. This covers `payment_terms`, `billing_cycle`, `credit_limit`, `preferred_payment_method`, `auto_invoice`, `invoice_delivery_method`, `invoice_template_id`, `billing_contact_id` and `billing_email`.
+- **Without it,** the request still returns `201`. The client is created with default billing settings and `data.warnings` names the fields that were not saved. Check for `warnings` if your integration relies on these values.
+- **Defaults are not affected.** `billing_cycle: "monthly"`, `auto_invoice: false`, `null` and empty strings need no extra permission.
+
 ## 2027-01-01 — Time sheet submitting, approving and reversing follow one set of rules
 
 **Affected endpoints:** `PUT /api/v1/time-sheets/{id}`, `POST /api/v1/time-sheets/{id}/submit`, `.../approve`, `.../reject`, `/api/v1/time-sheets/{id}/reverse-approval`, `POST /api/v1/time-sheets/bulk`, and the time entry create, update and approve endpoints

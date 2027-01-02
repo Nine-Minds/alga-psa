@@ -15,6 +15,7 @@ import type { IContact } from '@alga-psa/types';
 import type { ServiceRequestPortalCatalogItem } from '../../../../lib/service-requests';
 import { RequestServiceForm } from '../../../../components/service-requests/RequestServiceForm';
 import { normalizeBasicFormSchema } from '../../../../lib/service-requests/formSchema';
+import { PaymentLinkActions } from '../PaymentLinkActions';
 import {
   getOnBehalfDefinitionFormAction,
   listOnBehalfCatalogAction,
@@ -183,7 +184,26 @@ function SubmitOnBehalfFlow({
                   })}
                 </p>
               ) : outcome.executionStatus === 'awaiting_payment' ? (
-                <p>{t('submit.awaitingPaymentBody', { defaultValue: 'The order is not complete until the customer pays and the license is issued.' })}</p>
+                <div className="space-y-block">
+                  <p>
+                    {t('submit.awaitingPaymentBody', {
+                      defaultValue: 'The order is not complete until the customer pays and the license is issued.',
+                    })}
+                  </p>
+                  {outcome.paymentLink ? (
+                    <PaymentLinkActions
+                      paymentLink={outcome.paymentLink}
+                      idPrefix="service-request-submit-payment-link"
+                    />
+                  ) : (
+                    <p className="text-sm">
+                      {t('submit.paymentLinkUnavailable', {
+                        defaultValue:
+                          "The payment link could not be loaded. Open the request's submission to try again.",
+                      })}
+                    </p>
+                  )}
+                </div>
               ) : outcome.executionStatus === 'unpaid' ? (
                 <p>{t('submit.unpaidBody', { defaultValue: 'The checkout ended without payment. The request can be submitted again.' })}</p>
               ) : outcome.executionStatus === 'pending' ? (

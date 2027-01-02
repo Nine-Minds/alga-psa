@@ -934,7 +934,7 @@
       "increase": "{{amount}} de plus par mois",
       "transition": "Période partielle (du {{start}} au {{end}}, date de fin exclue) · {{amount}}",
       "acknowledge": "Je comprends que ce changement de cycle peut modifier les montants récurrents."
-      },
+    },
     "profileCycles": {
       "default": "Le profil de facturation par défaut est facturé selon son propre cycle ({{cycle}}). Ce calendrier s’applique aux profils de facturation sans cycle propre.",
       "separate": "Les charges de la facture du profil de facturation « {{name}} » suivent le cycle de ce profil ({{cycle}}).",
@@ -2272,7 +2272,20 @@
       "invalidData": "Données client non valides. Veuillez vérifier tous les champs et réessayer.",
       "missingField": "Un champ client obligatoire est manquant.",
       "missingFieldNamed": "Un champ client obligatoire est manquant : {{field}}.",
-      "hasSeatArrangement": "Ce client dispose d’un accord de postes d’informatique cogérée. Mettez fin à l’accord avant de désactiver le client."
+      "hasSeatArrangement": "Ce client dispose d’un accord de postes d’informatique cogérée. Mettez fin à l’accord avant de désactiver le client.",
+      "billingValuesNotSaved": "Le client a été créé avec les paramètres de facturation par défaut. Vous n’êtes pas autorisé à définir : {{fields}}.",
+      "billingFields": {
+        "billing_type": "type de facturation",
+        "payment_terms": "conditions de paiement",
+        "billing_cycle": "cycle de facturation",
+        "credit_limit": "limite de crédit",
+        "preferred_payment_method": "mode de paiement préféré",
+        "auto_invoice": "facturation automatique",
+        "invoice_delivery_method": "mode d’envoi des factures",
+        "invoice_template_id": "modèle de facture",
+        "billing_contact_id": "contact de facturation",
+        "billing_email": "e-mail de facturation"
+      }
     },
     "permissions": {
       "readClients": "Autorisation refusée : impossible de lire des clients",

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { bindLegacyWorkflowTags, workflowTagArray } from '../../../../../shared/workflow/runtime/actions/workflowTagMappings';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   actionRegistryGet: vi.fn(),
   actionHandler: vi.fn(),
   getRunById: vi.fn(),
+  getVersion: vi.fn(),
   getLatestStepByPath: vi.fn(),
   createRunStep: vi.fn(),
   updateRun: vi.fn(),
@@ -47,6 +49,8 @@ vi.mock('@alga-psa/workflows/runtime/core', async () => {
       parse: (value: unknown) => value,
     },
     resolveInputMapping: mocks.resolveInputMapping,
+    bindLegacyWorkflowTags,
+    workflowTagArray,
     resolveExpressionsWithSecrets: mocks.resolveExpressionsWithSecrets,
     getActionRegistryV2: () => ({
       get: mocks.actionRegistryGet,
@@ -79,7 +83,7 @@ vi.mock('@alga-psa/workflows/persistence', () => ({
     claimFailed: mocks.claimFailed,
     update: mocks.updateInvocation,
   },
-  WorkflowDefinitionVersionModelV2: {},
+  WorkflowDefinitionVersionModelV2: { getByWorkflowAndVersion: mocks.getVersion },
   WorkflowRunStepModelV2: {
     getLatestByRunAndPath: mocks.getLatestStepByPath,
     create: mocks.createRunStep,
@@ -112,6 +116,7 @@ describe('workflow-runtime-v2 activities', () => {
     knex.schema = { hasColumn: vi.fn().mockResolvedValue(true) };
     mocks.getAdminConnection.mockResolvedValue(knex);
     mocks.held.mockResolvedValue(false);
+    mocks.getVersion.mockResolvedValue(null);
     mocks.resolveInputMapping.mockResolvedValue({});
     mocks.resolveExpressionsWithSecrets.mockResolvedValue(null);
     mocks.findInvocationByIdempotency.mockResolvedValue(null);
@@ -233,6 +238,49 @@ describe('workflow-runtime-v2 activities', () => {
     expect(mocks.createInvocation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       input_json: { credentials: [{ token: '[REDACTED]', label: 'Mailbox' }] },
     }));
+  });
+
+  it('binds a renamed published literal by ID and evaluates an identical dynamic value as text', async () => {
+    const { resolveInputMapping } = await import('@alga-psa/shared/workflow/runtime/utils/mappingResolver');
+    const { TagModel } = await import('../../../../../shared/models/tagModel');
+    const { resolveWorkflowTags, workflowTagSchema } = await import('../../../../../shared/workflow/runtime/actions/workflowTagValues');
+    const { z } = await import('zod');
+    mocks.resolveInputMapping.mockImplementation(resolveInputMapping);
+    const original = 'Before rename';
+    const definitionId = '11111111-1111-4111-8111-111111111111';
+    const selection = { tag_ids: { ticket: definitionId } };
+    const inputMapping = { patch: { tags: [original, { $expr: 'payload.tag' }] } };
+    const step = { type: 'action.call', config: { actionId: 'tickets.update_fields', version: 1, inputMapping } };
+    mocks.getVersion.mockResolvedValue({
+      definition_json: { steps: [step] },
+      legacy_tag_bindings: { by_literal: { [JSON.stringify(['tickets.update_fields', original])]: selection } },
+    });
+    const lookup = vi.spyOn(TagModel, 'findDefinitionsByIds').mockResolvedValue([{
+      tag_id: definitionId, tenant: 'tenant-1', tag_text: 'After rename', tagged_type: 'ticket', created_at: '2026-04-01T00:00:00Z',
+    }]);
+    mocks.actionRegistryGet.mockReturnValue({
+      inputSchema: z.object({ patch: z.object({ tags: z.array(workflowTagSchema) }) }),
+      outputSchema: z.unknown(),
+      handler: mocks.actionHandler,
+    });
+    mocks.actionHandler.mockImplementation(async ({ patch }) => {
+      const { definitions, texts } = await resolveWorkflowTags(await mocks.getAdminConnection(), 'tenant-1', 'ticket', patch.tags);
+      return { selectedLabels: definitions.map((tag) => tag.tag_text), dynamicNames: texts };
+    });
+    try {
+      const { executeWorkflowRuntimeV2ActionStep } = await import('../workflow-runtime-v2-activities');
+      const result = await executeWorkflowRuntimeV2ActionStep({
+        runId: 'tag-run', stepPath: 'root.steps[0]', stepId: 'step', tenantId: 'tenant-1', step,
+        scopes: { payload: { tag: original }, workflow: {}, lexical: [], meta: {}, error: null,
+          system: { runId: 'tag-run', workflowId: 'workflow', workflowVersion: 1, tenantId: 'tenant-1', definitionHash: null, runtimeSemanticsVersion: null } },
+      });
+      expect(mocks.getVersion).toHaveBeenCalledWith(expect.anything(), 'workflow', 1, 'tenant-1');
+      expect(lookup).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'ticket', [definitionId], false);
+      expect(result.output).toEqual({ selectedLabels: ['After rename'], dynamicNames: [original] });
+      expect(inputMapping.patch.tags).toEqual([original, { $expr: 'payload.tag' }]);
+    } finally {
+      lookup.mockRestore();
+    }
   });
 
   it('runs no action while a full import holds the tenant, and claims nothing', async () => {

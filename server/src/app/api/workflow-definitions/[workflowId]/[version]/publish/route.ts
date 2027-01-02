@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { handleWorkflowV2ApiError } from 'server/src/lib/api/workflowRuntimeV2Api';
+import { NextRequest } from 'next/server';
+import { handleWorkflowV2ApiError, workflowV2ActionResponse } from 'server/src/lib/api/workflowRuntimeV2Api';
 import { publishWorkflowDefinitionAction } from '@alga-psa/workflows/actions';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ workflowId: string; version: string }> }) {
@@ -11,7 +11,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ wor
       version: resolvedParams.version,
       definition: body?.definition
     });
-    return NextResponse.json(result);
+    return workflowV2ActionResponse(result);
   } catch (error) {
     return handleWorkflowV2ApiError(error);
   }

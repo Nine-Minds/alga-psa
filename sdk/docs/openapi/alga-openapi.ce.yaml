@@ -8952,6 +8952,232 @@ components:
           additionalProperties: {}
       required:
         - data
+    ClientCreateEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            client_id:
+              type: string
+              format: uuid
+            client_name:
+              type: string
+            phone_no:
+              type:
+                - string
+                - "null"
+            credit_balance:
+              type: number
+            email:
+              type:
+                - string
+                - "null"
+            url:
+              type:
+                - string
+                - "null"
+            address:
+              type:
+                - string
+                - "null"
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+            is_inactive:
+              type: boolean
+            client_type:
+              type:
+                - string
+                - "null"
+              enum:
+                - company
+                - individual
+                - null
+            tax_id_number:
+              type:
+                - string
+                - "null"
+            notes:
+              type:
+                - string
+                - "null"
+            properties:
+              type: object
+              properties:
+                industry:
+                  type: string
+                company_size:
+                  type: string
+                annual_revenue:
+                  type: string
+                primary_contact_id:
+                  type: string
+                  format: uuid
+                primary_contact_name:
+                  type: string
+                status:
+                  type: string
+                type:
+                  type: string
+                billing_address:
+                  type: string
+                notes:
+                  type: string
+                payment_terms:
+                  type: string
+                website:
+                  type:
+                    - string
+                    - "null"
+                parent_client_id:
+                  type: string
+                  format: uuid
+                parent_client_name:
+                  type: string
+                last_contact_date:
+                  type: string
+                  format: date-time
+                logo:
+                  type: string
+                defaultLocale:
+                  type: string
+            payment_terms:
+              type:
+                - string
+                - "null"
+            billing_cycle:
+              type: string
+              enum:
+                - weekly
+                - bi-weekly
+                - monthly
+                - quarterly
+                - semi-annually
+                - annually
+            credit_limit:
+              type:
+                - number
+                - "null"
+            preferred_payment_method:
+              type:
+                - string
+                - "null"
+            auto_invoice:
+              type: boolean
+            invoice_delivery_method:
+              type:
+                - string
+                - "null"
+            region_code:
+              type:
+                - string
+                - "null"
+            is_tax_exempt:
+              type: boolean
+            tax_exemption_certificate:
+              type:
+                - string
+                - "null"
+            timezone:
+              type:
+                - string
+                - "null"
+            invoice_template_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+            billing_contact_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+            billing_email:
+              type:
+                - string
+                - "null"
+            default_contact_group_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: "The contact group new tickets of this client are shared with, or
+                null. Read-only here: set it with is_client_default on the
+                contact group."
+            account_manager_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+            account_manager_full_name:
+              type:
+                - string
+                - "null"
+            client_since:
+              type:
+                - string
+                - "null"
+            lifecycle_status:
+              type: string
+              enum:
+                - prospect
+                - active
+                - former
+            logoUrl:
+              type:
+                - string
+                - "null"
+            tenant:
+              type: string
+              format: uuid
+            tags:
+              type: array
+              items:
+                type: string
+            warnings:
+              type: array
+              items:
+                type: string
+              description: Fields that were supplied but not saved. Absent when everything was
+                saved.
+          required:
+            - client_id
+            - client_name
+            - phone_no
+            - credit_balance
+            - email
+            - url
+            - address
+            - created_at
+            - updated_at
+            - is_inactive
+            - client_type
+            - tax_id_number
+            - notes
+            - payment_terms
+            - billing_cycle
+            - credit_limit
+            - preferred_payment_method
+            - auto_invoice
+            - invoice_delivery_method
+            - region_code
+            - is_tax_exempt
+            - tax_exemption_certificate
+            - timezone
+            - invoice_template_id
+            - billing_contact_id
+            - billing_email
+            - account_manager_id
+            - tenant
+        meta:
+          type: object
+          additionalProperties: {}
+      required:
+        - data
     PaginatedClientEnvelope:
       type: object
       properties:
@@ -17692,6 +17918,28 @@ components:
             $ref: "#/components/schemas/ServiceRequestCatalogItem"
       required:
         - data
+    ServiceRequestPaymentLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Hosted checkout URL. Treat as a bearer link and pass it only to the
+            buyer.
+        expiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: ISO 8601 timestamp when the checkout link expires, or null if
+            unknown.
+      required:
+        - url
+        - expiresAt
+      description: Active checkout link for an awaiting_payment order. This is a
+        bearer link to pass only to the buyer; it expires, and repeating the
+        call with the same clientSubmissionKey returns the current link while
+        the checkout remains open.
     ServiceRequestSubmissionEnvelope:
       type: object
       properties:
@@ -17715,10 +17963,22 @@ components:
                 - string
                 - "null"
               format: uuid
+            paymentLink:
+              allOf:
+                - $ref: "#/components/schemas/ServiceRequestPaymentLink"
+                - type:
+                    - object
+                    - "null"
+                  description: Hosted payment link when executionStatus is awaiting_payment, or
+                    null when there is nothing to pay or no active link can be
+                    read. Treat as a bearer link to pass only to the buyer; it
+                    expires, and repeating the call with the same
+                    clientSubmissionKey returns the current link while open.
           required:
             - submissionId
             - executionStatus
             - ticketId
+            - paymentLink
       required:
         - data
     StatusIdParams:
@@ -27556,15 +27816,22 @@ components:
           maximum: 5
           description: ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it
             together with itil_impact; one without the other is refused.
+        tag_definition_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Existing ticket tag definition IDs. Together with tags, select at
+            most 50 distinct tags.
         tags:
           type: array
           items:
             type: string
             minLength: 1
             maxLength: 100
-          maxItems: 50
-          description: Tag text applied to the created ticket (tag definitions are created
-            as needed).
+          description: Ticket tag names. Missing definitions are created as needed. Names
+            that resolve to a selected definition count once toward the combined
+            limit of 50.
         custom_fields:
           type: object
           additionalProperties: {}
@@ -27734,15 +28001,22 @@ components:
           maximum: 5
           description: ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it
             together with itil_impact; one without the other is refused.
+        tag_definition_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Existing ticket tag definition IDs. Together with tags, select at
+            most 50 distinct tags.
         tags:
           type: array
           items:
             type: string
             minLength: 1
             maxLength: 100
-          maxItems: 50
-          description: Tag text applied to the created ticket (tag definitions are created
-            as needed).
+          description: Ticket tag names. Missing definitions are created as needed. Names
+            that resolve to a selected definition count once toward the combined
+            limit of 50.
         custom_fields:
           type: object
           additionalProperties: {}
@@ -46570,7 +46844,10 @@ paths:
     post:
       summary: Create client
       description: Inherited ApiBaseController create route for clients. Requires
-        API-key auth and client:create permission.
+        API-key auth and client:create permission. Billing values other than the
+        new-client defaults (billing_cycle monthly, auto_invoice false) also
+        need billing:update; without it the client is created with default
+        billing settings and data.warnings names the fields that were not saved.
       tags:
         - Clients
       security:
@@ -46590,11 +46867,12 @@ paths:
               $ref: "#/components/schemas/ClientBody"
       responses:
         "201":
-          description: Client created.
+          description: Client created. data.warnings is present only when supplied values
+            were not saved.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ClientEnvelope"
+                $ref: "#/components/schemas/ClientCreateEnvelope"
         "400":
           description: Invalid request payload.
           content:
@@ -72443,8 +72721,12 @@ paths:
         the API-key user is recorded as the submitter; the ticket is entered by
         the API-key user with origin internal/source msp. Send
         clientSubmissionKey to make retries idempotent: a repeated key returns
-        the original submission with 200. Requires ticket:create, client:read
-        and contact:read (not service:*, which controls catalog authoring)."
+        the original submission with 200. When executionStatus is
+        awaiting_payment, data.paymentLink holds a bearer checkout link (url and
+        expiresAt) to pass only to the buyer; the link expires, and repeating
+        the call with the same clientSubmissionKey returns the current link
+        while the checkout remains open. Requires ticket:create, client:read and
+        contact:read (not service:*, which controls catalog authoring)."
       tags:
         - Service Requests
       security:
