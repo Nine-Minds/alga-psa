@@ -27,12 +27,12 @@ export interface WorkflowTaskDrawerDetails {
   dueDate?: string;
   assignedRoles?: string[];
   assignedUsers?: string[];
-  contextData?: Record<string, any>;
+  contextData?: Record<string, unknown>;
   formId?: string;
   formSchema?: {
-    jsonSchema: Record<string, any>;
-    uiSchema?: Record<string, any>;
-    defaultValues?: Record<string, any>;
+    jsonSchema: Record<string, unknown>;
+    uiSchema?: Record<string, unknown>;
+    defaultValues?: Record<string, unknown>;
   };
   createdAt: string;
   claimedAt?: string;
@@ -41,7 +41,7 @@ export interface WorkflowTaskDrawerDetails {
   completedAt?: string;
   completedBy?: string;
   systemTaskType?: string;
-  responseData?: Record<string, any>;
+  responseData?: Record<string, unknown>;
 }
 
 interface WorkflowTaskDetailPanelProps {
@@ -49,7 +49,7 @@ interface WorkflowTaskDetailPanelProps {
   currentUserId: string;
   onClaim?: () => Promise<void>;
   onUnclaim?: () => Promise<void>;
-  onComplete?: (formData: Record<string, any>) => Promise<void>;
+  onComplete?: (formData: Record<string, unknown>) => Promise<void>;
   onDismiss?: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onCloseAndRefresh: () => void;
@@ -114,9 +114,10 @@ export function WorkflowTaskDetailPanel({
   const [busyAction, setBusyAction] = useState<'claim' | 'unclaim' | 'complete' | 'dismiss' | null>(null);
 
   const isAccounting = isAccountingExceptionTaskDetails(taskDetails);
-  const ctx = (taskDetails.contextData && typeof taskDetails.contextData === 'object'
-    ? taskDetails.contextData
-    : {}) as Record<string, any>;
+  const ctx: Record<string, unknown> =
+    taskDetails.contextData && typeof taskDetails.contextData === 'object'
+      ? taskDetails.contextData
+      : {};
 
   const status = String(taskDetails.status || 'pending');
   const isOpen = status === 'pending' || status === 'claimed' || status === 'in_progress';
@@ -145,8 +146,11 @@ export function WorkflowTaskDetailPanel({
   const unmappedInvoices: Array<{ external_invoice_id: string; external_invoice_number?: string | null }> =
     Array.isArray(ctx.unmapped_external_invoices)
       ? ctx.unmapped_external_invoices
-          .filter((item: any) => item && nonEmptyString(item.external_invoice_id))
-          .map((item: any) => ({
+          .filter(
+            (item: unknown): item is Record<string, unknown> =>
+              typeof item === 'object' && item !== null && Boolean(nonEmptyString((item as Record<string, unknown>).external_invoice_id)),
+          )
+          .map((item) => ({
             external_invoice_id: String(item.external_invoice_id).trim(),
             external_invoice_number: nonEmptyString(item.external_invoice_number),
           }))
@@ -243,10 +247,10 @@ export function WorkflowTaskDetailPanel({
       {/* Lifecycle status & ownership bar */}
       <div
         id="workflow-task-lifecycle-bar"
-        className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-3"
+        className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-block"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <Badge variant={statusBadgeVariant(status)}>{statusLabel}</Badge>
             {isAccounting && (
               <Badge variant="outline">
@@ -254,82 +258,86 @@ export function WorkflowTaskDetailPanel({
               </Badge>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canClaim && (
+          <div className="flex flex-wrap items-center gap-toolbar">
+            {canClaim && onClaim && (
               <Button
                 id="workflow-task-claim-button"
                 type="button"
                 size="sm"
                 variant="outline"
+                className="gap-toolbar"
                 disabled={busyAction !== null}
                 onClick={() =>
                   void runAction(
                     'claim',
-                    () => onClaim!(),
+                    () => onClaim(),
                     false,
                     t('accountingExceptions.toast.claimed', { defaultValue: 'Task claimed' }),
                     t('accountingExceptions.toast.claimFailed', { defaultValue: 'Failed to claim task' }),
                   )
                 }
               >
-                <Hand className="h-3.5 w-3.5 mr-1.5" />
+                <Hand className="h-3.5 w-3.5" />
                 {t('accountingExceptions.actions.claim', { defaultValue: 'Claim task' })}
               </Button>
             )}
-            {canUnclaim && (
+            {canUnclaim && onUnclaim && (
               <Button
                 id="workflow-task-unclaim-button"
                 type="button"
                 size="sm"
                 variant="outline"
+                className="gap-toolbar"
                 disabled={busyAction !== null}
                 onClick={() =>
                   void runAction(
                     'unclaim',
-                    () => onUnclaim!(),
+                    () => onUnclaim(),
                     false,
                     t('accountingExceptions.toast.unclaimed', { defaultValue: 'Task unclaimed' }),
                     t('accountingExceptions.toast.unclaimFailed', { defaultValue: 'Failed to unclaim task' }),
                   )
                 }
               >
-                <UserMinus className="h-3.5 w-3.5 mr-1.5" />
+                <UserMinus className="h-3.5 w-3.5" />
                 {t('accountingExceptions.actions.unclaim', { defaultValue: 'Unclaim task' })}
               </Button>
             )}
-            {canDismiss && (
+            {canDismiss && onDismiss && (
               <Button
                 id="workflow-task-dismiss-button"
                 type="button"
                 size="sm"
                 variant="outline"
+                className="gap-toolbar"
                 disabled={busyAction !== null}
                 onClick={() =>
                   void runAction(
                     'dismiss',
-                    () => onDismiss!(),
+                    () => onDismiss(),
                     true,
                     t('accountingExceptions.toast.dismissed', { defaultValue: 'Exception dismissed' }),
                     t('accountingExceptions.toast.dismissFailed', { defaultValue: 'Failed to dismiss task' }),
                   )
                 }
               >
-                <XCircle className="h-3.5 w-3.5 mr-1.5" />
+                <XCircle className="h-3.5 w-3.5" />
                 {t('accountingExceptions.actions.dismiss', { defaultValue: 'Dismiss' })}
               </Button>
             )}
-            {canComplete && (
+            {canComplete && onComplete && (
               <Button
                 id="workflow-task-complete-button"
                 type="button"
                 size="sm"
                 variant="default"
+                className="gap-toolbar"
                 disabled={busyAction !== null}
                 onClick={() =>
                   void runAction(
                     'complete',
                     () =>
-                      onComplete!({
+                      onComplete({
                         message: whatHappened,
                         details: nonEmptyString(ctx.details) ?? whatHappened,
                         settingsLink: settingsHref,
@@ -340,14 +348,14 @@ export function WorkflowTaskDetailPanel({
                   )
                 }
               >
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 {t('accountingExceptions.actions.complete', { defaultValue: 'Complete task' })}
               </Button>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-x-tile-x gap-y-fact text-xs text-muted-foreground">
           {taskDetails.claimedByName && (
             <span>
               {t('accountingExceptions.fields.claimedBy', {
@@ -377,9 +385,9 @@ export function WorkflowTaskDetailPanel({
       </div>
 
       {isAccounting ? (
-        <div id="accounting-exception-details" className="space-y-4">
+        <div id="accounting-exception-details" className="space-y-block">
           <Alert variant="warning" id="accounting-exception-what-happened">
-            <AlertDescription className="space-y-1">
+            <AlertDescription className="space-y-fact">
               <p className="font-medium text-[rgb(var(--color-text-900))]">{taskDetails.title}</p>
               {whatHappened && whatHappened !== taskDetails.title && (
                 <p className="text-sm text-[rgb(var(--color-text-700))]">{whatHappened}</p>
@@ -388,11 +396,11 @@ export function WorkflowTaskDetailPanel({
           </Alert>
 
           {/* Key facts grid */}
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-3">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-block">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('accountingExceptions.sections.affectedRecords', { defaultValue: 'Affected records' })}
             </h3>
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 text-sm">
+            <dl className="grid grid-cols-1 gap-x-tile-x gap-y-field sm:grid-cols-2 text-sm">
               {directionLabel && (
                 <div>
                   <dt className="text-xs text-muted-foreground">
@@ -416,7 +424,7 @@ export function WorkflowTaskDetailPanel({
                   <dt className="text-xs text-muted-foreground">
                     {t('accountingExceptions.fields.amount', { defaultValue: 'Amount' })}
                   </dt>
-                  <dd className="font-medium text-[rgb(var(--color-text-900))]">
+                  <dd className="font-medium tabular-nums text-[rgb(var(--color-text-900))]">
                     {currencyCode ? `${formattedAmount} ${currencyCode}` : formattedAmount}
                   </dd>
                 </div>
@@ -457,7 +465,7 @@ export function WorkflowTaskDetailPanel({
                       defaultValue: '{{provider}} payment ID',
                     })}
                   </dt>
-                  <dd className="font-mono text-xs text-[rgb(var(--color-text-900))] break-all">
+                  <dd className="font-identifier text-xs text-[rgb(var(--color-text-900))] break-all">
                     {externalPaymentId}
                   </dd>
                 </div>
@@ -497,7 +505,7 @@ export function WorkflowTaskDetailPanel({
                       defaultValue: '{{provider}} invoice ID',
                     })}
                   </dt>
-                  <dd className="font-mono text-xs text-[rgb(var(--color-text-900))] break-all">
+                  <dd className="font-identifier text-xs text-[rgb(var(--color-text-900))] break-all">
                     {externalInvoiceId}
                   </dd>
                 </div>
@@ -514,18 +522,18 @@ export function WorkflowTaskDetailPanel({
             </dl>
 
             {unmappedInvoices.length > 0 && (
-              <div className="pt-2 border-t border-[rgb(var(--color-border-200))] space-y-2">
+              <div className="pt-line border-t border-[rgb(var(--color-border-200))] space-y-head">
                 <p className="text-xs font-medium text-muted-foreground">
                   {t('accountingExceptions.fields.unmappedInvoices', {
                     provider: providerLabel,
                     defaultValue: 'Unmapped {{provider}} invoices referenced by this payment',
                   })}
                 </p>
-                <ul className="space-y-1.5 text-sm">
+                <ul className="space-y-list-row text-sm">
                   {unmappedInvoices.map((inv) => (
                     <li
                       key={inv.external_invoice_id}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded bg-[rgb(var(--color-background))] px-2.5 py-1.5 border border-[rgb(var(--color-border-200))]"
+                      className="flex flex-wrap items-center gap-x-block gap-y-fact rounded bg-[rgb(var(--color-background))] px-control-x py-list-row border border-[rgb(var(--color-border-200))]"
                     >
                       <span className="text-xs text-muted-foreground">
                         {t('accountingExceptions.fields.providerInvoiceId', {
@@ -534,7 +542,7 @@ export function WorkflowTaskDetailPanel({
                         })}
                         :
                       </span>
-                      <span className="font-mono text-xs text-[rgb(var(--color-text-900))]">
+                      <span className="font-identifier text-xs text-[rgb(var(--color-text-900))]">
                         {inv.external_invoice_id}
                       </span>
                       {inv.external_invoice_number && (
@@ -555,7 +563,7 @@ export function WorkflowTaskDetailPanel({
           </div>
 
           {impact && (
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-1">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-tile-head">
               <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('accountingExceptions.sections.impact', { defaultValue: 'Impact' })}
               </h3>
@@ -564,7 +572,7 @@ export function WorkflowTaskDetailPanel({
           )}
 
           {nextStep && (
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-1">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile space-y-tile-head">
               <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('accountingExceptions.sections.nextStep', { defaultValue: 'What to do next' })}
               </h3>
@@ -573,12 +581,12 @@ export function WorkflowTaskDetailPanel({
           )}
 
           {/* Action links */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {invoiceHref && (
               <Link
                 id="accounting-exception-open-invoice-link"
                 href={invoiceHref}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-1.5 text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
+                className="inline-flex items-center gap-toolbar min-h-control-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 {t('accountingExceptions.links.openInvoice', { defaultValue: 'Open invoice' })}
@@ -588,7 +596,7 @@ export function WorkflowTaskDetailPanel({
               <Link
                 id="accounting-exception-open-client-link"
                 href={clientHref}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-1.5 text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
+                className="inline-flex items-center gap-toolbar min-h-control-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 {t('accountingExceptions.links.openClient', { defaultValue: 'Open client' })}
@@ -598,7 +606,7 @@ export function WorkflowTaskDetailPanel({
               <Link
                 id="accounting-exception-open-batch-link"
                 href={batchHref}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-1.5 text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
+                className="inline-flex items-center gap-toolbar min-h-control-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 {t('accountingExceptions.links.openBatch', { defaultValue: 'Open export batch' })}
@@ -608,7 +616,7 @@ export function WorkflowTaskDetailPanel({
               <Link
                 id="accounting-exception-open-settings-link"
                 href={settingsHref}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-1.5 text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
+                className="inline-flex items-center gap-toolbar min-h-control-sm rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x text-sm font-medium text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-background))]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 {t('accountingExceptions.links.openSettings', {

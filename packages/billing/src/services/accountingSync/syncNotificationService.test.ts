@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const createNotificationMock = vi.hoisted(() => vi.fn(async () => ({ internal_notification_id: 'n1' })));
+const createNotificationMock = vi.hoisted(() =>
+  vi.fn<(_knex: unknown, payload: Record<string, unknown>) => Promise<{ internal_notification_id: string }>>(
+    async () => ({ internal_notification_id: 'n1' })
+  )
+);
 const tenantDbMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions', () => ({
@@ -115,17 +119,17 @@ describe('DefaultSyncNotificationService', () => {
     });
 
     expect(createNotificationMock).toHaveBeenCalledTimes(3);
-    expect(createNotificationMock.mock.calls[0][1]).toMatchObject({
+    expect(createNotificationMock.mock.calls[0]?.[1]).toMatchObject({
       template_name: 'accounting-sync-new-exceptions',
       data: { providerName: 'Xero', organisation: 'Northwind Xero', count: '2' },
       link: '/msp/user-activities?scope=accounting-exceptions&provider=xero&realm=xero-conn-3',
     });
-    expect(createNotificationMock.mock.calls[1][1]).toMatchObject({
+    expect(createNotificationMock.mock.calls[1]?.[1]).toMatchObject({
       template_name: 'accounting-sync-connection-expired',
       data: { providerName: 'Xero', organisation: 'Northwind Xero', detail: 'refresh token expired' },
       link: '/msp/settings?tab=integrations&category=accounting&accounting_integration=xero',
     });
-    expect(createNotificationMock.mock.calls[2][1]).toMatchObject({
+    expect(createNotificationMock.mock.calls[2]?.[1]).toMatchObject({
       template_name: 'accounting-sync-token-expiring',
       data: { providerName: 'Xero', organisation: 'Northwind Xero', daysLeft: '5', thresholdDays: '7' },
       link: '/msp/settings?tab=integrations&category=accounting&accounting_integration=xero',

@@ -660,7 +660,7 @@ export async function applyExternalPaymentChange(
   if (change.deleted) {
     if (!existing || existing.metadata?.deleted) {
       // A previously unmapped payment was deleted in the provider: clear any open unmapped exception.
-      await deps.exceptions.resolve('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
+      await deps.exceptions.resolve?.('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
         adapterType: deps.adapterType,
         targetRealm: deps.targetRealm,
       });
@@ -684,7 +684,7 @@ export async function applyExternalPaymentChange(
       return;
     }
 
-    await deps.exceptions.resolve('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
+    await deps.exceptions.resolve?.('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
       adapterType: deps.adapterType,
       targetRealm: deps.targetRealm,
     });
@@ -1130,7 +1130,7 @@ export async function applyExternalPaymentChange(
   deps.stats.paymentsApplied += 1;
 
   // If this payment was previously filed as unmapped/skipped, auto-resolve the exception now that it applied cleanly.
-  await deps.exceptions.resolve('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
+  await deps.exceptions.resolve?.('accounting_sync_unmapped_payment', 'external_payment', change.externalId, {
     adapterType: deps.adapterType,
     targetRealm: deps.targetRealm,
   });

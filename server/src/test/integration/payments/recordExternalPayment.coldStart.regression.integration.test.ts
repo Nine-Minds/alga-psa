@@ -260,7 +260,7 @@ describe('cold-start terminal-status handler registration (draft-review regressi
         adapterType: 'quickbooks_online',
         targetRealm: 'realm-cold',
         ledger: ledger as any,
-        exceptions: { createOrUpdate: async () => ({ created: false }) } as any,
+        exceptions: { createOrUpdate: async () => ({ created: false }), resolve: async () => {} } as any,
         stats,
       },
       {

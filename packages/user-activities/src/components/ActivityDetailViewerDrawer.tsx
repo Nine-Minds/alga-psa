@@ -520,24 +520,30 @@ export function ActivityDetailViewerDrawer({
             onActionComplete?.();
           };
 
+          const claimTask = ctx.claimTask;
+          const unclaimTask = ctx.unclaimTask;
+          const completeTask = ctx.completeTask;
+          const dismissTask = ctx.dismissTask;
+          const renderWorkflowTaskForm = ctx.renderWorkflowTaskForm;
+
           setContent(
             <WorkflowTaskDetailPanel
               taskDetails={taskDetails}
               currentUserId={currentUser.user_id}
-              onClaim={ctx.claimTask ? async () => { await ctx.claimTask!(activityId); } : undefined}
-              onUnclaim={ctx.unclaimTask ? async () => { await ctx.unclaimTask!(activityId); } : undefined}
+              onClaim={claimTask ? async () => { await claimTask(activityId); } : undefined}
+              onUnclaim={unclaimTask ? async () => { await unclaimTask(activityId); } : undefined}
               onComplete={
-                ctx.completeTask
-                  ? async (formData) => { await ctx.completeTask!(activityId, formData); }
+                completeTask
+                  ? async (formData) => { await completeTask(activityId, formData); }
                   : undefined
               }
-              onDismiss={ctx.dismissTask ? async () => { await ctx.dismissTask!(activityId); } : undefined}
+              onDismiss={dismissTask ? async () => { await dismissTask(activityId); } : undefined}
               onRefresh={refreshWorkflowTask}
               onCloseAndRefresh={closeAndRefreshWorkflowTask}
               renderForm={
-                hasForm
+                hasForm && renderWorkflowTaskForm
                   ? () =>
-                      ctx.renderWorkflowTaskForm!({
+                      renderWorkflowTaskForm({
                         taskId: activityId,
                         schema: taskDetails.formSchema.jsonSchema || {},
                         uiSchema: taskDetails.formSchema.uiSchema || {},

@@ -1194,7 +1194,7 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
         adapterType: 'quickbooks_online',
         targetRealm: 'realm-1',
         ledger,
-        exceptions: { createOrUpdate: vi.fn(async () => ({ created: true })) } as any,
+        exceptions: { createOrUpdate: vi.fn(async () => ({ created: true })), resolve: vi.fn(async () => {}) } as any,
         stats,
       },
       {

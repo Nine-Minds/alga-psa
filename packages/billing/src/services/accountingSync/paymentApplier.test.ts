@@ -18,6 +18,7 @@ vi.mock('./recordExternalPayment', () => ({
 
 import { applyExternalPaymentChange } from './paymentApplier';
 import { emptyCycleStats } from './accountingSync.types';
+import type { SyncExceptionService } from './syncExceptions.types';
 import type { AccountingExternalChange } from '@alga-psa/types';
 import { recordExternalPayment, reverseExternalPayment } from './recordExternalPayment';
 
@@ -44,8 +45,8 @@ function makeFakeLedger(existing: any = null, tombstoned: any[] = []) {
 
 function makeFakeExceptions() {
   return {
-    createOrUpdate: vi.fn(async () => ({ created: true })),
-    resolve: vi.fn(async () => undefined)
+    createOrUpdate: vi.fn<SyncExceptionService['createOrUpdate']>(async () => ({ created: true })),
+    resolve: vi.fn<SyncExceptionService['resolve']>(async () => undefined)
   };
 }
 
@@ -917,7 +918,11 @@ describe('paymentApplier — over-application guard', () => {
     );
 
     expect(exceptions.createOrUpdate).toHaveBeenCalledTimes(1);
-    const call = exceptions.createOrUpdate.mock.calls[0][0];
+    const call = exceptions.createOrUpdate.mock.calls[0]?.[0];
+    expect(call).toBeDefined();
+    if (!call) {
+      throw new Error('Expected createOrUpdate to be called');
+    }
     expect(call.type).toBe('accounting_sync_unmapped_payment');
     expect(call.title).toContain('QuickBooks payment was not applied');
     expect(call.context).toMatchObject({
@@ -1000,7 +1005,12 @@ describe('paymentApplier — over-application guard', () => {
       }
     );
 
-    const call = exceptions.createOrUpdate.mock.calls[0][0];
+    expect(exceptions.createOrUpdate).toHaveBeenCalledTimes(1);
+    const call = exceptions.createOrUpdate.mock.calls[0]?.[0];
+    expect(call).toBeDefined();
+    if (!call) {
+      throw new Error('Expected createOrUpdate to be called');
+    }
     expect(call.title).toContain('Xero payment was not applied');
     expect(call.title).not.toContain('QuickBooks');
     expect(call.context).toMatchObject({
