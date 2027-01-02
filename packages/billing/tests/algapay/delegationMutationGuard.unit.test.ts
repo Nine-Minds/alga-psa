@@ -33,6 +33,7 @@ interface FakeDbState {
   reservations: AlgapayAttemptReservationRow[];
   outbox: AlgapayCommandOutboxRow[];
   connections: AlgapayConnectionRow[];
+  discrepancies?: Array<Record<string, any>>;
 }
 
 function makeConnection(overrides: Partial<AlgapayConnectionRow> = {}): AlgapayConnectionRow {
@@ -162,6 +163,8 @@ function createFakeTrx(state: FakeDbState): Knex.Transaction {
         return state.outbox as unknown as Record<string, any>[];
       case 'algapay_connections':
         return state.connections as unknown as Record<string, any>[];
+      case 'algapay_reconciliation_discrepancies':
+        return (state.discrepancies ?? []) as Record<string, any>[];
       default:
         return [];
     }
@@ -198,15 +201,25 @@ function createFakeTrx(state: FakeDbState): Knex.Transaction {
     };
 
     const builder: any = {
-      where(cond: Record<string, any> | string, val?: any) {
+      where(cond: Record<string, any> | string, opOrVal?: any, maybeVal?: any) {
         if (typeof cond === 'string') {
           const key = normalizeCol(cond);
-          filters.push((row) => row[key] === val);
+          if (maybeVal !== undefined && String(opOrVal).toLowerCase() === 'like') {
+            const prefix = String(maybeVal).replace(/%$/, '');
+            filters.push((row) => typeof row[key] === 'string' && row[key].startsWith(prefix));
+          } else {
+            filters.push((row) => row[key] === opOrVal);
+          }
         } else if (cond && typeof cond === 'object') {
           filters.push((row) =>
             Object.entries(cond).every(([k, v]) => row[normalizeCol(k)] === v),
           );
         }
+        return builder;
+      },
+      whereNot(col: string, val: any) {
+        const key = normalizeCol(col);
+        filters.push((row) => row[key] !== val);
         return builder;
       },
       whereIn(col: string, vals: any[]) {
@@ -977,6 +990,153 @@ describe('guardAlgaPayDelegatedInvoiceMutationInTx decision matrix', () => {
     expect(clearedRes).toMatchObject({
       delegated: true,
       allowed: true,
+    });
+  });
+
+  it('allows credit_apply during an open outside-refund hold on a paid delegation, while still blocking active reservations and pending payments', async () => {
+    const openExternalRefund = {
+      tenant: TENANT,
+      connection_id: CONNECTION_ID,
+      delegation_id: DELEGATION_ID,
+      invoice_id: INVOICE_ID,
+      discrepancy_id: '77777777-7777-4777-8777-777777777777',
+      conflict_kind: 'other',
+      dedupe_key: 'external_refund:txn_ref_1',
+      status: 'open',
+    };
+
+    const heldState: FakeDbState = {
+      delegations: [
+        makeDelegation({
+          state: 'paid',
+          effective_amount_minor: 0,
+          pending_amount_minor: 10000,
+          hosted_url: 'https://sandbox.pay.algapay.com/r/prtok_old',
+          coordination_state: {
+            reconciliation_required: true,
+            pending_action: 'reconciliation_required',
+            blocked_reason: 'remote_already_settled',
+            remote_amount_remaining_minor: 0,
+          },
+        }),
+      ],
+      reservations: [],
+      outbox: [],
+      connections: [makeConnection()],
+      discrepancies: [openExternalRefund],
+    };
+
+    const partialCredit = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(heldState),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'credit_apply',
+      currentBalanceDue: 10000,
+      totalAmount: 50000,
+      creditApplied: 3000,
+      totalPaid: 40000,
+      now: NOW,
+    });
+    expect(partialCredit).toMatchObject({
+      delegated: true,
+      allowed: true,
+      action: 'noop',
+      pendingAmountMinor: 7000,
+      reconciliationRequired: true,
+    });
+    expect(heldState.outbox).toEqual([]);
+    expect(heldState.delegations[0].hosted_url).toBeNull();
+    expect(heldState.delegations[0].pending_amount_minor).toBe(7000);
+
+    // Full credit to zero during an open outside-refund hold also succeeds as noop.
+    const fullCredit = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(heldState),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'credit_apply',
+      currentBalanceDue: 7000,
+      totalAmount: 50000,
+      creditApplied: 10000,
+      totalPaid: 40000,
+      now: NOW,
+    });
+    expect(fullCredit).toMatchObject({
+      delegated: true,
+      allowed: true,
+      action: 'noop',
+      pendingAmountMinor: 0,
+    });
+    expect(heldState.outbox).toEqual([]);
+
+    // Active attempt reservation still blocks credit_apply even with an open outside-refund hold.
+    const withReservation: FakeDbState = {
+      ...heldState,
+      reservations: [makeReservation()],
+    };
+    const blockedByRes = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(withReservation),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'credit_apply',
+      currentBalanceDue: 10000,
+      totalAmount: 50000,
+      creditApplied: 3000,
+      totalPaid: 40000,
+      now: NOW,
+    });
+    expect(blockedByRes).toMatchObject({
+      delegated: true,
+      allowed: false,
+      code: 'active_attempt_reservation',
+    });
+
+    // Pending payment (e.g. ACH processing) still blocks credit_apply even with an open hold.
+    const withPendingPayment: FakeDbState = {
+      ...heldState,
+      delegations: [
+        makeDelegation({
+          state: 'collection_pending',
+          coordination_state: { pending_payment: { transaction_id: 'txn_p', allocation_id: 'alloc_p', method: 'ach_debit', amount_minor: 10000, currency: 'USD', started_at: NOW.toISOString() } },
+        }),
+      ],
+    };
+    const blockedByPending = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(withPendingPayment),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'credit_apply',
+      currentBalanceDue: 10000,
+      totalAmount: 50000,
+      creditApplied: 3000,
+      totalPaid: 40000,
+      now: NOW,
+    });
+    expect(blockedByPending).toMatchObject({
+      delegated: true,
+      allowed: false,
+      code: 'delegation_state_conflict',
+    });
+
+    // Once the outside-refund hold is resolved, credit_apply on a paid delegation is rejected again.
+    const resolvedState: FakeDbState = {
+      ...heldState,
+      discrepancies: [{ ...openExternalRefund, status: 'resolved' }],
+    };
+    const blockedAfterResolve = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(resolvedState),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'credit_apply',
+      currentBalanceDue: 10000,
+      totalAmount: 50000,
+      creditApplied: 3000,
+      totalPaid: 40000,
+      now: NOW,
+    });
+    expect(blockedAfterResolve).toMatchObject({
+      delegated: true,
+      allowed: false,
+      code: 'remote_already_settled',
     });
   });
 });
