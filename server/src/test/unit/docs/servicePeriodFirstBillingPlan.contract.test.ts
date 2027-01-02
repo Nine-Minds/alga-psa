@@ -578,6 +578,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/api/clientContractLineUnassign.routes.integration.test.ts',
   'server/src/test/integration/removedContractLineBilling.integration.test.ts',
   'server/src/test/integration/removedContractLineReaders.integration.test.ts',
+  // Provider-tax accounting export suite (S13) sets null service periods on its
+  // invoice-charge fixtures.
+  'server/src/test/unit/accounting/accountingExportService.providerTax.test.ts',
   'server/test-utils/contractLineFixtures.ts',
   'shared/billingClients/contractLineBillingRetirement.ts',
   'shared/billingClients/contractLineDeactivationGuard.ts',
