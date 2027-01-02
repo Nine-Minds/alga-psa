@@ -313,6 +313,25 @@ export async function cancelUnneededTaxCalculations(
 }
 
 /**
+ * Cancels `commit` operations of one invoice that are waiting or stopped for a
+ * person, when the invoice is being unfinalized. Leaves `running` and
+ * `succeeded` commits untouched so an in-flight commit finishes strictly before
+ * the queued `reopen`, while a queued or stopped commit cannot commit a
+ * reopened draft or wedge the queue.
+ */
+export async function cancelUnneededTaxCommits(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<number> {
+  return tenantDb(knex, tenant)
+    .table(TABLE)
+    .where({ invoice_id: invoiceId, operation: 'commit' })
+    .whereIn('status', [TAX_PROVIDER_OPERATION_STATUS.pending, TAX_PROVIDER_OPERATION_STATUS.needsAttention])
+    .update({ status: TAX_PROVIDER_OPERATION_STATUS.cancelled, updated_at: knex.fn.now() });
+}
+
+/**
  * Changes status only if the operation is still in `from`. Returns the updated
  * row, or null when the change did not apply. Claiming (`pending` to `running`)
  * counts an attempt, and only one of two concurrent claims gets the row.

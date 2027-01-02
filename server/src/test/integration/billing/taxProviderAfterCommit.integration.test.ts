@@ -66,10 +66,12 @@ vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: async () => ({ knex: state.db, tenant: state.tenant }),
-  // The last write of a finalize: failing it rolls the whole transaction back.
+  // The last write of a finalize or unfinalize: failing it rolls the whole transaction back.
   writeInvoiceAudit: async (...args: any[]) => {
     const actual = await importOriginal<typeof import('@alga-psa/db')>();
-    if (state.failAudit && args[2] === 'invoice_finalized') throw new Error('audit unavailable');
+    if (state.failAudit && (args[2] === 'invoice_finalized' || args[2] === 'invoice_unfinalized')) {
+      throw new Error('audit unavailable');
+    }
     return (actual.writeInvoiceAudit as any)(...args);
   },
 }));
@@ -81,8 +83,14 @@ vi.mock('@alga-psa/core/features', async (importOriginal) => ({
 import { listInvoiceAuditHistory, withTransaction } from '@alga-psa/db';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
-import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { finalizeInvoiceWithKnex, unfinalizeInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import { registerTaxProviderCommitHandler } from '@alga-psa/billing/lib/tax-provider/registerCommitHandler';
+import { registerTaxProviderReopenHandler } from '@alga-psa/billing/lib/tax-provider/registerReopenHandler';
+import {
+  queueTaxProviderReopen,
+  reopenTaxProviderBeforeUnfinalize,
+} from '@alga-psa/billing/lib/tax-provider/queueReopen';
+import { TaxProviderError } from '@alga-psa/billing/lib/tax-provider/errors';
 import { registerWorkflowInvoiceTaxCalculator } from '@alga-psa/shared/workflow/runtime/registries/workflowInvoiceTaxRegistry';
 import { convertQuoteToDraftInvoice as convertInWorkflow } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { buildContractCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
@@ -116,8 +124,11 @@ let unratedService: string;
 const fake = createFakeTaxProvider();
 let calls: TaxProviderDocumentInput[] = [];
 let hold: Promise<void> | null = null;
+let holdCommit: Promise<void> | null = null;
 let explode = false;
+let explodeReopen: unknown = null;
 let commits: string[] = [];
+let reopens: string[] = [];
 const unregister = registerTaxProvider({
   id: 'fake',
   async forTenant(forTenant): Promise<TaxProvider> {
@@ -126,7 +137,19 @@ const unregister = registerTaxProvider({
       ...provider,
       async commit(ref) {
         commits.push(ref.documentCode);
+        const held = holdCommit;
+        holdCommit = null;
+        await held;
         return provider.commit(ref);
+      },
+      async reopen(ref) {
+        reopens.push(ref.documentCode);
+        if (explodeReopen) {
+          const error = explodeReopen;
+          explodeReopen = null;
+          throw error;
+        }
+        return provider.reopen(ref);
       },
       async calculate(input) {
         calls.push(input);
@@ -330,9 +353,12 @@ beforeAll(async () => {
 beforeEach(async () => {
   calls = [];
   commits = [];
+  reopens = [];
   state.failAudit = false;
   hold = null;
+  holdCommit = null;
   explode = false;
+  explodeReopen = null;
   Object.assign(state, { flagOn: true, permitted: true, userType: 'internal', convertedQuoteRead: null });
   fake.setFault(null);
 });
@@ -662,6 +688,375 @@ describe('finalizing a provider invoice', () => {
     const after = await saved(invoiceId);
     expect(after.invoice.finalized_at).not.toBeNull();
     expect([after.document, after.operations]).toEqual([undefined, []]);
+  }, 120_000);
+});
+
+describe('unfinalizing a provider invoice', () => {
+  let removeCalculateHandler: () => void;
+  let removeCommitHandler: () => void;
+  let removeReopenHandler: () => void;
+  beforeAll(() => {
+    removeCalculateHandler = registerTaxProviderCalculateHandler();
+    removeCommitHandler = registerTaxProviderCommitHandler();
+    removeReopenHandler = registerTaxProviderReopenHandler();
+  });
+  afterAll(() => {
+    removeCalculateHandler();
+    removeCommitHandler();
+    removeReopenHandler();
+  });
+
+  const draft = async (items: Array<Record<string, unknown>> = oneLine()) => {
+    const client = await insertClient();
+    const invoice = await manualInvoice(client.clientId, items);
+    return { ...client, invoiceId: invoice.invoice_id as string };
+  };
+  const finalize = (invoiceId: string) =>
+    finalizeInvoiceWithKnex(invoiceId, db, tenant, userId, { internalValidation: true, skipAutoApply: true });
+  const runWorker = async () => {
+    await db('tax_provider_operations').where({ tenant, status: 'pending' }).update({ next_attempt_at: db.fn.now() });
+    return runTaxProviderOperations(db, tenant);
+  };
+  const orderedOps = async (invoiceId: string) => (await db('tax_provider_operations')
+    .where({ tenant, invoice_id: invoiceId })
+    .orderBy('sequence_number', 'asc'));
+  const reopenOperations = async (invoiceId: string) => (await db('tax_provider_operations')
+    .where({ tenant, invoice_id: invoiceId, operation: 'reopen' })
+    .orderBy('sequence_number', 'asc'));
+  const committedInvoice = async (items: Array<Record<string, unknown>> = oneLine()) => {
+    const created = await draft(items);
+    await finalize(created.invoiceId);
+    await runWorker();
+    const after = await saved(created.invoiceId);
+    expect(after.document.status).toBe('committed');
+    expect(after.document.committed_at).not.toBeNull();
+    expect(fake.documents(tenant).get(created.invoiceId)?.status).toBe('committed');
+    return created;
+  };
+  const unfinalizeAuditRows = async (invoiceId: string) =>
+    (await listInvoiceAuditHistory(db, tenant, invoiceId))
+      .filter((entry) => entry.operation === 'invoice_unfinalized');
+
+  it('PRD §6 test 8: refuses to unfinalize a locked document and tells the user to issue a credit note', async () => {
+    const { invoiceId } = await committedInvoice();
+    const before = await saved(invoiceId);
+    fake.setFault('locked');
+
+    const result = await unfinalizeInvoice(invoiceId);
+
+    expect(result).toMatchObject({
+      actionError: expect.stringMatching(/locked.*credit note/i),
+    });
+    const after = await saved(invoiceId);
+    expect(after.invoice.status).toBe(before.invoice.status);
+    expect(after.invoice.finalized_at).toEqual(before.invoice.finalized_at);
+    expect(after.document.status).toBe('committed');
+    expect(after.document.committed_at).not.toBeNull();
+    expect(await reopenOperations(invoiceId)).toEqual([]);
+    expect(await unfinalizeAuditRows(invoiceId)).toEqual([]);
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('committed');
+  }, 120_000);
+
+  it.each([
+    ['provider down', () => fake.setFault('down'), /unavailable|could not verify/i],
+    ['lost response (ambiguous)', () => fake.setFault('lost_response'), /unavailable|could not verify/i],
+    ['unexpected thrown error', () => { explodeReopen = new TypeError('socket hang up'); }, /could not verify/i],
+    ['bad credentials', () => {
+      explodeReopen = new TaxProviderError('Unauthorized', { reason: 'bad_credentials' });
+    }, /credentials/i],
+    ['provider refusal', () => {
+      explodeReopen = new TaxProviderError('Document cannot be reopened.', { reason: 'rejected' });
+    }, /refused to reopen/i],
+  ])('refuses rather than guesses when reopen fails (%s)', async (_label, setupFault, expectedPattern) => {
+    const { invoiceId } = await committedInvoice();
+    const before = await saved(invoiceId);
+    setupFault();
+
+    const result = await unfinalizeInvoice(invoiceId);
+
+    expect(result).toMatchObject({ actionError: expect.stringMatching(expectedPattern) });
+    const after = await saved(invoiceId);
+    expect(after.invoice.status).toBe(before.invoice.status);
+    expect(after.invoice.finalized_at).toEqual(before.invoice.finalized_at);
+    expect(after.document.status).toBe('committed');
+    expect(after.document.committed_at).toEqual(before.document.committed_at);
+    expect(await reopenOperations(invoiceId)).toEqual([]);
+    expect(await unfinalizeAuditRows(invoiceId)).toEqual([]);
+  }, 120_000);
+
+  it('refuses when the stamped provider is unavailable in this build (CE safety)', async () => {
+    const { invoiceId } = await committedInvoice();
+    await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ tax_provider: 'missing_provider' });
+    await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).update({ provider: 'missing_provider' });
+    const before = await saved(invoiceId);
+
+    const result = await unfinalizeInvoice(invoiceId);
+
+    expect(result).toMatchObject({
+      actionError: expect.stringMatching(/not available in this installation/i),
+    });
+    const after = await saved(invoiceId);
+    expect(after.invoice.finalized_at).toEqual(before.invoice.finalized_at);
+    expect(after.document.status).toBe('committed');
+    expect(await reopenOperations(invoiceId)).toEqual([]);
+    expect(await unfinalizeAuditRows(invoiceId)).toEqual([]);
+  }, 120_000);
+
+  it('fails closed when the document is missing, mismatched, or voided, and refuses preflight inside a transaction', async () => {
+    const { invoiceId } = await committedInvoice();
+
+    // Preflight helper must assert it is never invoked inside a DB transaction.
+    await expect(
+      db.transaction((trx) => reopenTaxProviderBeforeUnfinalize(trx as unknown as Knex, tenant, invoiceId, 'fake')),
+    ).rejects.toThrow(/outside a database transaction/i);
+
+    // Voided document -> refused without calling provider.
+    await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).update({ status: 'voided' });
+    reopens = [];
+    expect(await unfinalizeInvoice(invoiceId)).toMatchObject({ actionError: expect.stringMatching(/voided/i) });
+    expect(reopens).toEqual([]);
+    expect((await saved(invoiceId)).invoice.finalized_at).not.toBeNull();
+
+    // Missing document -> refused without calling provider.
+    await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).del();
+    expect(await unfinalizeInvoice(invoiceId)).toMatchObject({
+      actionError: expect.stringMatching(/no matching tax provider document/i),
+    });
+    expect(reopens).toEqual([]);
+    expect((await saved(invoiceId)).invoice.finalized_at).not.toBeNull();
+  }, 120_000);
+
+  it('reopens a committed provider invoice, clears committed_at, queues reopen, and drains cleanly', async () => {
+    const { invoiceId } = await committedInvoice();
+    const before = await saved(invoiceId);
+
+    const result = await unfinalizeInvoice(invoiceId);
+
+    expect(result).toEqual({ success: true });
+    const mid = await saved(invoiceId);
+    expect([mid.invoice.status, mid.invoice.finalized_at]).toEqual(['draft', null]);
+    expect(mid.document.status).toBe('calculated');
+    expect(mid.document.committed_at).toBeNull();
+    expect(mid.document.input_version).toBe(before.document.input_version);
+    expect(Number(mid.document.tax_amount)).toBe(Number(before.document.tax_amount));
+    expect(await reopenOperations(invoiceId)).toEqual([
+      expect.objectContaining({
+        status: 'pending',
+        provider: 'fake',
+        document_code: invoiceId,
+        payload: { inputVersion: before.document.input_version },
+      }),
+    ]);
+    expect(await unfinalizeAuditRows(invoiceId)).toHaveLength(1);
+
+    await runWorker();
+
+    expect((await reopenOperations(invoiceId))[0].status).toBe('succeeded');
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('calculated');
+    expect((await saved(invoiceId)).document.status).toBe('calculated');
+  }, 120_000);
+
+  it('retries a queued reopen after lost_response, tolerates a deleted document, respects inputVersion, and stops on locked', async () => {
+    // 1. Retry after lost_response
+    const { invoiceId: retryId } = await committedInvoice();
+    expect(await unfinalizeInvoice(retryId)).toEqual({ success: true });
+    fake.setFault('lost_response', { times: 1 });
+
+    await runWorker();
+    expect((await reopenOperations(retryId))[0].status).toBe('pending');
+    await runWorker();
+    expect((await reopenOperations(retryId))[0].status).toBe('succeeded');
+    expect(fake.documents(tenant).get(retryId)?.status).toBe('calculated');
+
+    // 2. Succeeds even if the document row is deleted before the worker runs
+    const { invoiceId: deletedDocId } = await committedInvoice();
+    expect(await unfinalizeInvoice(deletedDocId)).toEqual({ success: true });
+    await db('tax_provider_documents').where({ tenant, invoice_id: deletedDocId }).del();
+    await runWorker();
+    expect((await reopenOperations(deletedDocId))[0].status).toBe('succeeded');
+    expect(fake.documents(tenant).get(deletedDocId)?.status).toBe('calculated');
+
+    // 3. Does not alter a newer inputVersion or falsely promote pending/failed
+    const { invoiceId: versionedId } = await committedInvoice();
+    expect(await unfinalizeInvoice(versionedId)).toEqual({ success: true });
+    await db('tax_provider_documents').where({ tenant, invoice_id: versionedId })
+      .update({ status: 'committed', input_version: db.raw('input_version + 1'), committed_at: db.fn.now() });
+    await runWorker();
+    expect((await reopenOperations(versionedId))[0].status).toBe('succeeded');
+    expect((await saved(versionedId)).document.status).toBe('committed');
+
+    // 4. Stops as needs_attention if the provider returns locked at worker time
+    const { invoiceId: lockedWorkerId } = await committedInvoice();
+    expect(await unfinalizeInvoice(lockedWorkerId)).toEqual({ success: true });
+    fake.setFault('locked', { times: 1 });
+    await runWorker();
+    expect((await reopenOperations(lockedWorkerId))[0]).toMatchObject({
+      status: 'needs_attention',
+      last_error: expect.stringMatching(/locked/i),
+    });
+  }, 120_000);
+
+  it.each(['pending', 'needs_attention'] as const)(
+    'cancels a %s commit when unfinalized before commit completes, and ends calculated',
+    async (commitStatus) => {
+      const { invoiceId } = await draft();
+      await finalize(invoiceId);
+      await db('tax_provider_operations')
+        .where({ tenant, invoice_id: invoiceId, operation: 'commit' })
+        .update({ status: commitStatus, next_attempt_at: db.raw("now() + interval '1 hour'") });
+      expect((await saved(invoiceId)).document.status).toBe('calculated');
+
+      expect(await unfinalizeInvoice(invoiceId)).toEqual({ success: true });
+
+      const opsBeforeWorker = await orderedOps(invoiceId);
+      expect(opsBeforeWorker.filter((op) => op.operation === 'commit').map((op) => op.status))
+        .toEqual(['cancelled']);
+      expect(opsBeforeWorker.filter((op) => op.operation === 'reopen').map((op) => op.status))
+        .toEqual(['pending']);
+
+      await runWorker();
+
+      const opsAfterWorker = await orderedOps(invoiceId);
+      expect(opsAfterWorker.filter((op) => op.operation === 'commit').map((op) => op.status))
+        .toEqual(['cancelled']);
+      expect(opsAfterWorker.filter((op) => op.operation === 'reopen').map((op) => op.status))
+        .toEqual(['succeeded']);
+      expect((await saved(invoiceId)).document.status).toBe('calculated');
+      expect((await saved(invoiceId)).document.committed_at).toBeNull();
+      expect(fake.documents(tenant).get(invoiceId)?.status).toBe('calculated');
+    },
+    120_000,
+  );
+
+  it('queues reopen strictly after an in-flight running commit and brings provider + document back to calculated', async () => {
+    // Drain any prior operations first so our commit is claimed immediately.
+    await runWorker();
+    const { invoiceId } = await draft();
+    await finalize(invoiceId);
+
+    let releaseCommit!: () => void;
+    holdCommit = new Promise<void>((resolve) => { releaseCommit = resolve; });
+    const workerRun = runWorker();
+
+    try {
+      await vi.waitFor(async () => {
+        const ops = await orderedOps(invoiceId);
+        expect(ops.find((op) => op.operation === 'commit')?.status).toBe('running');
+      }, { timeout: 10_000, interval: 50 });
+
+      expect(await unfinalizeInvoice(invoiceId)).toEqual({ success: true });
+
+      const opsWhileRunning = await orderedOps(invoiceId);
+      const commitOp = opsWhileRunning.find((op) => op.operation === 'commit')!;
+      const reopenOp = opsWhileRunning.find((op) => op.operation === 'reopen')!;
+      expect(commitOp.status).toBe('running');
+      expect(reopenOp.status).toBe('pending');
+      expect(reopenOp.sequence_number).toBeGreaterThan(commitOp.sequence_number);
+    } finally {
+      releaseCommit();
+    }
+
+    await workerRun;
+    // Run once more in case the first run hit its drain boundary right after commit.
+    await runWorker();
+
+    const finalOps = await orderedOps(invoiceId);
+    expect(finalOps.filter((op) => op.operation === 'commit' || op.operation === 'reopen')
+      .map((op) => [op.operation, op.status]))
+      .toEqual([['commit', 'succeeded'], ['reopen', 'succeeded']]);
+    expect((await saved(invoiceId)).document.status).toBe('calculated');
+    expect((await saved(invoiceId)).document.committed_at).toBeNull();
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('calculated');
+  }, 120_000);
+
+  it('rolls back document transition and reopen operation when the unfinalize transaction fails', async () => {
+    const { invoiceId } = await committedInvoice();
+    const before = await saved(invoiceId);
+    state.failAudit = true;
+
+    const result = await unfinalizeInvoice(invoiceId);
+
+    expect(result).toHaveProperty('actionError');
+    const after = await saved(invoiceId);
+    expect(after.invoice.status).toBe(before.invoice.status);
+    expect(after.invoice.finalized_at).toEqual(before.invoice.finalized_at);
+    expect(after.document.status).toBe('committed');
+    expect(after.document.committed_at).toEqual(before.document.committed_at);
+    expect(await reopenOperations(invoiceId)).toEqual([]);
+  }, 120_000);
+
+  it('refuses and rolls back inside the transaction if pre-transaction provider verification did not match', async () => {
+    const { invoiceId } = await committedInvoice();
+    const before = await saved(invoiceId);
+
+    await expect(
+      db.transaction((trx) => queueTaxProviderReopen(trx, tenant, invoiceId, {
+        invoiceProvider: 'fake',
+        verified: null,
+      })),
+    ).rejects.toThrow(/tax state changed/i);
+
+    const after = await saved(invoiceId);
+    expect(after.document.status).toBe('committed');
+    expect(after.document.committed_at).toEqual(before.document.committed_at);
+    expect(await reopenOperations(invoiceId)).toEqual([]);
+  }, 120_000);
+
+  it('supports unfinalize, edit/recalculate, and re-finalize in sequence order', async () => {
+    const { clientId, invoiceId } = await committedInvoice();
+
+    expect(await unfinalizeInvoice(invoiceId)).toEqual({ success: true });
+    await runWorker();
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('calculated');
+
+    const edited = await updateManualInvoice(invoiceId, {
+      clientId,
+      items: [{ service_id: ratedService, rate: 25000, quantity: 1, description: 'Updated' }],
+    } as any);
+    expect(edited).toMatchObject({ success: true });
+    expect((await saved(invoiceId)).header).toEqual([2500, 27500]);
+
+    await finalize(invoiceId);
+    await runWorker();
+
+    const ops = await orderedOps(invoiceId);
+    const lifecycleOps = ops
+      .filter((op) => op.operation === 'commit' || op.operation === 'reopen')
+      .map((op) => [op.operation, op.status]);
+    expect(lifecycleOps).toEqual([
+      ['commit', 'succeeded'],
+      ['reopen', 'succeeded'],
+      ['commit', 'succeeded'],
+    ]);
+    expect((await saved(invoiceId)).document.status).toBe('committed');
+    expect(Number((await saved(invoiceId)).document.tax_amount)).toBe(2500);
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('committed');
+    expect(fake.documents(tenant).get(invoiceId)?.calculation.taxAmount).toBe(2500);
+  }, 120_000);
+
+  it('leaves non-provider invoices and preflight refusals untouched with zero provider calls', async () => {
+    // 1. Non-provider finalized invoice unfinalizes cleanly with zero provider calls.
+    const { invoiceId: plainId } = await internalDraft();
+    await finalize(plainId);
+    reopens = [];
+
+    expect(await unfinalizeInvoice(plainId)).toEqual({ success: true });
+    const afterPlain = await saved(plainId);
+    expect([afterPlain.invoice.status, afterPlain.invoice.finalized_at]).toEqual(['draft', null]);
+    expect([afterPlain.document, afterPlain.operations]).toEqual([undefined, []]);
+    expect(reopens).toEqual([]);
+
+    // 2. Non-existent invoice, draft provider invoice, and linked AlgaPay refusal never call provider.
+    expect(await unfinalizeInvoice(uuidv4())).toMatchObject({ actionError: 'Invoice not found' });
+    const { invoiceId: draftId } = await draft();
+    expect(await unfinalizeInvoice(draftId)).toMatchObject({ actionError: 'Invoice is not finalized' });
+
+    const { invoiceId: linkedId } = await committedInvoice();
+    await recordAlgaPayAdjustment(linkedId);
+    expect(await unfinalizeInvoice(linkedId)).toMatchObject({
+      actionError: expect.stringContaining('AlgaPay refund'),
+    });
+    expect(reopens).toEqual([]);
   }, 120_000);
 });
 

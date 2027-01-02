@@ -29,6 +29,11 @@ import { persistInvoiceCharges, persistManualInvoiceCharges, recalculatePercenta
 import QuoteActivity from '../models/quoteActivity';
 import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
 import { queueTaxProviderCommit } from '../lib/tax-provider/queueCommit';
+import {
+  queueTaxProviderReopen,
+  reopenTaxProviderBeforeUnfinalize,
+  type VerifiedTaxProviderReopen,
+} from '../lib/tax-provider/queueReopen';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
@@ -1873,6 +1878,53 @@ export const unfinalizeInvoice = withAuth(async (
     return toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
   }
 
+  // Verify/reopen a finalized tax-provider invoice with its provider outside
+  // any DB transaction or row lock. Non-provider invoices, missing/draft
+  // invoices, and linked-record refusals never call a tax provider and keep
+  // their existing errors unchanged.
+  let verifiedTaxProviderReopen: VerifiedTaxProviderReopen | null = null;
+  try {
+    const preflightInvoice = await tenantScopedTable(knex, tenant, 'invoices')
+      .where({ invoice_id: invoiceId })
+      .first('status', 'finalized_at', 'tax_provider', 'tax_source');
+
+    if (preflightInvoice && isTaxProviderInvoice(preflightInvoice)) {
+      const preflightStatus = preflightInvoice.status ? String(preflightInvoice.status).toLowerCase() : null;
+      const isPreflightFinalized =
+        Boolean(preflightInvoice.finalized_at) || Boolean(preflightStatus && preflightStatus !== 'draft');
+
+      if (isPreflightFinalized) {
+        const preflightLinkedRefusal = await findLinkedReopenRefusal(knex, tenant, invoiceId);
+        if (preflightLinkedRefusal) {
+          return actionError(preflightLinkedRefusal.message, preflightLinkedRefusal.messageKey);
+        }
+
+        const reopenCheck = await reopenTaxProviderBeforeUnfinalize(
+          knex,
+          tenant,
+          invoiceId,
+          preflightInvoice.tax_provider,
+        );
+        if (!reopenCheck.ok) {
+          return actionError(reopenCheck.error);
+        }
+        verifiedTaxProviderReopen = reopenCheck.verified;
+      }
+    }
+  } catch (error) {
+    const expected = toInvoiceActionError(error);
+    if (expected) return expected;
+    logger.error('[unfinalizeInvoice] Tax provider preflight failed', {
+      invoiceId,
+      tenant,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return actionError(
+      'Invoice could not be unfinalized because an unexpected data error occurred. Please refresh and try again.',
+      'msp/invoicing:errors.invoice.unfinalizeFailed',
+    );
+  }
+
   let expectedError: InvoiceActionError | null = null;
 
   try {
@@ -1976,6 +2028,13 @@ export const unfinalizeInvoice = withAuth(async (
     await unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
       invoiceId,
     });
+
+    if (isTaxProviderInvoice(invoice)) {
+      await queueTaxProviderReopen(trx, tenant, invoiceId, {
+        invoiceProvider: invoice.tax_provider,
+        verified: verifiedTaxProviderReopen,
+      });
+    }
 
     // Audit row in the same transaction: a failed audit rolls the unfinalize back.
     await writeInvoiceAudit(trx, tenant, 'invoice_unfinalized', {
