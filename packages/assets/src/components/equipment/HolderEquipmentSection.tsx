@@ -130,20 +130,30 @@ export function HolderEquipmentSection({
   const printLabel = t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' });
   const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
     scopedSource ? equipment && (
-      <Button id={`${id}-print-sheet`} variant="ghost" size="sm" className="gap-toolbar" onClick={() => setScopedSheetOpen(true)}>
+      <Button
+        id={`${id}-print-sheet`}
+        variant={variant === 'card' ? 'outline' : 'ghost'}
+        size={variant === 'card' ? 'default' : 'xs'}
+        className={variant === 'card'
+          ? undefined
+          : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
+        onClick={() => setScopedSheetOpen(true)}
+      >
         <Printer className="h-3.5 w-3.5" />
         {printLabel}
       </Button>
     ) : (
       <Button
         id={`${id}-print-sheet`}
-        variant="ghost"
-        size="sm"
+        variant={variant === 'card' ? 'outline' : 'ghost'}
+        size={variant === 'card' ? 'default' : 'xs'}
         asChild
-        className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+        className={variant === 'card'
+          ? undefined
+          : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
       >
         <Link href={sheetHref} id={`${id}-print-sheet-link`}>
-          <Printer className="h-3.5 w-3.5 mr-1.5" />
+          <Printer className="h-3.5 w-3.5" />
           {printLabel}
         </Link>
       </Button>
@@ -153,17 +163,17 @@ export function HolderEquipmentSection({
   const content = (
     <>
       {isLoading || (scopedSource && isValidating) ? (
-        <p id={`${id}-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+        <p id={`${id}-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-fact">
           {t('holderEquipment.loading', { defaultValue: 'Loading equipment...' })}
         </p>
       ) : permissionDenied ? (
-        <p id={`${id}-permission-denied`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+        <p id={`${id}-permission-denied`} className="text-xs text-[rgb(var(--color-text-400))] py-fact">
           {t('holderEquipment.errors.permissionDenied', {
             defaultValue: 'You do not have permission to view held equipment.',
           })}
         </p>
       ) : actionError ? (
-        <p id={`${id}-error`} className="text-xs text-[rgb(var(--badge-error-text))] py-1">
+        <p id={`${id}-error`} className="text-xs text-[rgb(var(--badge-error-text))] py-fact">
           {actionError}
         </p>
       ) : !hasAnyEquipment ? (
@@ -176,7 +186,7 @@ export function HolderEquipmentSection({
             <BentoTileEmpty id={`${id}-empty`}>{emptyMessage}</BentoTileEmpty>
           )
         ) : (
-          <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))] py-1">
+          <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))] py-fact">
             {emptyMessage}
           </p>
         )
@@ -184,7 +194,7 @@ export function HolderEquipmentSection({
         <div className="space-y-block">
           {hasAssets && (
             <div id={`${id}-assets-group`}>
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <HardDrive className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.assets', { defaultValue: 'Assets' })} ({assets.length})
@@ -202,10 +212,10 @@ export function HolderEquipmentSection({
                       <div
                         key={row.checkout_id}
                         id={`${id}-asset-${row.asset_id}`}
-                        className="flex w-full items-start justify-between gap-toolbar py-2 text-sm"
+                        className="flex w-full items-start justify-between gap-toolbar py-list-row text-sm"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <button
                               id={`${id}-asset-${row.asset_id}-open`}
                               type="button"
@@ -225,7 +235,7 @@ export function HolderEquipmentSection({
                               </Badge>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+                          <div className="mt-title flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                             <span>{t('holderEquipment.heldBy', { defaultValue: 'Held by' })}</span>
                             <CheckoutHolderChip
                               id={`${id}-asset-${row.asset_id}-holder`}
@@ -254,10 +264,10 @@ export function HolderEquipmentSection({
                       id={`${id}-asset-${row.asset_id}`}
                       type="button"
                       onClick={() => openAsset(row.asset_id)}
-                      className="flex w-full items-start justify-between gap-toolbar py-2 text-left text-sm hover:underline"
+                      className="flex w-full items-start justify-between gap-toolbar py-list-row text-left text-sm hover:underline"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                             {row.asset_name}
                           </span>
@@ -281,7 +291,7 @@ export function HolderEquipmentSection({
                           )}
                         </div>
                         {dueDate && (
-                          <div className="text-xs text-[rgb(var(--color-text-500))] mt-0.5">
+                          <div className="text-xs text-[rgb(var(--color-text-500))] mt-title">
                             {t('holderEquipment.dueDate', {
                               defaultValue: 'Due {{date}}',
                               date: dueDate,
@@ -304,7 +314,7 @@ export function HolderEquipmentSection({
               id={`${id}-licenses-group`}
               className={hasAssets ? 'border-t border-[rgb(var(--color-border-100))] pt-block' : undefined}
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <KeyRound className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.licenseSeats', { defaultValue: 'License seats' })} ({licenseSeats.length})
@@ -317,10 +327,10 @@ export function HolderEquipmentSection({
                     <div
                       key={seat.checkout_id}
                       id={`${id}-license-${seat.checkout_id}`}
-                      className="flex items-start justify-between gap-toolbar py-2 text-sm"
+                      className="flex items-start justify-between gap-toolbar py-list-row text-sm"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <Link
                             id={`${id}-license-link-${seat.checkout_id}`}
                             href={licenseDetailHref(seat.license_id)}
@@ -361,7 +371,7 @@ export function HolderEquipmentSection({
               id={`${id}-accessories-group`}
               className={hasAssets || hasLicenseSeats ? 'border-t border-[rgb(var(--color-border-100))] pt-block' : undefined}
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <Package className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.accessories', { defaultValue: 'Accessories' })} ({accessories.length})
@@ -374,10 +384,10 @@ export function HolderEquipmentSection({
                     <div
                       key={item.checkout_id}
                       id={`${id}-accessory-${item.checkout_id}`}
-                      className="flex items-start justify-between gap-toolbar py-2 text-sm"
+                      className="flex items-start justify-between gap-toolbar py-list-row text-sm"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                             {item.product_name}
                           </span>
@@ -421,7 +431,7 @@ export function HolderEquipmentSection({
                   : undefined
               }
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
+              <div className="flex items-center gap-toolbar text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-label">
                 <Cpu className="h-3 w-3" />
                 <span>
                   {t('holderEquipment.sections.components', { defaultValue: 'Components' })} ({components.length})
@@ -432,10 +442,10 @@ export function HolderEquipmentSection({
                   <div
                     key={component.checkout_id}
                     id={`${id}-component-${component.checkout_id}`}
-                    className="flex items-start justify-between gap-toolbar py-2 text-sm"
+                    className="flex items-start justify-between gap-toolbar py-list-row text-sm"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
                           {component.product_name}
                         </span>
@@ -488,10 +498,10 @@ export function HolderEquipmentSection({
     return (
       <div
         id={`${id}-embedded`}
-        className="mt-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
+        className="mt-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
       >
         <div className="flex items-center justify-between gap-toolbar mb-head">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[rgb(var(--color-text-700))]">
+          <div className="flex items-center gap-toolbar text-xs font-semibold text-[rgb(var(--color-text-700))]">
             <HardDrive className="h-3.5 w-3.5 text-[rgb(var(--color-primary-500))]" />
             <span>{resolvedTitle}</span>
           </div>

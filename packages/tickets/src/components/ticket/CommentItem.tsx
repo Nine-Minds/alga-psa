@@ -48,6 +48,7 @@ import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, 
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TicketMessageSharing } from './conversation/TicketMessageSharing';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface CommentItemProps {
   id?: string;
@@ -199,9 +200,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
   onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
-  // The hidden buttons share the name's line; at full height they pushed the text away from it.
-  const iconActionClass = isCompact ? 'h-5 w-7 p-0 [@media(pointer:coarse)]:h-control-xs' : undefined;
-  const textActionClass = isCompact ? 'h-5 px-2 [@media(pointer:coarse)]:h-control-xs' : undefined;
+  const iconActionSize = isCompact ? 'icon-xs' : 'icon';
+  const textActionSize = isCompact ? 'xs' : 'sm';
   // The client portal's read never carries these; hideInternalTab is the second lock.
   const timeEntries = hideInternalTab ? [] : conversation.time_entries ?? [];
   const { t } = useTranslation('features/tickets');
@@ -452,7 +452,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     return (
       <div className="min-w-0 max-w-full">
         {/* Toggle switches above the editor - same pattern as TicketConversation */}
-        <div className="flex items-center space-x-field mt-2 mb-field">
+        <div className="flex items-center space-x-field mt-head mb-field">
           {!hideInternalTab && (
             <div className="flex items-center space-x-toolbar">
               <Switch
@@ -488,7 +488,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           uploadFile={uploadFile}
         />
 
-        <div className="flex justify-end space-x-toolbar mt-1 min-w-0 max-w-full">
+        <div className="flex justify-end space-x-toolbar mt-fact min-w-0 max-w-full">
           <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
@@ -627,7 +627,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       tabIndex={linked ? -1 : undefined}
       className={`group/comment w-full max-w-full min-w-0 ${
         // Compact (timeline) entries are a left accent rule, not a boxed card.
-        isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-[calc(var(--ui-space-comment)/2-3px)] hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-field shadow-sm'
+        isCompact ? 'border-l-2 rounded-r-md pl-inset-x pr-toolbar py-line hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-inset mb-field shadow-sm'
       } ${
         accentBorderClassName ??
         'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
@@ -636,7 +636,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       }`}
     >
       <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-fact'}`}>
-        <div className={isCompact ? 'mr-2' : 'mr-2'}>
+        <div className="mr-toolbar">
           {/* Conditionally render SystemAvatar, UserAvatar or ContactAvatar */}
           {isSystemAuthor ? (
             <SystemAvatar
@@ -695,21 +695,21 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <a
                       {...withDataAutomationId({ id: `${commentId}-bundled-update-badge` })}
                       href={`/msp/tickets/${conversation.bundle_mirror_source.master_ticket_id}`}
-                      className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))] hover:underline"
+                      className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x py-title text-xs font-medium text-[rgb(var(--color-text-600))] hover:underline"
                     >
                       {conversation.bundle_mirror_source.master_ticket_number
                         ? t('conversation.bundledUpdateFrom', { number: conversation.bundle_mirror_source.master_ticket_number })
                         : t('conversation.bundledUpdate')}
                     </a>
                   ) : (
-                    <span
+                    <Badge
                       {...withDataAutomationId({ id: `${commentId}-bundled-update-badge` })}
-                      className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]"
+                      className="shrink-0 border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-600))]"
                     >
                       {conversation.bundle_mirror_source?.master_ticket_number
                         ? t('conversation.bundledUpdateFrom', { number: conversation.bundle_mirror_source.master_ticket_number })
                         : t('conversation.bundledUpdate')}
-                    </span>
+                    </Badge>
                   )
                 )}
                 {coManagedEnabled && conversation.audience && (
@@ -725,9 +725,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   </Tooltip>
                 )}
                 {conversation.publish_state === 'scheduled' && conversation.scheduled_publish_at && (
-                  <span
+                  <Badge
                     {...withDataAutomationId({ id: `${commentId}-scheduled-badge` })}
-                    className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--badge-warning-text))]"
+                    className="border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))]"
                     title={t('conversation.publishesTimeZone', 'Publishes {{timeZone}}', {
                       timeZone: conversation.scheduled_publish_tz || 'UTC',
                     })}
@@ -735,7 +735,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {t('conversation.scheduled', 'Scheduled')} · {t('conversation.publishes', 'Publishes')}{' '}
                     {formatDate(new Date(conversation.scheduled_publish_at), { dateStyle: 'medium', timeStyle: 'short' })}{' '}
                     {conversation.scheduled_publish_tz || 'UTC'}
-                  </span>
+                  </Badge>
                 )}
                 {conversation.is_resolution && (
                   <Tooltip content={t('conversation.resolutionCommentTooltip')}>
@@ -763,11 +763,6 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 )}
                 {timeEntries.map((entry, index) => {
                   const chipId = `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}`;
-                  const chipProps = {
-                    ...withDataAutomationId({ id: chipId }),
-                    className: 'inline-flex shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]',
-                    title: t('conversation.timeLog.chip', 'Time logged with this comment'),
-                  };
                   const label = (
                     <>
                       <Clock className="h-3 w-3" aria-hidden="true" />
@@ -778,19 +773,26 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       })}
                     </>
                   );
-                  return onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId ? (
-                    <Button
+                  const opens = onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId;
+                  return (
+                    <Badge
                       key={entry.entry_id}
-                      id={chipId}
-                      variant="link"
-                      title={chipProps.title}
-                      className={`${chipProps.className} h-auto`}
-                      onClick={() => onOpenTimeEntry(entry.entry_id)}
+                      {...(opens ? {} : withDataAutomationId({ id: chipId }))}
+                      className="shrink-0 border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] font-medium text-[rgb(var(--color-text-600))]"
+                      title={t('conversation.timeLog.chip', 'Time logged with this comment')}
                     >
-                      {label}
-                    </Button>
-                  ) : (
-                    <span key={entry.entry_id} {...chipProps}>{label}</span>
+                      {opens ? (
+                        <Button
+                          id={chipId}
+                          variant="link"
+                          size="inline"
+                          className="gap-fact text-inherit"
+                          onClick={() => onOpenTimeEntry(entry.entry_id)}
+                        >
+                          {label}
+                        </Button>
+                      ) : label}
+                    </Badge>
                   );
                 })}
                 {isOpenerComment && (
@@ -798,8 +800,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     id={`${commentId}-opener-toggle`}
                     type="button"
                     variant="link"
-                    size="sm"
-                    className="h-auto gap-1 p-0 text-sm font-medium"
+                    size="inline"
+                    className="text-sm font-medium"
                     aria-expanded={true}
                     onClick={() => setOpenerExpanded(false)}
                   >
@@ -812,10 +814,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <span className="opacity-0 transition-opacity group-hover/comment:opacity-100 focus-within:opacity-100">{emailView.switcher}</span>
                 ) : emailView.switcher}
                 {externalLinks.map((link) => (
-                  <span
+                  <Badge
                     key={link.link_id}
                     id={`${commentId}-external-link-${link.link_id}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs text-[rgb(var(--color-text-600))]"
+                    className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-600))]"
                     title={link.display.label}
                   >
                     {link.display.href ? (
@@ -832,7 +834,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         {link.display.label} · {externalRecordReference(link)}
                       </span>
                     )}
-                  </span>
+                  </Badge>
                 ))}
                 {sharing}
                 {canViewCommentMetadataDebug && isNonEmptyCommentMetadata(conversation.metadata) && (
@@ -842,8 +844,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         id={`${commentId}-metadata-debug-trigger`}
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className="h-7 w-7 p-0 text-gray-400 hover:text-gray-600 dark:text-[rgb(var(--color-text-400))] dark:hover:text-[rgb(var(--color-text-200))]"
+                        size="icon-xs"
+                        className="text-gray-400 hover:text-gray-600 dark:text-[rgb(var(--color-text-400))] dark:hover:text-[rgb(var(--color-text-200))]"
                         aria-label={t('conversation.metadataDebug', 'View metadata (debug)')}
                         onClick={() => setMetadataDebugOpen(true)}
                       >
@@ -914,7 +916,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
               )}
             </div>
             {(canCopy || (onReply && !isDeleted) || canEdit || canDelete || (isCompact && onToggleReaction)) && (
-              <div className={`c-actions ${isCompact ? 'flex space-x-0.5' : 'space-x-toolbar'}`}>
+              // The buttons share the name's line, which stays as tall as its text. Only the larger buttons of
+              // a touch screen get the room they take.
+              <div className={`c-actions space-x-toolbar ${isCompact ? 'flex h-5 items-center [@media(pointer:coarse)]:h-auto' : ''}`}>
                 {/* Compact: with no reactions yet, React lives in the hover toolbar. */}
                 {isCompact && onToggleReaction && conversation.comment_id && (reactions?.length ?? 0) === 0 ? (
                   <EmojiPickerPopover
@@ -924,8 +928,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <Button
                       id={`${commentId}-add-reaction-button`}
                       variant="ghost"
-                      size="sm"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       aria-label={tCommon('reactions.add', 'React')}
                     >
                       <SmilePlus className="w-4 h-4" />
@@ -937,8 +940,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <Button
                       id={`copy-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="sm"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       onClick={() => void handleCopyComment()}
                       aria-label={copyCommentLabel}
                     >
@@ -954,8 +956,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <Button
                     id={`reply-comment-${conversation.comment_id}-button`}
                     variant="ghost"
-                    size="sm"
-                    className={iconActionClass}
+                    size={iconActionSize}
                     onClick={() => onReply(conversation)}
                     aria-label={t('conversation.replyCommentAriaLabel', 'Reply to comment')}
                   >
@@ -966,10 +967,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <>
                     {conversation.publish_state === 'scheduled' && (
                       <>
-                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" className={textActionClass} disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
+                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size={textActionSize} disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
                           {t('conversation.reschedule', 'Reschedule')}
                         </Button>
-                        <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" className={textActionClass} disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
+                        <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size={textActionSize} disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
                           {t('conversation.cancel', 'Cancel')}
                         </Button>
                         {scheduleError && <p role="alert" className="text-sm text-[rgb(var(--color-accent-500))]">{scheduleError}</p>}
@@ -978,8 +979,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {canEdit && <Button
                       id={`edit-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="sm"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       onClick={() => onEdit?.(conversation)}
                       aria-label={t('conversation.editCommentAriaLabel')}
                     >
@@ -988,8 +988,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {canDelete && <Button
                       id={`delete-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="sm"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       onClick={() => onDelete?.(conversation)}
                       aria-label={t('conversation.deleteCommentAriaLabel')}
                     >
@@ -1014,12 +1013,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   {...withDataAutomationId({ id: `${commentId}-content` })}
                   className={`prose max-w-none w-full min-w-0 overflow-hidden break-words ${
                     isCompact
-                      ? // Compact: shrink the editor's side-menu horizontal padding to the 4px
-                        // node-selection ring width (offset by -mx-1 so text keeps its x),
-                        // and count the 3px the editor puts above its first line.
-                        'prose-sm mt-[calc(var(--ui-space-comment-name)-3px)] -mx-1 text-sm leading-snug [&_.bn-editor]:!px-1'
-                      : 'mt-1'
+                      ? // The editor keeps 4px beside the text for its selection ring; -mx-fact puts the text back in line.
+                        'prose-sm mt-comment-name -mx-fact text-sm leading-snug'
+                      : 'mt-fact'
                   }`}
+                  data-editor-kind={isCompact ? 'comment' : undefined}
                   style={{ overflowWrap: 'anywhere' }}
                 >
                   <ClampedContent

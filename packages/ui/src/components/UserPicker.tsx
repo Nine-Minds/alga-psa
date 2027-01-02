@@ -386,10 +386,10 @@ const UserPicker = ({
               placeholder={t('pickers.searchUsers')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+              leadingAdornment={<Search className="h-4 w-4" />}
+              className="w-full text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
               autoComplete="off"
             />
-            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           </div>
         </div>
 
@@ -474,11 +474,8 @@ const UserPicker = ({
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex items-center justify-between rounded-lg align-top font-medium ${
-          size === 'xs'
-            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
-            : 'px-3 py-0 h-control text-sm'
-        } ${
+        size={size === 'xs' ? 'xs' : 'default'}
+        className={`justify-between rounded-lg align-top ${
           buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[150px] max-w-full'
         } ${triggerClassName}`}
       >

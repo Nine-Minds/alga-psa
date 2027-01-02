@@ -112,7 +112,7 @@ export default function TicketAppointmentRequests({
                 </div>
 
                 {/* Date/Time */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
+                <div className="flex items-center gap-toolbar text-xs text-muted-foreground mb-fact">
                   <Calendar className="h-3 w-3" />
                   <span>
                     {formatDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
@@ -120,7 +120,7 @@ export default function TicketAppointmentRequests({
                 </div>
 
                 {/* Duration */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
+                <div className="flex items-center gap-toolbar text-xs text-muted-foreground mb-fact">
                   <Clock className="h-3 w-3" />
                   <span>
                     {appointment.requested_duration} {t('ticketSection.minutes')}
@@ -129,7 +129,7 @@ export default function TicketAppointmentRequests({
 
                 {/* Preferred technician if set */}
                 {appointment.preferred_assigned_user_name && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
+                  <div className="flex items-center gap-toolbar text-xs text-muted-foreground mb-fact">
                     <User className="h-3 w-3" />
                     <span>
                       {t('ticketSection.preferred')} {appointment.preferred_assigned_user_name}

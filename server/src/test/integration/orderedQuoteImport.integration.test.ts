@@ -471,6 +471,34 @@ describe('what each target creates', () => {
     expect(await t('ticket_materials').where({ ticket_id: ticketId })).toHaveLength(1);
   });
 
+  it('redacts stock counts in insufficient_stock refusals unless includeStockCounts is true', async () => {
+    const clientId = await addClient();
+    const ticketId = await addTicket(clientId);
+    const scarce = await addCatalogItem();
+    await trackStock(scarce.serviceId, 1);
+
+    const makeInput = () => order(clientId, {
+      lines: [{ service_id: scarce.serviceId, description: 'Scarce Switch', quantity: 4, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', ticket_id: ticketId },
+    });
+
+    const redacted = await importOrderedQuote(
+      { tenant, actingUserId: userId, authorizer: authorizer(), knex: db },
+      makeInput(),
+    );
+    expect(redacted.not_converted).toHaveLength(1);
+    expect(redacted.not_converted[0].code).toBe('insufficient_stock');
+    expect(redacted.not_converted[0].reason).not.toMatch(/\d/);
+
+    const detailed = await importOrderedQuote(
+      { tenant, actingUserId: userId, authorizer: authorizer(), knex: db, includeStockCounts: true },
+      makeInput(),
+    );
+    expect(detailed.not_converted).toHaveLength(1);
+    expect(detailed.not_converted[0].code).toBe('insufficient_stock');
+    expect(detailed.not_converted[0].reason).toMatch(/\d/);
+  });
+
   it('reports a billing frequency the client cannot use and still creates the sales order', async () => {
     const clientId = await addClient();
     const plan = await addCatalogItem({ item_kind: 'service', billing_method: 'fixed' });

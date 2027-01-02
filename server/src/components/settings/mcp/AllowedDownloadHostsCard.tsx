@@ -111,7 +111,7 @@ export default function AllowedDownloadHostsCard() {
       dataIndex: 'pattern',
       kind: 'name',
       render: (_v, r) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           <span className="font-identifier text-xs">{r.pattern}</span>
           <Badge variant="default-muted">{t('mcpServer.downloadHosts.builtIn', { defaultValue: 'Built-in' })}</Badge>
         </span>
@@ -204,7 +204,7 @@ export default function AllowedDownloadHostsCard() {
       })}
     >
       {error && (
-        <div id="download-hosts-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]">
+        <div id="download-hosts-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]">
           {error}
         </div>
       )}

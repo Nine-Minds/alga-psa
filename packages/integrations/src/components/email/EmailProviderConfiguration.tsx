@@ -574,7 +574,7 @@ function EmailProviderConfigurationContent({
                   id="open-microsoft-providers-settings-button"
                   type="button"
                   variant="link"
-                  className="h-auto p-0"
+                  size="inline"
                   onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
                 >
                   {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
@@ -633,7 +633,7 @@ function EmailProviderConfigurationContent({
   // The column grows to its longest word, so no language runs past its button.
   return (
     <div className="flex flex-col gap-head lg:flex-row lg:gap-block">
-      <nav className="flex shrink-0 flex-wrap gap-1 lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-block">
+      <nav className="flex shrink-0 flex-wrap gap-fact lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-block">
         {sections.map(({ id, section, label }) => (
           <Button
             key={id}

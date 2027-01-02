@@ -9,6 +9,7 @@ const NOT_A_SCREEN = /\/app\/msp\/test\//;
 
 export default createRatchetRule({
   name: "ui-page-spacing",
+  closed: true,
   description: "Disallow new raw spacing and control heights on every other screen",
   pattern: "Raw spacing or control height class",
   sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing), or no class where the shell or a shared piece gives the distance",

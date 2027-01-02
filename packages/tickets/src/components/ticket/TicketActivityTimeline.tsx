@@ -49,6 +49,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { CodeBlock } from '@alga-psa/ui/components/Code';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -517,7 +518,7 @@ export function formatEntries(
       // a correction never rewrites the row of the alert it explains.
       const sla = describeSlaTimelineEvent(
         entry.slaEvent,
-        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        (key, ...[fallback, values]) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
         formatInstant,
       );
       const reason = sla.reason
@@ -781,16 +782,16 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         keep: 'always',
         render: (_value: unknown, record: FormattedEntry) => (
           <div className="flex items-start gap-toolbar">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
+            <span className="mt-title flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
               {record.icon}
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 font-medium text-[rgb(var(--color-text-900))]">
+              <div className="flex flex-wrap items-center gap-toolbar font-medium text-[rgb(var(--color-text-900))]">
                 <span>{record.title}</span>
                 {record.annotation ? (
-                  <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-[11px] font-normal text-[rgb(var(--color-text-500))]">
+                  <Badge variant="default-muted">
                     {record.annotation}
-                  </span>
+                  </Badge>
                 ) : null}
               </div>
               {record.subtitle ? (
@@ -808,11 +809,11 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
           return (
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}
+            <Badge
+              className={`border-transparent ${badge.className}`}
             >
               {badge.label}
-            </span>
+            </Badge>
           );
         },
       },
@@ -822,7 +823,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         kind: 'person',
         keep: 2,
         render: (value: unknown, record: FormattedEntry) => (
-          <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
+          <span className="inline-flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-700))]">
             <User2 className="h-3 w-3" />
             {String(value ?? '')}
             <ViaPrincipalLabel principalName={record.rawActivity?.via_principal_name} />
@@ -841,8 +842,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             <Button
               id={`ticket-activity-entry-toggle-${record.key}`}
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={(e) => {
                 e.stopPropagation();
                 setExpandedKey(isOpen ? null : record.key);
@@ -850,12 +850,12 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             >
               {isOpen ? (
                 <>
-                  <ChevronDown className="mr-1 h-3 w-3" />
+                  <ChevronDown className="h-3 w-3" />
                   {tTickets('activityTimeline.actions.hide', { defaultValue: 'Hide' })}
                 </>
               ) : (
                 <>
-                  <ChevronRight className="mr-1 h-3 w-3" />
+                  <ChevronRight className="h-3 w-3" />
                   {tTickets('activityTimeline.actions.details', { defaultValue: 'Details' })}
                 </>
               )}
@@ -908,7 +908,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   return (
     <div className="flex h-full flex-col">
       {filterBar}
-      <div className="flex-1 overflow-auto p-2">
+      <div className="flex-1 overflow-auto p-inset">
         {filtered.length === 0 ? (
           <div
             id="ticket-activity-timeline-no-matches"
@@ -930,7 +930,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {selectedEntry?.rawActivity ? (
           <div
             id={`ticket-activity-entry-details-${selectedEntry.key}`}
-            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset"
           >
             <div className="mb-fact flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
@@ -939,8 +939,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
               <Button
                 id="ticket-activity-entry-details-close"
                 variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-xs"
+                size="xs"
                 onClick={() => setExpandedKey(null)}
               >
                 {tCommon('actions.close', { defaultValue: 'Close' })}

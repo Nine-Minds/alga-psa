@@ -412,7 +412,7 @@ export default function HuduContactSyncManager() {
                 defaultValue: 'Some records could not be synced:',
               })}
             </p>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
+            <ul className="mt-fact list-disc space-y-fact pl-indent">
               {runIssues.map((issue, index) => (
                 <li key={issue} id={`hudu-contact-sync-issue-${index}`} className="text-xs">
                   {issue}
@@ -507,13 +507,13 @@ export default function HuduContactSyncManager() {
             onClick={handleSuggest}
             disabled={busy}
           >
-            <Wand2 className="mr-2 h-4 w-4" />
+            <Wand2 className="h-4 w-4" />
             {isSuggesting
               ? t('integrations.hudu.contactSync.buttons.suggesting', { defaultValue: 'Suggesting...' })
               : t('integrations.hudu.contactSync.buttons.suggest', { defaultValue: 'Suggest from layout' })}
           </Button>
         </SettingsRow>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
           {HUDU_CONTACT_FIELDS.map((field) => (
             <Input
               key={field}
@@ -544,13 +544,13 @@ export default function HuduContactSyncManager() {
           onClick={handleRun}
           disabled={busy}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
           {isRunning
             ? t('integrations.hudu.contactSync.buttons.running', { defaultValue: 'Syncing...' })
             : t('integrations.hudu.contactSync.buttons.run', { defaultValue: 'Sync contacts now' })}
         </Button>
         <Button id="hudu-contact-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
-          <Save className="mr-2 h-4 w-4" />
+          <Save className="h-4 w-4" />
           {isSaving
             ? t('common:actions.saving')
             : t('integrations.hudu.contactSync.buttons.save', { defaultValue: 'Save contact sync' })}
@@ -562,35 +562,35 @@ export default function HuduContactSyncManager() {
           <table id="hudu-contact-mappings-table" className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50 text-left">
-                <th className="px-4 py-2 font-medium">
+                <th className="px-cell-x py-list-row font-medium">
                   {t('integrations.hudu.contactSync.table.contact', { defaultValue: 'Contact' })}
                 </th>
-                <th className="px-4 py-2 font-medium">
+                <th className="px-cell-x py-list-row font-medium">
                   {t('integrations.hudu.contactSync.table.huduPerson', { defaultValue: 'Hudu person' })}
                 </th>
-                <th className="px-4 py-2 font-medium">
+                <th className="px-cell-x py-list-row font-medium">
                   {t('integrations.hudu.contactSync.table.status', { defaultValue: 'Status' })}
                 </th>
-                <th className="px-4 py-2" />
+                <th className="px-cell-x py-list-row" />
               </tr>
             </thead>
             <tbody className="divide-y">
               {mappings.map((mapping) => (
                 <tr key={mapping.mapping_id} id={`hudu-contact-mapping-${mapping.mapping_id}`}>
-                  <td className="px-4 py-2">
+                  <td className="px-cell-x py-list-row">
                     <div className="font-medium">{mapping.contact_name ?? mapping.contact_id}</div>
                     {mapping.contact_email && (
                       <div className="text-xs text-muted-foreground">{mapping.contact_email}</div>
                     )}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-cell-x py-list-row">
                     {mapping.url ? (
                       <a
                         id={`hudu-contact-mapping-link-${mapping.mapping_id}`}
                         href={mapping.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+                        className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
                       >
                         {mapping.hudu_name ?? mapping.hudu_asset_id}
                         <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -599,8 +599,8 @@ export default function HuduContactSyncManager() {
                       <span>{mapping.hudu_name ?? mapping.hudu_asset_id}</span>
                     )}
                   </td>
-                  <td className="px-4 py-2">
-                    <div className="flex flex-wrap gap-1">
+                  <td className="px-cell-x py-list-row">
+                    <div className="flex flex-wrap gap-toolbar">
                       {mapping.pending && (
                         <Badge id={`hudu-contact-review-${mapping.mapping_id}`} variant="warning">
                           {t('integrations.hudu.contactSync.reviewBadge', {
@@ -625,8 +625,8 @@ export default function HuduContactSyncManager() {
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-2 text-right">
-                    <div className="flex justify-end gap-2">
+                  <td className="px-cell-x py-list-row text-right">
+                    <div className="flex justify-end gap-toolbar">
                       {mapping.pending && (
                         <Button
                           id={`hudu-contact-confirm-${mapping.mapping_id}`}
@@ -678,7 +678,7 @@ export default function HuduContactSyncManager() {
               ))}
             </tbody>
           </table>
-          <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+          <div className="flex items-center justify-between gap-toolbar border-t px-tile-x py-list-row">
             <p className="text-xs text-muted-foreground">
               {t('integrations.hudu.contactSync.mappingCount', {
                 defaultValue: 'Showing {{shown}} of {{total}} links',

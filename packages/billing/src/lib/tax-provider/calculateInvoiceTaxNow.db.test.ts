@@ -31,7 +31,7 @@ import {
   updateInvoiceManualItems,
 } from '../../actions/invoiceModification';
 import { generateInvoiceForSalesOrder } from '../../actions/salesOrderInvoicingActions';
-import { changeInvoiceTaxSourceInternal, validateInvoiceFinalizationInternal } from '../../actions/taxSourceActions';
+import { validateInvoiceFinalizationInternal } from '../../actions/taxSourceActions';
 import { createHourBlockPurchaseInvoiceInternal } from '../../services/hourBlockPurchaseInvoice';
 import { createPrepaidBlockFollowOnInvoice } from '../../services/prepaidBlockFollowOnInvoice';
 import {
@@ -310,8 +310,7 @@ describe('calculating and writing back', () => {
   });
 
   it.each([
-    ['its tax source changes', (id: string) => db.transaction((trx) =>
-      changeInvoiceTaxSourceInternal(trx, tenant, id, 'pending_external'))],
+    ['its tax source changes', (id: string) => db('invoices').where({ tenant, invoice_id: id }).update({ tax_source: 'pending_external' })],
     ['it is cancelled', (id: string) => db('invoices').where({ tenant, invoice_id: id }).update({ status: 'cancelled' })],
     ['its provider changes', (id: string) => db('invoices').where({ tenant, invoice_id: id }).update({ tax_provider: 'other' })],
     ['it is deleted', async (id: string) => {

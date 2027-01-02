@@ -117,7 +117,7 @@ export function BaseServiceConfigPanel({
           )}
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2 text-sm text-muted-foreground">
+        <div className="grid gap-toolbar sm:grid-cols-2 text-sm text-muted-foreground">
           <p>
             {t('serviceConfig.effectiveModeLabel', { defaultValue: 'Effective mode' })}:{' '}
             <span className="font-medium text-foreground">

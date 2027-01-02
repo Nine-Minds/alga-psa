@@ -33,7 +33,11 @@ interface DraftRow {
   updated_at: Date;
 }
 
-const extensionFields = new Map<string, (value: unknown) => boolean>();
+// On globalThis: the edition registers at boot, which may load a different copy of this module than
+// the server action that saves a draft.
+const EXTENSION_FIELDS = Symbol.for('alga-psa.conversations.draftExtensionFields');
+const extensionFields: Map<string, (value: unknown) => boolean> =
+  ((globalThis as unknown as Record<symbol, Map<string, (value: unknown) => boolean> | undefined>)[EXTENSION_FIELDS] ??= new Map());
 
 /** Extensions register their own payload validators on the server. */
 export function registerConversationDraftExtensionField(name: string, validate: (value: unknown) => boolean): void {
@@ -110,16 +114,26 @@ function draftPayload(row: DraftRow & { content: string }): ConversationDraftPay
   };
 }
 
-/** For a kind-owned transaction that has already established publication authority. */
+/**
+ * For a kind-owned transaction that has already established publication authority. Of the selected
+ * files, `shared` are the copies a share prepared for this draft and `attachmentIds` the rest;
+ * `publishConversationMessage` and its bound writers take them apart the same way.
+ */
 export async function lockConversationDraftRevision(
   trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, revision: number,
 ) {
   assertRevision(revision);
   const draft = () => drafts(trx, owner).where(destinationKey(actor, owner, conversationId));
   const row = requireActive(await draft().forUpdate().first(), revision);
+  const { shared, attachmentIds } = await draftFileSelection(trx, owner, row);
+  const origin = shareProvenance(row.provenance);
   return {
     payload: draftPayload(row),
-    async consume() {
+    shared,
+    attachmentIds,
+    /** In the transaction that published `commentId`: records where shared content came from. */
+    async consume(commentId: string) {
+      if (origin) await recordConversationShare(trx, owner, commentId, conversationId, origin, Boolean(shared));
       // Named drafts record the consumed revision in their message publication receipt.
       const count = await draft().where({ revision }).update({ ...CLEARED_PAYLOAD, ...nextRevision(revision) });
       if (count !== 1) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');

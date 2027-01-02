@@ -77,7 +77,6 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 vi.mock('@alga-psa/event-bus', () => ({
   getEventBus: () => ({ publish: vi.fn() }),
-  getRedisClient: vi.fn(),
   getRedisConfig: vi.fn(() => ({ prefix: 'alga-psa:' })),
 }));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({

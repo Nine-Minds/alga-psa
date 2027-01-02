@@ -75,7 +75,7 @@ test('counts the table column rule beside the page-chrome rules', () => {
 
 test('a rule without a ceiling never gets an entry', () => {
   const next = nextBaseline({}, { 'A.tsx': { 'ui-raw-number-field': 1 } }, { allowRaise: true });
-  assert.deepEqual(next, { baseline: {}, raises: [], blocked: false });
+  assert.deepEqual(next, { baseline: {}, raises: [], closed: [], blocked: false });
 });
 
 test('refuses a raise unless it is allowed explicitly', () => {
@@ -88,4 +88,24 @@ test('refuses a raise unless it is allowed explicitly', () => {
   const allowed = nextBaseline(current, counts, { allowRaise: true });
   assert.equal(allowed.blocked, false);
   assert.deepEqual(allowed.baseline, counts);
+});
+
+test('a spacing ceiling falls and never rises, allowed or not', () => {
+  const current = { 'Calendar.tsx': { 'ui-page-spacing': 5 } };
+  assert.equal(nextBaseline(current, { 'Calendar.tsx': { 'ui-page-spacing': 4 } }).blocked, false);
+
+  for (const counts of [
+    { 'Calendar.tsx': { 'ui-page-spacing': 6 } },
+    { 'New.tsx': { 'ui-overlay-spacing': 1 } },
+  ]) {
+    const next = nextBaseline(current, counts, { allowRaise: true });
+    assert.equal(next.blocked, true);
+    assert.equal(next.closed.length, 1);
+    assert.deepEqual(next.raises, []);
+  }
+});
+
+test('the spacing rules without a ceiling never get an entry', () => {
+  const counts = { 'A.tsx': { 'ui-list-spacing': 1, 'ui-record-spacing': 1, 'ui-settings-spacing': 1 } };
+  assert.deepEqual(nextBaseline({}, counts, { allowRaise: true }).baseline, {});
 });

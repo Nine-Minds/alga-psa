@@ -2,7 +2,7 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientQuickViewContactOption, ClientLocationMutation, DeletionValidationResult, IClient, IClientLocation, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
-import { isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
+import { canChangeClientLogo, isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { getAllUsersBasicAsync } from '../../lib/usersHelpers';
 import { IUser } from '@shared/interfaces/user.interfaces';
@@ -1103,6 +1103,7 @@ function ClientQuickViewContent({
             uploadAction={uploadClientLogo}
             deleteAction={deleteClientLogo}
             recropAction={recropClientLogo}
+            canModify={access?.canUpdate === true && canChangeClientLogo(access.redactedFields, access.writeRestrictedFields ?? [])}
             cropWideToSquare
             previewShape="auto"
             onImageChange={(newLogoUrl, newWideUrl) => {
@@ -1121,7 +1122,7 @@ function ClientQuickViewContent({
                 variant="soft"
                 size="sm"
               >
-                <ExternalLink className="h-4 w-4 mr-toolbar" />
+                <ExternalLink className="h-4 w-4" />
                 {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
               </Button>
             )}
@@ -1137,9 +1138,9 @@ function ClientQuickViewContent({
                     disabled={isSyncingEntra}
                   >
                     {isSyncingEntra ? (
-                      <RefreshCw className="h-4 w-4 mr-toolbar animate-spin" />
+                      <RefreshCw className="h-4 w-4 animate-spin" />
                     ) : (
-                      <RefreshCw className="h-4 w-4 mr-toolbar" />
+                      <RefreshCw className="h-4 w-4" />
                     )}
                     {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                   </Button>
@@ -1162,7 +1163,7 @@ function ClientQuickViewContent({
                 size="sm"
                 className="flex items-center"
               >
-                <Trash2 className="h-4 w-4 mr-toolbar" />
+                <Trash2 className="h-4 w-4" />
                 {t('common.actions.delete', { defaultValue: 'Delete' })}
               </Button>}
             </div>

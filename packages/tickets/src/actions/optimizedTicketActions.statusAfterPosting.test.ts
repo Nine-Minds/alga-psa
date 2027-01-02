@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setTicketUpdateEventBusLoaderForTests } from '../lib/liveUpdates';
 
 // The DB integration suite exercises lock and record-policy behavior. These
 // event tests supply an admitted ticket at the mutation boundary.
@@ -133,10 +134,6 @@ vi.mock('@alga-psa/event-bus', () => ({
   getEventBus: () => ({
     publish: vi.fn(),
   }),
-  getRedisClient: vi.fn(async () => ({
-    publish: publishRedisMock,
-    disconnect: disconnectRedisMock,
-  })),
   getRedisConfig: vi.fn(() => ({ prefix: 'alga-psa:' })),
 }));
 
@@ -393,6 +390,15 @@ function buildTrx(params: {
   trx.raw = vi.fn(async () => ({ rows: [{ comment_id: 'comment-1', thread_id: 'thread-1' }] }));
   return trx;
 }
+
+beforeEach(() => {
+  setTicketUpdateEventBusLoaderForTests(async () => ({
+    getSharedRedisClient: vi.fn(async () => ({
+      publish: publishRedisMock,
+      disconnect: disconnectRedisMock,
+    })),
+  }));
+});
 
 describe('status-after-posting: comment + status in one transaction', () => {
   beforeEach(() => {

@@ -335,7 +335,7 @@ export default function HuduKbSyncManager() {
                 defaultValue: 'Some articles could not be synced:',
               })}
             </p>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
+            <ul className="mt-fact list-disc space-y-fact pl-indent">
               {runIssues.map((issue, index) => (
                 <li key={issue} id={`hudu-kb-sync-issue-${index}`} className="text-xs">
                   {issue}
@@ -434,13 +434,13 @@ export default function HuduKbSyncManager() {
 
       <SettingsRow>
         <Button id="hudu-kb-sync-run-btn" size="sm" variant="outline" onClick={handleRun} disabled={busy}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
           {isRunning
             ? t('integrations.hudu.kbSync.buttons.running', { defaultValue: 'Syncing...' })
             : t('integrations.hudu.kbSync.buttons.run', { defaultValue: 'Sync knowledge base now' })}
         </Button>
         <Button id="hudu-kb-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
-          <Save className="mr-2 h-4 w-4" />
+          <Save className="h-4 w-4" />
           {isSaving
             ? t('common:actions.saving')
             : t('integrations.hudu.kbSync.buttons.save', { defaultValue: 'Save knowledge base sync' })}
@@ -452,32 +452,32 @@ export default function HuduKbSyncManager() {
           <table id="hudu-kb-mappings-table" className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50 text-left">
-                <th className="px-4 py-2 font-medium">
+                <th className="px-cell-x py-list-row font-medium">
                   {t('integrations.hudu.kbSync.table.document', { defaultValue: 'Article' })}
                 </th>
-                <th className="px-4 py-2 font-medium">
+                <th className="px-cell-x py-list-row font-medium">
                   {t('integrations.hudu.kbSync.table.article', { defaultValue: 'Hudu article' })}
                 </th>
-                <th className="px-4 py-2 font-medium">
+                <th className="px-cell-x py-list-row font-medium">
                   {t('integrations.hudu.kbSync.table.status', { defaultValue: 'Status' })}
                 </th>
-                <th className="px-4 py-2" />
+                <th className="px-cell-x py-list-row" />
               </tr>
             </thead>
             <tbody className="divide-y">
               {mappings.map((mapping) => (
                 <tr key={mapping.mapping_id} id={`hudu-kb-mapping-${mapping.mapping_id}`}>
-                  <td className="px-4 py-2 font-medium">
+                  <td className="px-cell-x py-list-row font-medium">
                     {mapping.document_name ?? mapping.document_id}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-cell-x py-list-row">
                     {mapping.url ? (
                       <a
                         id={`hudu-kb-mapping-link-${mapping.mapping_id}`}
                         href={mapping.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+                        className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
                       >
                         {mapping.hudu_article_name ?? mapping.hudu_article_id}
                         <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -486,8 +486,8 @@ export default function HuduKbSyncManager() {
                       <span>{mapping.hudu_article_name ?? mapping.hudu_article_id}</span>
                     )}
                   </td>
-                  <td className="px-4 py-2">
-                    <div className="flex flex-wrap gap-1">
+                  <td className="px-cell-x py-list-row">
+                    <div className="flex flex-wrap gap-toolbar">
                       {mapping.conflict && (
                         <Badge id={`hudu-kb-conflict-${mapping.mapping_id}`} variant="warning">
                           {t('integrations.hudu.kbSync.conflictBadge', { defaultValue: 'Conflict' })}
@@ -505,8 +505,8 @@ export default function HuduKbSyncManager() {
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-2 text-right">
-                    <div className="flex justify-end gap-2">
+                  <td className="px-cell-x py-list-row text-right">
+                    <div className="flex justify-end gap-toolbar">
                       {mapping.conflict && (
                         <>
                           <Button
@@ -546,7 +546,7 @@ export default function HuduKbSyncManager() {
               ))}
             </tbody>
           </table>
-          <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+          <div className="flex items-center justify-between gap-toolbar border-t px-tile-x py-list-row">
             <p className="text-xs text-muted-foreground">
               {t('integrations.hudu.kbSync.mappingCount', {
                 defaultValue: 'Showing {{shown}} of {{total}} links',

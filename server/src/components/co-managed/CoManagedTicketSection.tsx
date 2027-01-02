@@ -63,7 +63,7 @@ function Section({ target, onChanged, layout }: { target: CoManagedTicketScreenT
   const tileId = `co-managed-section-${layout}`;
   const title = t('coManaged.section.title');
   if (error) return <BentoTile id={tileId} title={title} icon={<Handshake className="h-4 w-4" />}>
-    <div role="alert" className="space-y-head rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+    <div role="alert" className="space-y-head rounded-md border border-red-200 bg-red-50 p-inset text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
       <p>{t('coManaged.ticket.loadError')}</p>
       <Button id="co-ticket-reload" variant="outline" size="sm" onClick={reload}>{t('coManaged.ticket.reload')}</Button>
     </div>
@@ -81,7 +81,7 @@ function Section({ target, onChanged, layout }: { target: CoManagedTicketScreenT
   const canAct = screen.canWrite && revision !== null;
 
   return <BentoTile id={tileId} title={title} icon={<Handshake className="h-4 w-4" />}
-    action={<Button id="co-ticket-history-open" type="button" variant="ghost" size="xs" className="h-6 w-6 p-0"
+    action={<Button id="co-ticket-history-open" type="button" variant="ghost" size="icon-xs"
       aria-label={t('coManaged.section.viewHistory')} title={t('coManaged.section.viewHistory')} onClick={() => setHistoryOpen(true)}>
       <History className="h-4 w-4" /></Button>}>
     <div className="space-y-field">
@@ -89,7 +89,7 @@ function Section({ target, onChanged, layout }: { target: CoManagedTicketScreenT
         <span className="flex-shrink-0 text-[rgb(var(--color-text-500))]">{t('coManaged.section.responsible')}</span>
         <span className="min-w-0 truncate font-medium text-[rgb(var(--color-text-800))]" title={responsible}>{responsible}</span>
       </div>}
-      {!screen.canWrite && <p id="co-ticket-read-only" role="status" className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2 text-xs text-[rgb(var(--color-text-500))]">{t('coManaged.ticket.readOnly')}</p>}
+      {!screen.canWrite && <p id="co-ticket-read-only" role="status" className="rounded-md border border-[rgb(var(--color-border-200))] p-inset text-xs text-[rgb(var(--color-text-500))]">{t('coManaged.ticket.readOnly')}</p>}
       <CoManagedAssignmentField resource={resource} refreshKey={refresh} onSaved={saved} onUnavailable={unavailable} />
       <CoManagedTicketSlaStatus resource={resource} />
       {canAct && (screen.canEscalate || screen.canHandBack || screen.canRevoke) && <div id="co-ticket-handoff-actions" className="flex flex-wrap gap-toolbar">

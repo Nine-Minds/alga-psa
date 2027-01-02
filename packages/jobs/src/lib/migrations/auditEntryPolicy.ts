@@ -38,7 +38,7 @@ const SELF_APPROVAL: CarriedFields = { changes: ['operation', 'self_approved', '
 
 export const CARRIED_AUDIT_OPERATIONS: readonly CarriedOperation[] = [
   ...on('invoices', {
-    invoice_finalized: INVOICE_STATE, invoice_unfinalized: INVOICE_STATE, invoice_deleted: INVOICE_STATE, invoice_tax_refreshed_external: INVOICE_STATE,
+    invoice_finalized: INVOICE_STATE, invoice_auto_finalize_refused: INVOICE_STATE, invoice_unfinalized: INVOICE_STATE, invoice_deleted: INVOICE_STATE, invoice_tax_refreshed_external: INVOICE_STATE,
     bulk_invoice_operation: { changes: ['operation', 'invoice_ids'], details: [...BULK_COUNTS, 'results'] },
   }),
   { table: 'invoices', operation: 'CREATE', actions: {
@@ -171,6 +171,7 @@ const WITHHELD: ReadonlyArray<{ group: WithheldAuditGroup; tables?: readonly str
   { group: 'payment_accounts', tables: ['payment_methods', 'stripe_customers'] },
   { group: 'source_downloads', operations: /^amp_migration_source_downloaded$/ },
   { group: 'workflow_log', tables: ['workflow_runs', 'workflow_definitions', 'workflow_runtime_events', 'event_catalog'] },
+  { group: 'workflow_log', tables: ['workflow_tasks'], operations: /^accounting_exception_assignment_repair$/ },
   { group: 'service_requests', tables: ['service_request_submissions'] },
   { group: 'board_notifications', tables: ['board_notification_rules', 'board_notification_rule_recipients'] },
   { group: 'portal_invitations', tables: ['portal_invitations'] },

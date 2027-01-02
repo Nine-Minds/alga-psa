@@ -38,7 +38,7 @@ describe('contact group notified, in the ticket’s activity', () => {
   ])('%i members, %i notified', (members, notified, expected) => {
     const t = translator('en');
     expect(formatEntries([entry(members, notified)], undefined, t)[0].title).toBe(expected);
-    expect(describeSystemEntry(entry(members, notified), (key, _fallback, vars) => t(key, vars ?? {}))).toBe(expected);
+    expect(describeSystemEntry(entry(members, notified), (key, ...[, vars]) => t(key, vars ?? {}))).toBe(expected);
   });
 
   it.each(['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'af'])('%s has every form with its values', (locale) => {

@@ -74,7 +74,7 @@ export function HiddenColumnsToggle({
               onClick={() => onShowAllChange(!showAll)}
             >
               {`${showAll ? '−' : '+'}${hiddenCount}`}
-              <Arrow className="ml-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+              <Arrow className="h-3 w-3 shrink-0" aria-hidden="true" />
             </Button>
           </Tooltip>
         </div>

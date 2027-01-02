@@ -32,6 +32,12 @@ export interface ServiceRequestExecutionContext {
   config: Record<string, unknown>;
 }
 
+export interface ServiceRequestPaymentLink {
+  url: string;
+  /** ISO 8601 timestamp after which the link can no longer be used, or null if unknown. */
+  expiresAt: string | null;
+}
+
 export interface ServiceRequestExecutionResult {
   /** `awaiting_payment`: the work is not done until the customer pays. */
   status: 'succeeded' | 'failed' | 'awaiting_payment';
@@ -41,6 +47,8 @@ export interface ServiceRequestExecutionResult {
   workflowExecutionId?: string;
   /** Where the portal should send the user next (e.g. a Stripe Checkout URL). Transient. */
   redirectUrl?: string;
+  /** When `redirectUrl` expires, if known. Transient. */
+  redirectUrlExpiresAt?: Date;
   errorSummary?: string;
 }
 
@@ -128,6 +136,13 @@ export interface ServiceRequestExecutionProvider {
   checkAwaitingPayment?(
     context: ServiceRequestAwaitingPaymentContext
   ): Promise<ServiceRequestAwaitingPaymentOutcome>;
+  /**
+   * For a provider that returns `awaiting_payment`: retrieves an active payment link for the
+   * existing checkout on demand. Must never create a checkout or mutate state.
+   */
+  getPaymentLink?(
+    context: ServiceRequestAwaitingPaymentContext
+  ): Promise<ServiceRequestPaymentLink | null>;
   /**
    * Refuse to destroy one of this provider's submissions. A provider whose execution left
    * state the submission row is the only in-app record of — a payment still to correlate, an

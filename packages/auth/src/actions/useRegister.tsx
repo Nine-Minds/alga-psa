@@ -1,15 +1,6 @@
 "use server";
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { v4 as uuidv4 } from 'uuid';
 
-import User from '@alga-psa/db/models/user';
-import Tenant from '@alga-psa/db/models/tenant';
-import { getAdminConnection } from '@alga-psa/db/admin';
-
-import { IUserRegister, IUserWithRoles, IRoleWithPermissions } from '@alga-psa/types';
-
-import { getInfoFromToken, createToken } from '../lib/tokenizer';
-import { hashPassword } from '@alga-psa/core/encryption';
 import logger from '@alga-psa/core/logger';
 import { isValidEmail } from '@alga-psa/validation';
 
@@ -25,65 +16,6 @@ import {
   type ResolvedResetSubject,
 } from '../lib/passwordReset';
 import { PasswordResetService } from '../services/PasswordResetService';
-
-const VERIFY_EMAIL_ENABLED = process.env.VERIFY_EMAIL_ENABLED === 'true';
-
-interface VerifyResponse {
-  message: string;
-  wasSuccess: boolean;
-}
-
-export async function verifyRegisterUser(token: string): Promise<VerifyResponse> {
-  const { t } = await getServerTranslation(undefined, 'client-portal');
-  logger.system('Verifying user registration');
-  const { messageKey, userInfo } = await getInfoFromToken(token);
-  logger.info(`User info got for email: ${userInfo?.email}`);
-  if (userInfo) {
-    try {
-      const db = await getAdminConnection();
-      await Tenant.insert(db, {
-        client_name: userInfo.clientName,
-        email: userInfo.email.toLowerCase(),
-        created_at: new Date(),
-        plan: 'pro',
-      });
-      const superadminRole: IRoleWithPermissions = {
-        role_id: 'superadmin',
-        role_name: 'superadmin',
-        description: t('auth.registration.superadminRole'),
-        permissions: [],
-        msp: true,
-        client: false
-      };
-      const newUser: Omit<IUserWithRoles, 'tenant'> = {
-        user_id: uuidv4(),
-        username: userInfo.username.toLowerCase(),
-        email: userInfo.email.toLowerCase(),
-        hashed_password: userInfo.password,
-        created_at: new Date(),
-        roles: [superadminRole],
-        is_inactive: false,
-        user_type: 'internal'
-      };
-      await User.insert(db, newUser);
-
-      return {
-        message: t('auth.registration.messages.verified'),
-        wasSuccess: true,
-      };
-    } catch (error) {
-      logger.error('Error verifying and registering user:', error);
-      return {
-        message: t('auth.registration.errors.verifyFailed'),
-        wasSuccess: false,
-      };
-    }
-  }
-  return {
-    message: t(messageKey || 'auth.registration.errors.invalidToken'),
-    wasSuccess: false,
-  };
-}
 
 export async function getAccountInfoFromToken(token: string, portal: string) {
   try {
@@ -286,89 +218,5 @@ async function sendResetForSubject(
       tenant: subject.tenant,
       error: error instanceof Error ? error.message : String(error)
     });
-  }
-}
-
-export async function registerUser({ username, email, password, clientName }: IUserRegister): Promise<boolean> {
-  logger.debug(`Checking if email [ ${email} ] already exists`);
-  const existingEmail = await User.findUserByEmail(email);
-  if (existingEmail) {
-    logger.error(`User [ ${email} ] already exists`);
-    return false;
-  }
-
-  logger.debug(`Checking if username [ ${username} ] already exists`);
-  const db = await getAdminConnection();
-  const existingUsername = await User.findUserByUsername(db, username);
-  if (existingUsername) {
-    logger.error(`User [ ${username} ] already exists`);
-    return false;
-  }
-
-  const hashedPassword = await hashPassword(password);
-
-  const verificationToken = await createToken({
-    username: username,
-    email: email,
-    password: hashedPassword,
-    clientName: clientName,
-    user_type: 'client'
-  });
-
-  if (VERIFY_EMAIL_ENABLED && getAuthEmailRegistry().isSystemEmailConfigured()) {
-    const verificationUrl = `${process.env.HOST}/auth/verify-email?token=${verificationToken}`;
-    
-    const { t } = await getServerTranslation(undefined, 'client-portal');
-    // Use SystemEmailService for email verification
-    const systemEmailService = await getAuthEmailRegistry().getSystemEmailService();
-    const emailResult = await systemEmailService.sendEmailVerification({
-      email: email,
-      verificationUrl: verificationUrl,
-      clientName: clientName,
-      expirationTime: t('auth.registration.verificationExpiration')
-    });
-
-    if (!emailResult.success) {
-      logger.error('Failed to send verification email:', emailResult.error);
-      return false;
-    }
-    logger.info(`Verification email sent successfully for User [ ${email} ]`);
-    return true;
-  } else {
-    try {
-      const { t } = await getServerTranslation(undefined, 'client-portal');
-      const db = await getAdminConnection();
-      await Tenant.insert(db, {
-        client_name: clientName,
-        email: email.toLowerCase(),
-        created_at: new Date(),
-        plan: 'pro',
-      });
-      const superadminRole: IRoleWithPermissions = {
-        role_id: 'superadmin',
-        role_name: 'superadmin',
-        description: t('auth.registration.superadminRole'),
-        permissions: [],
-        msp: true,
-        client: false
-      };
-      const newUser: Omit<IUserWithRoles, 'tenant'> = {        
-        user_id: uuidv4(),
-        username: username.toLowerCase(),
-        email: email.toLowerCase(),
-        hashed_password: hashedPassword,
-        created_at: new Date(),
-        roles: [superadminRole],
-        is_inactive: false,
-        user_type: 'internal'
-      };
-      await User.insert(db, newUser);
-
-      logger.info(`User [ ${email} ] registered successfully`);
-      return true;
-    } catch (error) {
-      logger.error(`Failed to register user [ ${email} ]:`, error);
-      return false;
-    }
   }
 }

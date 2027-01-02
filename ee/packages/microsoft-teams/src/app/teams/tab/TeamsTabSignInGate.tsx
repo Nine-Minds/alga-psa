@@ -95,14 +95,14 @@ export function TeamsTabSignInGate({ fallbackSignInUrl, popupSignInUrl, brandNam
   return (
     <Card className="m-page-edge p-card text-sm text-gray-700">
       <div className="space-y-block">
-        <div className="space-y-2">
+        <div className="space-y-head">
           <h1 className="text-lg font-semibold text-gray-900">Sign in to {brandName}</h1>
           <p>
             Teams needs to open a secure sign-in window to finish linking your account. Your existing
             browser session cannot be used from inside Teams.
           </p>
           {status.kind === 'error' ? (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+            <p className="rounded-md border border-red-200 bg-red-50 p-inset text-red-700">
               {status.message}
             </p>
           ) : null}

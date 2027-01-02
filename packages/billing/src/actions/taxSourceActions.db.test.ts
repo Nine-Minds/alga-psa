@@ -3,14 +3,24 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from './_dbTestUtils';
 
+const enqueueInvoiceAutoExportMock = vi.hoisted(() => vi.fn(async () => undefined));
+const dbState = vi.hoisted(() => ({ db: null as Knex | null }));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: unknown) => fn,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: async () => ({ knex: dbState.db!, tenant }),
+}));
+vi.mock('../services/accountingSync/syncProducers', () => ({
+  enqueueInvoiceAutoExport: enqueueInvoiceAutoExportMock,
+}));
 
-import { changeInvoiceTaxSourceInternal } from './taxSourceActions';
+import { changeInvoiceTaxSourceInternal, updateInvoiceTaxSource } from './taxSourceActions';
 
 // Ticket alga-2026-0002886, second report: two finalized invoices carried
 // internal tax after the tenant switched to accounting-system tax, and nothing
@@ -25,6 +35,7 @@ let db: Knex;
 async function seedInvoice(opts: {
   status: string;
   taxSource?: string;
+  taxProvider?: string | null;
   finalized?: boolean;
   creditApplied?: number;
 }): Promise<string> {
@@ -38,6 +49,7 @@ async function seedInvoice(opts: {
     due_date: '2026-11-25',
     status: opts.status,
     tax_source: opts.taxSource ?? 'internal',
+    tax_provider: opts.taxProvider ?? null,
     subtotal: 242374,
     tax: 18784,
     total_amount: 261158,
@@ -78,6 +90,7 @@ async function change(invoiceId: string, to: 'internal' | 'external' | 'pending_
 beforeAll(async () => {
   wireLocalTestDbEnv();
   db = await createTestDbConnection();
+  dbState.db = db;
   await db('tenants').insert({
     tenant,
     client_name: `Tax Source ${tenant.slice(0, 8)}`,
@@ -105,6 +118,7 @@ afterAll(async () => {
   await db('invoice_payments').where({ tenant }).del();
   await db('tenant_external_entity_mappings').where({ tenant }).del();
   await db('invoice_charges').where({ tenant }).del();
+  await db('transactions').where({ tenant }).del();
   await db('invoices').where({ tenant }).del();
   await db('clients').where({ tenant }).del();
   await db('tenants').where({ tenant }).del();
@@ -374,6 +388,75 @@ describe('changeInvoiceTaxSourceInternal on finalized invoices', () => {
         error: expect.stringMatching(/already been settled in AlgaPay/i),
       });
       expect((await invoiceRow(paidInvoiceId)).tax_source).toBe('internal');
+    });
+  });
+
+  describe('tax provider invoices cannot enter the accounting tax hand-off', () => {
+    it.each([
+      ['draft', false],
+      ['sent', true],
+      ['paid', true],
+    ] as const)(
+      'refuses moving a %s provider invoice to pending_external or external via both internal helper and action',
+      async (status, finalized) => {
+        enqueueInvoiceAutoExportMock.mockClear();
+        const invoiceId = await seedInvoice({ status, finalized, taxProvider: 'fake' });
+
+        for (const target of ['pending_external', 'external'] as const) {
+          const internalRes = await change(invoiceId, target);
+          expect(internalRes).toMatchObject({
+            success: false,
+            error: expect.stringMatching(/tax provider/i),
+          });
+
+          const actionRes = await (updateInvoiceTaxSource as any)(
+            { user_id: uuidv4() },
+            { tenant },
+            invoiceId,
+            target
+          );
+          expect(actionRes).toMatchObject({
+            success: false,
+            error: expect.stringMatching(/tax provider/i),
+          });
+        }
+
+        const row = await invoiceRow(invoiceId);
+        expect(row.tax_source).toBe('internal');
+        expect(row.tax_provider).toBe('fake');
+        expect(Number(row.subtotal)).toBe(242374);
+        expect(Number(row.tax)).toBe(18784);
+        expect(Number(row.total_amount)).toBe(261158);
+        const [charge] = await db('invoice_charges').where({ tenant, invoice_id: invoiceId });
+        expect(Number(charge.tax_amount)).toBe(18784);
+        expect(await db('transactions').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
+        expect(enqueueInvoiceAutoExportMock).not.toHaveBeenCalled();
+      }
+    );
+
+    it('still allows non-provider draft and finalized invoices to switch to pending_external', async () => {
+      enqueueInvoiceAutoExportMock.mockClear();
+      const draftId = await seedInvoice({ status: 'draft', finalized: false, taxProvider: null });
+      const sentId = await seedInvoice({ status: 'sent', finalized: true, taxProvider: null });
+
+      const draftRes = await (updateInvoiceTaxSource as any)(
+        { user_id: uuidv4() },
+        { tenant },
+        draftId,
+        'pending_external'
+      );
+      expect(draftRes).toEqual({ success: true });
+      expect((await invoiceRow(draftId)).tax_source).toBe('pending_external');
+
+      const sentRes = await (updateInvoiceTaxSource as any)(
+        { user_id: uuidv4() },
+        { tenant },
+        sentId,
+        'pending_external'
+      );
+      expect(sentRes).toEqual({ success: true });
+      expect((await invoiceRow(sentId)).tax_source).toBe('pending_external');
+      expect(enqueueInvoiceAutoExportMock).toHaveBeenCalledTimes(2);
     });
   });
 });

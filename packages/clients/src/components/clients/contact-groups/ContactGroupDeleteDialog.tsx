@@ -69,9 +69,9 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
         <p>{t('clientDetails.contactGroups.deleteUnused')}</p>
       )}
       {usage.members.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <p>{t('clientDetails.contactGroups.deleteMembers', { count: usage.members.length })}</p>
-          <ul id="client-contact-groups-delete-members" className="list-disc pl-5 max-h-40 overflow-y-auto">
+          <ul id="client-contact-groups-delete-members" className="list-disc pl-indent max-h-40 overflow-y-auto">
             {usage.members.map((member) => <li key={member.contact_name_id}>{member.full_name}</li>)}
           </ul>
         </div>
@@ -102,9 +102,9 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
         </p>
       )}
       {usage.serviceRequests.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <p>{t('clientDetails.contactGroups.deleteForms')}</p>
-          <ul id="client-contact-groups-delete-forms" className="list-disc pl-5 max-h-40 overflow-y-auto">
+          <ul id="client-contact-groups-delete-forms" className="list-disc pl-indent max-h-40 overflow-y-auto">
             {usage.serviceRequests.map((form) => (
               <li key={form.definition_id}>
                 {form.leftWithoutAudience

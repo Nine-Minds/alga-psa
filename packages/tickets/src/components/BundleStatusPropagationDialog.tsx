@@ -26,7 +26,7 @@ function ChildList({ children }: { children: BundlePropagationChild[] }) {
   return (
     <ul className="max-h-48 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] divide-y divide-[rgb(var(--color-border-200))]">
       {children.map((child) => (
-        <li key={child.ticket_id} className="px-3 py-1.5 text-sm text-[rgb(var(--color-text-700))]">
+        <li key={child.ticket_id} className="px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))]">
           {childLabel(child)}
         </li>
       ))}
@@ -68,11 +68,11 @@ export function BundleStatusPropagationDialog({
       <p>{t('details.bundle.propagation.reopenBody', { count })}</p>
       <ChildList>{affected}</ChildList>
       {independentlyClosed.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <p className="text-xs font-medium text-[rgb(var(--color-text-500))]">
             {t('details.bundle.propagation.stayClosedHeading')}
           </p>
-          <ul className="space-y-0.5">
+          <ul className="space-y-title">
             {independentlyClosed.map((child) => (
               <li key={child.ticket_id} className="text-xs text-[rgb(var(--color-text-500))]">
                 {childLabel(child)}
