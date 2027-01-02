@@ -203,7 +203,7 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 const servicePeriodPostInventoryRefs = new Set([
   // alga-2027-0003958: the held final periods of ended contracts, their hold
   // migration, and the DB suites that prove when a final period is billed.
-  'server/migrations/20270101120000_hold_ended_contract_final_periods.cjs',
+  'server/migrations/20270102040000_hold_ended_contract_final_periods.cjs',
   'shared/billingClients/endedContractHold.ts',
   'packages/billing/src/lib/billing/restoreSkippedServicePeriod.ts',
   // The same work's probe for empty windows, and its suites.

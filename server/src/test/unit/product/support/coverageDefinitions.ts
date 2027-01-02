@@ -252,7 +252,7 @@ export const isTenantTable = (name: string) => !!getTenantTableManifestEntry(nam
 export interface AnalyzedEntry { entry: Entry; summary: Summary }
 
 /** Authentication and authorization infrastructure: its own session/role table reads are not what the caller does with tenant data. */
-export const OPAQUE_PATH = /(^|\/)(packages\/(auth|authorization|db)|shared\/(db|core)|server\/src\/lib\/(auth|db)|server\/src\/lib\/api\/middleware)\//;
+export const OPAQUE_PATH = /(^|\/)(packages\/(auth|authorization|db)|shared\/(db(?!\/(portalDomainStore|tenantAppBaseUrl)\.)|core)|server\/src\/lib\/(auth|db)|server\/src\/lib\/api\/middleware)\//;
 
 /**
  * Modules whose own reads answer a question *about* the caller's request rather than returning any of

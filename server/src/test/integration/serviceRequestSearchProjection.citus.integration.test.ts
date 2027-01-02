@@ -39,7 +39,7 @@ describe.skipIf(!connection)('service request search projection on distributed C
       );
       expect(body).toBe(flattenJsonbPayload(payload));
       await db.raw(`CREATE TABLE service_request_submissions (
-        tenant uuid NOT NULL, submission_id uuid NOT NULL, client_id uuid NOT NULL, contact_id uuid,
+        tenant uuid NOT NULL, submission_id uuid NOT NULL, definition_id uuid NOT NULL, client_id uuid NOT NULL, contact_id uuid,
         requester_user_id uuid, submitted_by_user_id uuid, request_name text, submitted_payload jsonb,
         created_at timestamptz, updated_at timestamptz, PRIMARY KEY (tenant, submission_id)
       )`);
@@ -63,6 +63,7 @@ describe.skipIf(!connection)('service request search projection on distributed C
         expect(placement.count).toBeGreaterThan(1);
       }
       const tenant = randomUUID();
+      const definitionId = randomUUID();
       const client = randomUUID();
       const contact = randomUUID();
       const userId = randomUUID();
@@ -72,7 +73,7 @@ describe.skipIf(!connection)('service request search projection on distributed C
       const timestamp = '2026-12-21T12:00:00.000Z';
       const type = 'service_request_submission' as const;
       await db('service_request_submissions').insert([id, denied].map(submission_id => ({
-        tenant, submission_id, client_id: client, contact_id: submission_id === id ? contact : randomUUID(), request_name: 'confidentialtitle',
+        tenant, submission_id, definition_id: definitionId, client_id: client, contact_id: submission_id === id ? contact : randomUUID(), request_name: 'confidentialtitle',
         submitted_payload: { public: 'permittedanswer', private: 'confidentialanswer' }, updated_at: timestamp,
       })));
       await db('app_search_index').insert([id, denied, stale].map(object_id => ({
@@ -92,6 +93,7 @@ describe.skipIf(!connection)('service request search projection on distributed C
       const input = { knex: db, tenant, query: 'confidentialtitle', allowedTypes: [type], limit: 2 };
       const unredactedPage = await runSearchPage({ ...input, acl: { ...admission, serviceRequestSearch: unrestricted } });
       expect(unredactedPage.hits.map(hit => hit.id)).toEqual([id]);
+      expect(unredactedPage.hits[0]?.url).toBe(`/msp/service-requests/${definitionId}?submissionId=${id}`);
       const serviceRequestSearch = await prepareServiceRequestSearchAccess(db, {
         ...scope,
         rules: [{
@@ -114,13 +116,13 @@ describe.skipIf(!connection)('service request search projection on distributed C
       // are denied by the JS own rule and span a timestamp cursor boundary.
       await db.raw(`
         INSERT INTO service_request_submissions (
-          tenant, submission_id, client_id, contact_id, requester_user_id, submitted_by_user_id, request_name, created_at
+          tenant, submission_id, definition_id, client_id, contact_id, requester_user_id, submitted_by_user_id, request_name, created_at
         )
-        SELECT ?::uuid, ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, ?::uuid, ?::uuid, ?::uuid,
+        SELECT ?::uuid, ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid,
           CASE WHEN n > 3 THEN ?::uuid ELSE NULL END,
           n::text, ?::timestamptz + n * interval '1 microsecond'
         FROM generate_series(1, 80) n
-      `, [tenant, client, contact, userId, randomUUID(), timestamp]);
+      `, [tenant, definitionId, client, contact, userId, randomUUID(), timestamp]);
       const readScope = {
         ...scope,
         rules: [{

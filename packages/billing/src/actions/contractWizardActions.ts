@@ -1,6 +1,10 @@
 'use server';
 
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import {
+  normalizeExplicitLocationId,
+  resolveDefaultClientLocationId,
+} from '../lib/billing/clientDefaultLocation';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
 
@@ -2036,6 +2040,8 @@ async function runClientContractWizardSave(
     clientBillingCycle,
   });
 
+    const defaultLocationId = await resolveDefaultClientLocationId(trx, tenant, submission.client_id);
+
     if (templateId) {
       const template = await tenantDb(trx, tenant).table('contract_templates')
         .where({ template_id: templateId })
@@ -2084,6 +2090,7 @@ async function runClientContractWizardSave(
           // cycle needs the per-line answer the wizard collected; without one
           // the clone refuses and the whole contract rolls back.
           clientBillingCycle,
+          locationId: defaultLocationId,
         });
         // Keep the template discount's target identity when cloning a template
         // line directly. The flattened wizard path fills this map as each
@@ -2151,7 +2158,7 @@ async function runClientContractWizardSave(
         description: fixedLine.description ?? null,
         invoice_line_description: fixedLine.invoice_line_description?.trim() || null,
         invoice_line_subtitle: fixedLine.invoice_line_subtitle?.trim() || null,
-        location_id: fixedLine.location_id ?? null,
+        location_id: normalizeExplicitLocationId(fixedLine.location_id) ?? defaultLocationId,
         billing_frequency: fixedLinePolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
@@ -2220,6 +2227,7 @@ async function runClientContractWizardSave(
       });
       const createdProductsLine = await ContractLine.create(trx, {
         contract_line_name: lineName(productServices, 'Products'),
+        location_id: defaultLocationId,
         billing_frequency: groupPolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
@@ -2298,6 +2306,7 @@ async function runClientContractWizardSave(
       });
       const createdHourlyLine = await ContractLine.create(trx, {
         contract_line_name: lineName(hourlyServices, 'Hourly'),
+        location_id: defaultLocationId,
         billing_frequency: groupPolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
@@ -2371,6 +2380,7 @@ async function runClientContractWizardSave(
       });
       const createdUsageLine = await ContractLine.create(trx, {
         contract_line_name: lineName(usageServices, 'Usage'),
+        location_id: defaultLocationId,
         billing_frequency: groupPolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,
@@ -2454,6 +2464,7 @@ async function runClientContractWizardSave(
           (prepaidBlockLineInputs.length > 1
             ? `${submission.contract_name} - Prepaid Block ${blockIndex + 1}`
             : `${submission.contract_name} - Prepaid Block`),
+        location_id: defaultLocationId,
         billing_frequency: groupPolicy.billingFrequency ?? 'monthly',
         is_custom: true,
         service_category: null as any,

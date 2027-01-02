@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const redirectMock = vi.fn();
 const getSessionMock = vi.fn();
 const isRevokedMock = vi.fn();
+const handoffMock = vi.fn();
 const getTenantBrandingByDomainMock = vi.fn();
 const getTenantLocaleByDomainMock = vi.fn();
 const getTenantSlugByDomainMock = vi.fn();
@@ -33,6 +34,10 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@alga-psa/auth', () => ({
   getSession: getSessionMock,
+}));
+
+vi.mock('@alga-psa/auth/nextAuthOptions', () => ({
+  createClientPortalSessionHandoff: handoffMock,
 }));
 
 vi.mock('@alga-psa/db/models/UserSession', () => ({
@@ -96,6 +101,7 @@ describe('ClientPortalSignInPage', () => {
     redirectMock.mockReset();
     getSessionMock.mockReset();
     isRevokedMock.mockReset();
+    handoffMock.mockReset().mockResolvedValue(null);
     getTenantBrandingByDomainMock.mockReset();
     getTenantLocaleByDomainMock.mockReset();
     getTenantSlugByDomainMock.mockReset();
@@ -167,6 +173,24 @@ describe('ClientPortalSignInPage', () => {
 
     expect(redirectMock).toHaveBeenCalledTimes(1);
     expect(redirectMock).toHaveBeenCalledWith(expected);
+  });
+
+  it('hands an existing session off when the callback is on the tenant domain', async () => {
+    const callbackUrl = 'https://support.acme.test/client-portal/tickets';
+    const handoff = 'https://support.acme.test/auth/client-portal/handoff?ott=one-time';
+    const session = {
+      user: { id: 'user-2', user_type: 'client', tenant: 'tenant-1' },
+      session_id: 'session-1',
+    };
+    isRevokedMock.mockResolvedValue(false);
+    getSessionMock.mockResolvedValue(session);
+    handoffMock.mockResolvedValue(handoff);
+
+    await ClientPortalSignInPage({ searchParams: Promise.resolve({ callbackUrl }) });
+
+    expect(handoffMock).toHaveBeenCalledWith(callbackUrl, session);
+    expect(redirectMock).toHaveBeenCalledTimes(1);
+    expect(redirectMock).toHaveBeenCalledWith(handoff);
   });
 
   it('renders a portal switch prompt for authenticated MSP users', async () => {

@@ -41,7 +41,7 @@ import {
 } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
 
 const migration = createRequire(import.meta.url)(
-  "../../../../../server/migrations/20270101120000_hold_ended_contract_final_periods.cjs",
+  "../../../../../server/migrations/20270102040000_hold_ended_contract_final_periods.cjs",
 );
 
 process.env.DB_PORT = process.env.DB_PORT === "6432" ? "5432" : process.env.DB_PORT;

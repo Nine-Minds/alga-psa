@@ -201,7 +201,6 @@ vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
 vi.mock('@alga-psa/scheduling/actions/appointmentHelpers', () => ({
   getTenantSettings: vi.fn(async () => ({ contactEmail: 'help@example.test', contactPhone: '555' })),
   generateICSLink: vi.fn(async () => 'https://example.test/calendar.ics'),
-  getRequestNewAppointmentLink: vi.fn(async () => 'https://example.test/book'),
   getClientUserIdFromContact: vi.fn(async () => null),
   formatDate: vi.fn(async (value: string) => value),
   formatTime: vi.fn(async (value: string) => value),
@@ -532,6 +531,25 @@ describe('appointment request meeting lifecycle (E3)', () => {
       { tenantId: TENANT, meetingId: MEETING_ROW_ID },
     );
     expect(hoisted.fakeDb.rows('appointment_requests')[0].status).toBe('declined');
+  });
+
+  it.each([
+    [[], 'https://appointments.example.test'],
+    [[{ tenant: TENANT, domain: 'booking.example.test', surface: 'client_portal', status: 'active' }], 'https://booking.example.test'],
+    [[{ tenant: TENANT, domain: 'staff.example.test', surface: 'msp', status: 'active' }], 'https://appointments.example.test'],
+  ])('uses the requester surface in the declined-request email (%j)', async (rows, expectedBase) => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://appointments.example.test');
+    try {
+      hoisted.fakeDb.seed('portal_domains', rows);
+      const result = await declineAppointmentRequest({ appointment_request_id: REQ_ID, decline_reason: 'Not available' });
+      expect(result.success).toBe(true);
+      expect(hoisted.sendDeclinedEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ requestNewAppointmentLink: `${expectedBase}/client-portal/appointments` }),
+        { tenantId: TENANT },
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('T034: declining a never-approved request performs no Graph cleanup', async () => {

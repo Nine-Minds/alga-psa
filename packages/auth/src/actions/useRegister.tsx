@@ -7,6 +7,7 @@ import { isValidEmail } from '@alga-psa/validation';
 import { getAuthEmailRegistry } from '../lib/emailRegistry';
 import { buildPasswordResetLink } from '../lib/portalDomain';
 import { resolvePasswordResetOrigin } from '../lib/resetLinkOrigin';
+import { getTenantAppBaseUrl } from '@alga-psa/shared/db/tenantAppBaseUrl';
 import { consumeMailboxBudget, type MailboxBudgetLimited } from '../lib/security/resetBudget';
 import { getActiveClientPortalDomainForTenant } from '../lib/portalDomainTenant';
 import {
@@ -149,12 +150,13 @@ async function sendResetForSubject(
     // fallback remains controlled by SystemEmailProviderFactory (which uses
     // resolveSystemEmailState).
     //
-    // The reset link origin may only come from trusted server-side
-    // configuration. Request-derived headers are never consulted (reset-link
-    // poisoning). If no trusted origin exists, refuse the send: it must be
-    // impossible for a reset email whose link begins with "undefined" (or any
-    // non-absolute origin) to reach a provider.
-    const resetOrigin = resolvePasswordResetOrigin();
+    // The resolved reset subject supplies the tenant. Request hints can narrow
+    // subject discovery, while origins come from verified domains or trusted configuration.
+    const resetOrigin = portal === 'msp'
+      ? await getTenantAppBaseUrl(subject.tenant, 'msp', {
+        canonicalBaseUrl: () => resolvePasswordResetOrigin() ?? '',
+      })
+      : resolvePasswordResetOrigin();
     if (!resetOrigin) {
       logger.error('password_recovery_send_refused', {
         portal,

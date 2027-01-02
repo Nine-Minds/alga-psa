@@ -28,6 +28,10 @@ export default async function MyServiceRequestsPage() {
       submission.submitted_at instanceof Date
         ? submission.submitted_at.toISOString()
         : submission.submitted_at,
+    updated_at:
+      submission.updated_at instanceof Date
+        ? submission.updated_at.toISOString()
+        : submission.updated_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
     ticket_status_name: submission.ticket_status_name,

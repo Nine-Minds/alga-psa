@@ -6,6 +6,7 @@ import { authorizeAndRedactDocuments } from '@alga-psa/documents/actions/documen
 import { hasPermission } from '@/lib/auth/rbac';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getTenantAppBaseUrl } from '@alga-psa/shared/db/tenantAppBaseUrl';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
@@ -106,7 +107,9 @@ export async function authorizedRecipientCommentDocument(db: Knex, tenant: strin
 
 export async function prepareCommentAttachmentEmail(input: {
   db: Knex; tenant: string; ticketId: string; commentId: string; recipient: string;
-  maxAttachmentBytes: number; supportsAttachments: boolean; baseUrl: string; blockedAttachmentExtensions?: string[];
+  maxAttachmentBytes: number; supportsAttachments: boolean; blockedAttachmentExtensions?: string[];
+  /** Copies share one rendered link, so their audience cannot be inferred from the To address. */
+  hasCopiedRecipients?: boolean;
   download?: (fileId: string) => Promise<{ buffer: Buffer }>;
   signingSecret?: string;
   /** The locale the carrying template renders in, so this prose is in the same language. */
@@ -151,6 +154,7 @@ export async function prepareCommentAttachmentEmail(input: {
   // Reserve room for MIME/base64 expansion, headers and the rendered template.
   const budget = providerAttachmentBudget(input.maxAttachmentBytes);
   let used = 0;
+  let downloadBase: string | undefined;
   for (const document of allowedDocuments) {
     const name = document.document_name || 'Attachment';
     let buffer: Buffer | null = null;
@@ -168,11 +172,17 @@ export async function prepareCommentAttachmentEmail(input: {
       if (!image) attachedNames.push(name);
       if (cid) html = html.replace(new RegExp(`(?:https?://[^"'<> ]+)?/api/documents/view/${document.file_id}`, 'g'), `cid:${cid}`);
     } else {
-      if (!/^https?:\/\//.test(input.baseUrl)) throw new Error('Absolute application URL is required for attachment links');
+      // The download token authorizes a mailbox, which may have no account or
+      // accounts on both surfaces. Only a verified surface gets a vanity origin.
+      const canonicalBaseUrl = () => process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '';
+      downloadBase ??= !input.hasCopiedRecipients && audience.recipientSurface
+        ? await getTenantAppBaseUrl(tenant, audience.recipientSurface, { knex: db, canonicalBaseUrl })
+        : canonicalBaseUrl();
+      if (!/^https?:\/\//.test(downloadBase)) throw new Error('Absolute application URL is required for attachment links');
       const token = signAttachmentLink({ tenant, ticketId, commentId, documentId: document.document_id,
         recipient: input.recipient.trim().toLowerCase(), expiresAt: Date.now() + 60 * 60 * 1000,
       }, input.signingSecret || await attachmentSigningSecret());
-      const url = `${input.baseUrl.replace(/\/$/, '')}/api/ticket-comment-attachments/download?token=${encodeURIComponent(token)}`;
+      const url = `${downloadBase.replace(/\/$/, '')}/api/ticket-comment-attachments/download?token=${encodeURIComponent(token)}`;
       links.push(`<li><a href="${escape(url)}">${escape(name)}</a></li>`);
       plainLinks.push(`${name}: ${url}`);
       // An oversized inline image should not leave a broken authenticated img in the email.

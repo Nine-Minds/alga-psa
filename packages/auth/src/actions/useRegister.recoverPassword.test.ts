@@ -6,6 +6,17 @@ const issueTokenMock = vi.fn();
 const sendMock = vi.fn();
 const permittedMock = vi.fn();
 const ownDomainMock = vi.fn();
+const portalDomains = new Map<string, { domain: string; surface: string; status: string }[]>();
+
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async (tenant: string) => ({ knex: {}, tenant }),
+  tenantDb: (_knex: unknown, tenant: string) => ({
+    table: (name: string) => {
+      expect(name).toBe('portal_domains');
+      return { select: async () => portalDomains.get(tenant) ?? [] };
+    },
+  }),
+}));
 
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => ({ t: (k: string) => k }),
@@ -50,6 +61,7 @@ function resolved(tenant: string, id: string, userType: 'client' | 'internal' = 
 describe('recoverPassword (thin caller of the subject module)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    portalDomains.clear();
     process.env.NEXT_PUBLIC_BASE_URL = 'http://localhost:3614';
     limitMock.mockResolvedValue({ success: true });
     permittedMock.mockResolvedValue(true);
@@ -156,6 +168,31 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     sendMock.mockRejectedValueOnce(new Error('tenant A provider down'));
     expect(await recoverPassword('dual@example.com', 'client')).toEqual(ACCEPTED);
     expect(sendMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['both', 'active', 'https://help.example.test'],
+    ['msp', 'active', 'https://help.example.test'],
+    ['client_portal', 'active', 'http://localhost:3614'],
+    ['msp', 'disabled', 'http://localhost:3614'],
+  ])('uses the right MSP reset origin for a %s %s domain', async (surface, status, origin) => {
+    portalDomains.set(TENANT_A, [{ domain: 'help.example.test', surface, status }]);
+    resolveSubjectsMock.mockResolvedValue([resolved(TENANT_A, 'u+a /', 'internal'), resolved(TENANT_B, 'u-b', 'internal')]);
+    vi.stubEnv('NEXTAUTH_URL', 'https://different-canonical.example.test');
+    try {
+      await recoverPassword('dual@example.com', 'msp');
+      expect(sendMock).toHaveBeenCalledTimes(2);
+      expect(sendMock.mock.calls[0][0]).toMatchObject({
+        tenant: TENANT_A,
+        resetLink: `${origin}/auth/password-reset/set-new-password?token=token-u%2Ba%20%2F&portal=msp`,
+      });
+      expect(sendMock.mock.calls[1][0]).toMatchObject({
+        tenant: TENANT_B,
+        resetLink: 'http://localhost:3614/auth/password-reset/set-new-password?token=token-u-b&portal=msp',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('with no trusted origin sends nothing for any subject', async () => {

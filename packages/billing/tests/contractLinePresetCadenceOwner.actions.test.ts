@@ -154,6 +154,14 @@ const makeTrx = () => {
       builder.first = vi.fn(async () => ownerCycle ? { billing_cycle: ownerCycle } : undefined);
       return builder;
     }
+    if (table === 'client_locations') {
+      const builder: any = {};
+      builder.where = vi.fn(() => builder);
+      builder.orderBy = vi.fn(() => builder);
+      builder.select = vi.fn(() => builder);
+      builder.first = vi.fn(async () => undefined);
+      return builder;
+    }
 
     throw new Error(`Unexpected table access: ${table}`);
   });
@@ -230,6 +238,7 @@ describe('contract line cadence_owner action persistence', () => {
     expect(permits).toHaveBeenCalledWith('client', deniedClient);
     expect(lockBilling.mock.invocationCallOrder[0]).toBeLessThan(permits.mock.invocationCallOrder[0]);
     expect(currentTrx.mock.calls.flat()).not.toContain('clients');
+    expect(currentTrx.mock.calls.flat()).not.toContain('client_locations');
     expect(contractLineCreate).not.toHaveBeenCalled();
     expect(fixedConfigUpsert).not.toHaveBeenCalled();
     expect(syncRecurringServicePeriods).not.toHaveBeenCalled();

@@ -56,6 +56,7 @@ import {
   daysUntil,
   formatCategoryLabel,
 } from '@alga-psa/tickets/lib';
+import { buildTicketSearchPredicate } from './ticketSearchPredicate';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -259,6 +260,42 @@ export function TicketList() {
     [rawStatusOptions]
   );
 
+  const passesClientFilters = useCallback(
+    (
+      ticket: ClientTicketListResponse,
+      values: {
+        response?: string;
+        priority?: string;
+        myGroups?: boolean;
+        category?: readonly string[];
+      }
+    ) => {
+      if (values.response && values.response !== 'all' && (ticket.response_state ?? 'none') !== values.response) return false;
+      if (values.priority && values.priority !== 'all' && ticket.priority_id !== values.priority) return false;
+      if (values.myGroups && !ticket.shared_with_my_groups) return false;
+
+      // R9: both a saved selection and a ticket may hold another board's copy.
+      const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
+      const inCategory = (id: string) => (id === 'no-category'
+        ? ids.length === 0
+        : ids.some((ticketId) => matchesStandardCategoryFilter(ticketId, [id], categoryAliases, retainedCategoryAliases)));
+      const { included, excluded } = splitTicketCategories(values.category);
+      if (included.length > 0 && !included.some(inCategory)) return false;
+      if (excluded.some(inCategory)) return false;
+
+      return true;
+    },
+    [categoryAliases, retainedCategoryAliases]
+  );
+
+  const searchPredicateCache = useMemo(
+    () => ({
+      key: '',
+      predicate: null as ReturnType<typeof buildTicketSearchPredicate> | null,
+    }),
+    [tickets, categoryAliases, retainedCategoryAliases]
+  );
+
   // The server answers for the status, everything else narrows what it sent.
   const list = useListController({
     id: 'client-portal-tickets',
@@ -299,22 +336,22 @@ export function TicketList() {
     ],
     rows: tickets,
     match: (ticket, { search, values }) => {
-      if (values.response && values.response !== 'all' && (ticket.response_state ?? 'none') !== values.response) return false;
-      if (values.priority !== 'all' && ticket.priority_id !== values.priority) return false;
-      if (values.myGroups && !ticket.shared_with_my_groups) return false;
+      if (!passesClientFilters(ticket, values)) return false;
 
-      // R9: both a saved selection and a ticket may hold another board's copy.
-      const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
-      const inCategory = (id: string) => (id === 'no-category'
-        ? ids.length === 0
-        : ids.some((ticketId) => matchesStandardCategoryFilter(ticketId, [id], categoryAliases, retainedCategoryAliases)));
-      const { included, excluded } = splitTicketCategories(values.category);
-      if (included.length > 0 && !included.some(inCategory)) return false;
-      if (excluded.some(inCategory)) return false;
-
-      const query = search.toLowerCase();
-      return !query || [ticket.title, ticket.ticket_number, ticket.source_ticket_number, ticket.status_name, ticket.priority_name]
-        .some((text) => text?.toLowerCase().includes(query));
+      if (!search.trim()) return true;
+      const cacheKey = JSON.stringify([
+        search,
+        values.response ?? 'all',
+        values.priority ?? 'all',
+        Boolean(values.myGroups),
+        values.category ?? [],
+      ]);
+      if (searchPredicateCache.key !== cacheKey || !searchPredicateCache.predicate) {
+        const visibleTickets = tickets.filter((row) => passesClientFilters(row, values));
+        searchPredicateCache.key = cacheKey;
+        searchPredicateCache.predicate = buildTicketSearchPredicate(search, visibleTickets);
+      }
+      return searchPredicateCache.predicate(ticket);
     },
   });
   const selectedStatus = list.query.values.status;
