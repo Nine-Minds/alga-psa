@@ -588,6 +588,7 @@
       "bulkFinalizeFailed": "Échec de la finalisation des factures sélectionnées. Veuillez réessayer.",
       "pdfFailed": "Échec de la génération du PDF. Veuillez réessayer.",
       "reverseFailed": "Échec de l'annulation des ébauches de facture(s). Veuillez réessayer.",
+      "reverseInvoiceFailed": "Impossible d’annuler le brouillon {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} facture a été ignorée car elle est en attente de l'import de la taxe externe. Importez la taxe depuis votre système comptable, ou basculez-la en taxe interne, puis finalisez-la individuellement.",
       "bulkFinalizePendingTax_other": "{{count}} factures ont été ignorées car elles sont en attente de l'import de la taxe externe. Importez la taxe depuis votre système comptable, ou basculez-les en taxe interne, puis finalisez-les individuellement.",
       "bulkFinalizeSkipped_one": "{{count}} facture n'a pas pu être finalisée et a été ignorée.",
@@ -952,7 +953,8 @@
         "invoice_finalized": "Finalisée",
         "invoice_unfinalized": "Rouverte",
         "invoice_deleted": "Supprimée",
-        "invoice_tax_refreshed_external": "Taxe mise à jour"
+        "invoice_tax_refreshed_external": "Taxe mise à jour",
+        "invoice_auto_finalize_refused": "Non finalisée automatiquement"
       },
       "change": "{{from}} → {{to}}",
       "none": "aucun",
@@ -1100,6 +1102,20 @@
         "return": "Frais de retour",
         "dispute": "Frais de litige",
         "payout": "Frais de versement"
+      },
+      "repaymentWait": {
+        "queued": "Un remboursement de {{amount}} est en attente. Alga l'a mis en file d'attente et l'enverra sous peu.",
+        "closing_request": "Un remboursement de {{amount}} est en attente. Alga ferme l'ancienne demande de paiement et enverra le remboursement dès qu'AlgaPay aura confirmé sa fermeture.",
+        "active_payment": "Un remboursement de {{amount}} est en attente. Un paiement sur l'ancienne demande est encore en cours. Alga fermera la demande et enverra le remboursement à la fin de ce paiement.",
+        "request_mismatch": "Un remboursement de {{amount}} est en attente. La demande de paiement dans AlgaPay ne correspond pas à cette facture ; le remboursement n'a donc pas été envoyé. Vérifiez la demande dans AlgaPay.",
+        "close_not_permitted": "Un remboursement de {{amount}} est en attente. Alga n'est pas autorisé à fermer l'ancienne demande de paiement. Autorisez à nouveau la connexion AlgaPay avec les droits sur les demandes de paiement.",
+        "connection_unavailable": "Un remboursement de {{amount}} est en attente. AlgaPay est inaccessible via cette connexion. Vérifiez la connexion AlgaPay si le problème persiste.",
+        "refund_failed": "Un remboursement de {{amount}} a échoué. Relancez le remboursement ou débloquez l'encaissement du solde inchangé.",
+        "needs_review": "Un remboursement de {{amount}} est suspendu et ne reprendra pas de lui-même. Examinez le paiement avant toute autre action.",
+        "actionRequired": "Une intervention de l'équipe est requise.",
+        "noAction": "Aucune action n'est nécessaire.",
+        "since": "En attente depuis le {{date}}.",
+        "nextCheck": "Prochaine vérification : {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3170,6 +3186,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Description du ticket mise en forme",
         "description": "Description structurée du ticket pour les éléments de texte enrichi des feuilles de travail client pleine page."
+      },
+      "label_ownershipNote": {
+        "label": "Mention de propriété",
+        "description": "Chemin des données : {{path}}"
       }
     },
     "canvas": {
@@ -3826,6 +3846,9 @@
       "unfinalizeFailed": "Impossible d’annuler la finalisation de la facture en raison d’une erreur de données inattendue. Veuillez actualiser la page et réessayer.",
       "paidOrCancelled": "Impossible de modifier une facture payée ou annulée",
       "syncedVoidInstead": "Cette facture est synchronisée avec un système comptable : annulez-la au lieu de la supprimer.",
+      "syncedCannotReopen": "Cette facture est synchronisée avec un système comptable et ne peut pas être rouverte. Annulez-la et réémettez-la, ou émettez un avoir pour la différence.",
+      "syncedAdjustmentsLocked": "Cette facture est synchronisée avec un système comptable. Les ajustements sont verrouillés. Annulez-la et réémettez-la, ou émettez un avoir pour la différence.",
+      "syncedTaxSourceLocked": "Cette facture est synchronisée avec un système comptable et sa source de calcul des taxes ne peut pas être modifiée. Annulez-la et réémettez-la.",
       "invalidValue": "L’une des valeurs de facture sélectionnées n’est pas valide. Veuillez actualiser la page et réessayer.",
       "referenceMissing": "La facture, le client, le contrat ou l’enregistrement de facturation sélectionné n’existe plus. Veuillez actualiser la page et réessayer.",
       "duplicate": "Une facture en conflit existe déjà. Veuillez actualiser la page et réessayer.",
@@ -3833,7 +3856,8 @@
       "missingFieldNamed": "Un champ obligatoire de la facture est manquant : {{field}}.",
       "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
       "deleteNotDraft": "Seules les factures brouillon peuvent être supprimées ; annulez plutôt la facture.",
-      "deleteHasPayments": "Les factures avec des paiements enregistrés ne peuvent pas être supprimées."
+      "deleteHasPayments": "Les factures avec des paiements enregistrés ne peuvent pas être supprimées.",
+      "linkedAdjustmentSource": "Un remboursement ou un retour AlgaPay est enregistré sur cette facture. Elle ne peut pas être définalisée ni supprimée."
     },
     "billingCycle": {
       "notFoundRefresh": "Cycle de facturation introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
@@ -3881,7 +3905,10 @@
       "paymentsRecordedMixed": "Annulez les paiements de cette facture ({{sources}}) avant de l’annuler.",
       "creditNoteCreditApplied": "Cet avoir comporte du crédit appliqué. Annulez l’application du crédit avant d’annuler l’avoir.",
       "activeAttemptReservation": "Une tentative d’encaissement AlgaPay est en cours pour cette facture. Attendez qu’elle soit terminée et rapprochée avant d’annuler la facture.",
-      "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture."
+      "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture.",
+      "linkedRefundNote": "Cet avoir enregistre une correction de remboursement AlgaPay. Il ne peut pas être annulé, supprimé, définalisé ni modifié.",
+      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois.",
+      "algaPayCreditInAccounting": "Cette facture a utilisé un crédit AlgaPay qui est, ou peut être, enregistré dans votre système comptable. Elle ne peut donc pas être annulée uniquement dans AlgaPSA. Annulez-la dans les deux systèmes : utilisez l’annulation normale, qui restitue le crédit en comptabilité. Si votre système comptable est Xero, annulez ensuite vous-même la facture dans Xero, une fois le crédit restitué."
     },
     "reversePayment": {
       "permissionDenied": "Accès refusé : l’annulation des paiements de factures nécessite l’autorisation de paiement de facture.",
@@ -4006,6 +4033,7 @@
       "clientScopeDenied": "Autorisation refusée : vous n’avez pas accès à ce client.",
       "withdrawPermissionDenied": "Autorisation refusée : algapay:withdraw est requis pour retirer l’encaissement d’AlgaPay.",
       "notFound": "Facture introuvable.",
+      "externalRefundReviewRequired": "Traitez le remboursement effectué en dehors d’Alga dans la file de vérification AlgaPay avant de rapprocher cette facture.",
       "notDelegated": "Cette facture n’est pas déléguée à AlgaPay.",
       "loadFailed": "Impossible de charger la délégation AlgaPay.",
       "alreadyWithdrawn": "Cette facture a déjà été retirée d’AlgaPay.",

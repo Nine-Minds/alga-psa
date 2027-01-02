@@ -12,7 +12,7 @@ const mandateToken = (mandateId: string) => `mdt_${createHash('sha256').update(m
 
 /** Only the keys the rules read; other Stripe metadata is none of the screen's business. */
 const ownershipMetadata = (metadata: Record<string, string>): Record<string, string> => Object.fromEntries(
-  ['tenant_id', 'client_id', 'billing_profile_id'].flatMap((key) => (metadata[key] ? [[key, metadata[key]]] : [])),
+  ['tenant_id', 'client_id', 'billing_profile_id', 'stripe_account_id'].flatMap((key) => (metadata[key] !== undefined ? [[key, metadata[key]]] : [])),
 );
 
 export function redactCustomer(customer: StripeCustomerSnapshot): StripeCustomerSnapshot {

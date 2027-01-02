@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   /** When true the option hook is the real one, reading the shared reference-list cache (alga-2026-0003109). */
   realOptions: false,
   loadReferenceLists: vi.fn(),
+  lookupTags: vi.fn(),
   actions: { listListViews: vi.fn(), createListView: vi.fn(), updateListView: vi.fn(), deleteListView: vi.fn(), getListView: vi.fn(), setMyDefaultListView: vi.fn() },
   t: (key: string, options?: any) => {
     const text = String((typeof options === 'string' ? options : options?.defaultValue) ?? key);
@@ -56,6 +57,10 @@ vi.mock('@alga-psa/user-composition/hooks', async () => {
   };
 });
 vi.mock('../../../list-views/src/actions/listViewActions', () => mocks.actions);
+vi.mock('@alga-psa/tags/actions', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findExistingSavedFilterTagIds: mocks.lookupTags,
+}));
 vi.mock('../actions/activityServerActions', () => ({ fetchActivities: mocks.fetch }));
 vi.mock('@alga-psa/user-activities/actions', () => ({ fetchActivities: mocks.fetch, getUserActivityGroups: vi.fn(async () => []), createAdHocActivity: vi.fn() }));
 vi.mock('../hooks/useActivityFilterOptions', async (importOriginal) => {
@@ -170,6 +175,9 @@ const pick = async (selector: string) => {
 beforeEach(() => {
   mocks.realOptions = false;
   mocks.loadReferenceLists.mockReset();
+  // Every tag exists but 'gone'.
+  mocks.lookupTags.mockReset().mockImplementation(async (requested: Record<string, string[]>) =>
+    Object.fromEntries(Object.entries(requested).map(([type, ids]) => [type, (ids ?? []).filter((id) => id !== 'gone')])));
   mocks.prefs = {};
   mocks.saved = [];
   mocks.table = null;
@@ -498,5 +506,79 @@ describe('table, groups and cards', () => {
     await settle();
     expect(applied()).toBeUndefined();
     expect(mocks.actions.listListViews).not.toHaveBeenCalled();
+  });
+});
+
+describe('a view that names a deleted tag', () => {
+  const tagged = viewOf('tagged', { ticketTags: ['kept', 'gone'], closed: true });
+  const KEPT = { types: ['ticket'], isClosed: true, ticketTagIds: ['kept'] };
+  const messages = () => vi.mocked(toast).mock.calls.map(([message]) => message);
+  const skipped = (name: string) => `Some items in "${name}" no longer exist and were skipped: Ticket tags`;
+
+  it('opens without it, asking about the ids views name, not about the picker lists', async () => {
+    await open('', { start: 'tagged', views: [tagged] });
+
+    expect(mocks.lookupTags).toHaveBeenCalledExactlyOnceWith({ ticket: ['kept', 'gone'], project_task: [] });
+    expect(loadedFilters().at(-1)).toEqual(KEPT);
+    expect(messages()).toEqual([skipped('View tagged')]);
+    expect(isDotted()).toBe(false);
+  });
+
+  it('offers no save to somebody who may not edit the shared view', async () => {
+    const shared = { ...tagged, visibility: 'shared', isOwner: false, canEdit: false };
+    await open('?view=tagged', { views: [shared] });
+
+    expect(loadedFilters().at(-1)).toEqual(KEPT);
+    expect(messages()).toEqual([skipped('View tagged')]);
+    fireEvent.click(button());
+    await waitFor(() => expect($('#user-activities-view-picker-save-as-new-button')).not.toBeNull());
+    expect($('#user-activities-view-picker-save-changes-button')).toBeNull();
+    expect(mocks.actions.updateListView).not.toHaveBeenCalled();
+  });
+
+  it('says it once when the remembered filters name it too', async () => {
+    mocks.prefs = {
+      activitiesTableFilters: { types: ['ticket'], isClosed: true, ticketTagIds: ['kept', 'gone'] },
+      activitiesAppliedListView: { viewId: 'tagged', changed: false },
+    };
+    await open('', { views: [tagged] });
+
+    expect(loadedFilters().at(-1)).toEqual(KEPT);
+    expect(messages()).toHaveLength(1);
+    expect(messages()[0]).toContain('skipped: Ticket tags');
+    expect(remembered()).toEqual(KEPT);
+
+    await pick('#user-activities-view-picker-apply-default-view-button');
+    await pick('#user-activities-view-picker-apply-mine-view-button[data-view-id="tagged"]');
+    // Asked for again, it is said again.
+    expect(messages()).toHaveLength(2);
+  });
+
+  it('keeps the link\'s own changes on top of the view', async () => {
+    await open('?view=tagged&clientIds=c1', { views: [tagged] });
+
+    expect(loadedFilters().at(-1)).toEqual({ ...KEPT, clientIds: ['c1'] });
+    expect(messages()).toEqual([skipped('View tagged')]);
+    expect(address().get('clientIds')).toBe('c1');
+  });
+
+  it('leaves the tags a link states itself', async () => {
+    await open('?ticketTags=gone');
+
+    expect(loadedFilters().at(-1)).toEqual({ types: DEFAULT_TABLE_TYPES, isClosed: false, ticketTagIds: ['gone'] });
+    expect(messages()).toEqual([]);
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('lookup failed'))],
+    ['is refused', async () => ({ permissionError: 'no' })],
+  ])('keeps every id when the check %s', async (_name, answer) => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.lookupTags.mockImplementation(answer);
+    await open('', { start: 'tagged', views: [tagged] });
+
+    expect(loadedFilters().at(-1)).toEqual({ ...KEPT, ticketTagIds: ['kept', 'gone'] });
+    expect(messages()).toEqual([]);
+    errorLog.mockRestore();
   });
 });

@@ -15,6 +15,15 @@ const hoisted = vi.hoisted(() => ({
   getTicketFormOptions: vi.fn(),
 }));
 
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectClientQuickViewTags: vi.fn(async () => []),
+  getProjectClientQuickView: vi.fn(),
+  getProjectClientLocationsQuickView: vi.fn(),
+  updateProjectClientQuickView: vi.fn(),
+  updateProjectClientLocationQuickView: vi.fn(),
+  mutateProjectClientLocationQuickView: vi.fn(),
+}));
+
 vi.mock('@alga-psa/tickets/actions/optimizedTicketActions', () => ({
   getTicketFormOptions: hoisted.getTicketFormOptions,
 }));

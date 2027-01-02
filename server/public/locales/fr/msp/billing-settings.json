@@ -1564,6 +1564,7 @@
         "duplicate-customer-in-input": "Le même client Stripe apparaît sur plusieurs lignes",
         "duplicate-profile-in-input": "Le même profil de facturation apparaît avec plusieurs clients Stripe",
         "customer-claimed-by-other": "Le client Stripe est déjà associé à un autre client ou profil de facturation",
+        "customer-import-in-progress": "Quelqu'un d'autre est en train d'importer ce client Stripe. Réessayez dans un instant.",
         "customer-metadata-owned-by-other": "Les métadonnées du client Stripe mentionnent un autre locataire, client ou profil de facturation",
         "profile-mapped-to-other-customer": "Ce profil de facturation utilise déjà un autre client Stripe",
         "client-not-found": "Client introuvable",
@@ -1900,6 +1901,11 @@
       "exact": "Correspondance exacte",
       "differs": "Diffère du catalogue",
       "needsDecision": "Décision requise"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}} : lorsque cette ligne suivra le catalogue, la facturation ignorera ces prix personnalisés sur des services du forfait. Les effacer ne modifie pas la facture.",
+      "alsoClear": "Effacer aussi ces prix",
+      "changed": "{{refused}} ligne(s) refusée(s), car leurs prix de services ignorés ont changé depuis l'aperçu. Rien n'y a été modifié."
     }
   },
   "priceBooks": {

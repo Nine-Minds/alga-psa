@@ -230,7 +230,16 @@ describe('report CSV builders', () => {
       .toContain('Übersprungen,3');
 
     expect(csv).toContain('Avg. email-to-ticket time,n/a');
-    expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2026-02-01T10:00:00.000Z');
+    expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2,2026-02-01T10:00:00.000Z');
+
+    const restricted = toCsv(buildEmailCsv({
+      ...report,
+      summary: { ...report.summary, ticketsCreated: null },
+      channels: report.channels.map(channel => ({ ...channel, ticketsCreated: null, avgTicketCreationMinutes: null })),
+    }, t));
+    expect(restricted).toContain('Emails processed,120');
+    expect(restricted).toContain('Tickets from email,n/a');
+    expect(restricted).toContain('support@acme.test,Microsoft 365,connected,100,n/a,1,n/a,2026-02-01T10:00:00.000Z');
   });
 
   it('project hours: project rollups plus the largest task overruns', () => {

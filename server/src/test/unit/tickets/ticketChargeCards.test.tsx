@@ -650,7 +650,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     const contract = await screen.findByRole('option', { name: 'Managed Services 2026' });
     expect(contract).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'materials.noSpecificContract' })).toBeInTheDocument();
-    expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenCalledWith('client-1');
+    expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenCalledWith('ticket-1');
     expect(price()).toBeDisabled();
     expect(price()).toHaveValue('0.00');
     fireEvent.change(document.getElementById('ticket-materials-card-contract-select')!, { target: { value: 'contract-1' } });
@@ -696,10 +696,11 @@ describe('ticket material add form: billing mode, price and ownership', () => {
 
   it('invalidates the selected contract and available options when the client changes', async () => {
     const client2 = deferred<{ contract_id: string; contract_name: string }[]>();
-    state.materials.listClientActiveContractsForMaterial.mockImplementation((clientId: string) =>
-      clientId === 'client-2' ? client2.promise : Promise.resolve([
+    state.materials.listClientActiveContractsForMaterial
+      .mockResolvedValueOnce([
         { contract_id: 'contract-1', contract_name: 'Managed Services 2026' },
-      ]));
+      ])
+      .mockReturnValueOnce(client2.promise);
     const { rerender } = await openAddForm();
     fireEvent.change(modeSelect(), { target: { value: 'contract_covered' } });
     await screen.findByRole('option', { name: 'Managed Services 2026' });
@@ -707,7 +708,8 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     expect(contractSelect()).toHaveValue('contract-1');
 
     rerender(<TicketMaterialsCard ticketId="ticket-1" clientId="client-2" />);
-    expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenCalledWith('client-2');
+    expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenCalledTimes(2);
+    expect(state.materials.listClientActiveContractsForMaterial).toHaveBeenLastCalledWith('ticket-1');
     expect(contractSelect()).toHaveValue('__none__');
     expect(contractSelect()).toBeDisabled();
     expect(screen.queryByRole('option', { name: 'Managed Services 2026' })).toBeNull();
@@ -721,7 +723,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     fireEvent.change(contractSelect(), { target: { value: 'contract-2' } });
     submitAdd();
     await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      client_id: 'client-2', contract_id: 'contract-2', rate: 0,
+      ticket_id: 'ticket-1', contract_id: 'contract-2', rate: 0,
     })));
   });
 
@@ -909,7 +911,7 @@ describe('ticket material add form: billing mode, price and ownership', () => {
     expect(priceSymbol('€')).toBeVisible();
     submitAdd();
     await waitFor(() => expect(state.materials.addTicketMaterial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      client_id: 'client-2', rate: 0, currency_code: 'EUR',
+      ticket_id: 'ticket-1', rate: 0, currency_code: 'EUR',
     })));
   });
 
@@ -1403,8 +1405,8 @@ describe('contract lookup validity and client scope', () => {
       rate: '0', currency_code: 'EUR', billing_mode: 'contract_covered', is_billed: false,
       ...saved,
     }]);
-    state.materials.listClientActiveContractsForMaterial.mockImplementation((client: string) =>
-      client === 'client-1' ? pending.promise : Promise.resolve([{ contract_id: 'contract-2', contract_name: 'Ticket client agreement' }]));
+    state.materials.listClientActiveContractsForMaterial.mockImplementation((_ticketId: string, materialId?: string) =>
+      materialId === 'm1' ? pending.promise : Promise.resolve([{ contract_id: 'contract-2', contract_name: 'Ticket client agreement' }]));
     const view = render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
     view.rerender(<TicketMaterialsCard ticketId="ticket-1" clientId="client-2" />);
@@ -1419,7 +1421,7 @@ describe('contract lookup validity and client scope', () => {
     fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.edit' }));
     expect(await screen.findByRole('option', { name: saved.contract_name })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Ticket client agreement' })).toBeNull();
-    expect(state.materials.listClientActiveContractsForMaterial.mock.calls).toEqual([['client-1'], ['client-1']]);
+    expect(state.materials.listClientActiveContractsForMaterial.mock.calls).toEqual([['ticket-1', 'm1'], ['ticket-1', 'm1']]);
   });
 
   it.each(['pending', 'rejected', 'message', 'permission'])('saves unrelated edits to persisted empty coverage during %s lookup', async (failure) => {

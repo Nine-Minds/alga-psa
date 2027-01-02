@@ -1,5 +1,7 @@
 'use client';
 
+import type { MaterialStockUnitChoice } from '@alga-psa/inventory/lib';
+
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
@@ -25,7 +27,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { ContentCard } from '@alga-psa/ui/components';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import type { ITicketMaterial, IServicePrice, IStockUnit, TicketMaterialBillingMode } from '@alga-psa/types';
+import type { ITicketMaterial, IServicePrice, TicketMaterialBillingMode } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
@@ -118,7 +120,7 @@ export default function TicketMaterialsCard({
   const [quantity, setQuantity] = useState<number>(1);
   const [description, setDescription] = useState<string>('');
   // Serialized stock unit picker (only shown when the product has in-stock units)
-  const [unitLookup, setUnitLookup] = useState<{ productId: string; units: IStockUnit[] }>();
+  const [unitLookup, setUnitLookup] = useState<{ productId: string; units: MaterialStockUnitChoice[] }>();
   const availableUnits = unitLookup?.productId === selectedProductId ? unitLookup.units : [];
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F013), advisory only.
@@ -133,16 +135,17 @@ export default function TicketMaterialsCard({
   const [createsAsset, setCreatesAsset] = useState(false);
   const [assetOwnership, setAssetOwnership] = useState<'client' | 'msp'>('client');
   const productAssetByProductId = useRef(new Map<string, { creates: boolean; ownership: 'client' | 'msp' }>());
-  const loadContracts = useMemo(() => clientId && listClientActiveContractsForMaterial
-    ? () => listClientActiveContractsForMaterial(clientId)
-    : undefined, [clientId, listClientActiveContractsForMaterial]);
+  const loadContracts = useMemo(() => ticketId && clientId && listClientActiveContractsForMaterial
+    ? () => listClientActiveContractsForMaterial(ticketId)
+    : undefined, [ticketId, clientId, listClientActiveContractsForMaterial]);
   const contractSelection = useMaterialContractSelection(billingMode, loadContracts, undefined, clientId);
   // Saving validates attachments against the material's persisted client, which
   // can differ from the ticket's current client. Add uses the ticket client above.
   const materialClientId = editingMaterial?.client_id;
-  const loadEditContracts = useMemo(() => materialClientId && listClientActiveContractsForMaterial
-    ? () => listClientActiveContractsForMaterial(materialClientId)
-    : undefined, [materialClientId, listClientActiveContractsForMaterial]);
+  const editingMaterialId = editingMaterial?.ticket_material_id;
+  const loadEditContracts = useMemo(() => ticketId && editingMaterialId && materialClientId && listClientActiveContractsForMaterial
+    ? () => listClientActiveContractsForMaterial(ticketId, editingMaterialId)
+    : undefined, [ticketId, editingMaterialId, materialClientId, listClientActiveContractsForMaterial]);
 
   // Load materials
   const loadMaterials = useCallback(async () => {
@@ -354,7 +357,6 @@ export default function TicketMaterialsCard({
     try {
       const result = await addTicketMaterial({
         ticket_id: ticketId,
-        client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
         rate: rateMinor,

@@ -2,7 +2,7 @@
 
 import { isAlgaPayFlagEnabled } from '../services/algapay/hostedLinkResolver';
 import { isAlgaPaySettlementEligibleInvoice } from '../services/algapay/publishPolicy';
-import { algapayAdjustmentTables, tenantDb, withTransaction, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
+import { algapayAdjustmentTables, registerAfterCommit, tenantDb, withTransaction, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { IInvoice, IInvoiceCharge, ITransaction, ICreditTracking } from '@alga-psa/types';
@@ -30,10 +30,12 @@ import {
 import { enqueueCreditApplication } from '../services/accountingSync/syncProducers';
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
+import { readOutstandingRepaymentAmount } from '../services/algapay/adjustmentQuoteLedger';
 import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { canApplyRefundCredit, hasAppliedRefundCredit, requireRefundCreditIssuance } from '../lib/refundCreditApplication';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
+import { assertNotLinkedRefundNote, LinkedRefundNoteError } from '../lib/algapayLinkedRecords';
 import {
     assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
     isAlgaPayDelegationBlockedError,
@@ -153,6 +155,9 @@ const DIRECT_COLLECTION_IN_PROGRESS = 'Wait for the direct payment or Checkout s
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
     if (isAlgaPayDelegationBlockedError(error)) {
         return actionError(error.message);
+    }
+    if (error instanceof LinkedRefundNoteError) {
+        return actionError(error.message, error.messageKey);
     }
     if (error instanceof Error) {
         if (error.message.startsWith('Permission denied')) {
@@ -918,13 +923,15 @@ export async function applyCreditToInvoiceInternal(
          * responsible for any credit:update check on the user-driven path.
          */
         systemPolicy?: boolean;
+        automaticResolution?: { trx: Knex.Transaction; policy: CreditDrawdownPolicy };
         /** Cutoff for refund credit eligible at the consuming invoice's finalization. */
         refundCreditFinalizedAt?: string;
     } = {}
 ): Promise<{ appliedAmount: number }> {
-    const { knex } = await createTenantKnex();
+    const resolution = options.automaticResolution;
+    const knex = resolution?.trx ?? (await createTenantKnex()).knex;
     const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: tenant }).catch(() => false);
-    if (requestedAmount > 0 &&
+    if (!resolution && requestedAmount > 0 &&
         (algaPayEnabled
             ? await hasDirectCheckoutExposure(knex, tenant, invoiceId)
             : await hasGuardedActiveDirectCheckout(knex, tenant, invoiceId, true) ||
@@ -988,8 +995,8 @@ export async function applyCreditToInvoiceInternal(
         // credit_applied — without the lock both callers observe the same
         // headroom and can jointly exceed the eligible cap. Every entry path
         // (finalize auto-apply, the manual applyCreditToInvoice action, and
-        // the REST services) funnels through this function, which always owns
-        // this transaction, so this is the single serialization point.
+        // the REST services) funnels through this function. For initial
+        // AlgaPay publication, the caller owns the transaction.
         //
         // It also honours the shared lock order every credit writer follows —
         // invoice row first, then credit rows in stable credit_id order — so
@@ -1008,6 +1015,7 @@ export async function applyCreditToInvoiceInternal(
         if (!invoice) {
             throw new Error(`Invoice ${invoiceId} not found`);
         }
+        await assertNotLinkedRefundNote(trx, tenant, invoiceId);
 
         // The locked invoice row is authoritative for credit ownership. Reject
         // mismatches before writes, including pre-profile and legacy credits.
@@ -1038,7 +1046,7 @@ export async function applyCreditToInvoiceInternal(
         // clamp itself is deferred until after the cross-currency validation
         // below, so an invoice with no eligible charges cannot silently swallow
         // the explicit currency-mismatch error.
-        const policy = await resolveCreditDrawdownPolicy(trx, tenant, invoiceClientId);
+        const policy = resolution?.policy ?? await resolveCreditDrawdownPolicy(trx, tenant, invoiceClientId);
 
         const creditOrderBy: Array<{ column: string; order: 'asc' | 'desc'; nulls?: 'last' }> =
             policy.applicationOrder === 'oldest_first'
@@ -1191,6 +1199,9 @@ export async function applyCreditToInvoiceInternal(
         if (requestedAmount <= 0) return;
 
         if (!hadInvoiceCurrencyCredits) {
+            // Held-credit recovery publishes the gross balance when nothing applies.
+            if (resolution) return;
+
             // Check if there are credits in other currencies
             const otherCurrencyPool = tenantScopedTable(trx, tenant, 'credit_tracking')
                 .where({ client_id: invoiceClientId, is_expired: false })
@@ -1241,7 +1252,12 @@ export async function applyCreditToInvoiceInternal(
             .first();
         const remainingDue = Math.max(0,
             Number(invoice.total_amount) - alreadyAppliedCredit - Number(paymentTotal?.total ?? 0));
-        requestedAmount = Math.min(requestedAmount, remainingEligible, remainingDue);
+        // Automatic draws can use the ordinary unpaid portion. The outstanding
+        // repayment principal survives release and declines with settlement.
+        const repaymentPrincipal = options.systemPolicy
+            ? await readOutstandingRepaymentAmount(trx, tenant, invoiceId) : 0;
+        const creditableDue = Math.max(0, remainingDue - repaymentPrincipal);
+        requestedAmount = Math.min(requestedAmount, remainingEligible, creditableDue);
         if (requestedAmount <= 0) {
             console.log(`No eligible credit amount for invoice ${invoiceId}; skipping application.`);
             return;
@@ -1273,7 +1289,13 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        if (await hasUnresolvedDirectCollection(trx, tenant, invoiceId, { includeReplaced: algaPayEnabled }) ||
+        // Held-credit recovery settles credit around a debit admitted before the
+        // hold: it releases the invoice to that collector in this transaction.
+        // Checkout claims and unreconciled refunds still block it.
+        if (await hasUnresolvedDirectCollection(trx, tenant, invoiceId, {
+                includeReplaced: algaPayEnabled,
+                allowProcessingDebit: Boolean(resolution),
+            }) ||
             (algaPayEnabled
                 ? await hasDirectCheckoutExposure(trx, tenant, invoiceId)
                 : await hasGuardedActiveDirectCheckout(trx, tenant, invoiceId, true))) {
@@ -1287,6 +1309,7 @@ export async function applyCreditToInvoiceInternal(
             tenant,
             invoiceId,
             mutationKind: 'credit_apply',
+            initialCreditResolution: Boolean(resolution),
             currentBalanceDue: remainingDue,
             totalAmount: Number(invoice.total_amount),
             creditApplied: alreadyAppliedCredit + plannedAppliedAmount,
@@ -1476,52 +1499,62 @@ export async function applyCreditToInvoiceInternal(
         );
     });
 
-    for (const event of creditNoteAppliedEvents) {
-        await publishWorkflowEvent({
-            eventType: 'CREDIT_NOTE_APPLIED',
-            payload: buildCreditNoteAppliedPayload({
-                creditNoteId: event.creditNoteId,
-                invoiceId: event.invoiceId,
-                appliedByUserId: event.appliedByUserId ?? undefined,
-                appliedAt: event.appliedAt,
-                amountApplied: event.amountApplied,
-                currency: event.currency,
-                appliedInvoiceNumber: event.appliedInvoiceNumber,
-                appliedInvoiceStatus: event.appliedInvoiceStatus,
-                appliedInvoiceDateBasis: event.appliedInvoiceDateBasis,
-                appliedServicePeriodStart: event.appliedServicePeriodStart,
-                appliedServicePeriodEnd: event.appliedServicePeriodEnd,
-            }),
-            ctx: {
-                tenantId: tenant,
-                occurredAt: event.appliedAt,
-                actor: event.appliedByUserId
-                    ? { actorType: 'USER', actorUserId: event.appliedByUserId }
-                    : { actorType: 'SYSTEM' },
-            },
-            idempotencyKey: event.idempotencyKey,
-        });
-    }
+    async function afterCommit() {
+        for (const event of creditNoteAppliedEvents) {
+            await publishWorkflowEvent({
+                eventType: 'CREDIT_NOTE_APPLIED',
+                payload: buildCreditNoteAppliedPayload({
+                    creditNoteId: event.creditNoteId,
+                    invoiceId: event.invoiceId,
+                    appliedByUserId: event.appliedByUserId ?? undefined,
+                    appliedAt: event.appliedAt,
+                    amountApplied: event.amountApplied,
+                    currency: event.currency,
+                    appliedInvoiceNumber: event.appliedInvoiceNumber,
+                    appliedInvoiceStatus: event.appliedInvoiceStatus,
+                    appliedInvoiceDateBasis: event.appliedInvoiceDateBasis,
+                    appliedServicePeriodStart: event.appliedServicePeriodStart,
+                    appliedServicePeriodEnd: event.appliedServicePeriodEnd,
+                }),
+                ctx: {
+                    tenantId: tenant,
+                    occurredAt: event.appliedAt,
+                    actor: event.appliedByUserId
+                        ? { actorType: 'USER', actorUserId: event.appliedByUserId }
+                        : { actorType: 'SYSTEM' },
+                },
+                idempotencyKey: event.idempotencyKey,
+            });
+        }
 
-    // Fire-and-forget: enqueue apply_credit ops for QBO. Never throw — applyCreditToInvoice
-    // must succeed even if the accounting sync enqueue fails.
-    //
-    // The enqueue derives strictly from the in-transaction decision: it fires
-    // exactly when that decision said yes (and uses the realm it pinned), and
-    // never when it said no — a config or permission change after the credit
-    // transaction commits cannot resurrect or cancel the enqueue.
-    if (creditSyncDecision.shouldEnqueue) {
-        for (const op of creditSyncOps) {
-            const { knex: syncKnex } = await createTenantKnex();
-            void enqueueCreditApplication(syncKnex, tenant, op, creditSyncDecision);
+        // Fire-and-forget: enqueue apply_credit ops for QBO. Never throw — applyCreditToInvoice
+        // must succeed even if the accounting sync enqueue fails.
+        //
+        // The enqueue derives strictly from the in-transaction decision: it fires
+        // exactly when that decision said yes (and uses the realm it pinned), and
+        // never when it said no — a config or permission change after the credit
+        // transaction commits cannot resurrect or cancel the enqueue.
+        if (creditSyncDecision.shouldEnqueue) {
+            for (const op of creditSyncOps) {
+                const { knex: syncKnex } = await createTenantKnex();
+                void enqueueCreditApplication(syncKnex, tenant, op, creditSyncDecision);
+            }
+        }
+
+        // System-policy callers (finalize auto-apply) have no UI wrapper to do this:
+        // retire active Checkout links so a customer cannot pay the pre-credit
+        // amount through an old link. Best-effort; the helper never throws.
+        if (options.systemPolicy && appliedAmountResult > 0) {
+            await reconcileInvoicePaymentLinksAfterCredit(tenant, invoiceId);
         }
     }
 
-    // System-policy callers (finalize auto-apply) have no UI wrapper to do this:
-    // retire active Checkout links so a customer cannot pay the pre-credit
-    // amount through an old link. Best-effort; the helper never throws.
-    if (options.systemPolicy && appliedAmountResult > 0) {
-        await reconcileInvoicePaymentLinksAfterCredit(tenant, invoiceId);
+    if (resolution) {
+        if (appliedAmountResult > 0) {
+            registerAfterCommit(resolution.trx, afterCommit, 'AlgaPay automatic credit application');
+        }
+    } else {
+        await afterCommit();
     }
 
     return { appliedAmount: appliedAmountResult };

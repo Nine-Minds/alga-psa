@@ -14,8 +14,12 @@ vi.mock('@alga-psa/auth', () => ({
     { user_id: auth.user, user_type: 'internal' }, { tenant: auth.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
-  authorizeTicketRecordAccess: vi.fn(async () => undefined), TicketRecordAccessDeniedError: class extends Error {},
+  authorizeTicketRecordAccess: vi.fn(async ({ ticketId }: { ticketId: string }) =>
+    db('tickets').where({ tenant, ticket_id: ticketId }).first()),
+  TicketRecordAccessDeniedError: class extends Error {},
+  TicketRecordNotFoundError: class extends Error {},
 }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(), createTenantKnex: auth.connect,
@@ -109,7 +113,7 @@ it('preserves attribution while the ticket client changes, then offers only cont
     pricing={{ billingMode: snapshot.billing_mode, rate: snapshot.rate, currency: snapshot.currency_code,
       contractId: snapshot.contract_id, contractName: snapshot.contract_name, clientId: snapshot.client_id, loadContracts }}
     onSave={(input) => updateTicketMaterial(snapshot.ticket_material_id, input)} onClose={closed} />;
-  const view = render(edit(async () => { await gate; return listClientActiveContractsForMaterial(snapshot.client_id); }));
+  const view = render(edit(async () => { await gate; return listClientActiveContractsForMaterial(ticket, snapshot.ticket_material_id); }));
   await db('tickets').where({ tenant, ticket_id: ticket }).update({ client_id: otherClient });
   const editor = within(view.container);
   fireEvent.change(editor.getByLabelText('fixedFeeServices.description'), { target: { value: 'Changed ticket, same attribution' } });
@@ -118,7 +122,7 @@ it('preserves attribution while the ticket client changes, then offers only cont
   expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
     .toMatchObject({ description: 'Changed ticket, same attribution', client_id: client, billing_mode: 'contract_covered', rate: '0', contract_id: contract });
   view.unmount();
-  const reopened = render(edit(() => listClientActiveContractsForMaterial(snapshot.client_id)));
+  const reopened = render(edit(() => listClientActiveContractsForMaterial(ticket, snapshot.ticket_material_id)));
   const controls = within(reopened.container);
   await waitFor(() => expect(controls.getByLabelText('materials.contract')).toBeEnabled());
   expect(controls.getAllByRole('option').map((option) => option.textContent)).toContain('Replacement agreement');
@@ -178,7 +182,7 @@ it.each([
     if (!snapshot) throw new Error('New material missing from listing');
     const oldClosed = vi.fn();
     const newClosed = vi.fn();
-    const loadContracts = () => listClientActiveContractsForMaterial(snapshot.client_id);
+    const loadContracts = () => listClientActiveContractsForMaterial(ticket, snapshot.ticket_material_id);
     const view = render(<>
       {['old', 'new'].map((id) => <TicketChargeEditDialog key={id} id={id} quantity={1} description={snapshot.description}
         pricing={{ billingMode: snapshot.billing_mode, rate: snapshot.rate, currency: snapshot.currency_code, contractId: snapshot.contract_id, contractName: snapshot.contract_name, loadContracts }}

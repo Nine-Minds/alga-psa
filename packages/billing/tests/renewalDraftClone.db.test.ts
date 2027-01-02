@@ -521,6 +521,8 @@ describe.runIf(enabled)('renewal draft content', () => {
         timing: { duePosition: 'arrears', servicePeriodStart: '2027-01-01', servicePeriodEnd: '2027-01-31',
           servicePeriodStartExclusive: '2027-01-01', servicePeriodEndExclusive: '2027-02-01', coverageRatio: 1 },
         client: { client_id: w.clientId, is_tax_exempt: true }, plan, contractCurrency: 'EUR',
+        // The engine supplies a schedule for after-hours terms; round-the-clock cover adds no premium.
+        afterHoursSchedule: { timezone: 'UTC', is_24x7: true, entries: [], holidays: [] },
         serviceConfigMap: new Map([[w.otherServiceId, {
           config: { ...hourly, custom_rate: details.baseConfig.custom_rate },
           userTypeRates: new Map((details.userTypeRates ?? []).map(row => [row.user_type, Number(row.rate)])),

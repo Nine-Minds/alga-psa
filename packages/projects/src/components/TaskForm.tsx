@@ -13,7 +13,7 @@ import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { loadServiceOptions } from '@alga-psa/projects/lib/serviceOptions';
 import { projectScreenOffers } from '../lib/projectSurface';
 import { generateUUID, timeEntryServiceChoices } from '@alga-psa/core';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import {
   updateTaskWithChecklist,
   addTaskToPhase,
@@ -375,7 +375,7 @@ export default function TaskForm({
   } | null>(null);
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [selectedPriorityId, setSelectedPriorityId] = useState<string | null>(task?.priority_id ?? null);
-  const [availableServices, setAvailableServices] = useState<IService[]>([]);
+  const [availableServices, setAvailableServices] = useState<CatalogChoice[]>([]);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(task?.service_id ?? null);
   // Phase/project default this task falls back to when it sets no service of its own.
   // Only for the hint: the entry itself re-resolves on click, so a slow load can
@@ -393,10 +393,11 @@ export default function TaskForm({
   const { openDrawer, closeDrawer } = useDrawer();
   const { renderPrioritySelect, deleteTicket } = useTicketIntegration();
 
+  // A shared task can have a masked status. Leave the selection empty until the user chooses a replacement.
   const [selectedStatusId, setSelectedStatusId] = useState<string>(
-    task?.project_status_mapping_id ||
-    defaultStatus?.project_status_mapping_id ||
-    projectStatuses[0]?.project_status_mapping_id
+    sharedMode && task
+      ? task.project_status_mapping_id ?? ''
+      : task?.project_status_mapping_id || defaultStatus?.project_status_mapping_id || projectStatuses[0]?.project_status_mapping_id
   );
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -1416,7 +1417,7 @@ export default function TaskForm({
         : serializeTaskRichTextContent(parseTaskRichTextContent(task.description_rich_text ?? task.description)));
     if (currentDescriptionSerialized !== originalDescriptionSerialized) return true;
     if (selectedPhaseId !== task.phase_id) return true;
-    if (selectedStatusId !== task.project_status_mapping_id) return true;
+    if ((selectedStatusId || null) !== normalizeNullable(task.project_status_mapping_id)) return true;
     // Use || 0 to handle null/undefined consistently with initial state
     if ((estimatedHours ?? 0) !== (Number(task.estimated_hours) / 60 || 0)) return true;
     if (normalizeNullable(assignedUser) !== normalizeNullable(task.assigned_to)) return true;
@@ -2132,13 +2133,15 @@ export default function TaskForm({
                     {printButton}
                   </span>
                 )}
-                <TaskStatusSelect
-                  id="task-status-select"
-                  value={selectedStatusId}
-                  statuses={projectStatuses}
-                  onValueChange={setSelectedStatusId}
-                  disabled={isSubmitting || frozen('project_status_mapping_id')}
-                />
+                {!hidden('project_status_mapping_id') && (
+                  <TaskStatusSelect
+                    id="task-status-select"
+                    value={selectedStatusId}
+                    statuses={projectStatuses}
+                    onValueChange={setSelectedStatusId}
+                    disabled={isSubmitting || frozen('project_status_mapping_id')}
+                  />
+                )}
               </div>
             </div>
             <TextArea

@@ -6,6 +6,8 @@
 
 import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/remarkInvoiceTax';
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
+import { taxProviderFinalizationBlock } from '@alga-psa/billing/lib/tax-provider/finalizationBlock';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
@@ -53,8 +55,14 @@ import { isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedL
 import { isAlgaPaySettlementEligibleInvoice } from '@alga-psa/billing/services/algapay/publishPolicy';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
-import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
+import { assertInvoiceNotExported, findInvoiceVoidStateRefusal } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
+import {
+  assertNotLinkedRefundNote,
+  findLinkedInvoiceRecords,
+  findLinkedRefundNoteRefusal,
+  LINKED_REFUND_MESSAGE,
+} from '@alga-psa/billing/lib/algapayLinkedRecords';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationBlockedError,
@@ -147,6 +155,9 @@ async function publishDeferredEvents(events: DeferredEvent[]): Promise<void> {
     await publish();
   }
 }
+
+/** Conflict detail code: a provider invoice whose tax is not current. */
+const TAX_NOT_CURRENT = 'tax_provider_not_current';
 
 // Contract lines of several profiles are refused by message, time and usage outside a contract by key.
 const MIXED_PROFILE_SELECTION_KEY = 'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_MISMATCH';
@@ -887,6 +898,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       return invoice.invoice_id;
     });
+    await calculateTaxAfterCommit(knex, context.tenant, invoiceId);
 
     await publishDeferredEvents(deferredEvents);
 
@@ -995,6 +1007,13 @@ export class InvoiceService extends BaseService<IInvoice> {
           .first('invoice_id');
         if (recordedPayment) {
           throw new ConflictError('Billing profile cannot be changed once payments exist against the invoice');
+        }
+      }
+
+      if (billingProfileChanged) {
+        const linkedRefusal = await findLinkedRefundNoteRefusal(trx, context.tenant, id);
+        if (linkedRefusal) {
+          throw new ConflictError(linkedRefusal.message);
         }
       }
 
@@ -1320,6 +1339,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       }));
     });
 
+    await calculateTaxAfterCommit(knex, context.tenant, id);
     await publishDeferredEvents(deferredEvents);
 
     // Re-fetch after commit: getById runs on a pooled (non-transaction)
@@ -1485,6 +1505,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     await withTransaction(knex, async (trx) => {
       const invoice = await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: data.invoice_id })
+        .forUpdate()
         .first();
 
       if (!invoice) {
@@ -1493,6 +1514,18 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (!['sent', 'draft'].includes(invoice.status)) {
         throw new ConflictError('Only draft invoices can be sent');
+      }
+
+      // An unfinalized provider invoice goes out only with current tax.
+      if (invoice.tax_provider && !invoice.finalized_at) {
+        await tenantDb(trx, context.tenant).table('tax_provider_documents')
+          .where({ invoice_id: data.invoice_id })
+          .forUpdate()
+          .first('invoice_id');
+        const blocked = await taxProviderFinalizationBlock(trx, context.tenant, data.invoice_id, invoice.tax_provider);
+        if (blocked) {
+          throw new ConflictError(blocked, { code: TAX_NOT_CURRENT });
+        }
       }
 
       // Generate PDF if requested
@@ -1590,7 +1623,7 @@ export class InvoiceService extends BaseService<IInvoice> {
   }
 
   /**
-   * Void (cancel) a finalized invoice.
+   * Void (cancel) a finalized invoice or a draft with completed export evidence.
    *
    * Thin service wrapper over the same local-void primitive the user-facing void
    * action uses (invoiceVoidCore.voidInvoiceLocally): hour-block release,
@@ -1631,9 +1664,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     if (!invoice) {
       throw new NotFoundError('Invoice not found');
     }
-    if (!invoice.finalized_at) {
-      throw new ConflictError('Drafts must be deleted, not voided.');
-    }
     if (invoice.status === 'cancelled') {
       throw new ConflictError('Invoice is already voided.');
     }
@@ -1645,6 +1675,11 @@ export class InvoiceService extends BaseService<IInvoice> {
     const actorCanRemoteMutate = await hasPermission(user, 'accounting_integrations', 'remote_mutate', knex);
     if (!actorCanRemoteMutate && await hasConnectedQboRealm(tenant)) {
       throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
+    }
+
+    if (!invoice.finalized_at) {
+      const refusal = await findInvoiceVoidStateRefusal(knex, tenant, invoiceId, invoice);
+      if (refusal) throw new ConflictError(refusal);
     }
 
     // Guards shared with the accounting-sync external-void path (recorded
@@ -1667,23 +1702,19 @@ export class InvoiceService extends BaseService<IInvoice> {
       const lockedInvoice = await tenantDb(trx, tenant).table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
-        .first('status', 'credit_applied');
+        .first('status', 'credit_applied', 'finalized_at');
 
       if (!lockedInvoice) {
         throw new NotFoundError('Invoice not found');
       }
-      if (lockedInvoice.status === 'cancelled') {
-        throw new ConflictError('Invoice is already voided.');
-      }
-      if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
-        throw new ConflictError('An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.');
-      }
-
       // Authoritative remote-mutate re-check, atomic with the local state change.
       actorCanRemoteMutateUnderLock = await hasPermission(user, 'accounting_integrations', 'remote_mutate', trx);
       if (!actorCanRemoteMutateUnderLock && await hasConnectedQboRealm(tenant)) {
         throw new ForbiddenError(VOID_REMOTE_MUTATE_DENIAL);
       }
+
+      const refusal = await findInvoiceVoidStateRefusal(trx, tenant, invoiceId, lockedInvoice);
+      if (refusal) throw new ConflictError(refusal);
 
       const remoteMapping = await tenantDb(trx, tenant).table('tenant_external_entity_mappings')
         .where({
@@ -1790,6 +1821,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (invoice.status === 'cancelled') {
         throw new ConflictError('Cannot record payment for cancelled invoice');
       }
+      await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
 
       // Insert payment record
       const paymentData = {
@@ -1999,6 +2031,9 @@ export class InvoiceService extends BaseService<IInvoice> {
       throw new NotFoundError('Invoice not found');
     }
 
+    // Ahead of the amount checks: a note's negative total would fail those first.
+    await assertNotLinkedRefundNote(knex, context.tenant, data.invoice_id);
+
     // Validate credit amount
     if (data.credit_amount <= 0) {
       throw new BadRequestError('Credit amount must be positive');
@@ -2164,6 +2199,13 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (!invoice) {
         throw new NotFoundError('Invoice not found');
+      }
+
+      // Ahead of the amount checks, which would word a linked refusal as an amount error.
+      // The delegation guard below only flags a settled invoice; it does not refuse it.
+      await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
+      if ((await findLinkedInvoiceRecords(trx, context.tenant, data.invoice_id)).source) {
+        throw new ConflictError(LINKED_REFUND_MESSAGE);
       }
 
       // Validate refund amount
@@ -2517,8 +2559,12 @@ export class InvoiceService extends BaseService<IInvoice> {
         }, context);
 
         results.sent_count++;
-      } catch {
-        results.errors.push(`Error sending invoice ${invoiceId}: send failed.`);
+      } catch (err) {
+        if (err instanceof ConflictError && (err.details as { code?: string } | undefined)?.code === TAX_NOT_CURRENT) {
+          results.errors.push(`${invoiceId}: ${err.message}`);
+        } else {
+          results.errors.push(`Error sending invoice ${invoiceId}: send failed.`);
+        }
       }
     }
 
@@ -2780,6 +2826,10 @@ export class InvoiceService extends BaseService<IInvoice> {
     if (!createdInvoice) {
       throw new Error('Manual invoice creation completed without returning an invoice.');
     }
+
+    const taxAttempt = await calculateTaxAfterCommit(knex, tenant, invoiceId);
+    createdInvoice = await rereadAfterTaxAttempt(taxAttempt, createdInvoice as InvoiceViewModel, () =>
+      InvoiceModel.getFullInvoiceById(knex, tenant, invoiceId));
 
     return createdInvoice;
   }

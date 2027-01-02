@@ -14,6 +14,7 @@ import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
 import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
+import type { AlgaPayServerConfig } from './connectionConfig';
 
 /**
  * Typed handler registry core for the AlgaPay outbound sync engine (plan pl-9b55ce36, slice S5).
@@ -29,8 +30,11 @@ export interface AlgaPayCommandHandlerContext {
   client: AlgaPayClient;
   route: ResolvedAlgaPayRoute;
   store: AlgaPaySyncStore;
+  referenceConfig?: Pick<AlgaPayServerConfig, 'environment' | 'installationId'>;
   clock: () => Date;
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  /** `alga-pay` decision resolved before dispatch; undefined when the caller did not supply one. */
+  collectionEnabled?: boolean;
 }
 
 export interface AlgaPayCommandExecutionResult {
@@ -94,6 +98,17 @@ export interface AlgaPayCommandHandler {
     error: AlgaPayConflictError,
     currentState: PaymentRequest | Record<string, unknown> | null,
   ) => Promise<AlgaPayConflictResolution>;
+  /**
+   * Optional hook for a command the engine ends as `failed` or `cancelled`, whatever
+   * the cause, including before `execute` runs. `tx` is the transaction writing that status.
+   */
+  onAbandoned?: (ctx: {
+    tenant: string;
+    connectionId: string;
+    command: AlgapayCommandOutboxRow;
+    tx: AlgaPaySyncTx;
+    clock: () => Date;
+  }) => Promise<void>;
 }
 
 export interface AlgaPayEventHandlerContext {

@@ -121,7 +121,7 @@ Tax is calculated internally (`TaxService`, `packages/billing/src/services/taxSe
 - lines: each with `contract_line_type`, cadence/billing-timing fields, per-service config (discriminated Fixed/Hourly/Usage/Bucket union mirroring the persisted config tables), rate tiers, custom rates
 - pricing schedules
 - client binding: `clientId` for a real client (tax settings, currency, history) **or** a hypothetical client profile `{ taxRegion, currency }` for template simulation
-- `assumptions`: per activity-driven line/service — flat per-period value + sparse per-period overrides (`{ flat: number, overrides?: Record<periodIndex, number> }`)
+- `assumptions`: per activity-driven line/service — flat per-period value and sparse per-period overrides, with optional `entries_per_period` and `after_hours_percent` for time-based activity
 - `horizon`: `{ startDate, periodCount }` (default: today, 6 periods)
 
 `snapshotContractToScenario(contractId)` — server action that loads the live config into scenario shape. Scenario keys reference live rows (`contract_line_id` etc.) where they originated, so compare/diff can align lines; scenario-added lines get synthetic ids.
@@ -131,7 +131,7 @@ Tax is calculated internally (`TaxService`, `packages/billing/src/services/taxSe
 `simulateContractScenario(scenario): SimulationResult` — the orchestrator. Strictly **read-only** against the DB:
 
 1. **Periods:** generate the horizon's billing periods and per-line service periods in memory via the pure cadence layer (`shared/billingClients/*`), parameterized by real as-of dates — the generalization of what `recurringAuthoringPreview.ts:66-113` does with hardcoded dates. No `recurring_service_periods` rows are read or written for the hypothetical timeline.
-2. **Synthetic activity:** expand assumptions into activity inputs — per service per period, one synthetic aggregate time entry at assumed hours (rates resolved from scenario config exactly as the compute layer expects), synthetic usage records at assumed quantities, bucket consumption values. Per-period overrides win over flat values.
+2. **Synthetic activity:** Expand assumed hours into synthetic entries for the shared resolver. Omit entry count to use one aggregate entry. A supplied count splits minutes deterministically before per-entry minimums and rounding. In pools with an after-hours rule, a supplied percentage classifies the corresponding share of each entry for weighted burn. Usage quantities still produce synthetic usage records. Per-period overrides win over flat values.
 3. **Context loads (read-only):** client row, tax context, service catalog / `service_prices` for anything the scenario references by catalog id rather than overriding.
 4. **Compute:** assemble `BillingComputeInputs` per period → run the pure compute functions → collect charges + explanations per period. Bucket rollover state threads from period N to N+1 in memory.
 5. **Shape:** adapt each period's charges into the preview invoice view model (reuse/lightly generalize `adaptToWasmViewModel` / the `buildPreviewInvoiceForSelectionInputs` shaping so the existing invoice preview renderer draws simulated invoices; ids prefixed `sim-`).

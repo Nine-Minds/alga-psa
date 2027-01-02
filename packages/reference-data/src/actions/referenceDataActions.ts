@@ -47,6 +47,8 @@ const referenceDataConfigs: Record<ReferenceDataType, ReferenceDataConfig> = {
       order_number: source.order_number,
       color: source.color,
       item_type: source.item_type,
+      is_from_itil_standard: Boolean(source.is_itil_standard),
+      itil_priority_level: source.is_itil_standard ? (source.itil_priority_level ?? null) : null,
       tenant: tenantId,
       created_by: userId
     }),

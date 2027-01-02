@@ -757,6 +757,8 @@
           "portalSelectable": "Użytkownicy portalu klienta mogą wybrać ten status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Stosuj zasady ponownego otwierania do rozmów e-mail",
+          "emailConversationsHelp": "Działa tylko wtedy, gdy włączono ponowne otwieranie zamkniętych zgłoszeń po otrzymaniu odpowiedzi.",
           "enabledLabel": "Otwórz ponownie zamknięte zgłoszenia przy przychodzących odpowiedziach",
           "enabledHelp": "Dotyczy odpowiedzi w wątkach dopasowanych do już zamkniętych zgłoszeń na tej tablicy.",
           "cutoffHoursLabel": "Próg ponownego otwarcia (godziny)",
@@ -1854,7 +1856,24 @@
     },
     "yourCompanyName": "Nazwa Twojej firmy",
     "brandingPreviewMode": "Tryb motywu podglądu marki",
-    "brandingUpdated": "Ustawienia marki zaktualizowane"
+    "brandingUpdated": "Ustawienia marki zaktualizowane",
+    "notices": {
+      "severity": {
+        "info": "Informacja",
+        "warning": "Ostrzeżenie",
+        "critical": "Krytyczne"
+      },
+      "status": {
+        "live": "Aktywne",
+        "scheduled": "Zaplanowane",
+        "expired": "Wygasłe"
+      },
+      "audience": {
+        "all": "Wszyscy klienci",
+        "clients": "Wybrani klienci",
+        "tags": "Klienci z tagami"
+      }
+    }
   },
   "appearance": {
     "title": "Motyw",
@@ -2977,6 +2996,7 @@
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
         "record_links": "niektóre powiązania z innymi rekordami",
         "unmatched_prices": "kwoty, które nie odpowiadają niczemu w swoim szablonie",
+        "signed_content": "nienaruszona treść podpisanych ofert",
         "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
         "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
         "asset_holder": "kto je ma",
@@ -4564,6 +4584,7 @@
         "TRANSFER_PERIOD_INVOICE": "Cykliczne okresy rozliczeniowe i powiązane z nimi faktury nie są zgodne. Popraw je w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Cykliczny okres rozliczeniowy ma postać, której ta wersja nie odczytuje. Zaktualizuj obie instalacje do tej samej wersji, a potem wyeksportuj ponownie.",
         "TRANSFER_USAGE_QUANTITY": "Rekord zużycia nie ma prawidłowej ilości. Popraw go w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
+        "TRANSFER_SNAPSHOT_INVALID": "Zapis podpisanej oferty nie zgadza się z tym, co podpisano. Prześlij eksport dokładnie w takiej postaci, w jakiej powstał. Jeśli błąd nadal występuje, zapis jest uszkodzony w eksportowanej przestrzeni roboczej.",
         "TRANSFER_CREDIT_HISTORY": "Środki kredytowe i faktury, do których je zastosowano, nie zgadzają się. Popraw historię środków kredytowych w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
         "TRANSFER_PRICING_MISSING": "W pakiecie brakuje cen usług z umowy albo są one uszkodzone. Wyeksportuj obszar roboczy ponownie.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: niektóre rekordy nie mają klienta, a tutaj każdy musi go mieć. Przypisz je do klienta w wyeksportowanym obszarze roboczym, a potem wyeksportuj ponownie.",
@@ -5446,6 +5467,7 @@
         "title": "Zgłoszenia zagrożone"
       },
       "breachChart": {
+        "measured": "Zmierzone: {{count}}",
         "breachRate": "Wskaźnik przekroczeń",
         "empty": "Brak danych o przekroczeniach SLA",
         "title": "Przekroczenia według priorytetu"
@@ -5471,6 +5493,8 @@
         "responseSla": "SLA odpowiedzi"
       },
       "metrics": {
+        "responseMet": "Dotrzymane: {{count}}",
+        "responseBreached": "Przekroczone: {{count}}",
         "approachingBreach": "zgłoszenia zbliżające się do przekroczenia SLA",
         "atRisk": "Zagrożone",
         "currentlyPaused": "Obecnie wstrzymane",
@@ -5488,6 +5512,11 @@
         "unassigned": "Nieprzypisane"
       },
       "trendChart": {
+        "ticketsByDay": "Zgłoszenia według dnia",
+        "ticketCount_few": "{{count}} zgłoszenia",
+        "ticketCount_many": "{{count}} zgłoszeń",
+        "ticketCount_one": "{{count}} zgłoszenie",
+        "ticketCount_other": "{{count}} zgłoszenia",
         "breaches": "Przekroczenia SLA",
         "compliance": "Zgodność",
         "compliancePercent": "Zgodność %",

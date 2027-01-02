@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   publish: vi.fn(async () => undefined),
   flag: vi.fn(async () => false),
   getCollection: vi.fn(),
+  repaymentHold: vi.fn(async () => false),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -79,10 +80,15 @@ vi.mock('./invoiceQueries', () => ({
     invoice_number_source: mocks.invoiceNumberSource,
   })),
 }));
+vi.mock('../services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/algapay')>(),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
+}));
 vi.mock('../services/algapay/hostedLinkResolver', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/algapay/hostedLinkResolver')>(),
   isAlgaPayFlagEnabled: mocks.flag,
   getAlgaPayInvoiceEmailCollection: mocks.getCollection,
+  hasAlgaPayRepaymentHold: mocks.repaymentHold,
 }));
 vi.mock('../services/ensureInvoiceEmailLinks', () => ({
   ensureInvoiceEmailLinks: ({ html, text }: { html: string; text: string }) => ({ html, text }),
@@ -98,8 +104,17 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
     vi.clearAllMocks();
     mocks.invoiceNumberSource = 'alga';
     mocks.flag.mockResolvedValue(false);
+    mocks.repaymentHold.mockResolvedValue(false);
     mocks.hasPermission.mockResolvedValue(true);
     mocks.enqueueImmediateJob.mockResolvedValue({ jobId: 'job-1', scheduledJobId: 'scheduled-1' });
+  });
+
+  it('withholds a repayment reminder after the AlgaPay flag is disabled', async () => {
+    mocks.repaymentHold.mockResolvedValue(true);
+    const result = await sendInvoiceEmailAction(['invoice-1'], undefined, undefined, { communicationKind: 'reminder' });
+    expect(result).toMatchObject({ successCount: 0, failureCount: 1 });
+    expect(mocks.generateAndStore).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
   it('withholds an immediate reminder when a direct debit is pending', async () => {

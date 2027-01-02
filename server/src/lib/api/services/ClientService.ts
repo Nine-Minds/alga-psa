@@ -28,6 +28,7 @@ import {
 } from '@alga-psa/shared/billingClients/billingProfileMutations';
 import { BillingProfileAssignmentError } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import {
   CLIENT_BILLING_COLUMNS,
   CLIENT_BILLING_PERMISSION,
@@ -128,6 +129,7 @@ function maybeUserActorFromContext(context: ServiceContext) {
 /** The unique index on (tenant, client_name) surfaces as a 409 with the web's wording. */
 function throwClientWriteApiError(error: unknown, clientName?: string | null): never {
   if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
+  if (error instanceof Error && error.message === 'TEMPLATE_NOT_FOUND') throw new ValidationError('Invoice template not found');
   const dbError = error as { code?: string; constraint?: string };
   if (dbError?.code === '23505') {
     if (dbError.constraint?.includes('clients_tenant_client_name_unique')) {
@@ -541,6 +543,11 @@ export class ClientService extends BaseService<IClient> {
     const properties = normalized.properties;
     const { knex } = await this.getKnex();
     const client = await withTransaction(knex, async (trx) => {
+      // Client creation with an invoice layout requires billing:update. Checked before the layout lookup.
+      if (data.invoice_template_id && !(await this.clientBillingWritable(context, trx))) {
+        throw new ForbiddenError('Permission denied: Cannot set a client invoice layout without billing:update');
+      }
+
       // Prepare client data
       const clientData = {
         client_id: knex.raw('gen_random_uuid()'),
@@ -885,6 +892,11 @@ export class ClientService extends BaseService<IClient> {
       }
       await assertPaymentTermAssignment(trx, context.tenant, updateData.payment_terms, before.payment_terms)
         .catch((error: unknown) => throwClientWriteApiError(error));
+      // An unchanged stored value still saves; client scope is asserted above.
+      if (typeof updateData.invoice_template_id === 'string' && updateData.invoice_template_id !== before.invoice_template_id) {
+        await assertAssignableInvoiceTemplate(trx, context.tenant, updateData.invoice_template_id)
+          .catch((error: unknown) => throwClientWriteApiError(error));
+      }
       const updatedFieldKeys = Object.keys(updateData);
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
@@ -1626,8 +1638,8 @@ export class ClientService extends BaseService<IClient> {
 
   /**
    * Scope, existence and permission checks, one transaction, and the shared rules' refusals as API
-   * errors. A body that carries a billing setting needs `billing:update` on top of the client
-   * permission the controller checks: `update()` refuses the same fields on the client itself.
+   * errors. Profiles are billing settings: every write needs `billing:update` on top of the client
+   * permission the controller checks.
    */
   private async withBillingProfileWrite<T>(
     clientId: string,
@@ -1643,8 +1655,8 @@ export class ClientService extends BaseService<IClient> {
           .where({ client_id: clientId })
           .first('client_id');
         if (!client) throw new NotFoundError('Client not found');
-        if (Object.keys(settings).length > 0 && !(await this.clientBillingWritable(context, trx))) {
-          throw new ForbiddenError('Permission denied: Cannot change billing profile settings without billing:update');
+        if (!(await this.clientBillingWritable(context, trx))) {
+          throw new ForbiddenError('Permission denied: Cannot manage billing profiles without billing:update');
         }
         return write(trx, settings);
       });
