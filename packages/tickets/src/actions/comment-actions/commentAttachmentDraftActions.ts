@@ -1,7 +1,7 @@
 'use server';
 import { withAuth, checkMultiplePermissions, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { resolveTicketDocumentGrants } from '@alga-psa/documents/lib/ticketDocumentGrants';
+import { resolveTicketDocumentGrants } from '@shared/lib/ticketDocumentGrants';
 import { canWriteAttachmentTicket } from '@shared/lib/ticketCommentAttachments';
 
 /** Withdraw only this actor's unclaimed drafts. Never delete a shared document. */
