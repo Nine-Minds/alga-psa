@@ -5,11 +5,6 @@ const state = vi.hoisted(() => ({
   fail: false,
 }));
 
-vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: unknown) => fn,
-  withOptionalAuth: (fn: unknown) => fn,
-}));
-
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));

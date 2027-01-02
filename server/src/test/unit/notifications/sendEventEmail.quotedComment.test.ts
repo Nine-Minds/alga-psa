@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A message says which comment it quotes and where that comment's body sits in its context, and
 // the send prepares that comment's files for the recipient. The close email and the board reply
@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   rows: {} as Record<string, unknown>,
   publicComment: true,
+  renderActualFiles: false,
+  domainReads: 0,
   claims: [] as Array<{ ledger: string; key: Record<string, unknown> }>,
   finishes: [] as Array<{ ledger: string; key: Record<string, unknown>; state: string }>,
   copies: [] as Array<{ ledger: string; key: Record<string, unknown>; extra?: Record<string, unknown>; state: string }>,
@@ -24,18 +26,34 @@ const state = vi.hoisted(() => ({
 const sendEmail = vi.fn();
 
 vi.mock('@alga-psa/db', () => {
-  const makeChain = (table: string) => {
+  const makeChain = (table: string, tenant: string) => {
+    let email: string | undefined;
+    const rows = () => {
+      const value = state.rows[table];
+      if (!Array.isArray(value)) return value;
+      return value.filter((row) => (!row.tenant || row.tenant === tenant) && (!email || row.email === email));
+    };
     const chain: any = new Proxy(function () {}, {
       get(_target, prop) {
-        if (prop === 'then') return (resolve: (value: unknown) => unknown) => resolve(state.rows[table] ?? []);
-        if (prop === 'first') return () => Promise.resolve(state.rows[table]);
+        if (prop === 'then') return (resolve: (value: unknown) => unknown) => resolve(rows() ?? []);
+        if (prop === 'first') return () => Promise.resolve(rows());
+        if (prop === 'whereRaw') return (_sql: string, values: string[]) => { email = values[0]; return chain; };
+        if (prop === 'select' && table === 'portal_domains') {
+          return async () => { state.domainReads += 1; return rows() ?? []; };
+        }
         if (prop === 'toSQL') return () => ({ sql: '', bindings: [] });
         return () => chain;
       },
     });
     return chain;
   };
-  return { tenantDb: () => ({ table: (name: string) => makeChain(name) }) };
+  return {
+    tenantDb: (_db: unknown, tenant: string) => ({
+      table: (name: string) => makeChain(name, tenant),
+      tenantJoin: () => undefined,
+    }),
+    withTransaction: (db: unknown, run: (trx: unknown) => unknown) => run(db),
+  };
 });
 
 vi.mock('../../../lib/db/db', () => ({
@@ -73,10 +91,33 @@ vi.mock('../../../lib/notifications/replyTokenPersistence', () => ({ persistRepl
 
 vi.mock('@shared/lib/ticketCommentAttachments', () => ({
   isPublicAttachmentComment: async () => state.publicComment,
+  canAccessAttachmentTicket: async () => true,
+  listAudienceCommentAttachments: async () => state.rows.documents ? [state.rows.documents] : [],
 }));
 
-vi.mock('../../../lib/notifications/ticketCommentAttachmentEmail', () => ({
-  prepareCommentAttachmentEmail: async () => {
+vi.mock('@alga-psa/documents/actions/documentActions', () => ({
+  authorizeAndRedactDocuments: async (_db: unknown, _tenant: string, _user: unknown, documents: unknown[]) => documents,
+}));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: {} }));
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({ getAppSecret: async () => 'test-attachment-secret' }),
+}));
+vi.mock('@alga-psa/shared/lib/commentAudience', () => ({
+  admitInternalReaderAudienceSql: () => null,
+  mainStreamCommentSql: () => null,
+}));
+vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => ({}));
+vi.mock('@alga-psa/formatting/blocknoteUtils', () => ({
+  formatBlockNoteContent: () => ({ html: '<p>Example comment</p>', text: 'Example comment' }),
+}));
+
+vi.mock('../../../lib/notifications/ticketCommentAttachmentEmail', (importOriginal) => ({
+  prepareCommentAttachmentEmail: async (input: Parameters<typeof import('../../../lib/notifications/ticketCommentAttachmentEmail').prepareCommentAttachmentEmail>[0]) => {
+    if (state.renderActualFiles) {
+      const actual = await importOriginal<typeof import('../../../lib/notifications/ticketCommentAttachmentEmail')>();
+      return actual.prepareCommentAttachmentEmail(input);
+    }
     if (state.prepareError) throw state.prepareError;
     return state.prepared;
   },
@@ -115,6 +156,7 @@ vi.mock('@shared/lib/deliveryLedger', () => ({
   }),
 }));
 
+import { verifyAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import { sendEventEmail, writeQuotedCommentBody } from '../../../lib/notifications/sendEventEmail';
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
@@ -150,6 +192,8 @@ describe('sendEventEmail quotedComment', () => {
     state.claimGranted = true;
     state.existingDelivery = null;
     state.publicComment = true;
+    state.renderActualFiles = false;
+    state.domainReads = 0;
     state.prepareError = null;
     state.inlineImages = null;
     state.redactedFields = [];
@@ -160,6 +204,59 @@ describe('sendEventEmail quotedComment', () => {
       users: undefined,
       tickets: undefined,
     };
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    [['internal'], 'msp', 'active', true],
+    [['client'], 'client_portal', 'active', true],
+    [['internal'], 'both', 'active', true],
+    [['client'], 'both', 'active', true],
+    [['client'], 'msp', 'active', false],
+    [['internal'], 'client_portal', 'active', false],
+    [['internal'], 'msp', 'disabled', false],
+    [['client'], null, 'active', false],
+    [[], 'both', 'active', false],
+    [['internal', 'client'], 'both', 'active', false],
+    [['internal'], 'msp', 'active', false, true],
+  ])('routes the signed link for %j accounts and a %s %s domain', async (userTypes, surface, status, custom, copy) => {
+    const docId = '55555555-5555-5555-5555-555555555555';
+    const otherTenant = '66666666-6666-6666-6666-666666666666';
+    vi.stubEnv('NEXTAUTH_URL', 'https://canonical.example.test');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://different-config.example.test');
+    state.renderActualFiles = true;
+    state.rows = {
+      ticket_comment_attachments: { comment_id: COMMENT, ticket_id: TICKET, document_id: docId, state: 'attached' },
+      comments: { comment_id: COMMENT, publish_state: 'published' },
+      tickets: { ticket_id: TICKET, contact_name_id: 'client-contact' },
+      contacts: { email: baseParams.to },
+      users: [
+        ...userTypes.map((user_type) => ({ tenant: TENANT, user_type, email: baseParams.to, is_inactive: false })),
+        { tenant: otherTenant, user_type: 'internal', email: baseParams.to, is_inactive: false },
+      ],
+      documents: { document_id: docId, document_name: 'large.pdf', file_size: 100_000_000, is_client_visible: true },
+      portal_domains: [
+        { tenant: otherTenant, domain: 'other-tenant.example.test', surface: 'both', status: 'active' },
+        ...(surface ? [{ tenant: TENANT, domain: 'files.example.test', surface, status }] : []),
+      ],
+    };
+
+    await sendEventEmail({ ...baseParams, cc: copy ? [{ email: 'copy@example.test' }] : undefined });
+
+    expect(sendEmail).toHaveBeenCalledOnce();
+    const { html, text } = lastSend().templateProcessor;
+    const link = html.match(/href="([^"]+\/api\/ticket-comment-attachments\/download\?token=[^"]+)"/)?.[1];
+    expect(link).toBeDefined();
+    const url = new URL(link!);
+    expect(url.origin).toBe(custom ? 'https://files.example.test' : 'https://canonical.example.test');
+    expect(url.pathname).toBe('/api/ticket-comment-attachments/download');
+    expect([...url.searchParams.keys()]).toEqual(['token']);
+    expect(verifyAttachmentLink(url.searchParams.get('token')!, 'test-attachment-secret', baseParams.to)).toMatchObject({
+      tenant: TENANT, ticketId: TICKET, commentId: COMMENT, documentId: docId,
+    });
+    expect(text).toContain(link);
+    expect(state.domainReads).toBe(userTypes.length === 1 && !copy ? 1 : 0);
   });
 
   it('prepares the quoted resolution and its files for a close email', async () => {

@@ -68,8 +68,8 @@ import { getClientIp } from "./ipAddress";
 import { generateDeviceFingerprint, getDeviceInfo } from "./deviceFingerprint";
 import { getLocationFromIp } from "./geolocation";
 import { getConnection, tenantDb } from "@alga-psa/db";
-import { getPortalDomain } from "./PortalDomainModel";
-import { resolveActivePortalDomain } from "./portalDomainTenant";
+import { resolveTenantAppBase } from "@alga-psa/shared/db/tenantAppBaseUrl";
+import { portalDomainCandidates, resolveActivePortalDomain } from "./portalDomainTenant";
 import { portalDomainServes } from "@alga-psa/shared/core/portalDomainSurface";
 import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfileResolution";
 
@@ -94,21 +94,6 @@ async function resolveSelfHostEffectiveTier(tenant: string): Promise<string | un
     return undefined;
 }
 
-function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, protocol: string): void {
-    if (!portCandidate || portCandidate.length === 0) {
-        return;
-    }
-
-    const isHttpsDefault = protocol === 'https:' && portCandidate === '443';
-    const isHttpDefault = protocol === 'http:' && portCandidate === '80';
-
-    if (isHttpsDefault || isHttpDefault) {
-        return;
-    }
-
-    url.port = portCandidate;
-}
-
 /** Sign-in destinations are web pages; the login form navigates to whatever this module returns. */
 function isWebUrl(url: URL): boolean {
     return url.protocol === 'https:' || url.protocol === 'http:';
@@ -124,7 +109,7 @@ export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: s
         return false;
     }
 
-    if (!isWebUrl(target) || !target.pathname.startsWith('/auth/client-portal/handoff')) {
+    if (!isWebUrl(target) || target.pathname !== '/auth/client-portal/handoff') {
         return false;
     }
 
@@ -133,7 +118,7 @@ export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: s
     }
 
     // `URL.host` already omits a default port.
-    return (await resolveActivePortalDomain(target.host)) !== null;
+    return (await resolveActivePortalDomain(target.host, isClientPortalHandoffDomain)) !== null;
 }
 
 const SESSION_MAX_AGE = getSessionMaxAge();
@@ -549,88 +534,54 @@ async function computeVanityRedirect({
     const userType = typeof token.user_type === 'string' ? token.user_type : undefined;
     const tenantId = token.tenant;
 
-    if (!isClientUserType(userType) || typeof tenantId !== 'string' || tenantId.length === 0) {
-        console.log('[computeVanityRedirect] token not eligible', { userType, tenantId });
-        return null;
-    }
-
-    const base = new URL(baseUrl);
-    const target = new URL(url, baseUrl);
-    if (!isWebUrl(target)) {
-        return null;
-    }
-
     const userIdCandidate = token.id ?? token.sub;
-    if (typeof userIdCandidate !== 'string' || userIdCandidate.length === 0) {
-        console.log('[computeVanityRedirect] missing user id', { tokenKeys: Object.keys(token) });
+    if (
+        !isClientUserType(userType) ||
+        typeof tenantId !== 'string' || !tenantId ||
+        typeof userIdCandidate !== 'string' || !userIdCandidate
+    ) {
         return null;
     }
 
     try {
-        console.log('[computeVanityRedirect] begin lookup', {
-            tenantId,
-            userIdCandidate,
-            base: baseUrl,
-            target: target.toString(),
-        });
-        const { getAdminConnection } = await import('@alga-psa/db/admin');
-        const knex = await getAdminConnection();
-
-        const isSameOrigin = target.origin === base.origin;
-
-        const fetchPortalDomainForTenant = async () => {
-            const portalDomain = await getPortalDomain(knex, tenantId);
-            if (!portalDomain || !isClientPortalHandoffDomain(portalDomain)) {
-                return null;
-            }
-            // Already on the tenant's own custom domain (an MSP/both domain authenticates in
-            // place, see nextauth/customHostAuth.ts): the session cookie is host-only on this
-            // host, so a handoff to ourselves would be a pointless redirect loop.
-            if (portalDomain.domain.toLowerCase() === base.host.toLowerCase()) {
-                return null;
-            }
-            return portalDomain;
-        };
-
-        const fetchPortalDomainForHost = (host: string) =>
-            resolveActivePortalDomain(
-                host,
-                (portalDomain) => isClientPortalHandoffDomain(portalDomain) && portalDomain.tenant === tenantId
-            );
-
-        const returnPath = `${target.pathname}${target.search ?? ''}`;
-        const protocol = isSameOrigin ? base.protocol : target.protocol;
-        const portalDomain = isSameOrigin
-            ? await fetchPortalDomainForTenant()
-            : await fetchPortalDomainForHost(target.host);
-
-        if (!portalDomain) {
-            console.log('[computeVanityRedirect] portal domain not found', {
-                tenant: tenantId,
-                targetHost: target.hostname,
-                isSameOrigin,
-            });
+        const base = new URL(baseUrl);
+        const target = new URL(url, base);
+        if (
+            !isWebUrl(target) ||
+            target.username || target.password ||
+            (target.pathname !== '/client-portal' && !target.pathname.startsWith('/client-portal/'))
+        ) {
             return null;
         }
 
-        if (!isSameOrigin && target.pathname.startsWith('/auth/client-portal/handoff')) {
-            console.log('[computeVanityRedirect] target already handoff', { target: target.toString() });
+        // For a branded callback, use its external origin after checking domain ownership.
+        // For a canonical callback, take the provisioned origin from the tenant domain.
+        let handoffOrigin = target.origin;
+        if (handoffOrigin === base.origin) {
+            const { getAdminConnection } = await import('@alga-psa/db/admin');
+            const resolved = await resolveTenantAppBase(tenantId, 'client_portal', { knex: await getAdminConnection() });
+            if (resolved.source !== 'vanity') {
+                return null;
+            }
+            handoffOrigin = new URL(resolved.baseUrl).origin;
+        }
+
+        const host = new URL(handoffOrigin).host;
+        if (host === base.host) {
             return null;
         }
 
-        if (isSameOrigin) {
-            console.log('[computeVanityRedirect] same origin target', { target: target.toString() });
-            if (!target.pathname.startsWith('/client-portal')) {
-                console.log('[computeVanityRedirect] same origin but not client portal', { pathname: target.pathname });
-                return null;
-            }
-
-            if (target.pathname.startsWith('/auth/client-portal/handoff')) {
-                console.log('[computeVanityRedirect] same origin and already handoff', { target: target.toString() });
-                return null;
-            }
+        // Redemption requires the registered custom domain and binds the OTT to that row.
+        const candidates = portalDomainCandidates(host);
+        const portalDomain = await resolveActivePortalDomain(host);
+        if (
+            !portalDomain || portalDomain.tenant !== tenantId ||
+            !isClientPortalHandoffDomain(portalDomain) || !candidates.includes(portalDomain.domain)
+        ) {
+            return null;
         }
 
+        const returnPath = target.pathname + target.search;
         const userSnapshot: PortalSessionTokenPayload = {
             id: userIdCandidate,
             email: typeof token.email === 'string' ? token.email : undefined,
@@ -653,25 +604,36 @@ async function computeVanityRedirect({
             returnPath,
         });
 
-        const vanityUrl = new URL(`${protocol}//${portalDomain.domain}/auth/client-portal/handoff`);
-        const desiredPort = isSameOrigin ? base.port : target.port;
-        applyPortToVanityUrl(vanityUrl, desiredPort, protocol);
+        const vanityUrl = new URL('/auth/client-portal/handoff', handoffOrigin);
         vanityUrl.searchParams.set('ott', ott);
         vanityUrl.searchParams.set('return', returnPath);
-
-        console.log('[computeVanityRedirect] redirecting to vanity host', {
-            base: base.origin,
-            target: target.toString(),
-            vanity: vanityUrl.toString(),
-            tenant: tenantId,
-            user: userIdCandidate,
-        });
 
         return vanityUrl.toString();
     } catch (error) {
         console.warn('Failed to prepare vanity redirect for client portal', error);
         return null;
     }
+}
+
+/**
+ * Carries an existing canonical-host client session to its tenant's portal domain. The session
+ * cookie is host-only, so redirecting there without a handoff makes that host send the visitor
+ * straight back to canonical sign-in. Null when the destination needs no handoff.
+ */
+export async function createClientPortalSessionHandoff(
+    destination: string,
+    session: { user?: object | null; session_id?: unknown; login_method?: unknown },
+): Promise<string | null> {
+    const baseUrl = process.env.NEXTAUTH_URL;
+    if (!baseUrl || !session.user || !URL.canParse(destination) || new URL(destination).origin === new URL(baseUrl).origin) {
+        return null;
+    }
+
+    return computeVanityRedirect({
+        url: destination,
+        baseUrl,
+        token: { ...session.user, session_id: session.session_id, login_method: session.login_method },
+    });
 }
 
 async function resolveSafeAuthRedirect({
@@ -684,11 +646,6 @@ async function resolveSafeAuthRedirect({
     try {
         if (await isKnownClientPortalHandoffRedirect(url, baseUrl)) {
             return new URL(url, baseUrl).toString();
-        }
-
-        const vanityUrl = await computeVanityRedirect({ url, baseUrl, token: null });
-        if (vanityUrl) {
-            return vanityUrl;
         }
 
         const base = new URL(baseUrl);
@@ -2329,22 +2286,10 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                 const callbackUrl = typeof credentials?.callbackUrl === 'string' ? credentials.callbackUrl : undefined;
                 const canonicalBaseUrl = process.env.NEXTAUTH_URL;
 
-                console.log('[signIn] credentials outcome', {
-                    email: extendedUser?.email,
-                    tenant: extendedUser?.tenant,
-                    userType: extendedUser?.user_type,
-                    hasCallback: Boolean(callbackUrl),
-                    canonicalBaseUrl,
-                });
-
                 if (extendedUser?.user_type === 'client' && callbackUrl && canonicalBaseUrl) {
+                    // Auth.js validates its normal redirect before verifying credentials.
+                    // The original form field is still available here for tenant-bound validation.
                     try {
-                        console.log('[signIn] computing vanity redirect', {
-                            email: extendedUser.email,
-                            tenant: extendedUser.tenant,
-                            callbackUrl,
-                            canonicalBaseUrl,
-                        });
                         const vanityRedirect = await computeVanityRedirect({
                             url: callbackUrl,
                             baseUrl: canonicalBaseUrl,
@@ -2362,9 +2307,6 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         });
 
                         if (vanityRedirect) {
-                            console.log('[signIn] returning vanity redirect', {
-                                redirect: vanityRedirect,
-                            });
                             return vanityRedirect;
                         }
                     } catch (error) {

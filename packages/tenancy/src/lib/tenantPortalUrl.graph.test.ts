@@ -10,7 +10,10 @@ const ENTRY = path.resolve(__dirname, 'tenantPortalUrl.ts');
 const FORBIDDEN = /^(@alga-psa\/auth(\/|$)|next(\/|$)|react(\/|-dom(\/|$)|$))/;
 
 function resolveLocal(from: string, specifier: string): string | null {
-  const base = path.resolve(path.dirname(from), specifier);
+  const sharedPrefix = '@alga-psa/shared/';
+  const base = specifier.startsWith(sharedPrefix)
+    ? path.resolve(__dirname, '../../../../shared', specifier.slice(sharedPrefix.length))
+    : path.resolve(path.dirname(from), specifier);
   for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')]) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
   }
@@ -28,7 +31,7 @@ function collectGraph(entry: string): { files: Set<string>; specifiers: Array<{ 
     for (const match of source.matchAll(pattern)) {
       const specifier = match[1];
       specifiers.push({ file, specifier });
-      if (specifier.startsWith('.')) {
+      if (specifier.startsWith('.') || specifier.startsWith('@alga-psa/shared/')) {
         const resolved = resolveLocal(file, specifier);
         if (resolved) visit(resolved);
       }
@@ -41,7 +44,7 @@ function collectGraph(entry: string): { files: Set<string>; specifiers: Array<{ 
 describe('tenantPortalUrl module graph', () => {
   it('reaches the worker-safe portal domain store', () => {
     const { files } = collectGraph(ENTRY);
-    expect([...files].some((f) => f.endsWith(path.join('lib', 'PortalDomainStore.ts')))).toBe(true);
+    expect([...files].some((f) => f.endsWith(path.join('db', 'portalDomainStore.ts')))).toBe(true);
     expect([...files].some((f) => f.endsWith(path.join('lib', 'PortalDomainModel.ts')))).toBe(false);
   });
 

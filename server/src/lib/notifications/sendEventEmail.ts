@@ -674,12 +674,11 @@ export async function sendEventEmail(
             const prepared = await prepareCommentAttachmentEmail({
               db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
               commentId: attachmentCommentId, recipient: params.to,
+              hasCopiedRecipients: Boolean(params.cc?.length || params.bcc?.length),
               supportsAttachments: capabilities.supportsAttachments,
               blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
               maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
               locale: recipientLocale,
-              // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
-              baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
             });
             // A pasted image is not a tracked attachment, so the rebuilt body still points at its
             // authenticated URL. Re-inline those here (tracked documents are already CID parts and

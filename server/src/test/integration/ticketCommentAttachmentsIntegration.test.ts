@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, getTenantContext } from '@alga-psa/db';
@@ -303,7 +303,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       ...[1,2].map(()=>({type:'image',props:{url:`/api/documents/view/${img.file}`,name:'picture.png'}})),
     ])});
     await reconcileCommentAttachments(trx,tenant,comment,actor);
-    const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,baseUrl:'http://localhost',download:async id=>{expect(getTenantContext()).toBe(tenant);return {buffer:Buffer.from(id===pdf.file?'%PDF-test':'PNG-test')};}});
+    const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,download:async id=>{expect(getTenantContext()).toBe(tenant);return {buffer:Buffer.from(id===pdf.file?'%PDF-test':'PNG-test')};}});
     expect(prepared.attachments).toHaveLength(2);
     expect(prepared.attachments.filter(x=>x.cid)).toHaveLength(1);
     const transport=nodemailer.createTransport({streamTransport:true,buffer:true});
@@ -313,9 +313,11 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     expect(parsed.attachments.find(x=>x.filename==='report.pdf')?.content.toString()).toBe('%PDF-test');
   });
   it('produces recipient-bound expiring fallback links for large/provider-restricted files', async () => {
+    vi.stubEnv('NEXTAUTH_URL', 'http://localhost');
+    onTestFinished(() => { vi.unstubAllEnvs(); });
     const {document,file}=await upload('large.pdf','application/pdf',9000000); await attach(file);
     const download=vi.fn();
-    const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:false,baseUrl:'http://localhost',signingSecret:'test-secret',download});
+    const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:false,signingSecret:'test-secret',download});
     expect(download).not.toHaveBeenCalled(); expect(prepared.attachments).toEqual([]);
     expect(prepared.html).toContain('email provider limits');
     const token=decodeURIComponent(prepared.html.match(/token=([^"<]+)/)![1]);
@@ -329,7 +331,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
   });
   it('does not record a send when attachment storage fails; durable per-recipient delivery survives partial failures', async () => {
     const {file}=await upload(); await attach(file);
-    await expect(prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,baseUrl:'http://localhost',download:async()=>{throw new Error('storage unavailable');}})).rejects.toThrow('storage unavailable');
+    await expect(prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,download:async()=>{throw new Error('storage unavailable');}})).rejects.toThrow('storage unavailable');
     expect(await table('ticket_comment_email_deliveries')).toEqual([]);
     expect(await claimCommentEmailDelivery(trx,tenant,comment,recipient)).toBe(true);
     await finishCommentEmailDelivery(trx,tenant,comment,recipient,'sent');
@@ -496,7 +498,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     const pdf = await upload(); await attach(pdf.file);
     await table('documents').where({document_id:pdf.document}).update({is_client_visible:false});
     const download=vi.fn();
-    const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,baseUrl:'http://localhost',download});
+    const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,download});
     expect(download).not.toHaveBeenCalled(); expect(prepared.attachments).toEqual([]); expect(prepared.downloadLinks).toEqual([]);
   });
   /** One public comment carrying a tracked PDF and a tracked inline image. */
@@ -517,7 +519,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     }) });
   const prepareFor = (to: string, overrides: Record<string, unknown> = {}) => prepareCommentAttachmentEmail({
     db: trx, tenant, ticketId: ticket, commentId: comment, recipient: to, maxAttachmentBytes: 3000000,
-    supportsAttachments: true, baseUrl: 'http://localhost', signingSecret: 'audience-test-secret',
+    supportsAttachments: true, signingSecret: 'audience-test-secret',
     download: async () => ({ buffer: Buffer.from('%PDF-watched') }), ...overrides,
   } as any);
 
