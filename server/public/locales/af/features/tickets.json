@@ -1698,9 +1698,12 @@
     "availableByLocation": "Beskikbare voorraad per ligging",
     "freeOfOnHand": "{{free}} van {{onHand}} beskikbaar",
     "stockHeld": "Net {{free}} beskikbaar. Van die voorraad voorhande is {{held}} uitsluitlik vir verkoopsbestellings of projekte gereserveer en kan nie hier gebruik word nie.",
+    "stockHeldRedacted": "Daar is nie genoeg beskikbare voorraad nie. Voorraad is uitsluitlik vir verkoopsbestellings of projekte gereserveer en kan nie hier gebruik word nie.",
     "stockInsufficient": "Net {{onHand}} voorhande, {{requested}} aangevra.",
+    "stockInsufficientRedacted": "Daar is nie genoeg voorraad beskikbaar nie.",
     "reservedStockTitle": "Voorraad is vir ’n verkoopsbestelling of projek gereserveer.",
     "reservedStockMessage": "Net {{free}} van hierdie produk is vrylik beskikbaar. Van die voorraad voorhande is {{reserved}} vir verkoopsbestellings of projekte gereserveer. U het {{requested}} aangevra. As u dit tog byvoeg, kan daar te min voorraad vir ’n verkoopsbestelling of projek oorbly.",
+    "reservedStockMessageRedacted": "Daar is nie genoeg beskikbare voorraad nie omdat voorraad vir verkoopsbestellings of projekte gereserveer is. As u dit tog byvoeg, gebruik u voorraad waarop ’n verkoopsbestelling of projek staatmaak. Dit kan tot ’n tekort lei.",
     "reservedStockConfirm": "Voeg tog by"
   },
   "watchList": {
@@ -3539,7 +3542,6 @@
       "closedBy": "gesluit deur",
       "title": "titel",
       "url": "URL",
-      "location": "ligging",
       "itilImpact": "ITIL-impak",
       "itilUrgency": "ITIL-dringendheid",
       "description": "beskrywing",

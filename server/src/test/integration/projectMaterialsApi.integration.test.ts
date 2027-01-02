@@ -464,4 +464,21 @@ describe('project materials REST API (integration)', () => {
     expect(await materialRows(f)).toHaveLength(1);
     expect(Number((await level(f, f.stockedId)).quantity_on_hand)).toBe(3);
   }, HOOK_TIMEOUT);
+
+  it('redacts stock counts in 400 insufficient-stock responses without inventory:read and preserves them with inventory:read', async () => {
+    const f = await seed();
+    // f.apiKey has project:read + project:update, no inventory:read
+    const noReadRes = await add(f, body(f.stockedId, { quantity: 6 }));
+    expect(noReadRes.status).toBe(400);
+    const noReadJson = await noReadRes.json();
+    expect(noReadJson.error.details[0].path).toEqual(['quantity']);
+    expect(noReadJson.error.details[0].message).not.toMatch(/\d/);
+
+    const { key: invKey } = await f.makeUser('inv-reader', [['project', 'read'], ['project', 'update'], ['inventory', 'read']]);
+    const withReadRes = await add(f, body(f.stockedId, { quantity: 6 }), f.projectId, invKey);
+    expect(withReadRes.status).toBe(400);
+    const withReadJson = await withReadRes.json();
+    expect(withReadJson.error.details[0].path).toEqual(['quantity']);
+    expect(withReadJson.error.details[0].message).toMatch(/\d/);
+  }, HOOK_TIMEOUT);
 });

@@ -42,7 +42,11 @@ import {
 } from '../context/ProjectBillingIntegrationContext';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
+import {
+  hasStockConflictCounts,
+  isStockConflictResult,
+  type StockConflictResult,
+} from '@alga-psa/inventory/lib/stockConflict';
 import {
   getProductAvailability,
   type ProductAvailability,
@@ -354,17 +358,27 @@ export default function ProjectMaterialsDrawer({
         if (conflict.overrideable) {
           setReservedConflict(conflict); // confirm → retry with the override
         } else if (conflict.reason === 'held') {
-          setAddError(materialsT(
-            'stockHeld',
-            'Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can\'t be used here.',
-            { free: Math.max(0, conflict.free), held: conflict.held },
-          ));
+          setAddError(hasStockConflictCounts(conflict)
+            ? materialsT(
+                'stockHeld',
+                'Only {{free}} available. {{held}} on hand is on hard hold for sales orders or projects and can\'t be used here.',
+                { free: Math.max(0, conflict.free), held: conflict.held },
+              )
+            : materialsT(
+                'stockHeldRedacted',
+                'Not enough free stock is available. Stock is on hard hold for sales orders or projects and can\'t be used here.',
+              ));
         } else {
-          setAddError(materialsT(
-            'stockInsufficient',
-            'Only {{onHand}} on hand, {{requested}} requested.',
-            { onHand: conflict.onHand, requested: conflict.requested },
-          ));
+          setAddError(hasStockConflictCounts(conflict)
+            ? materialsT(
+                'stockInsufficient',
+                'Only {{onHand}} on hand, {{requested}} requested.',
+                { onHand: conflict.onHand, requested: conflict.requested },
+              )
+            : materialsT(
+                'stockInsufficientRedacted',
+                'Not enough stock is available.',
+              ));
         }
         return;
       }
@@ -1028,11 +1042,18 @@ export default function ProjectMaterialsDrawer({
           isOpen={reservedConflict !== null}
           onClose={() => setReservedConflict(null)}
           title={materialsT('reservedStockTitle', 'Stock is reserved for a sales order or project')}
-          message={reservedConflict ? materialsT(
-            'reservedStockMessage',
-            'Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
-            { free: Math.max(0, reservedConflict.free), reserved: reservedConflict.reserved, requested: reservedConflict.requested },
-          ) : ''}
+          message={reservedConflict
+            ? hasStockConflictCounts(reservedConflict)
+              ? materialsT(
+                  'reservedStockMessage',
+                  'Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
+                  { free: Math.max(0, reservedConflict.free), reserved: reservedConflict.reserved, requested: reservedConflict.requested },
+                )
+              : materialsT(
+                  'reservedStockMessageRedacted',
+                  'Not enough free stock is available because stock is reserved for sales orders or projects. Adding it anyway takes stock a sales order or project is counting on and may leave it short.',
+                )
+            : ''}
           confirmLabel={materialsT('reservedStockConfirm', 'Add anyway')}
           cancelLabel={t('common:actions.cancel', 'Cancel')}
           isConfirming={isAdding}

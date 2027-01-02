@@ -27,7 +27,11 @@ import {
   queryServicePrices,
   updateProjectMaterialBilling,
 } from '@alga-psa/inventory/lib';
-import { InsufficientStockError, stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
+import {
+  InsufficientStockError,
+  insufficientStockMessageFrom,
+  stockConflictResultFrom,
+} from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import {
   actionError,
@@ -38,14 +42,19 @@ import {
 
 type ProjectMaterialActionError = ActionMessageError | ActionPermissionError;
 
-function projectMaterialActionErrorFrom(error: unknown): ProjectMaterialActionError | null {
+function projectMaterialActionErrorFrom(
+  error: unknown,
+  includeStockCounts = false,
+): ProjectMaterialActionError | null {
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
     }
+    if (error instanceof InsufficientStockError) {
+      return actionError(insufficientStockMessageFrom(error, { includeCounts: includeStockCounts }));
+    }
     if (
       error instanceof MaterialValidationError ||
-      error instanceof InsufficientStockError ||
       error.message === 'Cannot delete a billed material.'
     ) {
       return actionError(error.message);
@@ -216,8 +225,12 @@ export const addProjectMaterial = withAuth(async (
     // Stock-level refusals travel as a structured, serializable result so the dialog can
     // show the refusal or the override prompt (thrown messages do not cross the boundary).
     // LEVERAGE: pattern stock-conflict-action-mapping — the stockConflictResultFrom -> actionErrorFrom sequence repeats in tickets, projects and billing add actions.
-    const conflict = stockConflictResultFrom(error);
-    if (conflict) return conflict;
+    if (error instanceof InsufficientStockError) {
+      const includeCounts = await hasPermission(user, 'inventory', 'read');
+      const conflict = stockConflictResultFrom(error, { includeCounts });
+      if (conflict) return conflict;
+      return actionError(insufficientStockMessageFrom(error, { includeCounts }));
+    }
     // Without inventory:read there are no units to pick, so "select a unit" would be a dead end.
     if (error instanceof MaterialValidationError && error.path === 'unit_id' && !input.unit_id
       && !await hasPermission(user, 'inventory', 'read')) {

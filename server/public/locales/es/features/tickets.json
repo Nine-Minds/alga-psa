@@ -1698,9 +1698,12 @@
     "availableByLocation": "Existencias libres por ubicación",
     "freeOfOnHand": "{{free}} libres de {{onHand}}",
     "stockHeld": "Solo hay {{free}} disponibles. {{held}} en existencia están bloqueadas para pedidos de venta o proyectos y no se pueden usar aquí.",
+    "stockHeldRedacted": "No hay suficientes existencias libres disponibles. Hay existencias bloqueadas para pedidos de venta o proyectos y no se pueden usar aquí.",
     "stockInsufficient": "Solo hay {{onHand}} en existencia y se solicitaron {{requested}}.",
+    "stockInsufficientRedacted": "No hay suficientes existencias disponibles.",
     "reservedStockTitle": "Las existencias están reservadas para un pedido de venta o un proyecto",
     "reservedStockMessage": "Solo {{free}} de este producto están libres. {{reserved}} en existencia están reservadas para pedidos de venta o proyectos y solicitó {{requested}}. Si lo agrega de todos modos, toma existencias con las que cuenta un pedido de venta o un proyecto y es posible que quede incompleto.",
+    "reservedStockMessageRedacted": "No hay suficientes existencias libres disponibles porque hay existencias reservadas para pedidos de venta o proyectos. Si lo agrega de todos modos, toma existencias con las que cuenta un pedido de venta o un proyecto y es posible que quede incompleto.",
     "reservedStockConfirm": "Agregar de todos modos"
   },
   "watchList": {
@@ -3539,7 +3542,6 @@
       "closedBy": "cerrado por",
       "title": "título",
       "url": "URL",
-      "location": "ubicación",
       "itilImpact": "impacto ITIL",
       "itilUrgency": "urgencia ITIL",
       "description": "descripción",

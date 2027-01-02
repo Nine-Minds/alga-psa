@@ -1698,9 +1698,12 @@
     "availableByLocation": "Scorte libere per ubicazione",
     "freeOfOnHand": "{{free}} libere su {{onHand}}",
     "stockHeld": "Solo {{free}} disponibili. {{held}} in giacenza sono bloccate in modo definitivo per ordini di vendita o progetti e non possono essere usate qui.",
+    "stockHeldRedacted": "Non ci sono abbastanza scorte libere disponibili. Le scorte sono bloccate in modo definitivo per ordini di vendita o progetti e non possono essere usate qui.",
     "stockInsufficient": "Solo {{onHand}} in giacenza, {{requested}} richiesti.",
+    "stockInsufficientRedacted": "Non ci sono abbastanza scorte disponibili.",
     "reservedStockTitle": "Le scorte sono riservate a un ordine di vendita o a un progetto",
     "reservedStockMessage": "Solo {{free}} di questo prodotto sono libere. {{reserved}} in giacenza sono riservate a ordini di vendita o progetti e ne hai richiesti {{requested}}. Aggiungerlo comunque sottrae scorte su cui conta un ordine di vendita o un progetto e può lasciarlo incompleto.",
+    "reservedStockMessageRedacted": "Non ci sono abbastanza scorte libere disponibili perché le scorte sono riservate a ordini di vendita o progetti. Aggiungerlo comunque utilizza scorte su cui un ordine di vendita o un progetto fa affidamento e potrebbe lasciarlo scoperto.",
     "reservedStockConfirm": "Aggiungi comunque"
   },
   "watchList": {
@@ -3539,7 +3542,6 @@
       "closedBy": "chiuso da",
       "title": "titolo",
       "url": "URL",
-      "location": "sede",
       "itilImpact": "impatto ITIL",
       "itilUrgency": "urgenza ITIL",
       "description": "descrizione",
