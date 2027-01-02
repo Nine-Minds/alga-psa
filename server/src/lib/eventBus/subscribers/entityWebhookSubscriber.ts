@@ -23,7 +23,7 @@ import {
 import { applyPayloadAllowlist } from '../../webhooks/payloadFields';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
 import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
-import { WEBHOOK_TAGGED_TYPE_BY_ENTITY, fetchTagTextsForEntity } from '../../webhooks/entityTags';
+import { WEBHOOK_TAGGED_TYPE_BY_ENTITY, fetchTagIdsForEntity, fetchTagTextsForEntity } from '../../webhooks/entityTags';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 import {
@@ -114,6 +114,7 @@ export function createEntityWebhookSubscriber(
       // These payloads carry no tag snapshot. Resolved at most once per event,
       // only when a surviving subscriber actually has a `tags` filter.
       let tagsPromise: Promise<readonly string[]> | null = null;
+      let tagIdsPromise: Promise<readonly string[]> | null = null;
       const resolveTagsForFilter = (entityId: string | undefined): Promise<readonly string[]> => {
         if (!taggedType || typeof entityId !== 'string' || entityId.length === 0) {
           return Promise.resolve([]);
@@ -157,6 +158,12 @@ export function createEntityWebhookSubscriber(
             candidateIds,
             payload: data,
             getTags: () => resolveTagsForFilter(candidateIds[0]),
+            getTagIds: async () => {
+              const id = candidateIds[0];
+              if (!id || !taggedType) return [];
+              tagIdsPromise ??= getConnection(tenantId).then((db) => fetchTagIdsForEntity(db, tenantId, id, taggedType));
+              return tagIdsPromise;
+            },
           });
           if (!matches) continue;
 

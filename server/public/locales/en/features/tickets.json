@@ -3216,6 +3216,7 @@
       "priorityTypeMismatchCustom": "Priority ‘{{priority}}’ is a custom priority but board ‘{{board}}’ uses ITIL priorities. Saving is refused until you change the priority or the board."
     },
     "errors": {
+      "tagLimit": "Select at most {{max}} distinct tags for this template.",
       "notFound": "Ticket template not found",
       "duplicateName": "A template named {{name}} already exists",
       "invalidReferences": "{{problems}}",
