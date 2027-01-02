@@ -2554,15 +2554,8 @@
   "server/src/app/auth/portal/setup/page.tsx": {
     "ui-raw-button": 3
   },
-  "server/src/app/auth/register/page.tsx": {
-    "ui-raw-button": 2,
-    "ui-required-mark": 1
-  },
   "server/src/app/auth/team/setup/page.tsx": {
     "ui-raw-button": 3
-  },
-  "server/src/app/auth/verify-email/page.tsx": {
-    "ui-page-heading": 3
   },
   "server/src/app/error.tsx": {
     "ui-page-heading": 1,

@@ -2,9 +2,9 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { validateVault, developmentSetup, logError, registerAuthEmailProvider, isSystemEmailConfigured } = vi.hoisted(() => ({
+const { validateVault, developmentSetup, logError, registerAuthEmailProvider, sendPasswordResetEmail } = vi.hoisted(() => ({
   validateVault: vi.fn(), developmentSetup: vi.fn(), logError: vi.fn(),
-  registerAuthEmailProvider: vi.fn(), isSystemEmailConfigured: vi.fn(() => false),
+  registerAuthEmailProvider: vi.fn(), sendPasswordResetEmail: vi.fn(),
 }));
 
 vi.mock('@main-server/lib/features', () => ({ isEnterprise: true }));
@@ -46,8 +46,8 @@ vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({
 }));
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: { resolveOutboundSenderForTenant: vi.fn() },
-  sendPasswordResetEmail: vi.fn(), StaticTemplateProcessor: {}, EmailProviderManager: {},
-  isSystemEmailConfigured, resolveSystemEmailState: () => ({ state: 'disabled' }),
+  sendPasswordResetEmail, StaticTemplateProcessor: {}, EmailProviderManager: {},
+  resolveSystemEmailState: () => ({ state: 'disabled' }),
 }));
 vi.mock('@alga-psa/tenancy/server', () => ({ buildTenantPortalUrl: vi.fn() }));
 vi.mock('@alga-psa/core/rateLimit', () => ({}));
@@ -103,7 +103,8 @@ describe('initializeApp credential vault validation', () => {
     expect(validateVault).toHaveBeenCalledOnce();
     expect(developmentSetup).toHaveBeenCalledOnce();
     expect(registerAuthEmailProvider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      isSystemEmailConfigured,
+      sendPasswordResetEmail,
+      getTenantEmailService: expect.any(Function),
     }));
     expect(validateVault.mock.invocationCallOrder[0]).toBeLessThan(developmentSetup.mock.invocationCallOrder[0]);
 
