@@ -22,8 +22,9 @@ export function normalizeAssetTag(value: string): string {
 
 /** N-1 writers leave identity metadata absent or stale until tenant activation.
  * Read their physical tag; managed rows have a checked, indexed canonical tag. */
-export function effectiveAssetTagSql(): string {
-  return "(CASE WHEN asset_tag_managed THEN asset_tag_normalized ELSE NULLIF(translate(btrim(asset_tag), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), '') END)";
+export function effectiveAssetTagSql(alias?: string): string {
+  const prefix = alias ? `${alias}.` : '';
+  return `(CASE WHEN ${prefix}asset_tag_managed THEN ${prefix}asset_tag_normalized ELSE NULLIF(translate(btrim(${prefix}asset_tag), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), '') END)`;
 }
 
 /** Hold the policy stable until the caller persists its asset. Before explicit

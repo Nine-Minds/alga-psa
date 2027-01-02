@@ -755,7 +755,10 @@ function Row({ theme, label, value }: { theme: Theme; label: string; value: stri
   );
 }
 
-type Translate = (key: string, defaultValue: string, options?: Record<string, unknown>) => string;
+type Translate = (
+  key: string,
+  ...args: [defaultValue: string] | [defaultValue: string, options: Record<string, unknown>]
+) => string;
 
 export function describeReminderLead(minutes: number, t: Translate): string {
   return minutes === 60

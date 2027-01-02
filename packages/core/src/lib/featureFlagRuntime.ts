@@ -168,7 +168,7 @@ export class FeatureFlags {
   private async evaluateUncached(flagKey: string, context: FeatureFlagContext): Promise<FeatureFlagEvaluation> {
     try {
       const client = await this.resolveClient();
-      if (!client) return { status: 'unavailable', enabled: this.getDefaultValue(flagKey) };
+      if (!client) return { status: 'unavailable', enabled: this.getDefaultValue(flagKey), reason: 'not_configured' };
       const distinctId = await this.getDistinctId(context);
       const properties = await this.buildProperties(context);
       const personProperties = properties as Record<string, string>;
@@ -177,7 +177,7 @@ export class FeatureFlags {
         groups: context.tenantId ? { tenant: context.tenantId } : undefined,
       });
       if (enabled === undefined || enabled === null) {
-        return { status: 'unavailable', enabled: this.getDefaultValue(flagKey) };
+        return { status: 'unavailable', enabled: this.getDefaultValue(flagKey), reason: 'lookup_failed' };
       }
 
       const flagValue = Boolean(enabled);
@@ -191,7 +191,7 @@ export class FeatureFlags {
       return { status: 'evaluated', enabled: flagValue };
     } catch (error) {
       console.error(`Error evaluating feature flag ${flagKey}:`, error);
-      return { status: 'unavailable', enabled: this.getDefaultValue(flagKey) };
+      return { status: 'unavailable', enabled: this.getDefaultValue(flagKey), reason: 'lookup_failed' };
     }
   }
 

@@ -9,7 +9,7 @@ export { transferConversationFile, uploadConversationFile, type ConversationFile
 export { readConversationFile, type ConversationFileContent } from './read';
 export { resolveReadableFile } from './access';
 export {
-  abandonConversationFilePublication, assertPublishableSource, prepareConversationFilePublication, publicationCopyId,
+  abandonConversationFilePublication, assertPublishableSource, lockPreparedSharedCopies, prepareConversationFilePublication, publicationCopyId,
   publishConversationFilePublication,
 } from './publication';
 export * from './descriptors';

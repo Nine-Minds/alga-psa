@@ -101,10 +101,53 @@ export class InsufficientStockError extends Error {
   get requested(): number | undefined { return this.detail?.requested; }
 }
 
-/** The serializable form of a stock-level refusal for server-action results; null for other refusals. */
-export function stockConflictResultFrom(error: unknown): StockConflictResult | null {
+/** Count-free refusal copy used when the caller lacks inventory:read. */
+export function redactedStockRefusalMessage(reason: StockRefusalReason): string {
+  switch (reason) {
+    case 'on_hand':
+      return 'Not enough stock is available.';
+    case 'held':
+      return 'Not enough free stock is available. Stock is on hard hold and cannot be used.';
+    default:
+      return 'Not enough free stock is available. Stock is reserved.';
+  }
+}
+
+/**
+ * The serializable form of a stock-level refusal for server-action results; null for other refusals.
+ * Callers must pass `{ includeCounts }` explicitly so numeric stock counts are only returned when
+ * the caller holds inventory:read.
+ */
+export function stockConflictResultFrom(
+  error: unknown,
+  options: { includeCounts: boolean },
+): StockConflictResult | null {
   if (!(error instanceof InsufficientStockError) || !error.detail) return null;
-  return { stockConflict: { ...error.detail, message: error.message } };
+  if (options.includeCounts === true) {
+    return { stockConflict: { ...error.detail, message: error.message } };
+  }
+  return {
+    stockConflict: {
+      reason: error.detail.reason,
+      overrideable: error.detail.overrideable,
+      message: redactedStockRefusalMessage(error.detail.reason),
+    },
+  };
+}
+
+/**
+ * User-facing message for an InsufficientStockError. Redacts count-bearing stock-level refusals
+ * when `includeCounts` is false, while preserving non-count errors (serialized unit unavailable,
+ * missing stock location).
+ */
+export function insufficientStockMessageFrom(
+  error: InsufficientStockError,
+  options: { includeCounts: boolean },
+): string {
+  if (options.includeCounts === true || !error.detail) {
+    return error.message;
+  }
+  return redactedStockRefusalMessage(error.detail.reason);
 }
 
 export type ConsumeDecision =

@@ -167,6 +167,11 @@ export interface CreateExportErrorInput {
   resolution_state?: AccountingExportErrorResolutionState;
 }
 
+export interface FailedExportLineUpdate {
+  line_id: string;
+  notes: string;
+}
+
 export class AccountingExportRepository {
   constructor(private readonly knex: Knex, private readonly tenantId: string | null) {}
 
@@ -230,18 +235,26 @@ export class AccountingExportRepository {
     batchId: string,
     executionId: string,
     notes: string,
-    validationErrors: Omit<CreateExportErrorInput, 'batch_id'>[] = []
+    validationErrors: Omit<CreateExportErrorInput, 'batch_id'>[] = [],
+    failedLines: FailedExportLineUpdate[] = []
   ): Promise<boolean> {
     const tenant = this.requireTenant();
     return this.knex.transaction(async (trx) => {
       const batch = await tenantDb(trx, tenant).table('accounting_export_batches')
         .where({ tenant, batch_id: batchId, status: 'validating', execution_id: executionId })
         .forUpdate().first('batch_id');
-      // Persist validation diagnostics only while this attempt still owns the
+      // Persist failure diagnostics only while this attempt still owns the
       // reservation. A stale worker must not write errors onto a replacement.
       if (!batch) return false;
 
       const scopedRepository = new AccountingExportRepository(trx, tenant);
+      for (const lineUpdate of failedLines) {
+        await scopedRepository.updateLine(lineUpdate.line_id, {
+          status: 'failed',
+          external_document_ref: null,
+          notes: lineUpdate.notes
+        });
+      }
       for (const error of validationErrors) {
         await scopedRepository.addError({ ...error, batch_id: batchId });
       }

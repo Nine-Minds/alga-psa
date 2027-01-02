@@ -20,7 +20,7 @@ export function usePickerText() {
 
   return React.useCallback(
     (key: string, fallback: string, values?: Record<string, string>): string => {
-      const translated = t(key, fallback, values);
+      const translated = t(key, fallback, values ?? {});
       const text =
         !translated || translated === key || translated === `common:${key}` ? fallback : translated;
 

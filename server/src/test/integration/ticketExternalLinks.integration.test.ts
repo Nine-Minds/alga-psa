@@ -222,8 +222,8 @@ describe('ticket external system links', () => {
       ]);
       expect(audits.every((a) => a.actor_user_id === fixture.userId && a.occurred_at && a.source === 'external_link')).toBe(true);
     }
-    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
-    expect(publishEventMock.mock.calls.every((call: any[]) => /^TICKET_EXTERNAL_LINK_/.test(call[0].eventType))).toBe(true);
+    expect(publishEventMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock.mock.calls.every((call: any[]) => /^TICKET_EXTERNAL_LINK_/.test(call[0].eventType))).toBe(true);
   });
 
   it('explicit dedicated creates can share; malformed values and comment sharing fail; inline/import links stay private', async () => {
@@ -336,8 +336,8 @@ describe('ticket external system links', () => {
     );
     expect(updated.external_status).toBe('closed');
 
-    expect(publishEventMock).toHaveBeenCalled();
-    const eventTypes = publishEventMock.mock.calls.map((call: any[]) => call[0].eventType);
+    expect(publishWorkflowEventMock).toHaveBeenCalled();
+    const eventTypes = publishWorkflowEventMock.mock.calls.map((call: any[]) => call[0].eventType);
     expect(eventTypes).toContain('TICKET_EXTERNAL_LINK_ADDED');
     expect(eventTypes).toContain('TICKET_EXTERNAL_LINK_UPDATED');
 
@@ -345,7 +345,7 @@ describe('ticket external system links', () => {
     const after = expectActionSuccess(await getTicketExternalLinks(ticketId));
     expect(after).toHaveLength(0);
 
-    const removeEventTypes = publishEventMock.mock.calls.map((call: any[]) => call[0].eventType);
+    const removeEventTypes = publishWorkflowEventMock.mock.calls.map((call: any[]) => call[0].eventType);
     expect(removeEventTypes).toContain('TICKET_EXTERNAL_LINK_REMOVED');
   });
 
@@ -556,6 +556,20 @@ describe('ticket external system links', () => {
     expect(systems.some((system) => system.key === key)).toBe(false);
   });
 
+  it('link events carry the address a custom system gives the link', async () => {
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    expectActionSuccess(
+      await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' }),
+    );
+    const ticketId = await insertTicket(db, fixture);
+    const link = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-1' }));
+    expectActionSuccess(await removeExternalLink(link.link_id));
+    expect(publishWorkflowEventMock.mock.calls.map(([event]: any[]) => [event.eventType, event.payload.url])).toEqual([
+      ['TICKET_EXTERNAL_LINK_ADDED', 'https://vendor.example/CASE-1'],
+      ['TICKET_EXTERNAL_LINK_REMOVED', 'https://vendor.example/CASE-1'],
+    ]);
+  });
+
   it('T306: deleting a ticket cascades its external links', async () => {
     const ticketId = await insertTicket(db, fixture);
     // Insert the link directly: the FK cascade is what is under test, and going
@@ -618,7 +632,7 @@ describe('ticket external system links', () => {
     const ticketId = await insertTicket(db, fixture);
     const externalId = `history-${uuidv4()}`;
     const link = (realm?: string) => ({ system: 'github', external_id: externalId, ...(realm ? { realm } : { url: 'https://example.com/42' }) });
-    publishEventMock.mockClear();
+    publishWorkflowEventMock.mockClear();
 
     const one = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, ...link('acme/one') }));
     await db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
@@ -632,7 +646,7 @@ describe('ticket external system links', () => {
       'ADDED acme/one', 'ADDED acme/two', 'ADDED null', 'REMOVED acme/one', 'UPDATED acme/one',
     ]);
 
-    const events = publishEventMock.mock.calls.map((call: any[]) => call[0]);
+    const events = publishWorkflowEventMock.mock.calls.map((call: any[]) => call[0]);
     expect(events.map((event) => [event.eventType, event.payload.linkId, event.payload.realm])).toEqual([
       ['TICKET_EXTERNAL_LINK_ADDED', one.link_id, 'acme/one'],
       ['TICKET_EXTERNAL_LINK_ADDED', bare.link_id, null],
@@ -760,6 +774,88 @@ describe('ticket external system links', () => {
     }
   });
 
+  it('T325: a service principal manages links and custom systems within its permissions; a client user does not', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    const system = { key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' };
+    const unused = `${key}_unused`;
+    const denied = { permissionError: expect.stringMatching(/Permission denied/) };
+    const internalUser = userRef.user;
+    try {
+      userRef.user = { ...internalUser, user_type: 'service' };
+      expect(expectActionSuccess(await upsertTenantExternalSystem(system))).toEqual(system);
+      expectActionSuccess(await upsertTenantExternalSystem({ ...system, key: unused }));
+      expect(await deleteTenantExternalSystem(unused)).toEqual({ key: unused });
+      const link = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-1' }));
+      expect(expectActionSuccess(await getTicketExternalLinks(ticketId))).toEqual([link]);
+      expect(await findTicketByExternalLink({ system: key, external_id: 'CASE-1' })).toMatchObject({ ticket_id: ticketId });
+      expect(expectActionSuccess(await updateExternalLink(link.link_id, { external_status: 'Closed' })).external_status).toBe('Closed');
+
+      const writes = async () => [
+        await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-2' }),
+        await updateExternalLink(link.link_id, { external_status: 'Open' }),
+        await removeExternalLink(link.link_id),
+        await upsertTenantExternalSystem({ ...system, label: 'Renamed' }),
+        await deleteTenantExternalSystem(key),
+      ];
+      hasPermissionMock.mockImplementation((async (_user: unknown, _resource: string, action: string) => action === 'read') as any);
+      for (const refused of await writes()) expect(refused).toMatchObject(denied);
+
+      hasPermissionMock.mockResolvedValue(true);
+      userRef.user = { ...internalUser, user_type: 'client', clientId: fixture.clientId };
+      for (const refused of await writes()) expect(refused).toMatchObject(denied);
+
+      userRef.user = { ...internalUser, user_type: 'service' };
+      expect(expectActionSuccess(await getTicketExternalLinks(ticketId))).toMatchObject([{ link_id: link.link_id, external_status: 'Closed' }]);
+      expectActionSuccess(await removeExternalLink(link.link_id));
+      expectActionSuccess(await deleteTenantExternalSystem(key));
+    } finally {
+      userRef.user = internalUser;
+    }
+  });
+
+  it('T327: whoever may change tickets or projects manages the custom systems; a user who may change neither does not', async () => {
+    const may = (...resources: string[]) => hasPermissionMock.mockImplementation((async (_user: unknown, resource: string, action: string) =>
+      action === 'read' || resources.includes(resource)) as any);
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    const keys = async () => expectActionSuccess(await listExternalSystems()).map((system) => system.key);
+    for (const resource of ['ticket', 'project']) {
+      may(resource);
+      expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal' }));
+      expect(await keys()).toContain(key);
+      expect(await deleteTenantExternalSystem(key)).toEqual({ key });
+      expect(await keys()).not.toContain(key);
+    }
+
+    expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal' }));
+    may();
+    for (const refused of [
+      await listExternalSystems(), await upsertTenantExternalSystem({ key, label: 'Renamed' }), await deleteTenantExternalSystem(key),
+    ]) expect(refused).toMatchObject({ permissionError: expect.stringMatching(/Permission denied/) });
+    may('project');
+    expect(expectActionSuccess(await listExternalSystems()).find((system) => system.key === key)?.label).toBe('Vendor Portal');
+    expectActionSuccess(await deleteTenantExternalSystem(key));
+  });
+
+  it('T326: a sync can stamp a link whose system lost its address pattern, and its time alone is not announced', async () => {
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' }));
+    const ticketId = await insertTicket(db, fixture);
+    const link = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-1' }));
+    expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: null }));
+    publishWorkflowEventMock.mockClear();
+
+    expect(expectActionSuccess(await updateExternalLink(link.link_id, { last_synced_at: '2026-12-31T08:00:00.000Z' })).last_synced_at).toBeTruthy();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expectActionSuccess(await updateExternalLink(link.link_id, { external_status: 'Closed', external_updated_at: '2026-12-31T08:00:00.000Z' }));
+    expect(publishWorkflowEventMock.mock.calls.map(([event]: any[]) => event.eventType)).toEqual(['TICKET_EXTERNAL_LINK_UPDATED']);
+
+    // An edit that decides where the link goes still needs a destination.
+    for (const patch of [{ url: null }, { relationship: 'origin' as const }]) {
+      expect(await updateExternalLink(link.link_id, patch)).toMatchObject({ code: 'url_required' });
+    }
+  });
+
   it('T314: create/update reject links with no clickable destination', async () => {
     const ticketId = await insertTicket(db, fixture);
 
@@ -863,7 +959,7 @@ describe('ticket external system links', () => {
       .table('external_entity_links')
       .whereIn('external_id', ['svc-o1', 'svc-o2']);
     expect(links).toHaveLength(0);
-    const linkEvents = publishEventMock.mock.calls.filter(
+    const linkEvents = publishWorkflowEventMock.mock.calls.filter(
       (call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED',
     );
     expect(linkEvents).toHaveLength(0);
@@ -903,7 +999,7 @@ describe('ticket external system links', () => {
     );
     expect(created.ticket_id).toBeTruthy();
     expect(
-      publishEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
+      publishWorkflowEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
     ).toBe(true);
     const createdEvent = publishWorkflowEventMock.mock.calls.find(
       (call: any[]) => call[0].eventType === 'TICKET_CREATED',
@@ -990,7 +1086,7 @@ describe('ticket external system links', () => {
       .where({ ticket_id: ticketId, event_type: 'TICKET_EXTERNAL_LINK_ADDED' });
     expect(audits).toHaveLength(0);
     expect(
-      publishEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
+      publishWorkflowEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
     ).toBe(false);
   });
 
