@@ -30,11 +30,11 @@ import { localizeActionError, withAuth } from '@alga-psa/auth';
 import {
   assertMspOrClientPortalOwnClientPermission,
   assertMspPermission,
-  hasMspOrClientPortalOwnClientPermission,
   hasMspPermission,
   hasMspPermissions,
   isClientPortalUser,
 } from '../lib/authHelpers';
+import { authorizeClientLogoChange } from '../lib/clientLogoAuthorization';
 import { getClientLogoUrlAsync, getClientLogoUrlsBatchAsync, getClientWideLogoUrlAsync } from '../lib/documentsHelpers';
 import { uploadEntityImage, deleteEntityImage, recropEntityLogo, parseLogoCrop } from '@alga-psa/storage';
 import type { LogoCropRect } from '@alga-psa/storage';
@@ -1776,19 +1776,40 @@ const revalidateClientLogoPaths = (clientId: string) => {
   revalidatePath('/'); // Main dashboard that might show client info
 };
 
+async function canAuthorizeClientLogoChange(
+  user: IUserWithRoles,
+  tenant: string,
+  clientId: string
+): Promise<boolean> {
+  try {
+    return await authorizeClientLogoChange(user, tenant, clientId);
+  } catch (error) {
+    console.error('[clientLogoAuthorization] Failed to evaluate client logo access:', error);
+    return false;
+  }
+}
+
+export const getClientLogoChangeAccess = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<boolean> => {
+  return canAuthorizeClientLogoChange(user, tenant, clientId);
+});
+
 export const uploadClientLogo = withAuth(async (
   user,
   { tenant },
   clientId: string,
   formData: FormData
 ): Promise<{ success: boolean; message?: string; imageUrl?: string | null; wideImageUrl?: string | null }> => {
+  if (!await canAuthorizeClientLogoChange(user, tenant, clientId)) {
+    return { success: false, message: 'Permission denied: Cannot update client logo' };
+  }
+
   const file = formData.get('logo') as File;
   if (!file) {
     return { success: false, message: 'No logo file provided' };
-  }
-
-  if (!await hasMspOrClientPortalOwnClientPermission(user, tenant, clientId, 'client', 'update')) {
-    return { success: false, message: 'Permission denied: Cannot update client logo' };
   }
 
   let crop: LogoCropRect | null;
@@ -1819,7 +1840,6 @@ export const uploadClientLogo = withAuth(async (
 
     revalidateClientLogoPaths(clientId);
 
-    console.log(`[uploadClientLogo] Upload process finished successfully for client ${clientId}. Returning URL: ${result.imageUrl}`);
     return { success: true, imageUrl: result.imageUrl, wideImageUrl: result.sourceImageUrl ?? null };
   } catch (error) {
     console.error('[uploadClientLogo] Error during upload process:', error);
@@ -1838,7 +1858,7 @@ export const recropClientLogo = withAuth(async (
   clientId: string,
   crop: LogoCropRect
 ): Promise<{ success: boolean; message?: string; imageUrl?: string | null }> => {
-  if (!await hasMspOrClientPortalOwnClientPermission(user, tenant, clientId, 'client', 'update')) {
+  if (!await canAuthorizeClientLogoChange(user, tenant, clientId)) {
     return { success: false, message: 'Permission denied: Cannot update client logo' };
   }
 
@@ -1877,7 +1897,7 @@ export const deleteClientLogo = withAuth(async (
   { tenant },
   clientId: string
 ): Promise<{ success: boolean; message?: string }> => {
-  if (!await hasMspOrClientPortalOwnClientPermission(user, tenant, clientId, 'client', 'update')) {
+  if (!await canAuthorizeClientLogoChange(user, tenant, clientId)) {
     return { success: false, message: 'Permission denied: Cannot delete client logo' };
   }
 

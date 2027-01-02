@@ -88,6 +88,7 @@ import {
   } from './clientDetailsEntraSyncAction';
 import { useEntraSyncPermission } from './useEntraSyncPermission';
 import { useClientUpdatePermission } from './useClientUpdatePermission';
+import { useClientLogoChangeAccess } from './useClientLogoChangeAccess';
 
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -241,6 +242,7 @@ interface ClientDetailsProps {
   initialHuduContext?: { connected: boolean; mapped: boolean } | PromiseLike<{ connected: boolean; mapped: boolean } | undefined>;
   initialCredentialsTierOk?: boolean | PromiseLike<boolean | undefined>;
   initialCanUpdateClient?: boolean | PromiseLike<boolean | undefined>;
+  initialCanChangeLogo?: boolean | PromiseLike<boolean | undefined>;
   /** Optional server-seeded seat-trial recovery eligibility for the co-managed integration seam. */
   initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
   /** Server-started command-center tile data (un-awaited promises); full-page route only. */
@@ -298,6 +300,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   initialHuduContext,
   initialCredentialsTierOk,
   initialCanUpdateClient,
+  initialCanChangeLogo,
   initialSeatTrialRecovery,
   initialPulse,
   initialTimeline,
@@ -426,6 +429,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const entraSyncPermission = useEntraSyncPermission(initialCanManageEntraSync);
   const clientUpdatePermission = useClientUpdatePermission(initialCanUpdateClient);
   const canUpdateClient = clientUpdatePermission.canUpdate;
+  const clientLogoChangeAccess = useClientLogoChangeAccess(client.client_id, initialCanChangeLogo);
+  const canChangeLogo = clientLogoChangeAccess.canChangeLogo;
 
   const isSurveyPromise = typeof surveySummaryProp === 'object' && surveySummaryProp !== null && 'then' in surveySummaryProp;
   const [surveySummary, setSurveySummary] = useState<SurveyClientSatisfactionSummary | null>(
@@ -2174,7 +2179,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       uploadAction={uploadClientLogo}
       deleteAction={deleteClientLogo}
       recropAction={recropClientLogo}
-      canModify={canUpdateClient}
+      canModify={canUpdateClient && canChangeLogo}
       cropWideToSquare
       previewShape="auto"
       onImageChange={async (newLogoUrl, newWideUrl) => {

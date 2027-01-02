@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getCurrentProductPrincipalMock = vi.fn();
 const getClientByIdMock = vi.fn();
 const canManageEntraSyncMock = vi.fn();
+const getClientLogoChangeAccessMock = vi.fn();
 const checkCurrentUserPermissionMock = vi.fn();
 const getClientPulseMock = vi.fn();
 const listClientTimelineMock = vi.fn();
@@ -42,6 +43,7 @@ vi.mock('@/lib/service-requests/mspSubmitAccess', () => ({
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: getClientByIdMock,
   canManageEntraSync: canManageEntraSyncMock,
+  getClientLogoChangeAccess: getClientLogoChangeAccessMock,
 }));
 
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
@@ -128,6 +130,7 @@ describe('MSP client detail page product composition', () => {
     vi.clearAllMocks();
     getClientByIdMock.mockResolvedValue({ client_id: 'client-1', client_name: 'Acme' });
     canManageEntraSyncMock.mockResolvedValue(false);
+    getClientLogoChangeAccessMock.mockResolvedValue(true);
     checkCurrentUserPermissionMock.mockResolvedValue(true);
     getClientPulseMock.mockResolvedValue({});
     listClientTimelineMock.mockResolvedValue({ items: [], nextCursor: null });
@@ -156,6 +159,9 @@ describe('MSP client detail page product composition', () => {
 
     expect(props.isAlgaDeskMode).toBe(false);
     expect(props.initialSoftware).toBeDefined();
+    expect(props.initialCanChangeLogo).toBeDefined();
+    await expect(props.initialCanChangeLogo).resolves.toBe(true);
+    expect(getClientLogoChangeAccessMock).toHaveBeenCalledWith('client-1');
     expect(getClientSoftwareSummaryMock).toHaveBeenCalledWith({
       clientId: 'client-1',
       page: 1,
@@ -176,5 +182,6 @@ describe('MSP client detail page product composition', () => {
     expect(listClientTimelineMock).not.toHaveBeenCalled();
     expect(getClientSoftwareSummaryMock).not.toHaveBeenCalled();
     expect(getSurveyClientSummaryMock).not.toHaveBeenCalled();
+    expect(getClientLogoChangeAccessMock).not.toHaveBeenCalled();
   });
 });

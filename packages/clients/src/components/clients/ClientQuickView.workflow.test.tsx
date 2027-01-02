@@ -109,7 +109,11 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, title, footer }: any) => isOpen ? <section aria-label={title}>{children}{footer}</section> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
-vi.mock('@alga-psa/ui/components/EntityImageUpload', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/EntityImageUpload', () => ({
+  default: ({ canModify }: { canModify?: boolean }) => (
+    <div data-testid="entity-image-upload" data-can-modify={String(canModify)} />
+  ),
+}));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => <div role="status">Loading</div> }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ usePageSaveShortcut: vi.fn(), usePanelSubmitShortcut: vi.fn() }));
@@ -677,5 +681,66 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByTestId('client-data')).toBeNull();
   }, 8000);
+
+  it.each([
+    {
+      label: 'allowed when logo fields are unrestricted',
+      access: { redactedFields: [], writeRestrictedFields: [], canUpdate: true },
+      expectedCanModify: 'true',
+    },
+    {
+      label: 'allowed when only client_name is write-restricted',
+      access: { redactedFields: [], writeRestrictedFields: ['client_name'], canUpdate: true },
+      expectedCanModify: 'true',
+    },
+    {
+      label: 'disabled when square logo is read-hidden',
+      access: { redactedFields: ['logoUrl'], writeRestrictedFields: [], canUpdate: true },
+      expectedCanModify: 'false',
+    },
+    {
+      label: 'disabled when wide logo is read-hidden',
+      access: { redactedFields: ['logoWideUrl'], writeRestrictedFields: [], canUpdate: true },
+      expectedCanModify: 'false',
+    },
+    {
+      label: 'disabled when client_name is read-hidden',
+      access: { redactedFields: ['client_name'], writeRestrictedFields: [], canUpdate: true },
+      expectedCanModify: 'false',
+    },
+    {
+      label: 'disabled when square logo is write-restricted',
+      access: { redactedFields: [], writeRestrictedFields: ['logoUrl'], canUpdate: true },
+      expectedCanModify: 'false',
+    },
+    {
+      label: 'disabled when wide logo is write-restricted',
+      access: { redactedFields: [], writeRestrictedFields: ['logoWideUrl'], canUpdate: true },
+      expectedCanModify: 'false',
+    },
+    {
+      label: 'disabled when client update access is false',
+      access: { redactedFields: [], writeRestrictedFields: [], canUpdate: false },
+      expectedCanModify: 'false',
+    },
+  ])('sets logo control canModify as $label', async ({ access, expectedCanModify }) => {
+    actions.loadClient.mockResolvedValueOnce({
+      client_id: 'client-1',
+      client_name: 'Acme',
+      client_type: 'company',
+      properties: {},
+      quickViewAccess: {
+        canDelete: false,
+        canManageLocations: true,
+        canCreateTicket: true,
+        ...access,
+      },
+    } as any);
+
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
+
+    const logoUpload = await screen.findByTestId('entity-image-upload');
+    expect(logoUpload).toHaveAttribute('data-can-modify', expectedCanModify);
+  });
 
 });
