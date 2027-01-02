@@ -65,11 +65,11 @@ export default function TicketChargeEditDialog({
         <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="space-y-field">
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
           <div className="flex items-center gap-toolbar">
-            <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || value <= 1}
+            <Button id={`${id}-decrease-button`} type="button" variant="outline" size="icon" disabled={saving || quantityLocked || !valid || value <= 1}
               aria-label={t('fixedFeeServices.decreaseQuantity')} onClick={() => setValue((value ?? 1) - 1)}><Minus className="h-4 w-4" /></Button>
             <NumericInput id={`${id}-quantity-input`} maxDecimals={0} min={1} max={2147483647} required value={value}
               disabled={saving || quantityLocked} onChange={setValue} />
-            <Button id={`${id}-increase-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || value >= 2147483647}
+            <Button id={`${id}-increase-button`} type="button" variant="outline" size="icon" disabled={saving || quantityLocked || !valid || value >= 2147483647}
               aria-label={t('fixedFeeServices.increaseQuantity')} onClick={() => setValue((value ?? 0) + 1)}><Plus className="h-4 w-4" /></Button>
           </div>
           {quantityLocked && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('chargeEdit.errors.serialized')}</p>}

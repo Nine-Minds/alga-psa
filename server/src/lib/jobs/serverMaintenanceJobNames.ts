@@ -20,6 +20,8 @@ export const SERVER_MAINTENANCE_JOBS = {
   recoverCommentPublications: 'recover-comment-publications',
   // Removes abandoned conversation uploads and unsent publication copies past their retention window.
   conversationFileCleanup: 'conversation-file-cleanup',
+  // Purges the stored message of held conversation replies past retention (EE-only; inert in CE).
+  heldReplySourceCleanup: 'held-reply-source-cleanup',
   // Deletes the artifacts of tenant data exports past their 7-day expiry and marks the row expired.
   tenantExportRetention: 'tenant-export-retention',
   createNextTimePeriods: 'create-next-time-periods',
@@ -32,6 +34,7 @@ export const SERVER_MAINTENANCE_JOBS = {
   // Outbound AlgaPay sync engine (shared CE + EE; dark no-op when unconfigured or unconnected).
   algapaySync: 'algapay-sync',
   algapayAdjustmentCredit: 'algapay-adjustment-credit',
+  algapayAdjustmentNotices: 'algapay-adjustment-notices',
   // Deletes expired webhook subscriptions and those whose MCP owner is inactive or gone.
   cleanupExpiredWebhookSubscriptions: 'cleanup-expired-webhook-subscriptions',
   // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE and for tenants with no rules).

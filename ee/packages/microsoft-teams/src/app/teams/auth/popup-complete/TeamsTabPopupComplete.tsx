@@ -35,14 +35,14 @@ export function TeamsTabPopupComplete() {
 
   return (
     <Card className="m-page-edge p-card text-sm text-gray-700">
-      <div className="space-y-2">
+      <div className="space-y-head">
         <h1 className="text-lg font-semibold text-gray-900">Signed in</h1>
         {status.kind === 'initializing' ? (
           <p>Finalizing your Teams session…</p>
         ) : status.kind === 'notified' ? (
           <p>You can close this window if it does not close automatically.</p>
         ) : (
-          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+          <p className="rounded-md border border-red-200 bg-red-50 p-inset text-red-700">
             {status.message}
           </p>
         )}

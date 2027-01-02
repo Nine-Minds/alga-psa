@@ -130,7 +130,9 @@
           "pending": "Serviceverzoek ingediend: {{name}}",
           "succeeded": "Serviceverzoek afgehandeld: {{name}}",
           "failed": "Serviceverzoek mislukt: {{name}}",
-          "cancelled": "Serviceverzoek geannuleerd: {{name}}"
+          "cancelled": "Serviceverzoek geannuleerd: {{name}}",
+          "awaiting_payment": "Serviceverzoek wacht op betaling: {{name}}",
+          "unpaid": "Serviceverzoek niet betaald: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",
@@ -322,25 +324,6 @@
         "tryAnother": "Ander e-mailadres proberen"
       }
     },
-    "register": {
-      "emailLabel": "E-mailadres",
-      "checkingEmail": "E-mailadres controleren...",
-      "existingContactsOnly": "Registratie is alleen mogelijk voor bestaande contactpersonen. Neem contact op met uw beheerder.",
-      "contactVerified": "Contactpersoon geverifieerd. Maak uw wachtwoord aan.",
-      "passwordPlaceholder": "Maak een wachtwoord aan",
-      "passwordMustContain": "Wachtwoord moet bevatten:",
-      "completeRequiredFields": "Vul de verplichte velden in:",
-      "creatingAccount": "Bezig met account aanmaken...",
-      "createAccount": "Account aanmaken",
-      "failed": "Registratie mislukt",
-      "unexpectedError": "Er is een onverwachte fout opgetreden tijdens de registratie.",
-      "missing": {
-        "email": "E-mail",
-        "validEmail": "Geldig e-mailadres",
-        "verifiedContact": "Geverifieerd e-mailadres van de contactpersoon",
-        "validPassword": "Geldig wachtwoord"
-      }
-    },
     "ssoNoMatchTitle": "SSO-aanmelding mislukt",
     "ssoNoMatch": {
       "no_matching_user": "Geen enkel account van het klantenportaal komt overeen met {{providerEmail}}. Meld u aan met uw wachtwoord of neem contact op met uw dienstverlener.",
@@ -353,22 +336,10 @@
     "configurationTitle": "Aanmelden mislukt",
     "configurationMessage": "Aanmelden is mislukt. Probeer het opnieuw of neem contact op met uw dienstverlener.",
     "registration": {
-      "messages": {
-        "verified": "Gebruiker geverifieerd en geregistreerd"
-      },
-      "errors": {
-        "verifyFailed": "Gebruiker kon niet worden geverifieerd en geregistreerd",
-        "invalidToken": "Ongeldig token",
-        "tokenExpired": "Token verlopen",
-        "tokenNotActive": "Token is nog niet actief",
-        "unknown": "Onbekende fout"
-      },
       "user": "Gebruiker",
       "clientPortalUser": "Klantenportaalgebruiker",
       "mspUser": "MSP-gebruiker",
-      "resetExpiration": "1 uur",
-      "verificationExpiration": "24 uur",
-      "superadminRole": "Superbeheerdersrol"
+      "resetExpiration": "1 uur"
     },
     "clientLogoAlt": "Bedrijfslogo",
     "logoAlt": "Logo",
@@ -1438,7 +1409,8 @@
       "jobNotFound": "Achtergrondtaak niet gevonden",
       "quoteInvalidState": "De offerte heeft niet de juiste status voor deze actie",
       "rejectionCommentRequired": "Een toelichting bij de afwijzing is verplicht",
-      "emailSendFailed": "Het verzenden van de e-mail kon niet worden gestart"
+      "emailSendFailed": "Het verzenden van de e-mail kon niet worden gestart",
+      "creditRequestInvalid": "Dat verzoek is niet geldig."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket niet gevonden of toegang geweigerd",
@@ -1637,6 +1609,17 @@
       "completedInPeriod": "Voltooid in de periode",
       "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
       "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
+    }
+  },
+  "notices": {
+    "dismiss": "Melding sluiten",
+    "showMore": "+{{remaining}} meer",
+    "showFewer": "Minder tonen",
+    "defaultLinkLabel": "Meer informatie",
+    "severity": {
+      "info": "Informatie",
+      "warning": "Waarschuwing",
+      "critical": "Kritiek"
     }
   }
 }

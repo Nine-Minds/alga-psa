@@ -200,7 +200,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
           <div className="flex items-center gap-toolbar">
             <div
               className={[
-                'flex items-center gap-toolbar rounded-md px-2 py-1',
+                'flex items-center gap-toolbar rounded-md px-inset-x py-fact',
                 yoloEnabled ? 'bg-destructive/10 ring-1 ring-destructive/30' : 'bg-muted ring-1 ring-border',
               ].join(' ')}
             >
@@ -247,8 +247,8 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
           <div className="relative">
             <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] shadow-sm overflow-hidden">
               <div className="flex items-start gap-block px-dialog-x py-dialog-y">
-                <Search className="h-5 w-5 text-[rgb(var(--color-text-400))] mt-1" />
-                <div className="flex-1 min-w-0 flex flex-col gap-2">
+                <Search className="h-5 w-5 text-[rgb(var(--color-text-400))] mt-title" />
+                <div className="flex-1 min-w-0 flex flex-col gap-head">
                   {mentions.length > 0 && (
                     <div className="chat-mention-chips">
                       {mentions.map((m) => (
@@ -272,7 +272,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
                   />
                 </div>
               </div>
-              <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-tile-x py-2">
+              <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-tile-x py-list-row">
                 <div className="text-xs text-[rgb(var(--color-text-500))]">{hintText}</div>
                 <Button
                   id="quick-ask-submit"
@@ -295,7 +295,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
             )}
           </div>
         ) : (
-          <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated overflow-hidden min-h-[520px]">
+          <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated overflow-hidden min-h-[32.5rem]">
             <div className="px-tile-x py-tile-y border-b border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] text-xs text-[rgb(var(--color-text-600))] flex items-center justify-between">
               <span>{t('quickAsk.followUpNotice')}</span>
               {!activeChatId ? (

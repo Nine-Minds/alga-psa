@@ -500,7 +500,6 @@ describe('ProjectMaterialsDrawer', () => {
     await waitFor(() => {
       expect(actions.addProjectMaterial).toHaveBeenCalledWith({
         project_id: 'project-1',
-        client_id: 'client-1',
         service_id: 'service-1',
         quantity: 2,
         rate: 1500,
@@ -576,6 +575,99 @@ describe('ProjectMaterialsDrawer', () => {
       expect(await screen.findByText(/Only 3 available\. 7 on hand is on hard hold for sales orders or projects/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Add anyway' })).not.toBeInTheDocument();
       expect(actions.addProjectMaterial).toHaveBeenCalledTimes(1);
+    });
+
+    it('redacted on_hand conflict renders clean count-free copy with no NaN or numbers', async () => {
+      const actions = await import('../src/actions/materialCatalogActions');
+      vi.mocked(actions.addProjectMaterial).mockResolvedValueOnce({
+        stockConflict: { reason: 'on_hand', overrideable: false, message: 'Not enough stock is available.' },
+      } as any);
+
+      await openFormAndSubmit();
+
+      const msg = await screen.findByText('Not enough stock is available.');
+      expect(msg.textContent).not.toMatch(/NaN|undefined|\d/);
+      expect(screen.queryByRole('button', { name: 'Add anyway' })).not.toBeInTheDocument();
+    });
+
+    it('redacted held conflict renders clean count-free copy with no NaN or numbers', async () => {
+      const actions = await import('../src/actions/materialCatalogActions');
+      vi.mocked(actions.addProjectMaterial).mockResolvedValueOnce({
+        stockConflict: { reason: 'held', overrideable: false, message: 'Not enough free stock is available. Stock is on hard hold and cannot be used.' },
+      } as any);
+
+      await openFormAndSubmit();
+
+      const msg = await screen.findByText(/Stock is on hard hold for sales orders or projects and can't be used here\./);
+      expect(msg.textContent).not.toMatch(/NaN|undefined|\d/);
+      expect(screen.queryByRole('button', { name: 'Add anyway' })).not.toBeInTheDocument();
+    });
+
+    it('redacted reserved conflict renders count-free confirmation and retries with allow_reserved_override', async () => {
+      const actions = await import('../src/actions/materialCatalogActions');
+      vi.mocked(actions.addProjectMaterial)
+        .mockResolvedValueOnce({
+          stockConflict: { reason: 'reserved', overrideable: true, message: 'Not enough free stock is available. Stock is reserved.' },
+        } as any)
+        .mockResolvedValueOnce({ project_material_id: 'm-new' } as any);
+
+      await openFormAndSubmit();
+
+      expect(await screen.findByText('Stock is reserved for a sales order or project')).toBeInTheDocument();
+      const body = screen.getByText(/Not enough free stock is available because stock is reserved for sales orders or projects/);
+      expect(body.textContent).not.toMatch(/NaN|undefined|\d/);
+
+      screen.getByRole('button', { name: 'Add anyway' }).click();
+      await waitFor(() => expect(actions.addProjectMaterial).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(actions.addProjectMaterial).mock.calls[1][0]).toMatchObject({
+        service_id: 'service-1',
+        quantity: 5,
+        allow_reserved_override: true,
+      });
+    });
+  });
+
+  describe('catalog unit cost', () => {
+    // A caller without service:update receives no cost keys at all.
+    const visible = { cost: 4000, cost_currency: 'USD' };
+    const amount = formatCurrencyFromMinorUnits(4000, 'en-US', 'USD');
+
+    async function selectProduct(cost: Partial<CatalogPickerItem>) {
+      mockProducts = [{ service_id: 'service-1', service_name: 'Widget', sku: null, ...cost } as CatalogPickerItem];
+      mockPrices = [{ service_id: 'service-1', currency_code: 'USD', rate: 1000 } as IServicePrice];
+      render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
+      await screen.findByRole('option', { name: /Widget/ });
+      fireEvent.change(screen.getByTestId('async-searchable-select'), { target: { value: 'service-1' } });
+      return (await screen.findByText('Catalog unit cost')).parentElement!;
+    }
+
+    async function editMaterial(cost: Partial<IProjectMaterial>) {
+      mockMaterials = [{
+        project_material_id: 'material-1', project_id: 'project-1', client_id: 'client-1',
+        service_id: 'service-1', service_name: 'Widget', quantity: 1, rate: 5000,
+        currency_code: 'USD', is_billed: false, ...cost,
+      } as IProjectMaterial];
+      render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
+      await screen.findByText('Widget');
+      fireEvent.click(screen.getByRole('button', { name: 'Edit product' }));
+      return screen.findByText(/Catalog unit cost/);
+    }
+
+    it('shows "Not configured" in the add form when the product carries no cost keys', async () => {
+      expect(await selectProduct({})).toHaveTextContent('Not configured');
+    });
+
+    it('shows a visible cost in the add form', async () => {
+      expect(await selectProduct(visible)).toHaveTextContent(amount);
+    });
+
+    it('shows "Not configured" in the edit dialog when the material carries no cost keys', async () => {
+      expect(await editMaterial({})).toHaveTextContent('Not configured');
+    });
+
+    it('shows a visible cost in the edit dialog', async () => {
+      expect(await editMaterial({ catalog_unit_cost: 4000, catalog_cost_currency: 'USD' })).toHaveTextContent(amount);
     });
   });
 

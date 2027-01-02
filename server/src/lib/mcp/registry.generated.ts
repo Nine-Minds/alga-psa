@@ -10,7 +10,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/auth/google/callback",
     "displayName": "Handle Google OAuth callback",
     "summary": "Handle Google OAuth callback",
-    "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler decodes the state to find the tenant and email provider, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+    "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, checks the provider, OAuth client and redirect URI, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
     "tags": [
       "Auth"
     ],
@@ -30,10 +30,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "state",
         "in": "query",
         "required": false,
-        "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+        "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
         "schema": {
           "type": "string",
-          "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+          "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
         }
       },
       {
@@ -64,7 +64,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/auth/microsoft/callback",
     "displayName": "Handle Microsoft OAuth callback",
     "summary": "Handle Microsoft OAuth callback",
-    "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler decodes tenant/provider context from state, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+    "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
     "tags": [
       "Auth"
     ],
@@ -84,10 +84,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "state",
         "in": "query",
         "required": false,
-        "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+        "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
         "schema": {
           "type": "string",
-          "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+          "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
         }
       },
       {
@@ -12480,10 +12480,18 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "approvalRequired": false,
     "parameters": [],
     "responseBodySchema": {
-      "type": "array",
-      "items": {
-        "$ref": "#/components/schemas/RmmIntegrationStatus"
-      }
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RmmIntegrationStatus"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
     }
   },
   {
@@ -12502,90 +12510,22 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string",
-          "description": "RMM provider slug."
-        },
-        "integrationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the integration is connected and enabled."
-        },
-        "syncStatus": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."
-        },
-        "syncError": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Failure detail from the last run, when it failed."
-        },
-        "connectedAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time"
-        },
-        "lastSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Any sync, scheduled or manual. A manual full sync advances this too."
-        },
-        "lastIncrementalSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
-        },
-        "deviceCount": {
-          "type": "integer",
-          "description": "Assets currently attributed to this provider."
-        },
-        "deviceSyncEnabled": {
-          "type": "boolean",
-          "description": "Whether a recurring device sync is scheduled."
-        },
-        "deviceSyncIntervalMinutes": {
-          "type": "integer",
-          "description": "Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true."
+        "data": {
+          "$ref": "#/components/schemas/RmmIntegrationStatus"
         }
       },
       "required": [
-        "provider",
-        "integrationId",
-        "isActive",
-        "syncStatus",
-        "syncError",
-        "connectedAt",
-        "lastSyncAt",
-        "lastIncrementalSyncAt",
-        "deviceCount",
-        "deviceSyncEnabled",
-        "deviceSyncIntervalMinutes"
+        "data"
       ]
     }
   },
@@ -12605,10 +12545,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
@@ -12623,7 +12563,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "integer",
           "minimum": 15,
           "maximum": 1440,
-          "description": "Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are rejected rather than clamped, so the stored cadence is always the one requested. Every run spends provider API quota, and on some providers an incremental run still reads the whole device list."
+          "description": "Cadence in minutes. If omitted, the saved cadence is set to 60 minutes."
         }
       },
       "required": [
@@ -12633,80 +12573,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string",
-          "description": "RMM provider slug."
-        },
-        "integrationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the integration is connected and enabled."
-        },
-        "syncStatus": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Last sync outcome: 'completed', 'error', 'syncing', or 'pending'."
-        },
-        "syncError": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Failure detail from the last run, when it failed."
-        },
-        "connectedAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time"
-        },
-        "lastSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Any sync, scheduled or manual. A manual full sync advances this too."
-        },
-        "lastIncrementalSyncAt": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "date-time",
-          "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
-        },
-        "deviceCount": {
-          "type": "integer",
-          "description": "Assets currently attributed to this provider."
-        },
-        "deviceSyncEnabled": {
-          "type": "boolean",
-          "description": "Whether a recurring device sync is scheduled."
-        },
-        "deviceSyncIntervalMinutes": {
-          "type": "integer",
-          "description": "Cadence in minutes, 15 to 1440. Meaningful only when deviceSyncEnabled is true."
+        "data": {
+          "$ref": "#/components/schemas/RmmIntegrationStatus"
         }
       },
       "required": [
-        "provider",
-        "integrationId",
-        "isActive",
-        "syncStatus",
-        "syncError",
-        "connectedAt",
-        "lastSyncAt",
-        "lastIncrementalSyncAt",
-        "deviceCount",
-        "deviceSyncEnabled",
-        "deviceSyncIntervalMinutes"
+        "data"
       ]
     }
   },
@@ -12716,7 +12588,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/integrations/rmm/{provider}/sync",
     "displayName": "Run a device sync now",
     "summary": "Run a device sync now",
-    "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the sync cursor untouched, so the unread window is retried rather than skipped.",
+    "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the shared sync cursor untouched. UniFi always scans every mapped site, including when syncType is omitted or set to incremental.",
     "tags": [
       "RMM Integrations"
     ],
@@ -12726,10 +12598,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "provider",
         "in": "path",
         "required": true,
-        "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+        "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
         "schema": {
           "type": "string",
-          "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+          "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
         }
       }
     ],
@@ -12742,41 +12614,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "full",
             "incremental"
           ],
-          "description": "Defaults to incremental, which resumes from the same cursor the schedule uses. 'full' re-reads every device regardless of when it was last seen."
+          "default": "incremental",
+          "description": "Defaults to incremental. For providers with a cursor, full reads the entire inventory. UniFi scans every mapped site for either value."
         }
       }
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
-        "provider": {
-          "type": "string"
-        },
-        "syncType": {
-          "type": "string",
-          "enum": [
-            "full",
-            "incremental"
-          ]
-        },
-        "devicesProcessed": {
-          "type": "integer"
-        },
-        "startedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "finishedAt": {
-          "type": "string",
-          "format": "date-time"
+        "data": {
+          "$ref": "#/components/schemas/RmmSyncTriggerResponse"
         }
       },
       "required": [
-        "provider",
-        "syncType",
-        "devicesProcessed",
-        "startedAt",
-        "finishedAt"
+        "data"
       ]
     }
   },
@@ -13454,7 +13305,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients",
     "displayName": "Create client",
     "summary": "Create client",
-    "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission.",
+    "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission. Billing values other than the new-client defaults (billing_cycle monthly, auto_invoice false) also need billing:update; without it the client is created with default billing settings and data.warnings names the fields that were not saved.",
     "tags": [
       "Clients"
     ],
@@ -13861,6 +13712,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "items": {
                 "type": "string"
               }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Fields that were supplied but not saved. Absent when everything was saved."
             }
           },
           "required": [
@@ -22941,7 +22799,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/email/oauth/initiate",
     "displayName": "Initiate email OAuth flow",
     "summary": "Initiate email OAuth flow",
-    "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie. The handler builds secure OAuth state containing tenant, user, providerId, redirect URI, timestamp, and nonce, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
+    "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie for an internal user with ticket_settings:update, and a providerId. The handler issues signed, single-use state bound to the tenant, user, provider, OAuth client and redirect URI, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
     "tags": [
       "Email"
     ],
@@ -22961,12 +22819,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "redirectUri": {
           "type": "string",
           "format": "uri",
-          "description": "Optional OAuth callback URI. If omitted, the server builds /api/auth/{provider}/callback from the configured base URL."
+          "description": "Optional OAuth callback URI. For Google it must be this deployment's own /api/auth/google/callback, which is also the default."
         },
         "providerId": {
           "type": "string",
           "format": "uuid",
-          "description": "Email provider configuration ID to carry through OAuth state and use during callback token persistence."
+          "description": "Email provider configuration ID. Required for Google, and must be a Google provider in the caller's tenant."
         }
       },
       "required": [
@@ -22998,7 +22856,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "state": {
           "type": "string",
-          "description": "Base64-encoded OAuth state containing tenant, userId, providerId, redirectUri, timestamp, nonce, and hosted flag."
+          "description": "Opaque signed OAuth state. Single-use and expires after 10 minutes. Clients must not decode or modify it."
         }
       },
       "required": [
@@ -30598,7 +30456,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/history",
     "displayName": "Get invoice lifecycle history",
     "summary": "Get invoice lifecycle history",
-    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
+    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external, invoice_auto_finalize_refused) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source); an invoice_auto_finalize_refused entry also has reason (why the invoice was not finalized automatically and stayed a draft).",
     "tags": [
       "Invoices"
     ],
@@ -41899,7 +41757,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/service-requests/{definitionId}/submissions",
     "displayName": "Submit a service request on behalf of a client contact",
     "summary": "Submit a service request on behalf of a client contact",
-    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
+    "description": "Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. When executionStatus is awaiting_payment, data.paymentLink holds a bearer checkout link (url and expiresAt) to pass only to the buyer; the link expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).",
     "tags": [
       "Service Requests"
     ],
@@ -41956,8 +41814,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "string",
               "enum": [
                 "pending",
+                "awaiting_payment",
                 "succeeded",
                 "failed",
+                "unpaid",
                 "cancelled"
               ]
             },
@@ -41967,12 +41827,27 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ],
               "format": "uuid"
+            },
+            "paymentLink": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ServiceRequestPaymentLink"
+                },
+                {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Hosted payment link when executionStatus is awaiting_payment, or null when there is nothing to pay or no active link can be read. Treat as a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while open."
+                }
+              ]
             }
           },
           "required": [
             "submissionId",
             "executionStatus",
-            "ticketId"
+            "ticketId",
+            "paymentLink"
           ]
         }
       },
@@ -45965,7 +45840,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "tags",
                   "comment",
                   "changes",
-                  "comments"
+                  "comments",
+                  "external_link"
                 ]
               }
             },
@@ -46013,7 +45889,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "due_date",
                   "priority_id",
                   "priority_name",
-                  "tags"
+                  "tags",
+                  "external_link"
                 ]
               }
             },
@@ -46198,7 +46075,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments, external_link; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags, external_link; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -46952,7 +46829,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "tags",
                   "comment",
                   "changes",
-                  "comments"
+                  "comments",
+                  "external_link"
                 ]
               }
             },
@@ -47000,7 +46878,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "due_date",
                   "priority_id",
                   "priority_name",
-                  "tags"
+                  "tags",
+                  "external_link"
                 ]
               }
             },
@@ -47185,7 +47064,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               }
             }
           },
-          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
+          "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, previous_priority_id, previous_priority_name, new_priority_id, new_priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, previous_assigned_to, previous_assigned_to_name, assigned_team_id, sla_policy_id, sla_policy_name, sla_stage, sla_target_at, sla_breached_at, sla_overdue_seconds, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments, external_link; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, comment, comment_id, checklist, checklist_items, previous_assigned_to, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags, external_link; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, requested_by_user_id, requested_at, approved_by_user_id, approved_at, rejected_by_user_id, rejected_at, rejection_note, checkin_requested_by_user_id, checkin_requested_at, method, signer_name, accepted_at, declined_at, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
         },
         "payload_transformation": {
           "type": "object",
@@ -47821,7 +47700,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/workflows/tasks",
     "displayName": "List workflow tasks",
     "summary": "List workflow tasks",
-    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+    "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
     "tags": [
       "Workflow Tasks v1"
     ],
@@ -49554,7 +49433,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/{id}/tasks",
     "displayName": "List project tasks",
     "summary": "List project tasks",
-    "description": "Returns all tasks for the specified project UUID. Use this endpoint to identify a task by task_name before fetching or updating it.",
+    "description": "Returns all tasks for the specified project UUID. Use this endpoint to identify a task by task_name before fetching or updating it. external_system, external_id and external_realm keep only tasks linked to that external record.",
     "tags": [
       "Projects"
     ],
@@ -49569,6 +49448,36 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "format": "uuid",
           "description": "Project UUID."
+        }
+      },
+      {
+        "name": "external_system",
+        "in": "query",
+        "required": false,
+        "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.",
+        "schema": {
+          "type": "string",
+          "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+        }
+      },
+      {
+        "name": "external_id",
+        "in": "query",
+        "required": false,
+        "description": "Only records linked to this external id.",
+        "schema": {
+          "type": "string",
+          "description": "Only records linked to this external id."
+        }
+      },
+      {
+        "name": "external_realm",
+        "in": "query",
+        "required": false,
+        "description": "Only records with a link stored with this site. An empty value is ignored.",
+        "schema": {
+          "type": "string",
+          "description": "Only records with a link stored with this site. An empty value is ignored."
         }
       }
     ],
@@ -49608,7 +49517,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/{id}/phases/{phaseId}/tasks",
     "displayName": "List project phase tasks",
     "summary": "List project phase tasks",
-    "description": "Returns all tasks for the specified project phase. Both id and phaseId must be UUID path parameters.",
+    "description": "Returns all tasks for the specified project phase. Both id and phaseId must be UUID path parameters. external_system, external_id and external_realm keep only tasks linked to that external record.",
     "tags": [
       "Projects"
     ],
@@ -49634,6 +49543,36 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "format": "uuid",
           "description": "Project phase UUID."
+        }
+      },
+      {
+        "name": "external_system",
+        "in": "query",
+        "required": false,
+        "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.",
+        "schema": {
+          "type": "string",
+          "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+        }
+      },
+      {
+        "name": "external_id",
+        "in": "query",
+        "required": false,
+        "description": "Only records linked to this external id.",
+        "schema": {
+          "type": "string",
+          "description": "Only records linked to this external id."
+        }
+      },
+      {
+        "name": "external_realm",
+        "in": "query",
+        "required": false,
+        "description": "Only records with a link stored with this site. An empty value is ignored.",
+        "schema": {
+          "type": "string",
+          "description": "Only records with a link stored with this site. An empty value is ignored."
         }
       }
     ],
@@ -49662,7 +49601,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/projects/{id}/phases/{phaseId}/tasks",
     "displayName": "Create project phase task",
     "summary": "Create project phase task",
-    "description": "Creates a new task in the specified project phase. Resolve phaseId from the project phases and project_status_mapping_id from the project task status mappings before calling this endpoint.",
+    "description": "Creates a new task in the specified project phase. Resolve phaseId from the project phases and project_status_mapping_id from the project task status mappings before calling this endpoint. Links in external_links are created in the same transaction: if one is refused, no task is created. Callers who may not see project links get 403 when they send any.",
     "tags": [
       "Projects"
     ],
@@ -49738,13 +49677,123 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "items": {
             "type": "string"
           }
+        },
+        "external_links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "system": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Built-in system key or custom:<slug>."
+              },
+              "external_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "external_parent_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "realm": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500
+              },
+              "relationship": {
+                "type": "string",
+                "enum": [
+                  "origin",
+                  "mirror",
+                  "reference"
+                ]
+              },
+              "actor": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "handle": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                }
+              },
+              "external_status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "external_updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "metadata": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "system",
+              "external_id"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "task_name",
         "project_status_mapping_id"
       ],
-      "description": "Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task."
+      "description": "Payload for creating a project task within a phase. Provide project_status_mapping_id as a UUID from the project task status mappings endpoint. The phaseId path parameter selects which phase will receive the task. external_links creates links to records in other systems together with the task."
     },
     "responseBodySchema": {
       "type": "object",
@@ -50602,6 +50651,930 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ]
   },
   {
+    "id": "get-_api_v1_projects_id_externallinks",
+    "method": "get",
+    "path": "/api/v1/projects/{id}/external-links",
+    "displayName": "List Project External Links",
+    "summary": "List external links for a project",
+    "description": "Returns the links from the project to records in other systems (Jira, GitHub, Trello, Asana, Linear, Azure DevOps, custom systems). Each entry carries the registry key, realm (site), external id, relationship (origin/mirror/reference), external_status and a display object with a readable label and the address to open. Links on the project's tasks are not included: use GET /api/v1/projects/tasks/{taskId}/external-links for those.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Project UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ProjectExternalLinkResource"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_projects_id_externallinks",
+    "method": "post",
+    "path": "/api/v1/projects/{id}/external-links",
+    "displayName": "Add Project External Link",
+    "summary": "Add an external link to a project",
+    "description": "Links the project to a record in another system. A second origin link is refused with 409 origin_exists, and an external record that is already linked (same system, realm and external_id) with 409 duplicate_external_link. Send an http(s) url when the system has no URL pattern. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Check GET /api/v1/projects/by-external-link first when the record may be linked already.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Project UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Built-in system key or custom:<slug>."
+        },
+        "external_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "external_parent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "realm": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "origin",
+            "mirror",
+            "reference"
+          ]
+        },
+        "actor": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handle": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
+          }
+        },
+        "external_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external_updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "metadata": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "system",
+        "external_id"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectExternalLinkResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_projects_id_externallinks_linkid",
+    "method": "patch",
+    "path": "/api/v1/projects/{id}/external-links/{linkId}",
+    "displayName": "Update Project External Link",
+    "summary": "Update a project external link",
+    "description": "Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata of a link on the project. system, realm and external_id cannot be changed: remove the link and add another.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Project UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "External link UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "External link UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "origin",
+            "mirror",
+            "reference"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "actor": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handle": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
+          }
+        },
+        "external_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external_updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "last_synced_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "metadata": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectExternalLinkResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_projects_id_externallinks_linkid",
+    "method": "delete",
+    "path": "/api/v1/projects/{id}/external-links/{linkId}",
+    "displayName": "Remove Project External Link",
+    "summary": "Remove an external link from a project",
+    "description": "Removes a link from the project. The record in the other system is not changed.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Project UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "External link UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "External link UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "link_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "link_id"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_projects_byexternallink",
+    "method": "get",
+    "path": "/api/v1/projects/by-external-link",
+    "displayName": "Find Project By External Link",
+    "summary": "Find a project by its external record",
+    "description": "Returns the project linked to a system/external_id pair, with the link. Returns 404 when no project the caller may see carries the record, and 409 ambiguous_external_link when realm is omitted and the record is linked on more than one site: repeat the call with realm instead of picking one. Use it to look for an existing project before creating one from an external source.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "system",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      {
+        "name": "external_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      {
+        "name": "external_parent_id",
+        "in": "query",
+        "required": false,
+        "description": "External id of the parent record, for links on comments.",
+        "schema": {
+          "type": "string",
+          "description": "External id of the parent record, for links on comments."
+        }
+      },
+      {
+        "name": "realm",
+        "in": "query",
+        "required": false,
+        "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
+        "schema": {
+          "type": "string",
+          "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "project_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "link": {
+              "$ref": "#/components/schemas/ProjectExternalLinkResource"
+            }
+          },
+          "required": [
+            "project_id",
+            "link"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_externallinks",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/external-links",
+    "displayName": "List Project Task External Links",
+    "summary": "List external links for a project task",
+    "description": "Returns the links from the project task to records in other systems (Jira, GitHub, Trello, Asana, Linear, Azure DevOps, custom systems). Each entry carries the registry key, realm (site), external id, relationship (origin/mirror/reference), external_status and a display object with a readable label and the address to open. Links on the task's comments are included when the caller may read them.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ProjectExternalLinkResource"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_projects_tasks_taskid_externallinks",
+    "method": "post",
+    "path": "/api/v1/projects/tasks/{taskId}/external-links",
+    "displayName": "Add Project Task External Link",
+    "summary": "Add an external link to a project task",
+    "description": "Links the project task to a record in another system. It goes on the task itself unless entity_type is 'project_task_comment' with a comment_id. A second origin link is refused with 409 origin_exists, and an external record that is already linked (same system, realm and external_id) with 409 duplicate_external_link. Send an http(s) url when the system has no URL pattern. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Check GET /api/v1/projects/tasks/by-external-link first when the record may be linked already. To link a task while creating it, send external_links on POST /api/v1/projects/{id}/phases/{phaseId}/tasks instead.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Built-in system key or custom:<slug>."
+        },
+        "external_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "external_parent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "realm": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "origin",
+            "mirror",
+            "reference"
+          ]
+        },
+        "actor": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handle": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
+          }
+        },
+        "external_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external_updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "metadata": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {}
+        },
+        "entity_type": {
+          "type": "string",
+          "enum": [
+            "project_task",
+            "project_task_comment"
+          ]
+        },
+        "comment_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "system",
+        "external_id"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectExternalLinkResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_projects_tasks_taskid_externallinks_linkid",
+    "method": "patch",
+    "path": "/api/v1/projects/tasks/{taskId}/external-links/{linkId}",
+    "displayName": "Update Project Task External Link",
+    "summary": "Update a project task external link",
+    "description": "Changes relationship, url, title, actor, external_status, external_updated_at, last_synced_at or metadata of a link on the project task. system, realm and external_id cannot be changed: remove the link and add another.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "External link UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "External link UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "origin",
+            "mirror",
+            "reference"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "actor": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handle": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
+          }
+        },
+        "external_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external_updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "last_synced_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "metadata": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectExternalLinkResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_projects_tasks_taskid_externallinks_linkid",
+    "method": "delete",
+    "path": "/api/v1/projects/tasks/{taskId}/external-links/{linkId}",
+    "displayName": "Remove Project Task External Link",
+    "summary": "Remove an external link from a project task",
+    "description": "Removes a link from the project task. The record in the other system is not changed.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "linkId",
+        "in": "path",
+        "required": true,
+        "description": "External link UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "External link UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "link_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "link_id"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_byexternallink",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/by-external-link",
+    "displayName": "Find Project Task By External Link",
+    "summary": "Find a project task by its external record",
+    "description": "Returns the project task linked to a system/external_id pair, with the link. Returns 404 when no project task the caller may see carries the record, and 409 ambiguous_external_link when realm is omitted and the record is linked on more than one site: repeat the call with realm instead of picking one. Use it to look for an existing project task before creating one from an external source.",
+    "tags": [
+      "Projects"
+    ],
+    "rbacResource": "project",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "system",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      {
+        "name": "external_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      {
+        "name": "external_parent_id",
+        "in": "query",
+        "required": false,
+        "description": "External id of the parent record, for links on comments.",
+        "schema": {
+          "type": "string",
+          "description": "External id of the parent record, for links on comments."
+        }
+      },
+      {
+        "name": "realm",
+        "in": "query",
+        "required": false,
+        "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
+        "schema": {
+          "type": "string",
+          "description": "Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "project_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "link": {
+              "$ref": "#/components/schemas/ProjectExternalLinkResource"
+            }
+          },
+          "required": [
+            "project_id",
+            "task_id",
+            "link"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_projects",
     "method": "get",
     "path": "/api/v1/projects",
@@ -50671,6 +51644,36 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "required": false,
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "external_system",
+        "in": "query",
+        "required": false,
+        "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.",
+        "schema": {
+          "type": "string",
+          "description": "Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all."
+        }
+      },
+      {
+        "name": "external_id",
+        "in": "query",
+        "required": false,
+        "description": "Only records linked to this external id.",
+        "schema": {
+          "type": "string",
+          "description": "Only records linked to this external id."
+        }
+      },
+      {
+        "name": "external_realm",
+        "in": "query",
+        "required": false,
+        "description": "Only records with a link stored with this site. An empty value is ignored.",
+        "schema": {
+          "type": "string",
+          "description": "Only records with a link stored with this site. An empty value is ignored."
         }
       }
     ],
@@ -56859,6 +57862,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "is_billable": {
           "type": "boolean",
           "default": true
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ],
+          "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
         }
       },
       "required": [
@@ -57115,6 +58128,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "is_billable": {
                 "type": "boolean",
                 "default": true
+              },
+              "approval_status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "APPROVED",
+                  "CHANGES_REQUESTED"
+                ],
+                "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
               }
             },
             "required": [
@@ -57239,6 +58262,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   },
                   "is_billable": {
                     "type": "boolean"
+                  },
+                  "approval_status": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "SUBMITTED",
+                      "APPROVED",
+                      "CHANGES_REQUESTED"
+                    ],
+                    "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
                   }
                 }
               }
@@ -58118,6 +59151,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "is_billable": {
           "type": "boolean"
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ],
+          "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
         }
       }
     },
@@ -59106,6 +60149,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               ],
               "format": "uuid"
             },
+            "reversal_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reversed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "reversed_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
             "approved_via_principal_id": {
               "type": [
                 "string",
@@ -59645,9 +60708,9 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "id": "post-_api_v1_timesheets_bulk",
     "method": "post",
     "path": "/api/v1/time-sheets/bulk",
-    "displayName": "Bulk time sheet operation",
-    "summary": "Bulk time sheet operation",
-    "description": "Current route delegates to ApiTimeSheetController.list() (read path) instead of bulk approval/update logic.",
+    "displayName": "Bulk approve time sheets",
+    "summary": "Bulk approve time sheets",
+    "description": "Approves up to 50 submitted time sheets via ApiTimeSheetController.bulkApprove(). Requires `time_sheet:approve`, else 403. Each sheet is approved independently through the locked lifecycle engine and the response is HTTP 200 with a per-sheet `results` array of {success, time_sheet_id, data | error}: a sheet that is refused or not SUBMITTED reports success false with its error and does not affect the others. The caller's own sheet is approved only when no other active internal user can approve that user's time (the sole approver, recorded in the sheet history as self-approved); otherwise it comes back as success false with 'Permission denied: Cannot act on this time sheet' and stays untouched. Another user's sheet also needs `time_sheet:read_all` or being that user's manager, and must pass the approval policy; otherwise it is refused the same way.",
     "tags": [
       "Work Management v1"
     ],
@@ -59655,8 +60718,23 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "parameters": [],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "time_sheet_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 50
+        },
+        "approval_notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_sheet_ids"
+      ]
     },
     "responseBodySchema": {
       "type": "object",
@@ -59967,6 +61045,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "format": "date-time"
               },
               "approved_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "reversal_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "reversed_by": {
                 "type": [
                   "string",
                   "null"
@@ -60285,7 +61383,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}",
     "displayName": "Update time sheet",
     "summary": "Update time sheet",
-    "description": "Requests a time sheet approval status transition. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
+    "description": "Requests a time sheet approval status transition (SUBMITTED, APPROVED or CHANGES_REQUESTED); it is never a direct column write. The request runs through the same locked lifecycle engine as the submit, approve and request-changes routes, with the same permission, subject and self-approval checks, and an unchanged status is a no-op. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
     "tags": [
       "Work Management v1"
     ],
@@ -60366,6 +61464,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "format": "date-time"
             },
             "approved_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "reversal_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reversed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "reversed_by": {
               "type": [
                 "string",
                 "null"
@@ -60613,7 +61731,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/comments",
     "displayName": "List time sheet comments",
     "summary": "List time sheet comments",
-    "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+    "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager). A sheet outside the caller's read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not act for answers 403.",
     "tags": [
       "Work Management v1"
     ],
@@ -60696,7 +61814,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/comments",
     "displayName": "Add time sheet comment",
     "summary": "Add time sheet comment",
-    "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+    "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager. A sheet outside the caller's read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not comment on answers 403.",
     "tags": [
       "Work Management v1"
     ],
@@ -61024,7 +62142,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/reject",
     "displayName": "Reject time sheet",
     "summary": "Reject time sheet",
-    "description": "Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.",
+    "description": "Sends a SUBMITTED time sheet back to its owner (CHANGES_REQUESTED) via ApiTimeSheetController.reject() and TimeSheetService.rejectTimeSheet(). The body accepts only `notes` (required, non-empty); any other field is a 400. Requires `time_sheet:approve`, else 403. For another user's sheet the approver must also hold `time_sheet:read_all` or be that user's manager and pass the approval policy; the approver's own sheet is refused, all with 403. 404 when the sheet does not exist in the caller's tenant; 409 when the sheet is not SUBMITTED. The note is recorded as a sheet comment prefixed \"Rejected: \".",
     "tags": [
       "Work Management v1"
     ],
@@ -61044,8 +62162,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "notes": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "notes"
+      ],
+      "additionalProperties": false
     },
     "responseBodySchema": {
       "type": "object",
@@ -63219,6 +64345,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maximum": 5,
           "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
+        "tag_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -63226,8 +64360,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "minLength": 1,
             "maxLength": 100
           },
-          "maxItems": 50,
-          "description": "Tag text applied to the created ticket (tag definitions are created as needed)."
+          "description": "Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50."
         },
         "custom_fields": {
           "type": "object",
@@ -63530,6 +64663,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maximum": 5,
           "description": "ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused."
         },
+        "tag_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Existing ticket tag definition IDs. Together with tags, select at most 50 distinct tags."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -63537,8 +64678,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "minLength": 1,
             "maxLength": 100
           },
-          "maxItems": 50,
-          "description": "Tag text applied to the created ticket (tag definitions are created as needed)."
+          "description": "Ticket tag names. Missing definitions are created as needed. Names that resolve to a selected definition count once toward the combined limit of 50."
         },
         "custom_fields": {
           "type": "object",

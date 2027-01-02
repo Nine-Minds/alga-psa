@@ -1,8 +1,6 @@
 import { createWriteStream, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
-import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
 import * as tar from 'tar';
 
 export interface BundleIndex {
@@ -81,15 +79,12 @@ export async function extractSubtree(contentHash: string, subtree: string, dest:
   const hash = contentHash.replace('sha256:', '');
   const key = `sha256/${hash}/bundle.tar.gz`;
   const stream = await getObjectStreamFromS3(key);
-  await pipeline(
-    stream,
-    createGunzip(),
-    tar.x({
-      cwd: dest,
-      filter: (p: string) => p === `${subtree}` || p.startsWith(`${subtree}/`),
-      strip: 1, // remove the subtree segment
-    })
-  );
+  await tar.x({
+    input: stream as AsyncIterable<Uint8Array>,
+    cwd: dest,
+    filter: (p: string) => p === `${subtree}` || p.startsWith(`${subtree}/`),
+    strip: 1, // remove the subtree segment
+  });
   // Touch a marker file
   const f = createWriteStream(join(dest, '.ok'));
   f.end('ok');

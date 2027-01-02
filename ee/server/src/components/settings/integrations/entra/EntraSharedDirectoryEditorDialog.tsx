@@ -196,18 +196,18 @@ function ChipListInput({
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {values.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 pt-1">
+        <div className="flex flex-wrap gap-toolbar pt-fact">
           {values.map((value, idx) => (
-            <Badge key={`${value}-${idx}`} variant="secondary" size="sm" className="gap-1">
+            <Badge key={`${value}-${idx}`} variant="secondary" size="sm">
               <span>{value}</span>
               <Button
                 id={`${idPrefix}-remove-${idx}`}
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-bare"
                 aria-label={removeLabel(value)}
                 onClick={() => onRemove(value)}
-                className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
+                className="opacity-75 hover:opacity-100"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </Button>
@@ -641,7 +641,6 @@ export function EntraSharedDirectoryEditorDialog({
           size="sm"
           onClick={() => void handlePreview()}
           disabled={saving || previewing || reloading || rows.length === 0}
-          className="gap-1.5"
         >
           {previewing ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -689,7 +688,7 @@ export function EntraSharedDirectoryEditorDialog({
             </div>
             <div className="flex items-center gap-toolbar">
               {loadingMetadata ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-toolbar text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   {t('integrations.entra.tenantMapping.portal.groupLoading')}
                 </span>
@@ -832,7 +831,7 @@ export function EntraSharedDirectoryEditorDialog({
                         disabled={
                           saving || previewing || reloading || (rows.length === 1 && !row.mappingId)
                         }
-                        className="gap-1 text-destructive"
+                        className="text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {row.mappingId
@@ -873,7 +872,7 @@ export function EntraSharedDirectoryEditorDialog({
                           onFilterStateChange={() => {}}
                           clientTypeFilter="all"
                           onClientTypeFilterChange={() => {}}
-                          triggerButtonClassName="h-9 w-full bg-[rgb(var(--color-background))] font-normal"
+                          triggerButtonClassName="w-full bg-[rgb(var(--color-background))] font-normal"
                           placeholder={t('integrations.entra.tenantMapping.picker.placeholder')}
                           modal={true}
                           fitContent={false}
@@ -936,7 +935,7 @@ export function EntraSharedDirectoryEditorDialog({
                           disabled={loadingMetadata || availablePartitionGroupOptions.length === 0}
                         />
                         {row.groupIds.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
+                          <div className="flex flex-wrap gap-toolbar pt-fact">
                             {row.groupIds.map((groupId, groupIdx) => {
                               const resolved = partitionGroupById.get(groupId.toLowerCase());
                               const label =
@@ -951,7 +950,6 @@ export function EntraSharedDirectoryEditorDialog({
                                   key={`${groupId}-${groupIdx}`}
                                   variant="secondary"
                                   size="sm"
-                                  className="gap-1"
                                 >
                                   <span>{label}</span>
                                   {resolved?.kind ? (
@@ -963,7 +961,7 @@ export function EntraSharedDirectoryEditorDialog({
                                     id={`entra-shared-row-group-remove-${row.rowKey}-${groupIdx}`}
                                     type="button"
                                     variant="ghost"
-                                    size="icon"
+                                    size="icon-bare"
                                     aria-label={t(
                                       'integrations.entra.sharedDirectory.actions.removeValue',
                                       { value: label }
@@ -974,7 +972,7 @@ export function EntraSharedDirectoryEditorDialog({
                                         groupIds: current.groupIds.filter((id) => id !== groupId),
                                       }))
                                     }
-                                    className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
+                                    className="opacity-75 hover:opacity-100"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" />
                                   </Button>
@@ -1252,7 +1250,7 @@ export function EntraSharedDirectoryEditorDialog({
           </div>
 
           {previewReport ? (
-            <div className="space-y-head pt-2" id="entra-shared-editor-preview-report">
+            <div className="space-y-head pt-head" id="entra-shared-editor-preview-report">
               {previewStale ? (
                 <p
                   id="entra-shared-editor-preview-stale"

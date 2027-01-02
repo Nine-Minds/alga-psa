@@ -1,3 +1,4 @@
+import { SERVICE_REQUEST_EXECUTION_STATUSES } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import type { ZodTypeAny } from 'zod';
 import {
   serviceRequestCatalogQuerySchema,
@@ -32,6 +33,24 @@ export function registerServiceRequestsV1Routes(
     'ServiceRequestCatalogEnvelope',
     zOpenApi.object({ data: zOpenApi.array(CatalogItem) }),
   );
+  const PaymentLink = registry.registerSchema(
+    'ServiceRequestPaymentLink',
+    zOpenApi
+      .object({
+        url: zOpenApi
+          .string()
+          .url()
+          .describe('Hosted checkout URL. Treat as a bearer link and pass it only to the buyer.'),
+        expiresAt: zOpenApi
+          .string()
+          .datetime()
+          .nullable()
+          .describe('ISO 8601 timestamp when the checkout link expires, or null if unknown.'),
+      })
+      .describe(
+        'Active checkout link for an awaiting_payment order. This is a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open.'
+      ),
+  );
   const SubmissionEnvelope = registry.registerSchema(
     'ServiceRequestSubmissionEnvelope',
     zOpenApi.object({
@@ -40,8 +59,11 @@ export function registerServiceRequestsV1Routes(
         // 'cancelled' reaches this endpoint through an idempotent replay: the MSP can
         // retire a stored submission, and a repeated clientSubmissionKey returns it as it
         // now stands.
-        executionStatus: zOpenApi.enum(['pending', 'succeeded', 'failed', 'cancelled']),
+        executionStatus: zOpenApi.enum(SERVICE_REQUEST_EXECUTION_STATUSES),
         ticketId: zOpenApi.string().uuid().nullable(),
+        paymentLink: PaymentLink.nullable().describe(
+          'Hosted payment link when executionStatus is awaiting_payment, or null when there is nothing to pay or no active link can be read. Treat as a bearer link to pass only to the buyer; it expires, and repeating the call with the same clientSubmissionKey returns the current link while open.'
+        ),
       }),
     }),
   );
@@ -74,7 +96,7 @@ export function registerServiceRequestsV1Routes(
     path: '/api/v1/service-requests/{definitionId}/submissions',
     summary: 'Submit a service request on behalf of a client contact',
     description:
-      'Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).',
+      'Files a published service request for a client contact. The contact is the requester (their active portal user, when one exists) and the API-key user is recorded as the submitter; the ticket is entered by the API-key user with origin internal/source msp. Send clientSubmissionKey to make retries idempotent: a repeated key returns the original submission with 200. When executionStatus is awaiting_payment, data.paymentLink holds a bearer checkout link (url and expiresAt) to pass only to the buyer; the link expires, and repeating the call with the same clientSubmissionKey returns the current link while the checkout remains open. Requires ticket:create, client:read and contact:read (not service:*, which controls catalog authoring).',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {

@@ -88,6 +88,7 @@ import {
   } from './clientDetailsEntraSyncAction';
 import { useEntraSyncPermission } from './useEntraSyncPermission';
 import { useClientUpdatePermission } from './useClientUpdatePermission';
+import { useClientLogoChangeAccess } from './useClientLogoChangeAccess';
 
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -203,7 +204,7 @@ const TextDetailItem: React.FC<{
           }
         }}
         onBlur={handleBlur}
-        className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
+        className={`w-full text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
           error
             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
             : 'border-[rgb(var(--color-border-200))] focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
@@ -241,6 +242,7 @@ interface ClientDetailsProps {
   initialHuduContext?: { connected: boolean; mapped: boolean } | PromiseLike<{ connected: boolean; mapped: boolean } | undefined>;
   initialCredentialsTierOk?: boolean | PromiseLike<boolean | undefined>;
   initialCanUpdateClient?: boolean | PromiseLike<boolean | undefined>;
+  initialCanChangeLogo?: boolean | PromiseLike<boolean | undefined>;
   /** Optional server-seeded seat-trial recovery eligibility for the co-managed integration seam. */
   initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
   /** Server-started command-center tile data (un-awaited promises); full-page route only. */
@@ -298,6 +300,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   initialHuduContext,
   initialCredentialsTierOk,
   initialCanUpdateClient,
+  initialCanChangeLogo,
   initialSeatTrialRecovery,
   initialPulse,
   initialTimeline,
@@ -426,6 +429,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const entraSyncPermission = useEntraSyncPermission(initialCanManageEntraSync);
   const clientUpdatePermission = useClientUpdatePermission(initialCanUpdateClient);
   const canUpdateClient = clientUpdatePermission.canUpdate;
+  const clientLogoChangeAccess = useClientLogoChangeAccess(client.client_id, initialCanChangeLogo);
+  const canChangeLogo = clientLogoChangeAccess.canChangeLogo;
 
   const isSurveyPromise = typeof surveySummaryProp === 'object' && surveySummaryProp !== null && 'then' in surveySummaryProp;
   const [surveySummary, setSurveySummary] = useState<SurveyClientSatisfactionSummary | null>(
@@ -1856,7 +1861,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
                 documents,
-                gridColumns: 3,
                 userId: currentUser.user_id,
                 entityId: client.client_id,
                 entityType: 'client',
@@ -2174,7 +2178,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       uploadAction={uploadClientLogo}
       deleteAction={deleteClientLogo}
       recropAction={recropClientLogo}
-      canModify={canUpdateClient}
+      canModify={canUpdateClient && canChangeLogo}
       cropWideToSquare
       previewShape="auto"
       onImageChange={async (newLogoUrl, newWideUrl) => {
@@ -2235,7 +2239,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             secondary={secondary}
             primary={canUpdateClient ? (
               <Button id={`${id}-edit-details-button`} type="button" onClick={handleOpenDetails}>
-                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
+                <Pencil className="h-4 w-4" aria-hidden="true" />
                 {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
               </Button>
             ) : null}
@@ -2261,7 +2265,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
               variant="soft"
               size="sm"
-              className="gap-1.5 whitespace-nowrap shrink-0"
+              className="whitespace-nowrap shrink-0"
             >
               <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
               {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
@@ -2297,7 +2301,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   onClick={handleOpenDetails}
                   variant="default"
                   size="sm"
-                  className="shrink-0 whitespace-nowrap gap-1.5"
+                  className="shrink-0 whitespace-nowrap"
                   data-print-hide
                 >
                   <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -2318,7 +2322,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   onClick={handleSyncEntraNow}
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 whitespace-nowrap border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] text-[rgb(var(--badge-info-text))] hover:bg-[rgb(var(--badge-info-bg))] hover:text-[rgb(var(--badge-info-text))] hover:brightness-95 dark:hover:brightness-110"
+                  className="whitespace-nowrap border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] text-[rgb(var(--badge-info-text))] hover:bg-[rgb(var(--badge-info-bg))] hover:text-[rgb(var(--badge-info-text))] hover:brightness-95 dark:hover:brightness-110"
                   disabled={isSyncingEntra}
                 >
                   <RefreshCw
@@ -2334,7 +2338,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   onClick={() => router.push(submitServiceRequestHref)}
                   variant="ghost"
                   size="sm"
-                  className="gap-1.5 whitespace-nowrap"
+                  className="whitespace-nowrap"
                 >
                   <ClipboardPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
@@ -2351,7 +2355,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 onClick={() => setIsMergeDialogOpen(true)}
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 whitespace-nowrap"
+                className="whitespace-nowrap"
                 title={t('clientDetails.mergeClientHelp', {
                   defaultValue: 'Absorb another client into this one as a billing profile',
                 })}
@@ -2361,14 +2365,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </Button>
               <div
                 aria-hidden="true"
-                className="hidden sm:block h-5 w-px bg-[rgb(var(--color-border-200))] mx-0.5"
+                className="hidden sm:block h-5 w-px bg-[rgb(var(--color-border-200))] mx-fact"
               />
               <Button
                 id={`${id}-delete-client-button`}
                 onClick={handleDeleteClient}
                 variant="destructive"
                 size="sm"
-                className="gap-1.5 whitespace-nowrap"
+                className="whitespace-nowrap"
               >
                 <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t('common.actions.delete', { defaultValue: 'Delete' })}
@@ -2431,7 +2435,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         ) : (
           // Full-page client screen: command center replaces the tab bar (D1);
           // legacy tab contents stay reachable as focus views via the registry (D2).
-          <React.Suspense fallback={<div id={`${id}-cc-loading`} className="min-h-[200px]" aria-busy="true" />}>
+          <React.Suspense fallback={<div id={`${id}-cc-loading`} className="min-h-48" aria-busy="true" />}>
           <ClientCommandCenter
             initialPulse={initialPulse}
             initialTimeline={initialTimeline}
@@ -2556,7 +2560,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   </ul>
                 </div>
               )}
-              <p className="text-sm text-[rgb(var(--color-text-500))] mt-2">
+              <p className="text-sm text-[rgb(var(--color-text-500))] mt-head">
                 {t('clientDetails.deactivatePortalWarning', {
                   defaultValue: 'Deactivated users will not be able to log into the client portal.',
                 })}

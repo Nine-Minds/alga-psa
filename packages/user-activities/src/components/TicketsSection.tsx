@@ -33,7 +33,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
 
   return (
     <Card id="tickets-activities-card">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('sections.tickets.title', { defaultValue: 'Tickets' })}</CardTitle>
         <div className="flex items-center gap-toolbar">
           <Button

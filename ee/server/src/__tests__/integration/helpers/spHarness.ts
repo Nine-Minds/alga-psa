@@ -110,6 +110,7 @@ export async function createPrincipal(opts: { allowActAs?: boolean; roleId?: str
     name: `harness-${uuidv4().slice(0, 8)}`,
     allowActAs: opts.allowActAs ?? false,
     roleIds: [opts.roleId ?? harness().adminRoleId],
+    createdBy: await createHuman(),
   });
   const key = await issueServicePrincipalKey(db, tenant, sp.user_id);
   return {

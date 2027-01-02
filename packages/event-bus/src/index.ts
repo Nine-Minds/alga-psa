@@ -9,7 +9,6 @@ export {
   getRedisConfig,
   getEventStream,
   getConsumerName,
-  getRedisClient,
   DEFAULT_EVENT_CHANNEL
 } from './config/redisConfig';
 export type { RedisConfig } from './config/redisConfig';

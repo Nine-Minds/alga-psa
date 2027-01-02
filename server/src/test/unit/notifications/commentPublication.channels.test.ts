@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
+import { trackReadiness } from '../../../../../packages/event-bus/src/testing/fakeRedis';
 
 describe('durable comment publication across channels', () => {
-  afterEach(() => { vi.resetModules(); vi.restoreAllMocks(); });
+  afterEach(() => {
+    delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('alga.core.redis')];
+    vi.resetModules(); vi.restoreAllMocks(); });
   it('delivers the same event ID once per channel, including after the global channel completes', async () => {
     const sets = new Map<string,Set<string>>();
     const redis = Object.assign(new EventEmitter(), {
@@ -12,6 +15,7 @@ describe('durable comment publication across channels', () => {
       sIsMember: async(key:string,id:string)=>sets.get(key)?.has(id)||false,
       sAdd: async(key:string,id:string)=>{if(!sets.has(key))sets.set(key,new Set());sets.get(key)!.add(id);return 1;}, expire:async()=>1,
     });
+    trackReadiness(redis);
     vi.doMock('redis',()=>({createClient:()=>redis}));
     const {EventBus}=await import('@/lib/eventBus');
     const bus=new EventBus();

@@ -24,19 +24,9 @@ import {
   TimeEntryChangeRequestPanel,
 } from '../time-entry/time-sheet/TimeEntryChangeRequestFeedback';
 import { toast } from 'react-hot-toast';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { toastReturnedActionError } from '@alga-psa/ui/lib/errorHandling';
 
-const showReturnedActionError = (result: unknown): boolean => {
-  if (isActionMessageError(result) || isActionPermissionError(result)) {
-    toast.error(getErrorMessage(result));
-    return true;
-  }
-  return false;
-};
+const showReturnedActionError = toastReturnedActionError;
 
 interface TimeSheetApprovalProps {
   timeSheet: ITimeSheetApprovalView;
@@ -102,7 +92,7 @@ const StatusIcon: React.FC<StatusIconProps> = ({ status, t }) => {
 
 const StatusBadge: React.FC<StatusIconProps> = ({ status, t }) => {
   const config = getStatusConfig(status, t);
-  return <Badge variant={config.badgeVariant} className="py-1">{config.label}</Badge>;
+  return <Badge variant={config.badgeVariant}>{config.label}</Badge>;
 };
 
 const formatDuration = (decimalHours: number, t: ReturnType<typeof useTranslation>['t']) => {
@@ -160,7 +150,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
         </h4>
         <StatusBadge status={entry.approval_status} t={t} />
       </div>
-      <div className="grid grid-cols-2 gap-y-2 text-sm mb-block">
+      <div className="grid grid-cols-2 gap-y-fact text-sm mb-block">
         <span className="font-medium text-[rgb(var(--color-text-900))]">
           {t('approval.labels.workItem', { defaultValue: 'Work item' })}
         </span>
@@ -216,7 +206,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
             variant={variant}
             disabled={entry.approval_status === status}
           >
-            <Icon className="mr-toolbar h-4 w-4" />
+            <Icon className="h-4 w-4" />
             {label}
           </Button>
         ))}
@@ -317,7 +307,10 @@ export function TimeSheetApproval({
 
     } catch (error) {
       console.error('Failed to update time entry status:', error);
-      // toast.error('Failed to update time entry status. Please try again.');
+      // A thrown refusal loses its message crossing the server-action boundary; never leave the click silent.
+      toast.error(t('managerDashboard.errors.actionFailed', {
+        defaultValue: 'This action could not be completed. Please try again.',
+      }));
     }
   };
 
@@ -416,8 +409,8 @@ export function TimeSheetApproval({
         badges={<StatusBadge status={timeSheet.approval_status} t={t} />}
       />
       <Card>
-        <CardContent className="pt-card-y">
-          <div className="grid grid-cols-2 gap-y-2 text-sm text-[rgb(var(--color-text-700))]">
+        <CardContent>
+          <div className="grid grid-cols-2 gap-y-fact text-sm text-[rgb(var(--color-text-700))]">
             <span className="font-medium text-[rgb(var(--color-text-900))]">
               {t('approval.labels.period', { defaultValue: 'Period' })}
             </span>
@@ -467,7 +460,7 @@ export function TimeSheetApproval({
         <CardContent>
           <div className="space-y-fact">
             {Object.entries(entriesByType).map(([type, hours]): React.JSX.Element => (
-              <div key={type} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
+              <div key={type} className="flex items-center justify-between py-list-row border-b border-[rgb(var(--color-border-200))] last:border-0">
                 <span className="text-sm text-[rgb(var(--color-text-700))]">{formatWorkItemType(type)}</span>
                 <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">{formatDuration(hours, t)}</span>
               </div>
@@ -483,7 +476,7 @@ export function TimeSheetApproval({
         <CardContent>
           <div className="space-y-fact">
             {sortedEntriesByDate.map(([date, hours]): React.JSX.Element => (
-              <div key={date} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
+              <div key={date} className="flex items-center justify-between py-list-row border-b border-[rgb(var(--color-border-200))] last:border-0">
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
                   {formatDate(parseISO(date), { weekday: 'short', month: 'short', day: 'numeric' })}
                 </span>
@@ -503,12 +496,12 @@ export function TimeSheetApproval({
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))]">
             <thead>
               <tr className="text-left text-xs font-medium text-[rgb(var(--color-text-600))] uppercase tracking-wider">
-                <th className="py-list-row pr-3">{t('approval.table.date', { defaultValue: 'Date' })}</th>
-                <th className="py-list-row pr-3">{t('approval.table.workItem', { defaultValue: 'Work item' })}</th>
-                <th className="py-list-row pr-3">{t('approval.table.start', { defaultValue: 'Start' })}</th>
-                <th className="py-list-row pr-3">{t('approval.table.end', { defaultValue: 'End' })}</th>
-                <th className="py-list-row pr-3">{t('approval.table.billable', { defaultValue: 'Billable' })}</th>
-                <th className="py-list-row pr-3 text-center">{t('approval.table.status', { defaultValue: 'Status' })}</th>
+                <th className="py-list-row pr-cell-x">{t('approval.table.date', { defaultValue: 'Date' })}</th>
+                <th className="py-list-row pr-cell-x">{t('approval.table.workItem', { defaultValue: 'Work item' })}</th>
+                <th className="py-list-row pr-cell-x">{t('approval.table.start', { defaultValue: 'Start' })}</th>
+                <th className="py-list-row pr-cell-x">{t('approval.table.end', { defaultValue: 'End' })}</th>
+                <th className="py-list-row pr-cell-x">{t('approval.table.billable', { defaultValue: 'Billable' })}</th>
+                <th className="py-list-row pr-cell-x text-center">{t('approval.table.status', { defaultValue: 'Status' })}</th>
                 <th className="py-list-row"></th>
               </tr>
             </thead>
@@ -519,18 +512,18 @@ export function TimeSheetApproval({
                     className="cursor-pointer hover:bg-[rgb(var(--color-border-100))] text-sm text-[rgb(var(--color-text-700))]"
                     onClick={() => toggleEntryDetails(entry.entry_id as string)}
                   >
-                    <td className="py-list-row pr-3">
+                    <td className="py-list-row pr-cell-x">
                       {formatDate(parseISO(getTimeEntryWorkDate(entry)), { month: 'short', day: 'numeric' })}
                     </td>
-                    <td className="py-list-row pr-3">{formatWorkItem(entry.workItem)}</td>
-                    <td className="py-list-row pr-3">
+                    <td className="py-list-row pr-cell-x">{formatWorkItem(entry.workItem)}</td>
+                    <td className="py-list-row pr-cell-x">
                       {formatDate(new Date(entry.start_time), { hour: 'numeric', minute: '2-digit' })}
                     </td>
-                    <td className="py-list-row pr-3">
+                    <td className="py-list-row pr-cell-x">
                       {formatDate(new Date(entry.end_time), { hour: 'numeric', minute: '2-digit' })}
                     </td>
-                    <td className="py-list-row pr-3 font-medium">{formatDuration(entry.billable_duration / 60, t)}</td>
-                    <td className="py-list-row pr-3 text-center">
+                    <td className="py-list-row pr-cell-x font-medium">{formatDuration(entry.billable_duration / 60, t)}</td>
+                    <td className="py-list-row pr-cell-x text-center">
                       <div className="flex flex-col items-center gap-fact">
                         <StatusIcon status={entry.approval_status} t={t} />
                         <TimeEntryChangeRequestIndicator changeRequests={entry.change_requests} />
@@ -539,7 +532,7 @@ export function TimeSheetApproval({
                     <td>
                       <Button
                         id={`toggle-details-${entry.entry_id}`}
-                        variant="ghost"
+                        variant="ghost" size="icon"
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleEntryDetails(entry.entry_id as string);
@@ -603,20 +596,20 @@ export function TimeSheetApproval({
                       }
                     </p>
                     {comment.is_approver ? (
-                      <span className="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded">
+                      <Badge className="bg-orange-100 text-orange-800 border-transparent">
                         {t('approval.labels.approver', { defaultValue: 'Approver' })}
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-xs bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 px-2 py-1 rounded">
+                      <Badge variant="default-muted">
                         {t('approval.labels.employee', { defaultValue: 'Employee' })}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <p className="text-sm text-gray-500">
                     {formatDate(new Date(comment.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
                   </p>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap">{comment.comment}</p>
+                <p className="mt-fact whitespace-pre-wrap">{comment.comment}</p>
               </div>
             ))}
           </div>
@@ -646,7 +639,7 @@ export function TimeSheetApproval({
                 id="add-comment-button"
                 onClick={handleAddComment}
                 busy={isAddingComment}
-                className="mt-2"
+                className="mt-head"
                 label={t('common.actions.addComment', { defaultValue: 'Add comment' })}
               />
             )}

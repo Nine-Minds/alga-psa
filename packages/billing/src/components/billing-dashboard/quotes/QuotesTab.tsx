@@ -180,7 +180,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 <Button
                   id={`quote-row-actions-${record.quote_id}`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon-xs"
                   aria-label={t('quotesTab.actions.quoteActions', { defaultValue: 'Quote actions' })}
                 >
                   <MoreVertical className="h-4 w-4" />
@@ -278,7 +278,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   }
 
   return (
-    <PanelGroup direction="horizontal" className="min-h-[600px]">
+    <PanelGroup direction="horizontal" className="min-h-[37.5rem]">
       <Panel defaultSize={60} minSize={30} onResize={() => setTableKey((prev) => prev + 1)}>
         <div className="space-y-head pe-label">
           {clientOptions.length > 1 && <ListFilterToolbar controller={list} />}
@@ -298,7 +298,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
       </Panel>
 
       <PanelResizeHandle className="w-2 hover:bg-primary/10 transition-colors relative flex items-center justify-center group">
-        <div className="h-8 w-1 rounded-full bg-border group-hover:bg-primary/40 transition-colors" />
+        <div className="h-control w-1 rounded-full bg-border group-hover:bg-primary/40 transition-colors" />
       </PanelResizeHandle>
 
       <Panel defaultSize={40} minSize={25}>

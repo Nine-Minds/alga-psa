@@ -223,6 +223,21 @@
         "description": "Registrera att kunden har accepterat offerten utanför kundportalen (till exempel per telefon eller e-post). Offerten flyttas till Accepterad och kan konverteras som vilken accepterad offert som helst. Ditt namn och tidpunkten registreras.",
         "note": "Anteckning (valfritt)",
         "notePlaceholder": "Till exempel: Accepterad via e-post den 3:e"
+      },
+      "unsaved": {
+        "title": "Spara ändringar först?",
+        "submitDescription": "Den här offerten har osparade ändringar. Spara dem innan du skickar in den för godkännande.",
+        "sendDescription": "Den här offerten har osparade ändringar. Spara dem innan du skickar den till kunden.",
+        "newTotal": "Ny totalsumma: {{amount}}",
+        "savedTotal": "Sparad totalsumma: {{amount}}",
+        "calculationFailed": "Den nya totalsumman kunde inte beräknas. Du ser den efter att du har sparat, innan något skickas in eller skickas.",
+        "afterSaving": "Ändringar sparade. Totalsumman är nu {{amount}}.",
+        "goBack": "Gå tillbaka",
+        "saveAndSubmit": "Spara och skicka in",
+        "saveAndContinue": "Spara och fortsätt",
+        "submitForApproval": "Skicka in för godkännande",
+        "continueToSend": "Fortsätt för att skicka",
+        "close": "Stäng"
       }
     },
     "errorActions": {
@@ -390,6 +405,7 @@
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
       "changeLayout": "Ändra",
+      "savedTotalReason": "Sparad totalsumma: {{amount}}. När du sparar räknas offerten om med nuvarande rader och momssatser.",
       "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan.",
       "hidden": "Dold"
     },

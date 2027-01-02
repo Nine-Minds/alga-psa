@@ -223,6 +223,21 @@
         "description": "Zapisz, że klient zaakceptował tę wycenę poza portalem klienta (na przykład telefonicznie lub e-mailem). Wycena przechodzi do stanu Zaakceptowana i można ją przekształcić jak każdą zaakceptowaną wycenę. Zapisywane są Twoje imię i nazwisko oraz czas.",
         "note": "Notatka (opcjonalnie)",
         "notePlaceholder": "Na przykład: zaakceptowana e-mailem trzeciego"
+      },
+      "unsaved": {
+        "title": "Najpierw zapisać zmiany?",
+        "submitDescription": "Ta oferta zawiera niezapisane zmiany. Zapisz je przed przesłaniem do zatwierdzenia.",
+        "sendDescription": "Ta oferta zawiera niezapisane zmiany. Zapisz je przed wysłaniem do klienta.",
+        "newTotal": "Nowa suma: {{amount}}",
+        "savedTotal": "Zapisana suma: {{amount}}",
+        "calculationFailed": "Nie udało się obliczyć nowej sumy. Zobaczysz ją po zapisaniu, zanim cokolwiek zostanie przesłane lub wysłane.",
+        "afterSaving": "Zmiany zapisane. Suma wynosi teraz {{amount}}.",
+        "goBack": "Wróć",
+        "saveAndSubmit": "Zapisz i prześlij",
+        "saveAndContinue": "Zapisz i kontynuuj",
+        "submitForApproval": "Prześlij do zatwierdzenia",
+        "continueToSend": "Przejdź do wysłania",
+        "close": "Zamknij"
       }
     },
     "errorActions": {
@@ -394,6 +409,7 @@
       "customLayout": "Niestandardowy",
       "tenantDefault": "Domyślny dla organizacji",
       "changeLayout": "Zmień",
+      "savedTotalReason": "Zapisana suma: {{amount}}. Zapisanie przeliczy tę ofertę z aktualnymi pozycjami i stawkami podatkowymi.",
       "totalsError": "Nie udało się obliczyć podatku i sum, dlatego są ukryte do następnej udanej aktualizacji – edytuj pozycje ponownie lub odśwież stronę.",
       "hidden": "Ukryte"
     },

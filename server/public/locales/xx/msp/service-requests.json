@@ -339,7 +339,9 @@
         "pending": "⟦Ƥḗƞḓīƞɠ⟧",
         "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
         "failed": "⟦Ƒȧīŀḗḓ⟧",
-        "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
+        "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧",
+        "awaiting_payment": "⟦Ẇȧīŧīƞɠ ƒȯř ƥȧẏḿḗƞŧ⟧",
+        "unpaid": "⟦Ƞȯŧ ƥȧīḓ⟧"
       },
       "requesterUser": "⟦Řḗʠŭḗşŧḗř ŭşḗř⟧",
       "client": "⟦Ƈŀīḗƞŧ⟧",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "⟦Şŭƀḿīşşīȯƞ ƈȧƞƈḗŀŀḗḓ⟧",
         "service_request_submission_mapping_applied": "⟦Ȧƞşẇḗř ḿȧƥƥīƞɠ ȧƥƥŀīḗḓ⟧",
         "service_request_submission_mapping_field_applied": "⟦Ḿȧƥƥḗḓ ƒīḗŀḓ ŭƥḓȧŧḗḓ⟧",
-        "service_request_submission_mapping_field_failed": "⟦Ḿȧƥƥḗḓ ƒīḗŀḓ ƒȧīŀḗḓ⟧"
+        "service_request_submission_mapping_field_failed": "⟦Ḿȧƥƥḗḓ ƒīḗŀḓ ƒȧīŀḗḓ⟧",
+        "service_request_submission_awaiting_payment": "⟦Ẇȧīŧīƞɠ ƒȯř ƥȧẏḿḗƞŧ⟧",
+        "service_request_submission_payment_not_completed": "⟦Ƥȧẏḿḗƞŧ ẇȧş ƞȯŧ ƈȯḿƥŀḗŧḗḓ⟧"
       },
       "mapping": {
         "title": "⟦Ȧƞşẇḗř ḿȧƥƥīƞɠ⟧",
@@ -420,7 +424,12 @@
       "answersTitle": "⟦Şŭƀḿīŧŧḗḓ ȧƞşẇḗřş⟧",
       "noResponse": "⟦Ƞȯ řḗşƥȯƞşḗ⟧",
       "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧",
-      "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧"
+      "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧",
+      "paymentLink": "⟦Ƥȧẏḿḗƞŧ ŀīƞķ⟧",
+      "getPaymentLink": "⟦Ɠḗŧ ƥȧẏḿḗƞŧ ŀīƞķ⟧",
+      "loadingPaymentLink": "⟦Ŀȯȧḓīƞɠ ƥȧẏḿḗƞŧ ŀīƞķ…⟧",
+      "retryPaymentLink": "⟦Ŧřẏ ȧɠȧīƞ⟧",
+      "paymentLinkUnavailable": "⟦Ŧħḗ ƥȧẏḿḗƞŧ ŀīƞķ īş ŭƞȧṽȧīŀȧƀŀḗ. Ŧħḗ ƈħḗƈķȯŭŧ ḿȧẏ ħȧṽḗ ḗẋƥīřḗḓ ȯř ƀḗḗƞ ƥȧīḓ, ȯř Şŧřīƥḗ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗȧƈħḗḓ.⟧"
     },
     "answerMapping": {
       "title": "⟦Ȧƞşẇḗř ḿȧƥƥīƞɠ⟧",
@@ -1024,6 +1033,21 @@
     "failedTitle": "⟦Řḗʠŭḗşŧ şȧṽḗḓ, ƀŭŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧",
     "failedBody": "⟦Ŧħḗ řḗʠŭḗşŧ ẇȧş şȧṽḗḓ, ƀŭŧ ƥřȯƈḗşşīƞɠ īŧ ƒȧīŀḗḓ. Şḗḗ ŧħḗ řḗʠŭḗşŧ'ş şŭƀḿīşşīȯƞ ḓḗŧȧīŀş ƒȯř ŧħḗ řḗȧşȯƞ.⟧",
     "pendingTitle": "⟦Řḗʠŭḗşŧ şȧṽḗḓ⟧",
-    "pendingBody": "⟦Ŧħḗ řḗʠŭḗşŧ ẇȧş şȧṽḗḓ ȧƞḓ īş şŧīŀŀ ƀḗīƞɠ ƥřȯƈḗşşḗḓ.⟧"
+    "pendingBody": "⟦Ŧħḗ řḗʠŭḗşŧ ẇȧş şȧṽḗḓ ȧƞḓ īş şŧīŀŀ ƀḗīƞɠ ƥřȯƈḗşşḗḓ.⟧",
+    "awaitingPaymentTitle": "⟦Řḗʠŭḗşŧ şȧṽḗḓ, ẇȧīŧīƞɠ ƒȯř ƥȧẏḿḗƞŧ⟧",
+    "awaitingPaymentBody": "⟦Ŧħḗ ȯřḓḗř īş ƞȯŧ ƈȯḿƥŀḗŧḗ ŭƞŧīŀ ŧħḗ ƈŭşŧȯḿḗř ƥȧẏş ȧƞḓ ŧħḗ ŀīƈḗƞşḗ īş īşşŭḗḓ.⟧",
+    "unpaidTitle": "⟦Řḗʠŭḗşŧ şȧṽḗḓ, ƞȯŧ ƥȧīḓ⟧",
+    "unpaidBody": "⟦Ŧħḗ ƈħḗƈķȯŭŧ ḗƞḓḗḓ ẇīŧħȯŭŧ ƥȧẏḿḗƞŧ. Ŧħḗ řḗʠŭḗşŧ ƈȧƞ ƀḗ şŭƀḿīŧŧḗḓ ȧɠȧīƞ.⟧",
+    "cancelledTitle": "⟦Ŧħīş řḗʠŭḗşŧ ẇȧş ƈȧƞƈḗŀŀḗḓ⟧",
+    "paymentLinkUnavailable": "⟦Ŧħḗ ƥȧẏḿḗƞŧ ŀīƞķ ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯȧḓḗḓ. Ȯƥḗƞ ŧħḗ řḗʠŭḗşŧ'ş şŭƀḿīşşīȯƞ ŧȯ ŧřẏ ȧɠȧīƞ.⟧"
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "⟦Şḗƞḓ ŧħīş ŀīƞķ ŧȯ ŧħḗ ƈŭşŧȯḿḗř. Īŧ ƈȧƞ ƀḗ ŭşḗḓ ŭƞŧīŀ {{date}}.⟧",
+    "instructions": "⟦Şḗƞḓ ŧħīş ŀīƞķ ŧȯ ŧħḗ ƈŭşŧȯḿḗř.⟧",
+    "urlLabel": "⟦Ƥȧẏḿḗƞŧ ŀīƞķ⟧",
+    "copy": "⟦Ƈȯƥẏ ƥȧẏḿḗƞŧ ŀīƞķ⟧",
+    "open": "⟦Ȯƥḗƞ ƥȧẏḿḗƞŧ ƥȧɠḗ⟧",
+    "copied": "⟦Ƥȧẏḿḗƞŧ ŀīƞķ ƈȯƥīḗḓ.⟧",
+    "copyFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ƈȯƥẏ ŧħḗ ƥȧẏḿḗƞŧ ŀīƞķ. Şḗŀḗƈŧ ŧħḗ ŀīƞķ ȧƀȯṽḗ ȧƞḓ ƈȯƥẏ īŧ ḿȧƞŭȧŀŀẏ.⟧"
   }
 }

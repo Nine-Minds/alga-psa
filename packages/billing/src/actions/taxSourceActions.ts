@@ -228,6 +228,7 @@ export async function changeInvoiceTaxSourceInternal(
     .select(
       'status',
       'tax_source',
+      'tax_provider',
       'client_id',
       'invoice_number',
       'total_amount',
@@ -240,6 +241,15 @@ export async function changeInvoiceTaxSourceInternal(
   }
   if (invoice.tax_source === newTaxSource) {
     return { success: true };
+  }
+  if (
+    invoice.tax_provider &&
+    (newTaxSource === 'pending_external' || newTaxSource === 'external')
+  ) {
+    return {
+      success: false,
+      error: 'Cannot delegate tax to the accounting system while a tax provider owns this invoice\'s tax',
+    };
   }
 
   if (invoice.status !== 'draft') {
@@ -310,6 +320,8 @@ export async function changeInvoiceTaxSourceInternal(
   ]);
   const client = await getClientDetails(trx, tenant, invoice.client_id);
   await calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  const { calculateTaxAfterCommit } = await import('../lib/tax-provider/calculateAfterCommit');
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
 
   const charges = await db.table('invoice_charges')
     .where({ invoice_id: invoiceId })

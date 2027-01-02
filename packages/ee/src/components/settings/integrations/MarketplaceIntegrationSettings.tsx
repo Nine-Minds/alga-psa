@@ -14,13 +14,13 @@ const MarketplaceIntegrationSettings: React.FC = () => {
   const { t } = useTranslation('msp/settings');
 
   return (
-    <div className="py-8 text-center text-muted-foreground" id="marketplace-ce-placeholder">
+    <div className="py-empty text-center text-muted-foreground" id="marketplace-ce-placeholder">
       <p className="text-lg font-medium">
         {t('integrations.marketplace.proFeature.title', {
           defaultValue: 'Enterprise Edition feature',
         })}
       </p>
-      <p className="mt-2 text-sm">
+      <p className="mt-head text-sm">
         {t('integrations.marketplace.proFeature.description', {
           defaultValue:
             'Marketplace source sync health and subscription feeds require Alga PSA Pro.',

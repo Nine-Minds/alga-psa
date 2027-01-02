@@ -24,4 +24,7 @@ export class ConversationError extends Error {
     this.name = 'ConversationError';
   }
 }
-export const isConversationError = (error: unknown): error is ConversationError => error instanceof ConversationError;
+// By name, not `instanceof`: Next bundles this module more than once, and a kind registered by one copy
+// throws into callers holding another.
+export const isConversationError = (error: unknown): error is ConversationError =>
+  error instanceof Error && error.name === 'ConversationError' && 'code' in error;

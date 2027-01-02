@@ -223,6 +223,21 @@
         "description": "Indiquez que le client a accepté ce devis en dehors du portail client (par exemple par téléphone ou par e-mail). Le devis passe à l'état Accepté et peut être converti comme tout devis accepté. Votre nom et l'heure sont enregistrés.",
         "note": "Note (facultatif)",
         "notePlaceholder": "Par exemple : accepté par e-mail le 3"
+      },
+      "unsaved": {
+        "title": "Enregistrer les modifications d’abord ?",
+        "submitDescription": "Ce devis comporte des modifications non enregistrées. Enregistrez-les avant de le soumettre pour approbation.",
+        "sendDescription": "Ce devis comporte des modifications non enregistrées. Enregistrez-les avant de l’envoyer au client.",
+        "newTotal": "Nouveau total : {{amount}}",
+        "savedTotal": "Total enregistré : {{amount}}",
+        "calculationFailed": "Le nouveau total n’a pas pu être calculé. Vous le verrez après l’enregistrement, avant que quoi que ce soit ne soit soumis ou envoyé.",
+        "afterSaving": "Modifications enregistrées. Le total est maintenant de {{amount}}.",
+        "goBack": "Retour",
+        "saveAndSubmit": "Enregistrer et soumettre",
+        "saveAndContinue": "Enregistrer et continuer",
+        "submitForApproval": "Soumettre pour approbation",
+        "continueToSend": "Continuer vers l’envoi",
+        "close": "Fermer"
       }
     },
     "errorActions": {
@@ -390,6 +405,7 @@
       "customLayout": "Personnalisé",
       "tenantDefault": "Valeur par défaut du locataire",
       "changeLayout": "Modifier",
+      "savedTotalReason": "Total enregistré : {{amount}}. L’enregistrement recalcule ce devis avec les lignes et les taux de taxe actuels.",
       "totalsError": "La taxe et les totaux n’ont pas pu être calculés et sont masqués jusqu’à la prochaine mise à jour réussie : modifiez à nouveau les lignes ou rechargez la page.",
       "hidden": "Masqué"
     },

@@ -7,6 +7,7 @@
  * client's revenue, cost and margin. Only the session, the product and the tier are stubbed.
  *
  * Two clients, each with invoice revenue and costed ticket labor, so every action has something to leak.
+ * A further tenant adds materials, including a client with only a material cost, for the hidden-field cases.
  */
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -81,6 +82,56 @@ const A = { name: 'Zephyr Orchard Holdings', revenue: 111100, minutes: 60, labor
 const B = { name: 'Quillon Harbour Freight', revenue: 222200, minutes: 120, labor: 12000, margin: 210200 };
 const TOTAL = { revenue: 333300, minutes: 180, labor: 18000, margin: 315300 };
 
+// Materials in the hidden-field tenant: two units on client A's ticket, one on a client with nothing else.
+const UNIT_COST = 3777;
+const A_MATERIAL = 2 * UNIT_COST;
+const C_UNIT_COST = 8999;
+const C_NAME = 'Brindle Materials Cooperative';
+
+/** Every cost and margin figure the material tenant would report in full. */
+const COST_FIGURES = (() => {
+  const marginA = A.revenue - A.labor - A_MATERIAL;
+  const margin = marginA + B.margin - C_UNIT_COST;
+  const percent = (value: number, revenue: number) => Math.round((value / revenue) * 10000) / 100;
+  return [
+    A.labor, B.labor, TOTAL.labor,
+    A_MATERIAL, C_UNIT_COST, A_MATERIAL + C_UNIT_COST,
+    A.labor + A_MATERIAL, TOTAL.labor + A_MATERIAL + C_UNIT_COST,
+    marginA, B.margin, margin, A.margin, TOTAL.margin,
+    -A.labor, -B.labor, -TOTAL.labor, -C_UNIT_COST, -(A.labor + A_MATERIAL),
+    percent(marginA, A.revenue), percent(B.margin, B.revenue), percent(margin, TOTAL.revenue),
+    percent(A.margin, A.revenue),
+  ];
+})();
+
+/** The keys a hidden-field response may fill in. Anything else must be null. */
+const VISIBLE_KEYS = new Set([
+  'revenue', 'write_downs', 'totalMinutes', 'billableMinutes', 'effectiveHourlyRate', 'unattributedMinutes',
+  'unapprovedMinutes', 'zeroDurationEntryCount', 'unconvertedRevenueCount', 'attribution', 'currencyCode',
+  'clientId', 'clientName', 'clientNameKey', 'clientContractId', 'contractId', 'contractName', 'contractNameKey',
+  'rowType', 'lines', 'contractLineId', 'contractLineName', 'ticketId', 'ticketNumber', 'title', 'costHidden',
+]);
+
+const NOT_PERMITTED = 'msp/reports:errors.report.access.notPermitted';
+
+// Every published rule names a template; `own` is one that sets no client limit.
+const hiding = (redactedFields: string[] | undefined, templateKey = 'own') => ({
+  resourceType: 'billing',
+  action: 'read',
+  templateKey,
+  constraintKey: 'hide_sensitive_fields',
+  config: redactedFields ? { redactedFields } : {},
+});
+
+const HIDDEN_CASES = {
+  marginOnly: [hiding(['margin'])],
+  costOnly: [hiding(['internal_cost'])],
+  costAndMargin: [hiding(['internal_cost', 'margin'])],
+  costAndMarginAssigned: [hiding(['internal_cost', 'margin'], 'assigned')],
+  noFieldList: [hiding(undefined)],
+} as const;
+type HiddenCase = keyof typeof HIDDEN_CASES;
+
 const RAW_SQL = 'msp/reports:errors.report.clientScopeRefused.raw_sql';
 const INTERNAL_ONLY = 'msp/reports:errors.report.access.internalOnly';
 const BILLING_READ = 'msp/billing:errors.permissions.billingRead';
@@ -129,6 +180,59 @@ describe('profitability report access (real DB)', () => {
     | 'openFinance',
     Viewer
   >;
+
+  /** A tenant with materials, where staff have hidden billing fields. */
+  let materialBooks: Books;
+  const hiddenViewers = {} as Record<
+    HiddenCase | 'admin' | 'finance' | 'clientLimit' | 'everything' | 'revenue' | 'notes',
+    Viewer
+  >;
+
+  async function addMaterials(seeded: Books) {
+    const scopedDb = tenantDb(db, seeded.tenant);
+    const serviceTypeId = randomUUID();
+    await scopedDb.table('service_types').insert({ id: serviceTypeId, tenant: seeded.tenant, name: 'Hardware' });
+
+    const clientC = randomUUID();
+    const ticketC = randomUUID();
+    await scopedDb.table('clients').insert({ tenant: seeded.tenant, client_id: clientC, client_name: C_NAME });
+    await scopedDb.table('tickets').insert({
+      tenant: seeded.tenant,
+      ticket_id: ticketC,
+      ticket_number: 'PA-3',
+      title: 'Parts only',
+      client_id: clientC,
+      entered_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+
+    for (const [clientId, ticketId, quantity, cost] of [
+      [seeded.clientA, seeded.ticketA, 2, UNIT_COST],
+      [clientC, ticketC, 1, C_UNIT_COST],
+    ] as const) {
+      const serviceId = randomUUID();
+      await scopedDb.table('service_catalog').insert({
+        tenant: seeded.tenant,
+        service_id: serviceId,
+        service_name: `Part ${cost}`,
+        billing_method: 'per_unit',
+        custom_service_type_id: serviceTypeId,
+        default_rate: 100,
+        cost,
+      });
+      await scopedDb.table('ticket_materials').insert({
+        tenant: seeded.tenant,
+        ticket_material_id: randomUUID(),
+        ticket_id: ticketId,
+        client_id: clientId,
+        service_id: serviceId,
+        quantity,
+        rate: 100,
+        currency_code: 'USD',
+        created_at: '2025-06-10T09:00:00Z',
+      });
+    }
+  }
 
   async function addUser(tenant: string, roleName: string, userType: 'internal' | 'client' = 'internal') {
     const userId = await createUser(db, tenant, { user_type: userType });
@@ -224,7 +328,7 @@ describe('profitability report access (real DB)', () => {
     rules: Array<{ resourceType: string; action: string; templateKey?: string; constraintKey?: string; config?: Record<string, unknown> }>,
     baseline?: 'closed',
   ) {
-    const actorUserId = viewers.admin.user_id;
+    const actorUserId = (viewer.tenant === books.tenant ? viewers.admin : hiddenViewers.admin).user_id;
     const tenant = viewer.tenant;
     const bundle = await createAuthorizationBundle(db, { tenant, name: `bundle-${randomUUID()}`, actorUserId });
     for (const rule of rules) {
@@ -290,6 +394,27 @@ describe('profitability report access (real DB)', () => {
       user_id: viewers.financeReviewer.user_id,
       client_id: books.clientA,
     });
+
+    materialBooks = await seedBooks('Profitability hidden-field tenant');
+    await addMaterials(materialBooks);
+    hiddenViewers.admin = await addUser(materialBooks.tenant, 'Admin');
+    const financeUser = () => addUser(materialBooks.tenant, 'Finance');
+    hiddenViewers.finance = await financeUser();
+    for (const [name, rules] of Object.entries(HIDDEN_CASES)) {
+      hiddenViewers[name as HiddenCase] = await financeUser();
+      await restrict(hiddenViewers[name as HiddenCase], [...rules]);
+    }
+    hiddenViewers.clientLimit = await financeUser();
+    await restrict(hiddenViewers.clientLimit, [
+      {
+        ...hiding(['internal_cost', 'margin'], 'selected_clients'),
+        config: { redactedFields: ['internal_cost', 'margin'], selectedClientIds: [materialBooks.clientA] },
+      },
+    ]);
+    for (const [name, field] of [['everything', '*'], ['revenue', 'revenue'], ['notes', 'internal_notes']] as const) {
+      hiddenViewers[name] = await financeUser();
+      await restrict(hiddenViewers[name], [hiding([field])]);
+    }
 
     actions = await import('@alga-psa/billing/actions/profitabilityReportActions');
   }, 600_000);
@@ -398,5 +523,96 @@ describe('profitability report access (real DB)', () => {
         await expectBothClients(viewers[viewer], books, action);
       },
     );
+  });
+
+  /** Rows in a stable order, so two responses compare by content. */
+  const inStableOrder = (value: any): any => {
+    if (Array.isArray(value)) {
+      return value.map(inStableOrder).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    }
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, inStableOrder(entry)]));
+    }
+    return value;
+  };
+
+  /** Every object in a response: the summary or each row, and each nested line. */
+  const records = (result: any): any[] =>
+    (Array.isArray(result) ? result : [result]).flatMap((record) => [record, ...records(record.lines ?? [])]);
+
+  const numbersIn = (value: unknown): number[] => {
+    if (typeof value === 'number') return [value];
+    return value && typeof value === 'object' ? Object.values(value).flatMap(numbersIn) : [];
+  };
+
+  function expectVisibleFigures(action: ActionName, result: any) {
+    const sum = (rows: any[], key: string) => rows.reduce((total, row) => total + row[key], 0);
+    const rows = Array.isArray(result) ? result : [result];
+    expect(sum(rows, 'totalMinutes')).toBe(TOTAL.minutes);
+    // No charge is linked to a ticket, so ticket rows carry no revenue.
+    expect(sum(rows, 'revenue')).toBe(action === 'getTicketProfitability' ? 0 : TOTAL.revenue);
+    if (action !== 'getProfitabilitySummary') {
+      expect(new Set(rows.map((row) => row.clientId))).toEqual(new Set([materialBooks.clientA, materialBooks.clientB]));
+    }
+  }
+
+  describe.each(ACTIONS)('%s with hidden fields', (action) => {
+    it.each(Object.keys(HIDDEN_CASES) as HiddenCase[])('hides cost and margin for %s', async (name) => {
+      const result = await run(hiddenViewers[name], action);
+
+      expect(result).not.toHaveProperty('messageKey');
+      expectVisibleFigures(action, result);
+      for (const record of records(result)) {
+        expect(record.costHidden).toBe(true);
+        expect(record).toMatchObject({ laborCost: null, materialCost: null, margin: null, marginPct: null });
+        for (const [key, value] of Object.entries(record)) {
+          if (value !== null && value !== undefined) expect(VISIBLE_KEYS, key).toContain(key);
+        }
+      }
+      for (const figure of numbersIn(result)) {
+        expect(COST_FIGURES).not.toContain(figure);
+      }
+      expect(JSON.stringify(result)).not.toContain(C_NAME);
+    });
+
+    it('answers the same once cost rates and costs are removed', async () => {
+      const before = await run(hiddenViewers.costAndMargin, action);
+      const scopedDb = tenantDb(db, materialBooks.tenant);
+      const rates = await scopedDb.table('user_cost_rates').select('*');
+      const services = await scopedDb.table('service_catalog').select('service_id', 'cost');
+      try {
+        await scopedDb.table('user_cost_rates').delete();
+        await scopedDb.table('service_catalog').update({ cost: null });
+        const after = await run(hiddenViewers.costAndMargin, action);
+
+        expect(inStableOrder(after)).toEqual(inStableOrder(before));
+      } finally {
+        await scopedDb.table('user_cost_rates').insert(rates);
+        for (const service of services) {
+          await scopedDb.table('service_catalog').where({ service_id: service.service_id }).update({ cost: service.cost });
+        }
+      }
+    });
+
+    it('still refuses a client limit that also hides fields', async () => {
+      await expectRefused(hiddenViewers.clientLimit, action, RAW_SQL);
+    });
+
+    it.each(['everything', 'revenue'] as const)('refuses staff whose rule hides %s', async (name) => {
+      await expectRefused(hiddenViewers[name], action, NOT_PERMITTED);
+    });
+
+    it.each(['notes', 'finance'] as const)('gives %s the full figures', async (name) => {
+      const result = await run(hiddenViewers[name], action);
+
+      for (const record of records(result)) {
+        expect(record).not.toHaveProperty('costHidden');
+        expect(record.laborCost).toEqual(expect.any(Number));
+        expect(record.margin).toEqual(expect.any(Number));
+      }
+      const rows = Array.isArray(result) ? result : [result];
+      const materialCost = rows.reduce((total, row) => total + row.materialCost, 0);
+      expect(materialCost).toBe(action === 'getTicketProfitability' ? A_MATERIAL : A_MATERIAL + C_UNIT_COST);
+    });
   });
 });

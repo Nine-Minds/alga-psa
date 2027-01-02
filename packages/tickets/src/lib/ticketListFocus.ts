@@ -24,21 +24,23 @@ export function createTicketListFocus(kind: ChangedKind, ticketIds: readonly str
 /**
  * The list request for a focus: one scope clause (`ticket_id in [...]`), every other filter replaced
  * rather than combined (an "updated" ticket may no longer match the list's filters), all boards, bundles
- * shown individually. Sort is the list's own.
+ * shown individually. Sort is the list's own, and so is a report scope: dropping it would widen what a
+ * report link opened.
  */
 export function buildFocusedListFilters(
   focus: Pick<TicketListFocus, 'ticketIds'>,
-  sort: { sortBy: string; sortDirection: 'asc' | 'desc' },
+  list: { sortBy: string; sortDirection: 'asc' | 'desc' } & Pick<ITicketListFilters, 'reportScope' | 'reportWhere'>,
 ): ITicketListFilters {
   return {
+    ...(list.reportScope ? { reportScope: list.reportScope, reportWhere: list.reportWhere } : {}),
     statusId: TICKET_STATUS_FILTER_ALL,
     priorityId: 'all',
     searchQuery: '',
     boardFilterState: 'all',
     showOpenOnly: false,
     bundleView: 'individual',
-    sortBy: sort.sortBy,
-    sortDirection: sort.sortDirection,
+    sortBy: list.sortBy,
+    sortDirection: list.sortDirection,
     where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: [...focus.ticketIds] }] },
   };
 }

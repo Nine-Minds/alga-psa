@@ -2,6 +2,7 @@ import { ALGAPAY_WITHDRAW_RETIRED_REPAYMENT } from './repaymentReleaseHandler';
 import { readOutstandingRepaymentAmount } from './adjustmentQuoteLedger';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import {
   algapayAdjustmentTables,
   algapayTables,
@@ -46,6 +47,10 @@ import {
   normalizeCoordinationState,
   parseMinorAmount,
 } from './delegationMutationGuard';
+import { EXTERNAL_REFUND_CONFLICT_KIND, externalRefundDedupeKey } from './externalRefundHold';
+import { resolveAlgaPayFlag } from './hostedLinkResolver';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
+import { buildReconciledRefundIndex, isRefundCommandAwaitingIngestion } from './refundHandlers';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayEventHandlerContext,
@@ -55,7 +60,7 @@ import type {
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
-import type { AlgaPaySyncTx } from './syncStore';
+import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { prepareAdjustmentAccounting, queueAdjustmentAccounting, type AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
@@ -108,6 +113,7 @@ interface TargetInvoiceRow {
 interface MoneyExecutionContext {
   accountingConnections?: AdjustmentAccountingConnections;
   collectionEnabled?: boolean;
+  collectionUnknown?: boolean;
   tenant: string;
   connectionId: string;
   tx: AlgaPaySyncTx;
@@ -558,6 +564,105 @@ async function findOriginalAlgaPaymentIdInTx(
     .whereNotNull('alga_payment_id')
     .first('alga_payment_id');
   return (alloc?.alga_payment_id as string | undefined) ?? null;
+}
+
+/**
+ * Everything already committed against one settlement: posted reversals, refund
+ * credit (issued or reserved, even if spent) and refund entitlements still
+ * outstanding. A linked cash reversal and its offset count once.
+ */
+async function sumSourceCommitmentsInTx(
+  ctx: MoneyExecutionContext,
+  originalTransactionId: string,
+  postedReversalMinor: number,
+  current: { legId?: string; commandId?: string },
+): Promise<number> {
+  const pay = algapayTables(ctx.trx, ctx.tenant);
+  const ledger = algapayAdjustmentTables(ctx.trx, ctx.tenant);
+  const source = { connection_id: ctx.connectionId };
+  let total = postedReversalMinor;
+
+  const adjustments = await ledger.adjustments().findMany({ ...source, source_transaction_id: originalTransactionId });
+  for (const { adjustment_id } of adjustments) {
+    for (const leg of await ledger.legs().findMany({ adjustment_id })) {
+      // A succeeded cash leg is already among the posted reversals.
+      if (leg.state === 'replaced' || leg.leg_id === current.legId ||
+        (leg.kind === 'cash' && leg.state === 'succeeded')) continue;
+      total += Number(leg.reserved_minor);
+    }
+  }
+
+  const reconciled = buildReconciledRefundIndex(await pay.transactionIdentities()
+    .where({ ...source, original_transaction_id: originalTransactionId }));
+  const commands = await pay.commandOutbox()
+    .where({ ...source, operation: 'refund.create' })
+    .whereRaw("payload->>'original_transaction_id' = ?", [originalTransactionId]);
+  for (const command of commands) {
+    if (command.command_id === current.commandId || !isRefundCommandAwaitingIngestion(command, reconciled)) continue;
+    if (await ledger.attempts().findOne({ ...source, command_id: command.command_id })) continue;
+    total += parseMinorAmount(command.payload.amount as number) ?? 0;
+  }
+  return total;
+}
+
+/** Opens (once) the review item that holds collection for a refund Alga did not ask for. */
+async function recordExternalRefundReviewInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  input: Pick<RecordDiscrepancyInput,
+    'delegationId' | 'invoiceId' | 'eventId' | 'allocationId' | 'originalTransactionId'>
+    & { transactionId: string; actualAmountMinor: number; actualCurrency: string },
+  now: Date,
+): Promise<void> {
+  const amount = minorUnitsToPlainDecimalText(input.actualAmountMinor, 'en-US', input.actualCurrency);
+  await recordReconciliationDiscrepancyInTx(trx, tenant, connectionId, {
+    ...input,
+    dedupeKey: externalRefundDedupeKey(input.transactionId),
+    conflictKind: EXTERNAL_REFUND_CONFLICT_KIND,
+    detail: `Refund made outside Alga: ${amount} ${input.actualCurrency} was returned and `
+      + 'posted as a payment reversal. No price reduction or credit was applied, and collection on this invoice is on hold. '
+      + 'Decide whether the client still owes this amount, correct the invoice or add credit if not, then resolve this item to release the hold.',
+    historyAction: 'external_refund_detected',
+  }, now);
+}
+
+/**
+ * Settles provisional ownership once a legacy refund command learns its outcome.
+ * Refunds it claimed but did not cause become external; the refund it did cause
+ * stops being held. `acknowledgedTransactionId` is null when AlgaPay rejected it.
+ */
+export async function reconcileLegacyRefundClaimsInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  commandId: string,
+  acknowledgedTransactionId: string | null,
+  now: Date,
+): Promise<void> {
+  const pay = algapayTables(trx, tenant);
+  const claimed = await pay.transactionIdentities().where({ connection_id: connectionId })
+    .whereRaw("metadata->>'legacy_refund_command_id' = ?", [commandId]);
+  for (const txn of claimed) {
+    if (txn.transaction_id === acknowledgedTransactionId) continue;
+    const allocation = await pay.allocationIdentities()
+      .where({ connection_id: connectionId, transaction_id: txn.transaction_id }).first();
+    await recordExternalRefundReviewInTx(trx, tenant, connectionId, {
+      delegationId: txn.delegation_id,
+      invoiceId: allocation?.invoice_id ?? null,
+      transactionId: txn.transaction_id,
+      allocationId: allocation?.allocation_id ?? null,
+      originalTransactionId: txn.original_transaction_id,
+      actualAmountMinor: Number(txn.amount_minor),
+      actualCurrency: txn.currency_code,
+    }, now);
+  }
+  if (acknowledgedTransactionId) {
+    // A lookalike that arrived after the claimed one may be the command's own refund.
+    await resolveReconciliationDiscrepancyByDedupeKeyInTx(trx, tenant, connectionId,
+      externalRefundDedupeKey(acknowledgedTransactionId),
+      { action: 'matched_refund_command', note: 'AlgaPay confirmed that this refund was requested in Alga.' }, now);
+  }
 }
 
 async function resolveRootKnex(rootKnex?: Knex): Promise<Knex> {
@@ -1410,6 +1515,9 @@ async function applyReversalCorrection(
     notes: string;
     metadata: Record<string, unknown>;
     flagReconciliationRequired?: boolean;
+    /** Set for refund evidence that no Alga request accounts for. */
+    externalRefund?: boolean;
+    legacyRefundCommandId?: string;
   },
   matchedRefund?: MatchedRefund,
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
@@ -1730,12 +1838,14 @@ async function applyReversalCorrection(
     original_alga_payment_id: originalAlgaPaymentId,
     request_id: input.requestId,
     ...input.metadata,
+    ...(input.legacyRefundCommandId ? { legacy_refund_command_id: input.legacyRefundCommandId } : {}),
   };
   if (existingTxn) {
     await algapayTables(ctx.trx, ctx.tenant)
       .transactionIdentities()
       .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
       .update({
+        delegation_id: existingTxn.delegation_id ?? delegation.delegation_id,
         transaction_kind: input.kind,
         applied_at: now,
         metadata: JSON.stringify(txnMeta),
@@ -1805,9 +1915,18 @@ async function applyReversalCorrection(
     });
   }
 
-  // Quarantine over-reversal discrepancy if cumulative corrections exceed the original gross amount.
-  if (isOverReversal) {
-    const detail = `Cumulative reversals (${cumulativeReversed} ${currency}) for original transaction ${input.originalTransactionId} exceeded original payment (${originalAmountMinor} ${currency}).`;
+  // Flag cumulative corrections beyond the original gross amount. Under the flag,
+  // refund credit and outstanding entitlements count against that headroom too.
+  // The quote refuses new operations on such a source; issued credit stays.
+  const committed = ctx.collectionEnabled && !isOverReversal && originalAmountMinor > 0
+    ? await sumSourceCommitmentsInTx(ctx, input.originalTransactionId, cumulativeReversed,
+      { legId: matchedRefund?.attempt.leg_id, commandId: input.legacyRefundCommandId })
+    : cumulativeReversed;
+  if (isOverReversal || (originalAmountMinor > 0 && committed > originalAmountMinor)) {
+    const amountText = (minor: number) => `${minorUnitsToPlainDecimalText(minor, 'en-US', currency)} ${currency}`;
+    const detail = isOverReversal
+      ? `Cumulative reversals (${amountText(cumulativeReversed)}) for original transaction ${input.originalTransactionId} exceeded original payment (${amountText(originalAmountMinor)}).`
+      : `Reversals, refund credit and outstanding refunds (${amountText(committed)}) for original transaction ${input.originalTransactionId} exceeded original payment (${amountText(originalAmountMinor)}). Issued credit was not changed.`;
     await recordBothDiscrepancies(ctx, {
       dedupeKey: `reversal_mismatch:${input.transactionId}`,
       conflictKind: 'reversal_mismatch',
@@ -1818,7 +1937,7 @@ async function applyReversalCorrection(
       allocationId: input.allocationId,
       originalTransactionId: input.originalTransactionId,
       expectedAmountMinor: originalAmountMinor,
-      actualAmountMinor: cumulativeReversed,
+      actualAmountMinor: committed,
       expectedCurrency: currency,
       actualCurrency: currency,
       detail,
@@ -1830,6 +1949,20 @@ async function applyReversalCorrection(
         alga_reversal_payment_id: reversal.paymentId,
       },
     });
+  }
+
+  // Committed with the reversal, so the restored balance is never collectible unheld.
+  if (ctx.collectionEnabled && input.externalRefund) {
+    await recordExternalRefundReviewInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+      delegationId: delegation.delegation_id,
+      invoiceId: invoice.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+    }, now);
   }
 
   // Reopen delegation state/balances cleanly without rewriting history.
@@ -2035,14 +2168,26 @@ async function applyRefundFailed(
 }
 
 const DEFERRED_REFUND_KIND = 'refund_awaiting_identity';
+const QUARANTINED_REFUND_KIND = 'refund_quarantined';
+const FLAG_DEFERRED_REFUND_WARN_AFTER_MS = 60 * 60 * 1000;
 
 interface DeferredRefundEvidence {
   evidence: RefundEvidence;
   occurredAt: string;
   eventId: string | null;
+  awaiting?: 'identity' | 'flag';
+  flagDeferredAt?: string;
 }
 
 const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
+
+function sanitizeDeferredRefundEvidence(evidence: RefundEvidence): RefundEvidence {
+  return {
+    ...evidence,
+    reason: sanitizeSyncDetail(evidence.reason, 300),
+    failureReason: evidence.failureReason ? sanitizeSyncDetail(evidence.failureReason, 300) : null,
+  };
+}
 
 function mergeRefundEvidence(prior: RefundEvidence, incoming: RefundEvidence): RefundEvidence | null {
   if (prior.status !== incoming.status || prior.paymentId !== incoming.paymentId ||
@@ -2067,6 +2212,18 @@ async function applyRefundEvidence(
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const { tenant, connectionId, trx } = ctx;
   const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
+  if (existing?.transaction_kind === QUARANTINED_REFUND_KIND) {
+    const discrepancyCode =
+      typeof existing.metadata?.discrepancy_code === 'string' &&
+      existing.metadata.discrepancy_code.trim().length > 0
+        ? existing.metadata.discrepancy_code
+        : QUARANTINED_REFUND_KIND;
+    return {
+      status: 'quarantined',
+      discrepancyCode,
+      detail: `Refund "${incoming.transactionId}" was previously quarantined (${discrepancyCode}).`,
+    };
+  }
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
@@ -2107,13 +2264,10 @@ async function applyRefundEvidence(
         first_event_id: ctx.eventId,
         applied_at: null,
         metadata: JSON.stringify({ deferred_refund: {
-          evidence: {
-            ...evidence,
-            reason: sanitizeSyncDetail(evidence.reason, 300),
-            failureReason: evidence.failureReason ? sanitizeSyncDetail(evidence.failureReason, 300) : null,
-          },
+          evidence: sanitizeDeferredRefundEvidence(evidence),
           eventId: ctx.eventId,
           occurredAt: ctx.occurredAt.toISOString(),
+          awaiting: 'identity',
         } satisfies DeferredRefundEvidence }),
         created_at: now,
         updated_at: now,
@@ -2121,21 +2275,112 @@ async function applyRefundEvidence(
     } else if (!deferred) {
       // An already-recorded legacy refund requires no second posting.
       return existing?.applied_at ? { status: 'applied' } : conflict();
-    } else if ((!deferred.eventId && ctx.eventId) ||
-      OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key])) {
+    } else if (
+      deferred.awaiting !== 'identity' ||
+      deferred.flagDeferredAt !== undefined ||
+      (!deferred.eventId && ctx.eventId) ||
+      OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key])
+    ) {
+      const { flagDeferredAt: _clearedFlagDeferredAt, ...restDeferred } = deferred;
       await algapayTables(trx, tenant).transactionIdentities()
         .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
         .update({
           first_event_id: deferred.eventId ?? ctx.eventId,
           updated_at: ctx.clock(),
           metadata: JSON.stringify({ deferred_refund: {
-            ...deferred,
+            ...restDeferred,
+            awaiting: 'identity',
             eventId: deferred.eventId ?? ctx.eventId,
-            evidence,
-          } }),
+            evidence: sanitizeDeferredRefundEvidence(evidence),
+          } satisfies DeferredRefundEvidence }),
         } as never);
     }
     return { status: 'ignored' };
+  }
+
+  const needsFlagDeferral =
+    ctx.collectionUnknown === true &&
+    evidence.status === 'succeeded' &&
+    (correlation.kind === 'unmatched' ||
+      (correlation.kind === 'legacy' && Boolean(correlation.claimedCommandId)));
+  if (needsFlagDeferral) {
+    if (existing?.applied_at) {
+      const existingAmt = parseMinorAmount(existing.amount_minor);
+      const existingCurr = String(existing.currency_code ?? '').trim().toUpperCase();
+      const incomingCurr = evidence.currency.trim().toUpperCase();
+      if (
+        existing.transaction_kind === 'refund' &&
+        existingAmt === evidence.amount &&
+        existingCurr === incomingCurr &&
+        existing.original_transaction_id === evidence.originalTransactionId
+      ) {
+        return { status: 'applied' };
+      }
+      return conflict();
+    }
+    if (existing && !deferred) return conflict();
+
+    const originalTxn = !existing
+      ? await findTransactionIdentityInTx(trx, tenant, connectionId, evidence.originalTransactionId)
+      : null;
+    // Missing original transactions fail the self-FK and are quarantined without posting AR regardless of flag.
+    if (existing || originalTxn) {
+      const now = ctx.clock();
+      const sanitizedEvidence = sanitizeDeferredRefundEvidence(evidence);
+      if (!existing) {
+        const delegationId = route.ok
+          ? route.delegation.delegation_id
+          : originalTxn?.delegation_id ?? null;
+        await algapayTables(trx, tenant).transactionIdentities().insert({
+          tenant,
+          connection_id: connectionId,
+          delegation_id: delegationId,
+          transaction_id: evidence.transactionId,
+          original_transaction_id: evidence.originalTransactionId,
+          transaction_kind: DEFERRED_REFUND_KIND,
+          amount_minor: evidence.amount,
+          currency_code: evidence.currency.trim().toUpperCase(),
+          first_event_id: ctx.eventId,
+          applied_at: null,
+          metadata: JSON.stringify({ deferred_refund: {
+            evidence: sanitizedEvidence,
+            eventId: ctx.eventId,
+            occurredAt: ctx.occurredAt.toISOString(),
+            awaiting: 'flag',
+            flagDeferredAt: now.toISOString(),
+          } satisfies DeferredRefundEvidence }),
+          created_at: now,
+          updated_at: now,
+        } as never);
+      } else if (deferred) {
+        const flagDeferredAt =
+          deferred.awaiting === 'flag' && deferred.flagDeferredAt
+            ? deferred.flagDeferredAt
+            : now.toISOString();
+        const needsUpdate =
+          deferred.awaiting !== 'flag' ||
+          deferred.flagDeferredAt !== flagDeferredAt ||
+          (!deferred.eventId && Boolean(ctx.eventId)) ||
+          OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key]);
+        if (needsUpdate) {
+          await algapayTables(trx, tenant).transactionIdentities()
+            .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+            .update({
+              first_event_id: deferred.eventId ?? ctx.eventId,
+              applied_at: null,
+              updated_at: now,
+              metadata: JSON.stringify({ deferred_refund: {
+                ...deferred,
+                eventId: deferred.eventId ?? ctx.eventId,
+                evidence: sanitizedEvidence,
+                awaiting: 'flag',
+                flagDeferredAt,
+              } satisfies DeferredRefundEvidence }),
+            } as never);
+        }
+      }
+      return { status: 'ignored' };
+    }
   }
 
   const match = correlation.kind === 'matched' ? correlation.match : undefined;
@@ -2188,6 +2433,9 @@ async function applyRefundEvidence(
     : await applyReversalCorrection(ctx, {
       ...evidence,
       kind: 'refund',
+      externalRefund: correlation.kind === 'unmatched',
+      legacyRefundCommandId: correlation.kind === 'legacy' && ctx.collectionEnabled
+        ? correlation.claimedCommandId : undefined,
       feeAmount: 0,
       referencePrefix: 'refund',
       notes: evidence.refundId
@@ -2221,8 +2469,44 @@ async function applyRefundEvidence(
       },
     });
     await ledger.legs().update({ leg_id: match.attempt.leg_id }, resolved);
+    await recordAdjustmentNotices(trx, tenant, [{
+      adjustmentId: match.adjustment.adjustment_id,
+      kind: evidence.status === 'failed' ? 'refund_failed'
+        : match.adjustment.mode === 'repayment' ? 'repayment_due' : 'funds_returned',
+      subjectId: match.attempt.attempt_id,
+      legId: match.attempt.leg_id,
+      attemptId: match.attempt.attempt_id,
+      amountMinor: evidence.amount,
+    }]);
   }
   return outcome;
+}
+
+async function markDeferredRefundQuarantinedInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  row: Pick<AlgapayTransactionIdentityRow, 'transaction_id' | 'metadata'>,
+  discrepancyCode: string,
+  now: Date,
+): Promise<void> {
+  const { deferred_refund: _removedDeferred, ...restMeta } =
+    row.metadata && typeof row.metadata === 'object'
+      ? (row.metadata as Record<string, unknown>)
+      : {};
+  await algapayTables(trx, tenant)
+    .transactionIdentities()
+    .where({ connection_id: connectionId, transaction_id: row.transaction_id })
+    .update({
+      transaction_kind: QUARANTINED_REFUND_KIND,
+      applied_at: null,
+      updated_at: now,
+      metadata: JSON.stringify({
+        ...restMeta,
+        discrepancy_code: sanitizeSyncErrorCode(discrepancyCode),
+        quarantined_at: now.toISOString(),
+      }),
+    } as never);
 }
 
 /** Replay independently committed authoritative evidence after the original command is acknowledged. */
@@ -2232,11 +2516,31 @@ export async function replayDeferredRefund(
   originalTransactionId: string,
 ) {
   const callbacks: Array<() => Promise<void>> = [];
+  // Resolve the flag before opening the transaction: replayed evidence can turn out to be external.
+  let collectionEnabled: boolean;
+  let collectionUnknown: boolean;
+  if (ctx.collectionUnknown) {
+    collectionEnabled = false;
+    collectionUnknown = true;
+  } else if (ctx.collectionEnabled !== undefined) {
+    collectionEnabled = ctx.collectionEnabled;
+    collectionUnknown = false;
+  } else {
+    const resolved = await resolveAlgaPayFlag({ tenantId: ctx.tenant });
+    if (resolved === 'unknown') {
+      collectionEnabled = false;
+      collectionUnknown = true;
+    } else {
+      collectionEnabled = resolved;
+      collectionUnknown = false;
+    }
+  }
   const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
   await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
     if (!tx.knexTx) return;
     const pending = await algapayTables(tx.knexTx, ctx.tenant).transactionIdentities()
       .where({ connection_id: ctx.connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+      .whereNull('applied_at')
       .andWhere(query => query.where({ transaction_id: transactionId })
         .orWhere({ original_transaction_id: originalTransactionId }))
       .orderBy(['created_at', 'transaction_id']);
@@ -2246,8 +2550,11 @@ export async function replayDeferredRefund(
       const outcome = await applyRefundEvidence({
         tenant: ctx.tenant,
         connectionId: ctx.connectionId,
+        collectionEnabled,
+        collectionUnknown,
         tx,
         trx: tx.knexTx,
+        rootKnex: ctx.store.rootKnex,
         clock: ctx.clock,
         externalReferenceResolver: ctx.externalReferenceResolver,
         onAfterCommit: callback => { callbacks.push(callback); },
@@ -2255,6 +2562,16 @@ export async function replayDeferredRefund(
         eventId: deferred.eventId,
         occurredAt: new Date(deferred.occurredAt),
       }, deferred.evidence);
+      if (outcome.status === 'quarantined') {
+        await markDeferredRefundQuarantinedInTx(
+          tx.knexTx,
+          ctx.tenant,
+          ctx.connectionId,
+          row,
+          outcome.discrepancyCode,
+          ctx.clock(),
+        );
+      }
       if (deferred.eventId && outcome.status !== 'ignored') {
         await tx.updateEventInboxStatus(
           ctx.tenant, ctx.connectionId, deferred.eventId, outcome.status,
@@ -2270,6 +2587,164 @@ export async function replayDeferredRefund(
       logger.error('[AlgaPayMoneyPosting] Deferred refund post-commit callback failed', { error });
     }
   }
+}
+
+export interface ReplayRefundsAwaitingFlagOptions {
+  tenant: string;
+  connectionId: string;
+  store: AlgaPaySyncStore;
+  clock: () => Date;
+  resolveCollectionFlag?: (
+    tenant: string,
+  ) => Promise<{ collectionEnabled: boolean | undefined; collectionUnknown: boolean }>;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+}
+
+/**
+ * Replays succeeded refunds that were deferred while `alga-pay` flag evaluation failed.
+ * Waits without a time limit while lookup failures persist, logging a warning once any
+ * refund has waited at least 1 hour, and posts each refund once when the flag recovers.
+ */
+export async function replayRefundsAwaitingFlag(
+  options: ReplayRefundsAwaitingFlagOptions,
+): Promise<{ replayed: number; waiting: number }> {
+  const { tenant, connectionId, store, clock, resolveCollectionFlag, externalReferenceResolver } = options;
+  if (!store.rootKnex) {
+    return { replayed: 0, waiting: 0 };
+  }
+
+  const pendingPreview = await algapayTables(store.rootKnex, tenant)
+    .transactionIdentities()
+    .where({ connection_id: connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+    .whereNull('applied_at')
+    .whereRaw("metadata->'deferred_refund'->>'awaiting' = 'flag'")
+    .orderBy(['created_at', 'transaction_id'])
+    .select('transaction_id', 'created_at', 'metadata');
+
+  if (pendingPreview.length === 0) {
+    return { replayed: 0, waiting: 0 };
+  }
+
+  let collectionEnabled: boolean | undefined;
+  let collectionUnknown: boolean;
+  try {
+    if (resolveCollectionFlag) {
+      const resolved = await resolveCollectionFlag(tenant);
+      collectionEnabled = resolved.collectionEnabled;
+      collectionUnknown = resolved.collectionUnknown;
+    } else {
+      const resolved = await resolveAlgaPayFlag({ tenantId: tenant });
+      if (resolved === 'unknown') {
+        collectionEnabled = false;
+        collectionUnknown = true;
+      } else {
+        collectionEnabled = resolved;
+        collectionUnknown = false;
+      }
+    }
+  } catch {
+    collectionEnabled = false;
+    collectionUnknown = true;
+  }
+
+  if (collectionUnknown) {
+    const nowMs = clock().getTime();
+    let oldestWaitingMs = 0;
+    const overdueTransactionIds: string[] = [];
+    for (const row of pendingPreview) {
+      const deferred = row.metadata?.deferred_refund as DeferredRefundEvidence | undefined;
+      const startedAt = deferred?.flagDeferredAt
+        ? new Date(deferred.flagDeferredAt).getTime()
+        : new Date(row.created_at).getTime();
+      const waitMs = Number.isFinite(startedAt) ? Math.max(0, nowMs - startedAt) : 0;
+      if (waitMs > oldestWaitingMs) oldestWaitingMs = waitMs;
+      if (waitMs >= FLAG_DEFERRED_REFUND_WARN_AFTER_MS) {
+        overdueTransactionIds.push(row.transaction_id);
+      }
+    }
+    if (overdueTransactionIds.length > 0) {
+      logger.warn('[AlgaPayMoneyPosting] Deferred refunds still waiting on alga-pay feature flag lookup', {
+        tenant,
+        connectionId,
+        count: overdueTransactionIds.length,
+        oldestWaitingMs,
+        transactionIds: overdueTransactionIds,
+      });
+    }
+    return { replayed: 0, waiting: pendingPreview.length };
+  }
+
+  const accountingConnections = await prepareAdjustmentAccounting(tenant);
+  const callbacks: Array<() => Promise<void>> = [];
+  let replayed = 0;
+
+  await store.connectionTransaction(tenant, connectionId, async (tx) => {
+    if (!tx.knexTx) return;
+    const pending = await algapayTables(tx.knexTx, tenant)
+      .transactionIdentities()
+      .where({ connection_id: connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+      .whereNull('applied_at')
+      .whereRaw("metadata->'deferred_refund'->>'awaiting' = 'flag'")
+      .orderBy(['created_at', 'transaction_id'])
+      .forUpdate();
+
+    for (const row of pending) {
+      const deferred = row.metadata?.deferred_refund as DeferredRefundEvidence | undefined;
+      if (!deferred) throw new Error('Missing deferred AlgaPay refund evidence');
+      const outcome = await applyRefundEvidence(
+        {
+          tenant,
+          connectionId,
+          collectionEnabled,
+          collectionUnknown: false,
+          tx,
+          trx: tx.knexTx,
+          rootKnex: store.rootKnex,
+          clock,
+          externalReferenceResolver,
+          onAfterCommit: (callback) => {
+            callbacks.push(callback);
+          },
+          accountingConnections,
+          eventId: deferred.eventId,
+          occurredAt: new Date(deferred.occurredAt),
+        },
+        deferred.evidence,
+      );
+      if (outcome.status === 'quarantined') {
+        await markDeferredRefundQuarantinedInTx(
+          tx.knexTx,
+          tenant,
+          connectionId,
+          row,
+          outcome.discrepancyCode,
+          clock(),
+        );
+      }
+      if (deferred.eventId && outcome.status !== 'ignored') {
+        await tx.updateEventInboxStatus(
+          tenant,
+          connectionId,
+          deferred.eventId,
+          outcome.status,
+          outcome.status === 'applied' ? clock() : null,
+        );
+      }
+      if (outcome.status !== 'ignored') {
+        replayed += 1;
+      }
+    }
+  });
+
+  for (const callback of callbacks) {
+    try {
+      await callback();
+    } catch (error) {
+      logger.error('[AlgaPayMoneyPosting] Deferred refund post-commit callback failed', { error });
+    }
+  }
+
+  return { replayed, waiting: 0 };
 }
 
 // ── 5. dispute.opened & dispute.resolved ─────────────────────────────────────
@@ -2871,6 +3346,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    collectionUnknown: ctx.collectionUnknown,
     accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
@@ -3043,6 +3519,7 @@ export async function reconcileMoneyFromSnapshot(
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    collectionUnknown: ctx.collectionUnknown,
     accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,

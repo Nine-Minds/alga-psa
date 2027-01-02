@@ -1,0 +1,177 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration: a bundle-restricted MSP user holding coarse ticket:read/update is denied (and nothing is written) when listing, adding, and deleting-by-material-id on a hidden ticket; the same user succeeds on a permitted ticket. Fails without the kernel call in the same transaction.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration: addMaterial with a caller-supplied client_id different from the ticket's client is rejected (or ignored) and the persisted ticket_materials.client_id and stock movement client equal the ticket's client; same for project parents; billing-engine selection by tm.client_id never sees the foreign client",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F016"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration: concurrent addMaterial and ticket client change cannot attribute the charge to a stale client (parent row locked for the insert)",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Action test: a client-portal principal holding client:Admin billing:create calling billing addTicketMaterial / addProjectMaterial gets permission denied, no material row and no inventory movement, including serialized units; an MSP Finance user still succeeds",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F015"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Action test: billing list/delete ticket and project material actions deny portal principals and users failing record authorization",
+    "implemented": true,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB integration: bundle-restricted MSP user with coarse project:update is denied add, update (by material ID) and delete (by material ID) on a hidden project and no row/stock changes; permitted project still works; stock restored only on authorized delete",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F012",
+      "F014"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB integration: listProjectMaterials and getProjectMaterialBillingOptions return a denial for a hidden project and data for a permitted project",
+    "implemented": true,
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Unit/DB: authorizeProjectRecordAccess supports read and update, throws on deny and not-found, and the projects-package re-export keeps existing importers (task, staging, export actions) working",
+    "implemented": true,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Action/DB test: project searchServiceCatalogForPicker and getServicePrices return nothing for a client principal or without service:read; stock keys appear only with inventory:read and cost keys only with service:update; ticket picker, ticket prices and both stock-unit lists still need service:read plus inventory:read",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F018"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB integration: billing searchServiceCatalogForPicker and getServices response objects contain no cost / cost_currency keys for a caller without service:update and contain them with it; item set and pagination are otherwise identical",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F010"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "DB integration: shared catalog projection returns only the allowed column set per projection (operational-choice projection has no default_rate/cost/cost_currency/reorder_point/stock fields) and rejects callers lacking the projection's permissions",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F005",
+      "F006"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Action test: projects, integrations and scheduling getServices deny callers without service:read (or the recorded narrow rule) and never return sc.* columns; a project technician's TaskForm service picker still loads names",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F008",
+      "F009"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Action test: listMaterials cost columns (catalog_unit_cost, catalog_cost_currency) absent for callers without service:update, present with it",
+    "implemented": true,
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Quote test: saving a quote line for a product stores the catalog cost looked up server-side even when the client omits or forges cost; the editor hides markup when cost is absent",
+    "implemented": true,
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Contract test: material wrapper source files call the shared authorization boundary and no longer accept client_id; billing wrapper family requires MSP principal",
+    "implemented": true,
+    "featureIds": [
+      "F020",
+      "F015",
+      "F016",
+      "F001"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Regression: REST API ticket material add still enforces ticket update access and derives client_id from the ticket (no client_id accepted in createTicketMaterialSchema)",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "QBO import denies execution to MSP accounting users with service:create but without service:update. Preview omits cost and cost diffs for a read-only accounting principal, and keeps them for a catalog editor.",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "DB test with the default Project Manager grants: lists an untracked product without cost or stock keys and adds it to a project; a serialized product is refused with an inventory-read message and nothing is written",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F018"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "DB test: a billing:read user gets the same refusal from getProjectBillingOverview for a hidden project as for a missing one, and the overview for a visible project",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "DB and action tests: without service:update, saveQuoteWithItems keeps stored costs and returns no cost keys; create from template keeps template costs; conversion, getQuotePdfFileId and regenerateQuotePdf still work",
+    "implemented": true,
+    "featureIds": [
+      "F019"
+    ]
+  }
+]

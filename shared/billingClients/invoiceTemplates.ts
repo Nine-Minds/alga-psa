@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+// Subpath import: the client creation seam loads this file, and must not pull in the package barrel.
+import { tenantDb } from '@alga-psa/db/tenantDb';
 import type { IInvoiceTemplate } from '@alga-psa/types';
 
 export async function getInvoiceTemplates(
@@ -60,6 +61,23 @@ export async function getDefaultInvoiceTemplate(
   const templates = await getInvoiceTemplates(knexOrTrx, tenant);
   const defaultTemplate = templates.find((t) => t.isTenantDefault);
   return defaultTemplate ?? null;
+}
+
+/**
+ * A client may be assigned one of the tenant's own layouts or a standard one.
+ * Call inside the transaction that stores the id: the row lock holds the layout until commit.
+ */
+export async function assertAssignableInvoiceTemplate(
+  trx: Knex.Transaction,
+  tenant: string,
+  templateId: string
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  const template = await db.table('invoice_templates')
+    .where({ template_id: templateId }).forShare().first('template_id')
+    ?? await db.table('standard_invoice_templates')
+      .where({ template_id: templateId }).first('template_id');
+  if (!template) throw new Error('TEMPLATE_NOT_FOUND');
 }
 
 export async function setClientTemplate(

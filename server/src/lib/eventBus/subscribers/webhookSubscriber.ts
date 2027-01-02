@@ -9,6 +9,7 @@ import {
   type TicketWebhookSourceEvent,
 } from './webhook/webhookTicketPayload';
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
+import { fetchTagIdsForEntity } from '../../webhooks/entityTags';
 import { matchesEventFilter } from '../../webhooks/eventFilter';
 import { buildIdsOnlyPayload } from '../../webhooks/idsOnlyPayload';
 import { webhookModel } from '../../webhooks/webhookModel';
@@ -34,6 +35,9 @@ const WEBHOOK_TICKET_EVENT_TYPES = [
   'TICKET_UNASSIGNED',
   'TICKET_REOPENED',
   'TICKET_SLA_STAGE_BREACHED',
+  'TICKET_EXTERNAL_LINK_ADDED',
+  'TICKET_EXTERNAL_LINK_UPDATED',
+  'TICKET_EXTERNAL_LINK_REMOVED',
 ] as const satisfies readonly TicketWebhookInternalEvent[];
 
 let isRegistered = false;
@@ -153,6 +157,7 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
   const knex = await getConnection(tenantId);
   const payload = await buildTicketWebhookPayload(internalEvent, knex);
 
+  let tagIdsPromise: Promise<string[]> | undefined;
   for (const publicEventType of publicEvents) {
     const subscribers = await webhookModel.listForEventType(tenantId, publicEventType);
     logger.info('[WebhookSubscriber] resolved subscribers', {
@@ -174,6 +179,7 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
         candidateIds: [internalEvent.payload.ticketId],
         payload,
         getTags: () => payload.tags ?? [],
+        getTagIds: () => tagIdsPromise ??= fetchTagIdsForEntity(knex, tenantId, internalEvent.payload.ticketId, 'ticket'),
       });
       if (matches) {
         matchingSubscribers.push(subscriber);

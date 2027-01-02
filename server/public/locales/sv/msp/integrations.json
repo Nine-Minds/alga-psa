@@ -3288,7 +3288,12 @@
           "sourceTypes": "Källtyper",
           "titleTemplate": "Mall för ärendetitel",
           "titleTemplatePlaceholder": "t.ex. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Ej tilldelad"
+          "unassigned": "Ej tilldelad",
+          "patternSkipped": {
+            "invalid": "Regeln hoppas över: ogiltigt meddelandemönster",
+            "unsupported": "Regeln hoppas över: meddelandemönstret stöds inte",
+            "too_complex": "Regeln hoppas över: meddelandemönstret är för komplext"
+          }
         },
         "schedule": {
           "crossesMidnight": "Sluttiden är före starttiden – tidsfönstret sträcker sig över midnatt.",
@@ -5323,7 +5328,8 @@
             "s4": "Importera Xeros kontakt-CSV tillbaka till Alga för att synkronisera uppdateringar"
           },
           "workflowTitle": "Arbetsflöde för kundsynkronisering",
-          "permissionNotice": "Behörigheten execute-exports krävs för att exportera och importera kunder. Be en administratör att ge dig den."
+          "permissionNotice": "Behörigheten execute-exports krävs för att exportera och importera kunder. Be en administratör att ge dig den.",
+          "warningsTitle": "Varningar ({{count}})"
         },
         "settings": {
           "dateFormat": "Datumformat",
@@ -6303,7 +6309,9 @@
         "startBeforeEnd": "Starttiden måste vara före sluttiden.",
         "timesMustDiffer": "Start- och sluttid måste vara olika. Använd flera dagar för ett tidsfönster som omfattar en hel dag.",
         "unknownTimezone": "Okänd tidszon: {{timezone}}.",
-        "messagePatternInvalid": "Meddelandemönstret är inte ett giltigt reguljärt uttryck."
+        "messagePatternInvalid": "Meddelandemönstret är inte ett giltigt reguljärt uttryck.",
+        "messagePatternUnsupported": "Meddelandemönstret använder syntax som inte stöds, till exempel lookarounds eller bakåtreferenser. Ta bort det och använd ”innehåller”-villkor i stället.",
+        "messagePatternTooComplex": "Meddelandemönstret är för långt eller för komplext. Ta bort det och använd ”innehåller”-villkor i stället."
       }
     },
     "mappings": {

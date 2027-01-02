@@ -3,6 +3,7 @@
 // Auth-owned permissions matrix UI.
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
@@ -661,17 +662,17 @@ export default function PermissionsMatrix() {
           <div>
             <button
               onClick={() => toggleRow(record.resource)}
-              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-toolbar"
             >
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               {t('permissions.actionCount', { defaultValue: '{{count}} actions', count: value.length })}
             </button>
             {isExpanded && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {value.map(permission => (
                   <label
                     key={permission.permission_id}
-                    className="flex items-center gap-2 text-sm"
+                    className="flex items-center gap-toolbar text-sm"
                   >
                     {renderPermissionCheckbox(permission)}
                     <span className="capitalize">
@@ -759,17 +760,17 @@ export default function PermissionsMatrix() {
           <div>
             <button
               onClick={() => toggleRow(record.role_id)}
-              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-toolbar"
             >
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               {t('permissions.actionCount', { defaultValue: '{{count}} actions', count: value.length })}
             </button>
             {isExpanded && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {value.map(permission => (
                   <label
                     key={permission.permission_id}
-                    className="flex items-center gap-2 text-sm"
+                    className="flex items-center gap-toolbar text-sm"
                   >
                     {renderPermissionCheckboxForRole(permission, record.role_id, record.rolePermissions)}
                     <span className="capitalize">
@@ -812,7 +813,7 @@ export default function PermissionsMatrix() {
 
       {/* Error Message */}
       {error && (
-        <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm">
+        <div className="bg-destructive/10 text-destructive p-inset rounded-md text-sm">
           {error}
         </div>
       )}
@@ -857,7 +858,7 @@ export default function PermissionsMatrix() {
                 <Button
                   id="save-changes-button"
                   disabled={true}
-                  className="flex items-center gap-2"
+                  className="flex items-center"
                 >
                   {t('common:actions.saveChanges')}
                 </Button>
@@ -868,11 +869,11 @@ export default function PermissionsMatrix() {
               id="save-changes-button"
               onClick={handleSaveChanges}
               disabled={isSaving}
-              className="flex items-center gap-2"
+              className="flex items-center"
             >
               {isSaving ? (
                 <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  <Spinner size="button" variant="inverted" />
                   {t('common:actions.saving')}
                 </>
               ) : (

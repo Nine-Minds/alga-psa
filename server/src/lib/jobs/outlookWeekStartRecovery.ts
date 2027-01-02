@@ -4,7 +4,8 @@ import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { resolveScheduleWeekStarts, unresolvedOutlookWeekStarts } from '@alga-psa/shared/utils/scheduleWeekStart';
 import type { IRecurrencePattern } from '@alga-psa/types';
-import { getRedisClient, getRedisConfig } from '@/config/redisConfig';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
+import { getRedisConfig } from '@/config/redisConfig';
 import { acquireMaintenanceJobLock } from '../eventBus/subscribers/maintenanceJobLock';
 
 const JOB = 'outlook-week-start-recovery';
@@ -53,19 +54,16 @@ export async function recoverNextBatch(): Promise<void> {
   const lock = await acquireMaintenanceJobLock(JOB);
   if (!lock) return;
   try {
-    const redis = await getRedisClient();
-    try {
-      const key = `${getRedisConfig().prefix}${JOB}:cursor`;
-      const saved = await redis.get(key);
-      const next = await recoverOutlookWeekStartBatch(await getAdminConnection(), saved ? JSON.parse(saved) : undefined);
-      // Advance even when a series fails. A depleted page wraps the sweep so
-      // unavailable mappings are retried without starving later series.
-      if (next) await redis.set(key, JSON.stringify(next));
-      else await redis.del(key);
-    } finally {
-      // getRedisClient() opens a connection per call; this run owns it.
-      await redis.quit().catch(() => redis.disconnect().catch(() => undefined));
-    }
+    const redis = await getSharedRedisClient();
+    const key = `${getRedisConfig().prefix}${JOB}:cursor`;
+    const saved = await redis.get(key);
+    const next = await recoverOutlookWeekStartBatch(await getAdminConnection(), saved ? JSON.parse(saved) : undefined);
+    // Advance even when a series fails. A depleted page wraps the sweep so
+    // unavailable mappings are retried without starving later series. The batch
+    // can outlast a Redis reconnect, so fetch the client again to write.
+    const writer = await getSharedRedisClient();
+    if (next) await writer.set(key, JSON.stringify(next));
+    else await writer.del(key);
   } finally {
     await lock.release();
   }

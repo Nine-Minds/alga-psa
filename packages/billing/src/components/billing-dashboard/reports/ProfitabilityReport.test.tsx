@@ -307,6 +307,44 @@ describe('ProfitabilityReport', () => {
     expect(screen.getByText(/4 material currency mismatches/)).toBeInTheDocument();
   });
 
+  it('shows withheld cost and margin as Hidden everywhere and sorts clients by revenue', async () => {
+    const withheld = {
+      laborCost: null, materialCost: null, margin: null, marginPct: null, uncostedMinutes: null,
+      uncostedMaterialCount: null, materialCurrencyMismatchCount: null, costHidden: true,
+    };
+    const hide = (row: object) => ({ ...row, ...withheld });
+    getProfitabilitySummaryMock.mockResolvedValue({ ...hide(summary), costRatesConfigured: null });
+    getClientProfitabilityMock.mockResolvedValue(clients.map(hide));
+    getAgreementProfitabilityMock.mockResolvedValue(
+      agreements.map((row) => ({ ...hide(row), lines: row.lines.map(hide) })),
+    );
+    getTicketProfitabilityMock.mockResolvedValue(tickets.map((row) => ({ ...hide(row), uncosted: null })));
+
+    await renderReport();
+    fireEvent.click(screen.getByText('Acme Corp'));
+    await screen.findByText('Managed Services');
+    fireEvent.click(document.getElementById('profitability-toggle-lines-assignment-1') as HTMLElement);
+    await screen.findByText('Fixed Support');
+
+    expect(screen.getByTestId('profitability-client-table'))
+      .toHaveAttribute('data-initial-sorting', '[{\"id\":\"revenue\",\"desc\":true}]');
+    expect(screen.getByText('Cost and margin are hidden by your access rules.')).toBeInTheDocument();
+    // Revenue and hours stay.
+    expect(screen.getAllByText('EUR 1000.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('10.0 hrs').length).toBeGreaterThan(0);
+    // Four summary cards; four cells for each client, agreement and ticket row; two for the expanded line.
+    expect(screen.getAllByText('Hidden')).toHaveLength(4 + 4 + 4 * 2 + 4 + 2);
+    expect(screen.queryByText(/EUR 0\.00|EUR 300\.00|EUR 600\.00|60\.0%|^—$|NaN/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cost rates are not configured|Uncosted|uncosted/)).not.toBeInTheDocument();
+
+    const printRegion = document.getElementById('profitability-report-print') as HTMLElement;
+    const printed = printRegion.textContent ?? '';
+    // Summary 4, client 4, two agreements 8, line 2, ticket 4.
+    expect(within(printRegion).getAllByText('Hidden', { ignore: 'script, style' })).toHaveLength(22);
+    expect(printed).toContain('Cost and margin are hidden by your access rules.');
+    expect(printed).not.toMatch(/EUR 0\.00|EUR 300\.00|EUR 600\.00|60\.0%|—|NaN|ncosted/);
+  });
+
   it('mirrors the report into a print region scoped to the current selection', async () => {
     await renderReport();
     fireEvent.click(screen.getByText('Acme Corp'));

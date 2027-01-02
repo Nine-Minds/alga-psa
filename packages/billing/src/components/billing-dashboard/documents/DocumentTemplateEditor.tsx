@@ -597,7 +597,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                     })}
                   </p>
                 )}
-                <fieldset className="flex flex-col gap-2 text-sm">
+                <fieldset className="flex flex-col gap-head text-sm">
                   <legend className="font-medium text-foreground">
                     {t('documentTemplates.editor.fields.labelFields', { defaultValue: 'Fields shown on the label' })}
                   </legend>
@@ -646,12 +646,12 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
           ) : null}
         </div>
         {error ? (
-          <Alert variant="destructive" className="mt-2" id="document-template-editor-error-alert">
+          <Alert variant="destructive" className="mt-head" id="document-template-editor-error-alert">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
       </CardHeader>
-      <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+      <CardContent className={fillHeight}>
       <Tabs
         value={editorTab}
         onValueChange={(value) => setEditorTab(value as EditorTab)}
@@ -776,7 +776,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
 
                   {isAwaitingExistingSelection && (
                     <p
-                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-2 py-1 text-xs text-slate-500 dark:text-slate-400"
+                      className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-inset-x py-fact text-xs text-slate-500 dark:text-slate-400"
                       data-automation-id="document-designer-preview-existing-empty"
                     >
                       {t('documentTemplates.editor.preview.selectDocumentHint', {
@@ -787,7 +787,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                 </div>
 
                 <div
-                  className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2"
+                  className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset"
                   data-automation-id="document-designer-preview-status"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-toolbar">
@@ -850,7 +850,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                   </Alert>
                 )}
 
-                <div className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-[480px]">
+                <div className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-[30rem]">
                   {previewLoading && (
                     <div className="p-card text-sm text-slate-500">
                       {t('designer.workspace.preview.loadingPreview', { defaultValue: 'Shaping and rendering preview...' })}
@@ -898,7 +898,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
               })}
             </AlertDescription>
           </Alert>
-          <div ref={editorContainerRef} className="mt-1 border rounded-md overflow-hidden">
+          <div ref={editorContainerRef} className="mt-fact border rounded-md overflow-hidden">
             <Editor
               height={editorHeight}
               defaultLanguage="json"

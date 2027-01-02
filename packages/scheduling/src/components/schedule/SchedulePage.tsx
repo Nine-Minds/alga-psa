@@ -133,7 +133,7 @@ export default function SchedulePage() {
                   writeAvailabilityContext({ isOpen: true });
                 }}
               >
-                <Settings className="h-4 w-4 mr-2" />
+                <Settings className="h-4 w-4" />
                 {t('page.actions.configureAvailability', {
                   defaultValue: 'Configure availability',
                 })}
@@ -145,12 +145,12 @@ export default function SchedulePage() {
               onClick={() => setShowRequestsPanel(true)}
               className="relative"
             >
-              <Calendar className="h-4 w-4 mr-2" />
+              <Calendar className="h-4 w-4" />
               {t('page.actions.appointmentRequests', {
                 defaultValue: 'Appointment requests',
               })}
               {pendingCount > 0 && (
-                <Badge variant="error" className="absolute -top-2 -right-2 px-2 py-0.5">
+                <Badge variant="error" className="absolute -top-2 -right-2">
                   {pendingCount}
                 </Badge>
               )}

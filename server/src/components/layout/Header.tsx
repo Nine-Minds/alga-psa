@@ -396,11 +396,11 @@ const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
   };
 
   return (
-    <div ref={containerRef} className="px-3 py-2">
+    <div ref={containerRef} className="px-inset-x py-list-row">
       <p className="text-xs text-[rgb(var(--color-text-500))]">
         {t('header.tenantId.label', { defaultValue: 'Tenant ID' })}
       </p>
-      <div className="mt-1 flex items-start gap-2">
+      <div className="mt-fact flex items-start gap-toolbar">
         <span
           className="min-w-0 flex-1 break-all font-identifier text-xs select-all text-[rgb(var(--color-text-700))]"
           title={tenant}
@@ -415,7 +415,7 @@ const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
             event.preventDefault();
             void handleCopy();
           }}
-          className="shrink-0 gap-1 rounded border border-[rgb(var(--color-border-200))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+          className="shrink-0 gap-toolbar rounded border border-[rgb(var(--color-border-200))] px-fact py-title text-xs text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
         >
           {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
           <span aria-live="polite">
@@ -516,7 +516,7 @@ const QuickCreateMenu: React.FC<{
             id="global-quick-create-trigger"
             variant="ghost"
             size="sm"
-            className="flex items-center gap-2"
+            className="flex items-center"
             aria-label={t('header.quickCreate.ariaLabel', { defaultValue: 'Open quick create' })}
           >
             <PlusCircle className="h-5 w-5" />
@@ -526,7 +526,7 @@ const QuickCreateMenu: React.FC<{
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
-          <div className="px-3 py-2">
+          <div className="px-inset-x py-list-row">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
               {t('header.quickCreate.heading', { defaultValue: 'Create' })}
             </p>
@@ -536,7 +536,7 @@ const QuickCreateMenu: React.FC<{
               key={option.id}
               id={`${option.id}-menu-item`}
               onSelect={() => handleQuickCreateSelect(option.type)}
-              className="flex flex-col items-start gap-0.5"
+              className="flex flex-col items-start gap-title"
             >
               <span className="text-sm font-medium text-gray-900">{option.label}</span>
               <span className="text-xs text-gray-500">{option.description}</span>
@@ -586,13 +586,12 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
             variant="ghost"
             size="icon"
             aria-label={t('header.resources.ariaLabel', { defaultValue: 'Resources and help' })}
-            className="h-control w-control"
           >
             <HelpCircle className="h-5 w-5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[220px]">
-          <div className="px-3 py-2">
+          <div className="px-inset-x py-list-row">
             <p className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('header.resources.title', { defaultValue: 'Resources' })}
             </p>
@@ -607,9 +606,9 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
                 rel="noopener noreferrer"
                 onClick={() => analytics.capture('ui.resources_menu.select', { target: link.id })}
               >
-                <link.icon className="mr-2 h-4 w-4" />
+                <link.icon className="mr-toolbar h-4 w-4" />
                 {t(link.labelKey, { defaultValue: link.labelDefault })}
-                <ExternalLink className="ml-2 h-3 w-3 opacity-60" />
+                <ExternalLink className="ml-toolbar h-3 w-3 opacity-60" />
               </a>
             </DropdownMenuItem>
           ))}
@@ -620,7 +619,7 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
               setSupportDialogOpen(true);
             }}
           >
-            <Send className="mr-2 h-4 w-4" />
+            <Send className="mr-toolbar h-4 w-4" />
             {t('header.resources.submitTicket', { defaultValue: 'Submit a ticket to Nine Minds' })}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -679,7 +678,7 @@ const JobActivityIndicator: React.FC<{
           variant="ghost"
           size="icon"
           aria-label={t('header.jobs.ariaLabel', { defaultValue: 'View background job activity' })}
-          className="relative h-control w-control"
+          className="relative"
         >
           <Activity className={`h-5 w-5 ${hasAttention ? 'text-amber-600' : 'text-gray-600'}`} />
           {(activeJobs > 0 || failedJobs > 0) && (
@@ -688,7 +687,7 @@ const JobActivityIndicator: React.FC<{
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <div className="px-3 py-2">
+        <div className="px-inset-x py-list-row">
           <p className="text-sm font-semibold text-gray-900">
             {t('header.jobs.title', { defaultValue: 'Background jobs' })}
           </p>
@@ -699,7 +698,7 @@ const JobActivityIndicator: React.FC<{
           </p>
         </div>
         <DropdownMenuSeparator />
-        <div className="px-3 py-2 space-y-2">
+        <div className="px-inset-x py-list-row space-y-head">
           <div className="flex items-center justify-between text-sm">
             <span className="text-gray-600">
               {t('header.jobs.active', { defaultValue: 'Active jobs' })}
@@ -821,27 +820,26 @@ export default function Header({
   }, [pathname, searchParams, t, record, number, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
 
   return (
-    <header className="flex flex-wrap items-center justify-between min-h-topbar gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-1 shadow-sm md:flex-nowrap">
+    <header className="flex flex-wrap items-center justify-between min-h-topbar gap-y-fact border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-fact shadow-sm md:flex-nowrap">
       {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
       <div className="min-w-0 basis-full md:grow md:basis-80">
         <Breadcrumbs items={breadcrumbItems} />
       </div>
 
-      <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
+      <div className="flex max-w-full flex-wrap items-center gap-toolbar md:flex-nowrap md:gap-block">
         <PaymentFailedBanner />
         <TrialBanner />
         {showWorkflowQuickAsk ? (
-          <button
+          <Button
             id="workflow-designer-ask-ai"
-            type="button"
-            className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-[rgb(var(--color-primary-600))] transition-colors hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2"
+            variant="ghost"
             aria-label={t('header.quickAsk.ariaLabel', { defaultValue: 'Ask AI about this workflow' })}
             title={t('header.quickAsk.shortcutHint', { defaultValue: 'Open Quick ask for workflow guidance' })}
             onClick={handleWorkflowQuickAskOpen}
           >
             <Sparkles className="h-5 w-5" />
             <span className="hidden lg:inline">{t('header.quickAsk.title', { defaultValue: 'Ask AI' })}</span>
-          </button>
+          </Button>
         ) : null}
         <QuickCreateMenu t={t} initialPermissions={directoryShell?.permissions} />
         <ResourcesMenu t={t} userEmail={userData?.email} />
@@ -865,7 +863,7 @@ export default function Header({
               variant="ghost"
               size="icon"
               aria-label={t('header.openUserMenu')}
-              className="relative h-control w-control rounded-full"
+              className="relative rounded-full"
             >
               {userData?.user_type === 'client' ? (
                 <ContactAvatar
@@ -887,7 +885,7 @@ export default function Header({
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-72">
-            <div className="px-3 py-2">
+            <div className="px-inset-x py-list-row">
               <p className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {userData
                   ? `${userData.first_name ?? ''} ${userData.last_name ?? ''}`.trim()
@@ -908,7 +906,7 @@ export default function Header({
               id="user-profile-menu-item"
               onSelect={() => router.push(userData?.user_type === 'client' ? '/client/profile' : '/msp/profile')}
             >
-              <User className="mr-2 h-4 w-4" />
+              <User className="mr-toolbar h-4 w-4" />
               {t('header.profile', { defaultValue: 'Profile' })}
             </DropdownMenuItem>
             {canManageAccount && (
@@ -920,9 +918,9 @@ export default function Header({
                     : router.push('/msp/account')
                 }
               >
-                <Settings className="mr-2 h-4 w-4" />
+                <Settings className="mr-toolbar h-4 w-4" />
                 {t('header.account', { defaultValue: 'Account' })}
-                {isOnPrem && <ExternalLink className="ml-2 h-3 w-3 opacity-60" />}
+                {isOnPrem && <ExternalLink className="ml-toolbar h-3 w-3 opacity-60" />}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />

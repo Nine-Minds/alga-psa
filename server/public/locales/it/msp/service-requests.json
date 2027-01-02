@@ -339,7 +339,9 @@
         "pending": "In attesa",
         "succeeded": "Riuscito",
         "failed": "Non riuscito",
-        "cancelled": "Annullato"
+        "cancelled": "Annullato",
+        "awaiting_payment": "In attesa di pagamento",
+        "unpaid": "Non pagato"
       },
       "requesterUser": "Utente richiedente",
       "client": "Cliente",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Invio annullato",
         "service_request_submission_mapping_applied": "Mappatura delle risposte applicata",
         "service_request_submission_mapping_field_applied": "Campo mappato aggiornato",
-        "service_request_submission_mapping_field_failed": "Campo mappato non riuscito"
+        "service_request_submission_mapping_field_failed": "Campo mappato non riuscito",
+        "service_request_submission_awaiting_payment": "In attesa di pagamento",
+        "service_request_submission_payment_not_completed": "Il pagamento non è stato completato"
       },
       "mapping": {
         "title": "Mappatura delle risposte",
@@ -420,7 +424,12 @@
       "answersTitle": "Risposte inviate",
       "noResponse": "Nessuna risposta",
       "unnamedAttachment": "Allegato",
-      "lookupUnavailable": "(non più disponibile)"
+      "lookupUnavailable": "(non più disponibile)",
+      "paymentLink": "Link di pagamento",
+      "getPaymentLink": "Ottieni link di pagamento",
+      "loadingPaymentLink": "Caricamento del link di pagamento…",
+      "retryPaymentLink": "Riprova",
+      "paymentLinkUnavailable": "Il link di pagamento non è disponibile. Il pagamento potrebbe essere scaduto o già completato, oppure Stripe non è raggiungibile."
     },
     "answerMapping": {
       "title": "Mappatura delle risposte",
@@ -1024,6 +1033,21 @@
     "failedTitle": "Richiesta salvata, ma elaborazione non riuscita",
     "failedBody": "La richiesta è stata salvata, ma la sua elaborazione non è riuscita. Consulta i dettagli di invio della richiesta per il motivo.",
     "pendingTitle": "Richiesta salvata",
-    "pendingBody": "La richiesta è stata salvata ed è ancora in elaborazione."
+    "pendingBody": "La richiesta è stata salvata ed è ancora in elaborazione.",
+    "awaitingPaymentTitle": "Richiesta salvata, in attesa di pagamento",
+    "awaitingPaymentBody": "L'ordine sarà completato solo dopo il pagamento del cliente e il rilascio della licenza.",
+    "unpaidTitle": "Richiesta salvata, non pagata",
+    "unpaidBody": "Il pagamento si è chiuso senza alcun addebito. La richiesta può essere inviata di nuovo.",
+    "cancelledTitle": "Questa richiesta è stata annullata",
+    "paymentLinkUnavailable": "Impossibile caricare il link di pagamento. Apri l'invio della richiesta per riprovare."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Invia questo link al cliente. Può essere utilizzato fino al {{date}}.",
+    "instructions": "Invia questo link al cliente.",
+    "urlLabel": "Link di pagamento",
+    "copy": "Copia link di pagamento",
+    "open": "Apri pagina di pagamento",
+    "copied": "Link di pagamento copiato.",
+    "copyFailed": "Impossibile copiare il link di pagamento. Seleziona il link sopra e copialo manualmente."
   }
 }

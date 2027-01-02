@@ -73,7 +73,7 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
         <div className="bg-gray-50 p-tile rounded-lg">
           <h3 className="text-lg font-semibold mb-head">{t('budgetHours', 'Budget hours')}</h3>
           <div className="flex flex-col">
-            <div className="flex flex-col mb-1">
+            <div className="flex flex-col mb-fact">
               <p className="font-medium">
                 {t('budgetUsed', '{{percent}}% of budget used', { percent: Math.round(metrics?.hoursCompletionPercentage || 0) })}
               </p>
@@ -90,7 +90,7 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
               height={8}
               showTooltip={true}
               tooltipContent={
-                <div className="p-2">
+                <div className="p-inset">
                   <p className="font-medium">{t('hoursUsage', 'Hours usage')}</p>
                   <p className="text-sm">
                     {t('hoursUsedDetail', '{{spent}} of {{budgeted}} hours used', {

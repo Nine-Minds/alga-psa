@@ -11,6 +11,7 @@ import { hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from '../d
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isAlgaPayCollectibleInvoice, isValidAlgaPayHostedUrl } from './publishPolicy';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import { isInvoicePaidReceipt, type InvoiceEmailCommunicationKind } from '../../lib/invoiceEmailJobPayload';
 
 /**
@@ -63,6 +64,31 @@ export async function isAlgaPayFlagEnabled(context: {
     tenantId: context.tenantId,
     ...(context.userId ? { userId: context.userId } : {}),
   });
+}
+
+/**
+ * Evaluates `alga-pay` while keeping lookup failures distinct from an evaluated off
+ * or an intentionally unconfigured PostHog client.
+ */
+export async function resolveAlgaPayFlag(context: {
+  tenantId: string;
+  userId?: string | null;
+}): Promise<boolean | 'unknown'> {
+  try {
+    const result = await featureFlags.evaluate(ALGAPAY_FEATURE_FLAG, {
+      tenantId: context.tenantId,
+      ...(context.userId ? { userId: context.userId } : {}),
+    });
+    if (result.status === 'evaluated') {
+      return result.enabled;
+    }
+    if (result.status === 'unavailable' && result.reason === 'not_configured') {
+      return result.enabled;
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 /**
@@ -368,6 +394,9 @@ export async function verifyAlgaPayCollection(
   now?: Date,
   options?: { ownAttemptId?: string; allowDirectCheckoutRecovery?: boolean },
 ): Promise<AlgaPayHostedLinkUnavailableReason | 'direct_payment_pending' | null> {
+  if (balanceDue > 0 && await hasAlgaPayExternalRefundHold(conn, tenant, delegation.invoice_id)) {
+    return 'reconciliation_required';
+  }
   const block = getAlgaPayCollectionBlock(delegation, balanceDue, now);
   if (block) return block;
   if (await hasLiveAlgaPayReservation(conn, tenant, delegation)) return 'payment_pending';
@@ -413,9 +442,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
     .forUpdate()
     .first<AlgapayInvoiceDelegationRow>();
 
-  if (!row || (TERMINAL_DELEGATION_STATES.has(row.state) && !row.coordination_state?.repayment_hold_adjustment_id)) {
-    return { status: 'not_found' };
-  }
+  if (!row) return { status: 'not_found' };
 
   const validExpiry = row.authority_expires_at ? new Date(row.authority_expires_at) : null;
   const unavailable = {
@@ -424,6 +451,15 @@ export async function lookupAlgaPayInvoiceHostedLink(
     connectionId: row.connection_id,
     authorityExpiresAt: validExpiry,
   } as const;
+
+  // Before the terminal-state exit: a status read can report the request paid
+  // while the reversal it cannot see is still awaiting finance.
+  if (await hasAlgaPayExternalRefundHold(conn, tenantId, invoiceId)) {
+    return { ...unavailable, reason: 'reconciliation_required' };
+  }
+  if (TERMINAL_DELEGATION_STATES.has(row.state) && !row.coordination_state?.repayment_hold_adjustment_id) {
+    return { status: 'not_found' };
+  }
 
   try {
     if (!invoice) return { ...unavailable, reason: 'balance_refresh_pending' };

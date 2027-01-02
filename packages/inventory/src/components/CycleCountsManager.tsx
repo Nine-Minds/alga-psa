@@ -439,7 +439,7 @@ export function CycleCountsManager({
 
                       {/* Unexpected serials need an explicit disposition before approval (F066). */}
                       {unexpected.length > 0 && (
-                        <div className="space-y-fact border-t pt-2">
+                        <div className="space-y-fact border-t pt-line">
                           <p className="text-xs font-medium text-amber-700">
                             {t('counts.unexpectedPrompt', 'Unexpected serial(s) — choose what to do before approving:')}
                           </p>

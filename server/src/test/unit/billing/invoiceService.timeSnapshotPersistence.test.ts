@@ -121,7 +121,7 @@ const SESSION = { user: { id: 'user-1' } } as any;
 describe('persistInvoiceCharges billed-time snapshot persistence', () => {
   it('freezes the work-item snapshot onto the invoice_time_entries link row', async () => {
     const { tx, inserts } = createMockTx({
-      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false }],
+      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false, approval_status: 'APPROVED' }],
     });
 
     await persistInvoiceCharges(
@@ -141,9 +141,23 @@ describe('persistInvoiceCharges billed-time snapshot persistence', () => {
     expect(JSON.parse(linkRow.work_item_snapshot)).toEqual(SNAPSHOT);
   });
 
+  it.each(['DRAFT', 'SUBMITTED', 'CHANGES_REQUESTED'])(
+    'refuses to invoice time that is %s: only APPROVED time can be marked invoiced',
+    async (status) => {
+      const { tx, inserts } = createMockTx({
+        time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false, approval_status: status }],
+      });
+
+      await expect(persistInvoiceCharges(
+        tx, 'invoice-1', [timeCharge()], CLIENT, SESSION, 'tenant-1', { requireRecurringServicePeriodLinkage: false },
+      )).rejects.toThrow('could not be marked invoiced');
+      expect(inserts.invoice_time_entries).toHaveLength(0);
+    },
+  );
+
   it('writes NULL snapshot for charges without one (legacy engine paths stay valid)', async () => {
     const { tx, inserts } = createMockTx({
-      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false }],
+      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false, approval_status: 'APPROVED' }],
     });
 
     await persistInvoiceCharges(
@@ -162,7 +176,7 @@ describe('persistInvoiceCharges billed-time snapshot persistence', () => {
 
   it('keeps the canonical accounting-facing description as the service name', async () => {
     const { tx, inserts } = createMockTx({
-      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false }],
+      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false, approval_status: 'APPROVED' }],
     });
 
     await persistInvoiceCharges(
@@ -185,7 +199,7 @@ describe('persistInvoiceCharges billed-time snapshot persistence', () => {
 
   it('snapshots the catalog unit onto the persisted time charge', async () => {
     const { tx, inserts } = createMockTx({
-      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false }],
+      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false, approval_status: 'APPROVED' }],
       service_catalog: [
         { tenant: 'tenant-1', service_id: 'svc-h', unit_code: 'MIN', unit_of_measure: 'Minute' },
         { tenant: 'tenant-1', service_id: 'svc-other', unit_code: 'DAY', unit_of_measure: 'Day' },
@@ -209,7 +223,7 @@ describe('persistInvoiceCharges billed-time snapshot persistence', () => {
 
   it('falls back to the hour unit for time charges whose service has no catalog unit', async () => {
     const { tx, inserts } = createMockTx({
-      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false }],
+      time_entries: [{ tenant: 'tenant-1', entry_id: 'entry-1', invoiced: false, approval_status: 'APPROVED' }],
     });
 
     await persistInvoiceCharges(

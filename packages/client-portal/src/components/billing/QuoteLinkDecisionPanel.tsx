@@ -292,7 +292,7 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
             onChange={(e) => setComment(e.target.value)}
             maxLength={4000}
             disabled={submitting}
-            className="min-h-24"
+            minLines="few"
           />
         </DialogContent>
       </Dialog>

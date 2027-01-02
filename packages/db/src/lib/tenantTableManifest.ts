@@ -450,6 +450,8 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   // AlgaPay local persistence (S2 + S11): children before the connection, delegations, mappings and inbox they reference.
   { table: 'accounting_sync_operations', deletion: 'ordered' },
+  { table: 'algapay_adjustment_notice_deliveries', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_adjustment_notices', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_adjustment_effects', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_adjustment_attempts', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_adjustment_component_allocations', deletion: 'ordered', citus: 'distributed' },
@@ -478,6 +480,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'email_conversation_correspondents', deletion: 'ordered', export: { rank: 4.7 }, citus: 'distributed' },
   { table: 'email_conversation_follow_ups', deletion: 'ordered', export: { rank: 8.2 }, citus: 'distributed' },
   { table: 'email_conversation_inbound_receipts', deletion: 'ordered', export: { rank: 8.1 }, citus: 'distributed' },
+  { table: 'email_conversation_held_sources', deletion: 'ordered', citus: 'distributed' },
   { table: 'email_conversation_outbound_routes', deletion: 'ordered', export: { rank: 4.9 }, citus: 'distributed' },
   { table: 'email_conversation_send_operations', deletion: 'ordered', export: { rank: 4.8 }, citus: 'distributed' },
   { table: 'email_conversation_channels', deletion: 'ordered', export: { rank: 4.6 }, citus: 'distributed' },

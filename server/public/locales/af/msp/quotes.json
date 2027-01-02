@@ -223,6 +223,21 @@
         "description": "Teken aan dat die kliënt hierdie kwotasie buite die kliënteportaal aanvaar het (byvoorbeeld telefonies of per e-pos). Die kwotasie se status verander na “Aanvaar” en u kan dit soos enige ander aanvaarde kwotasie omskakel. U naam en die tyd word aangeteken.",
         "note": "Nota (opsioneel)",
         "notePlaceholder": "Bv. op die derde per e-pos aanvaar"
+      },
+      "unsaved": {
+        "title": "Stoor veranderinge eers?",
+        "submitDescription": "Hierdie kwotasie het ongestoorde veranderinge. Stoor dit voordat u dit vir goedkeuring indien.",
+        "sendDescription": "Hierdie kwotasie het ongestoorde veranderinge. Stoor dit voordat u dit aan die kliënt stuur.",
+        "newTotal": "Nuwe totaal: {{amount}}",
+        "savedTotal": "Gestoorde totaal: {{amount}}",
+        "calculationFailed": "Die nuwe totaal kon nie bereken word nie. U sal dit sien nadat u gestoor het, voordat enigiets ingedien of gestuur word.",
+        "afterSaving": "Veranderinge gestoor. Die totaal is nou {{amount}}.",
+        "goBack": "Gaan terug",
+        "saveAndSubmit": "Stoor en dien in",
+        "saveAndContinue": "Stoor en gaan voort",
+        "submitForApproval": "Dien in vir goedkeuring",
+        "continueToSend": "Gaan voort om te stuur",
+        "close": "Sluit"
       }
     },
     "errorActions": {
@@ -390,6 +405,7 @@
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
       "changeLayout": "Verander",
+      "savedTotalReason": "Gestoorde totaal: {{amount}}. Wanneer jy stoor, word hierdie kwotasie herbereken met die huidige reëls en belastingkoerse.",
       "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy.",
       "hidden": "Versteek"
     },

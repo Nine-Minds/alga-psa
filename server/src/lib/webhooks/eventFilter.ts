@@ -1,3 +1,4 @@
+import { evaluateClause } from '@alga-psa/predicates';
 /**
  * Shared evaluator for a webhook's `event_filter`.
  *
@@ -95,6 +96,8 @@ export interface WebhookEventFilter {
   entity_ids?: readonly string[];
   conditions?: readonly EventFilterCondition[];
   tags?: readonly string[];
+  /** Internal bindings keyed by JSON [tagged type, case-folded configured name]. */
+  tag_bindings?: Record<string, string[]>;
 }
 
 type Scalar = string | number | boolean | null;
@@ -221,6 +224,8 @@ export interface EventFilterMatchContext {
    * `tags` and every other check already passed, so webhooks without a tag
    * filter never pay for the lookup.
    */
+  taggedType?: string;
+  getTagIds?: () => Promise<readonly string[]> | readonly string[];
   getTags?: () => Promise<readonly string[]> | readonly string[];
 }
 
@@ -256,13 +261,19 @@ export async function matchesEventFilter(
     ? eventFilter.tags.filter((tag): tag is string => typeof tag === 'string' && tag.length > 0)
     : [];
   if (wantedTags.length > 0) {
-    const resolved = (await context.getTags?.()) ?? [];
-    const present = new Set(
-      resolved.filter((tag): tag is string => typeof tag === 'string').map((tag) => tag.toLowerCase()),
-    );
-    if (!wantedTags.some((tag) => present.has(tag.toLowerCase()))) {
-      return false;
+    if (eventFilter.tag_bindings) {
+      const type = context.taggedType ?? context.entityType;
+      const ids = wantedTags.flatMap((tag) => eventFilter.tag_bindings?.[JSON.stringify([type, tag.toLowerCase()])] ?? []);
+      if (ids.length > 0 && evaluateClause(
+        { path: 'tags', operator: 'in', value: ids },
+        { tags: (await context.getTagIds?.()) ?? [] },
+      )) return true;
     }
+    // Names remain live so definitions added after configuration can match too.
+    return evaluateClause(
+      { path: 'tags', operator: 'in', value: wantedTags.map((tag) => tag.toLowerCase()) },
+      { tags: ((await context.getTags?.()) ?? []).filter((tag) => typeof tag === 'string').map((tag) => tag.toLowerCase()) },
+    );
   }
 
   return true;

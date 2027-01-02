@@ -223,6 +223,21 @@
         "description": "Registre que o cliente aceitou esta cotação fora do portal do cliente (por exemplo, por telefone ou e-mail). A cotação passa para Aceita e pode ser convertida como qualquer cotação aceita. Seu nome e o horário são registrados.",
         "note": "Nota (opcional)",
         "notePlaceholder": "Por exemplo: aceita por e-mail no dia 3"
+      },
+      "unsaved": {
+        "title": "Salvar alterações primeiro?",
+        "submitDescription": "Esta cotação tem alterações não salvas. Salve-as antes de enviá-la para aprovação.",
+        "sendDescription": "Esta cotação tem alterações não salvas. Salve-as antes de enviá-la ao cliente.",
+        "newTotal": "Novo total: {{amount}}",
+        "savedTotal": "Total salvo: {{amount}}",
+        "calculationFailed": "Não foi possível calcular o novo total. Você o verá após salvar, antes de enviar ou submeter qualquer coisa.",
+        "afterSaving": "Alterações salvas. O total agora é {{amount}}.",
+        "goBack": "Voltar",
+        "saveAndSubmit": "Salvar e enviar",
+        "saveAndContinue": "Salvar e continuar",
+        "submitForApproval": "Enviar para aprovação",
+        "continueToSend": "Continuar para envio",
+        "close": "Fechar"
       }
     },
     "errorActions": {
@@ -390,6 +405,7 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Padrão do locatário",
       "changeLayout": "Mudar",
+      "savedTotalReason": "Total salvo: {{amount}}. Ao salvar, esta cotação é recalculada com os itens e as alíquotas de imposto atuais.",
       "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página.",
       "hidden": "Oculto"
     },

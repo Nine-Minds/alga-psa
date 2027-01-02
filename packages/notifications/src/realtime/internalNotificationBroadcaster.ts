@@ -1,5 +1,6 @@
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
-import { getRedisClient, getRedisConfig } from '@alga-psa/event-bus';
+import { getRedisConfig } from '@alga-psa/event-bus';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
 import type { InternalNotification } from '../types/internalNotification';
 import logger from '@alga-psa/core/logger';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -41,7 +42,7 @@ function safePublishNotificationWorkflowEvent<T extends WorkflowCatalogEventType
 async function broadcastInAppNotification(notification: InternalNotification): Promise<void> {
   const now = new Date().toISOString();
   try {
-    const client = await getRedisClient();
+    const client = await getSharedRedisClient();
     const channel = getNotificationChannel(notification.tenant, notification.user_id);
 
     const message = JSON.stringify({
@@ -58,8 +59,6 @@ async function broadcastInAppNotification(notification: InternalNotification): P
       userId: notification.user_id,
       tenant: notification.tenant
     });
-
-    await client.disconnect();
 
     safePublishNotificationWorkflowEvent({
       eventType: 'NOTIFICATION_DELIVERED',
@@ -128,7 +127,7 @@ export async function broadcastNotificationRead(
   notificationId: string
 ): Promise<void> {
   try {
-    const client = await getRedisClient();
+    const client = await getSharedRedisClient();
     const channel = getNotificationChannel(tenant, userId);
 
     const message = JSON.stringify({
@@ -145,8 +144,6 @@ export async function broadcastNotificationRead(
       userId,
       tenant
     });
-
-    await client.disconnect();
   } catch (error) {
     logger.error('[NotificationBroadcaster] Failed to broadcast notification read', {
       error,
@@ -161,7 +158,7 @@ export async function broadcastAllNotificationsRead(
   userId: string
 ): Promise<void> {
   try {
-    const client = await getRedisClient();
+    const client = await getSharedRedisClient();
     const channel = getNotificationChannel(tenant, userId);
 
     const message = JSON.stringify({
@@ -176,8 +173,6 @@ export async function broadcastAllNotificationsRead(
       userId,
       tenant
     });
-
-    await client.disconnect();
   } catch (error) {
     logger.error('[NotificationBroadcaster] Failed to broadcast all notifications read', {
       error,
@@ -201,7 +196,7 @@ export async function broadcastTelephonyIncomingCall(
   message: TelephonyIncomingCallBroadcast,
 ): Promise<void> {
   try {
-    const client = await getRedisClient();
+    const client = await getSharedRedisClient();
     const channel = getNotificationChannel(tenant, userId);
 
     await client.publish(
@@ -221,8 +216,6 @@ export async function broadcastTelephonyIncomingCall(
       userId,
       tenant,
     });
-
-    await client.disconnect();
   } catch (error) {
     logger.error('[NotificationBroadcaster] Failed to broadcast incoming call', {
       error,
@@ -239,7 +232,7 @@ export async function broadcastUnreadCount(
   unreadCount: number
 ): Promise<void> {
   try {
-    const client = await getRedisClient();
+    const client = await getSharedRedisClient();
     const channel = getNotificationChannel(tenant, userId);
 
     const message = JSON.stringify({
@@ -256,8 +249,6 @@ export async function broadcastUnreadCount(
       userId,
       tenant
     });
-
-    await client.disconnect();
   } catch (error) {
     logger.error('[NotificationBroadcaster] Failed to broadcast unread count', {
       error,

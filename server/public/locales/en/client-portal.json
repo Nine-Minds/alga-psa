@@ -284,7 +284,9 @@
           "pending": "Service request submitted: {{name}}",
           "succeeded": "Service request fulfilled: {{name}}",
           "failed": "Service request failed: {{name}}",
-          "cancelled": "Service request cancelled: {{name}}"
+          "cancelled": "Service request cancelled: {{name}}",
+          "awaiting_payment": "Service request waiting for payment: {{name}}",
+          "unpaid": "Service request not paid: {{name}}"
         },
         "appointment": {
           "_default": "Appointment: {{name}}",
@@ -497,25 +499,6 @@
         "tryAnother": "Try another email"
       }
     },
-    "register": {
-      "emailLabel": "Email address",
-      "checkingEmail": "Checking email...",
-      "existingContactsOnly": "Registration is only available for existing contacts. Please contact your administrator.",
-      "contactVerified": "Contact verified. Please create your password.",
-      "passwordPlaceholder": "Create a password",
-      "passwordMustContain": "Password must contain:",
-      "completeRequiredFields": "Please fill in the required fields:",
-      "creatingAccount": "Creating account...",
-      "createAccount": "Create account",
-      "failed": "Registration failed",
-      "unexpectedError": "An unexpected error occurred during registration.",
-      "missing": {
-        "email": "Email",
-        "validEmail": "Valid email address",
-        "verifiedContact": "Verified contact email",
-        "validPassword": "Valid password"
-      }
-    },
     "ssoNoMatchTitle": "SSO sign-in failed",
     "ssoNoMatch": {
       "no_matching_user": "No client portal account matches {{providerEmail}}. Sign in with your password or contact your service provider.",
@@ -528,22 +511,10 @@
     "configurationTitle": "Sign-in failed",
     "configurationMessage": "Sign-in failed. Please try again or contact your service provider.",
     "registration": {
-      "messages": {
-        "verified": "User verified and registered successfully"
-      },
-      "errors": {
-        "verifyFailed": "Failed to verify and register user",
-        "invalidToken": "Invalid token",
-        "tokenExpired": "Token expired",
-        "tokenNotActive": "Token is not yet active",
-        "unknown": "Unknown error"
-      },
       "user": "User",
       "clientPortalUser": "Client portal user",
       "mspUser": "MSP user",
-      "resetExpiration": "1 hour",
-      "verificationExpiration": "24 hours",
-      "superadminRole": "Superadmin role"
+      "resetExpiration": "1 hour"
     },
     "clientLogoAlt": "Client logo",
     "logoAlt": "Logo",
@@ -1454,7 +1425,8 @@
       "jobNotFound": "Job not found",
       "quoteInvalidState": "Quote is not in a valid state for this action",
       "rejectionCommentRequired": "A rejection comment is required",
-      "emailSendFailed": "Failed to start email sending"
+      "emailSendFailed": "Failed to start email sending",
+      "creditRequestInvalid": "That request is not valid."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket not found or access denied",
@@ -1637,6 +1609,17 @@
       "completedInPeriod": "Completed in period",
       "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
       "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
+    }
+  },
+  "notices": {
+    "dismiss": "Dismiss notice",
+    "showMore": "+{{remaining}} more",
+    "showFewer": "Show fewer",
+    "defaultLinkLabel": "Learn more",
+    "severity": {
+      "info": "Information",
+      "warning": "Warning",
+      "critical": "Critical"
     }
   }
 }

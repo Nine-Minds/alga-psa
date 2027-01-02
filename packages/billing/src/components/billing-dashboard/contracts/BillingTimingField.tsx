@@ -47,7 +47,7 @@ export function BillingTimingField({
   if (!isAdvanceTimingAllowedForLineType(lineType)) {
     return (
       <div className={className}>
-        <p id={`${id}-readonly-arrears`} className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+        <p id={`${id}-readonly-arrears`} className="mt-fact text-sm text-[rgb(var(--color-text-800))]">
           {t('billingTimingField.arrears', { defaultValue: 'In arrears' })}
         </p>
         {!hideHelp && (

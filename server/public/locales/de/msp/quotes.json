@@ -223,6 +223,21 @@
         "description": "Halten Sie fest, dass der Kunde dieses Angebot außerhalb des Kundenportals angenommen hat (z. B. telefonisch oder per E-Mail). Das Angebot wechselt zu Angenommen und kann wie jedes angenommene Angebot umgewandelt werden. Ihr Name und die Uhrzeit werden erfasst.",
         "note": "Notiz (optional)",
         "notePlaceholder": "Zum Beispiel: Am 3. per E-Mail angenommen"
+      },
+      "unsaved": {
+        "title": "Änderungen zuerst speichern?",
+        "submitDescription": "Dieses Angebot enthält ungespeicherte Änderungen. Speichern Sie sie, bevor Sie es zur Genehmigung einreichen.",
+        "sendDescription": "Dieses Angebot enthält ungespeicherte Änderungen. Speichern Sie sie, bevor Sie es an den Kunden senden.",
+        "newTotal": "Neuer Gesamtbetrag: {{amount}}",
+        "savedTotal": "Gespeicherter Gesamtbetrag: {{amount}}",
+        "calculationFailed": "Der neue Gesamtbetrag konnte nicht berechnet werden. Sie sehen ihn nach dem Speichern, bevor etwas eingereicht oder gesendet wird.",
+        "afterSaving": "Änderungen gespeichert. Der Gesamtbetrag beträgt jetzt {{amount}}.",
+        "goBack": "Zurück",
+        "saveAndSubmit": "Speichern und einreichen",
+        "saveAndContinue": "Speichern und fortfahren",
+        "submitForApproval": "Zur Genehmigung einreichen",
+        "continueToSend": "Weiter zum Senden",
+        "close": "Schließen"
       }
     },
     "errorActions": {
@@ -390,6 +405,7 @@
       "customLayout": "Benutzerdefiniert",
       "tenantDefault": "Mandanten-Standard",
       "changeLayout": "Ändern",
+      "savedTotalReason": "Gespeicherter Gesamtbetrag: {{amount}}. Beim Speichern wird dieses Angebot mit den aktuellen Positionen und Steuersätzen neu berechnet.",
       "totalsError": "Steuer und Summen konnten nicht berechnet werden und werden bis zur nächsten erfolgreichen Aktualisierung ausgeblendet – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu.",
       "hidden": "Ausgeblendet"
     },

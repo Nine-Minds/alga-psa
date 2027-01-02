@@ -31,7 +31,7 @@ import {
   updateInvoiceManualItems,
 } from '../../actions/invoiceModification';
 import { generateInvoiceForSalesOrder } from '../../actions/salesOrderInvoicingActions';
-import { changeInvoiceTaxSourceInternal, validateInvoiceFinalizationInternal } from '../../actions/taxSourceActions';
+import { validateInvoiceFinalizationInternal } from '../../actions/taxSourceActions';
 import { createHourBlockPurchaseInvoiceInternal } from '../../services/hourBlockPurchaseInvoice';
 import { createPrepaidBlockFollowOnInvoice } from '../../services/prepaidBlockFollowOnInvoice';
 import {
@@ -310,8 +310,7 @@ describe('calculating and writing back', () => {
   });
 
   it.each([
-    ['its tax source changes', (id: string) => db.transaction((trx) =>
-      changeInvoiceTaxSourceInternal(trx, tenant, id, 'pending_external'))],
+    ['its tax source changes', (id: string) => db('invoices').where({ tenant, invoice_id: id }).update({ tax_source: 'pending_external' })],
     ['it is cancelled', (id: string) => db('invoices').where({ tenant, invoice_id: id }).update({ status: 'cancelled' })],
     ['its provider changes', (id: string) => db('invoices').where({ tenant, invoice_id: id }).update({ tax_provider: 'other' })],
     ['it is deleted', async (id: string) => {
@@ -749,7 +748,7 @@ describe('editing the draft header', () => {
     return { invoiceId, profileId, otherProfile, edit, snapshot };
   }
 
-  it.each(['invoice date', 'billing profile'])('marks tax pending when the %s changes', async (what) => {
+  it.each(['invoice date', 'billing profile'])('recalculates when the %s changes', async (what) => {
     const { invoiceId, otherProfile, edit, snapshot } = await calculatedDraft();
     const before = await snapshot();
     expect(before.version).toBeGreaterThan(0);
@@ -758,13 +757,9 @@ describe('editing the draft header', () => {
     const result = await edit(what === 'invoice date' ? { invoiceDate: '2026-03-02' } : { billingProfileId: otherProfile });
     expect(result).toHaveProperty('invoiceId', invoiceId);
 
-    expect(await snapshot()).toEqual({ version: before.version + 1, status: 'pending', queued: before.queued + 1 });
+    expect(await snapshot()).toMatchObject({ version: before.version + 1, status: 'calculated' });
     const after = await amounts(invoiceId);
-    expect([after.header, after.lineTax, after.ledger]).toEqual([[10000, 0, 10000], [0], 10000]);
-    expect(await gate(invoiceId)).toMatchObject({ canFinalize: false, code: 'tax_provider_not_current' });
-
-    await calculate(invoiceId);
-    expect((await amounts(invoiceId)).ledger).toBe(11000);
+    expect([after.header, after.lineTax, after.ledger]).toEqual([[10000, 1000, 11000], [1000], 11000]);
     expect(await gate(invoiceId)).toEqual({ canFinalize: true });
   });
 
@@ -820,6 +815,8 @@ describe('creation paths stamp the provider', () => {
 
   it('sales order, including a line appended to the open draft', async () => {
     const { clientId } = await billableClient();
+    // What is stamped and queued, before any tax arrives.
+    fake.setFault('down');
     // The sales order screen never sets a tax rate on a line.
     const { soId, addLine } = await salesOrder(clientId, [{ serviceId: ratedService }, { serviceId: unratedService }]);
 

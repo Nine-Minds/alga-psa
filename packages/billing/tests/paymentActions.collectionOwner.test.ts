@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** No double collection: a delegated invoice never mints a direct Checkout session. */
 const mocks = vi.hoisted(() => ({
   delegation: null as null | Record<string, unknown>,
   invoice: undefined as Record<string, unknown> | undefined,
@@ -25,10 +26,19 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: { isTransaction: true } })),
   getConnection: vi.fn(async () => ({ isTransaction: true })),
   tenantDb: vi.fn(() => ({
-    table: (name: string) => ({
+    table: (tableExpression: string) => {
+      // The shared claim predicate aliases the link table.
+      const name = tableExpression.replace(/^(invoice_payment_links) as link$/, '$1');
+      return {
+      whereRaw() { return this.where({}); },
       where: (filters: { status?: string }) => {
         let linkStatuses = filters.status ? [filters.status] : [];
         const query = {
+          // S11's ownership read joins the delegation to its outbox command.
+          whereRaw: () => query,
+          select: () => query,
+          limit: () => query,
+          as: () => query,
           where: (group: (this: object) => void) => {
             if (name === 'invoice_payment_links') {
               const checkoutStates = {
@@ -36,10 +46,11 @@ vi.mock('@alga-psa/db', () => ({
                   linkStatuses = statuses;
                   return checkoutStates;
                 },
+                modify: () => checkoutStates,
                 // This fixture has no completed or locally replaced Checkout.
                 orWhere: () => checkoutStates,
               };
-              group.call(checkoutStates);
+              group.call(checkoutStates, checkoutStates);
             }
             return query;
           },
@@ -47,6 +58,10 @@ vi.mock('@alga-psa/db', () => ({
           sum: () => query,
           whereIn: () => query,
           first: async () => {
+            if (name === 'algapay_invoice_delegations as d') {
+              if (mocks.failDelegationLookup) throw new Error('Initial delegation lookup failed');
+              return mocks.delegation;
+            }
             if (name === 'invoice_payment_links') {
               const found = (linkStatuses.includes('active') && mocks.directLink) ||
                 (linkStatuses.includes('expire_pending') && mocks.pendingCheckout);
@@ -65,9 +80,15 @@ vi.mock('@alga-psa/db', () => ({
         };
         return query;
       },
-    }),
+      };
+    },
   })),
   algapayTables: () => ({
+    // No outside-refund review is open in these fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+      return query;
+    },
     invoiceDelegations: () => {
       const first = async () => {
         if (mocks.failDelegationLookup) throw new Error('Initial delegation lookup failed');
@@ -142,6 +163,14 @@ describe('paymentActions collection-owner guard', () => {
     expect(await getOrCreateInvoicePaymentLink('inv-1')).toEqual({ url: 'https://checkout.test/s' });
     expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBe('https://checkout.test/s');
     expect(mocks.getOrCreatePaymentLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('unreadable ownership never falls through to direct Checkout', async () => {
+    mocks.invoice = { invoice_id: 'inv-1', status: 'sent', finalized_at: new Date(), total_amount: 50_000 };
+    mocks.failDelegationLookup = true;
+    await expect(getOrCreateInvoicePaymentLink('inv-1')).rejects.toMatchObject({ code: 'payment_link_creation_failed' });
+    expect(await getInvoicePaymentLinkUrlForEmail('t1', 'inv-1')).toBeNull();
+    expect(mocks.getOrCreatePaymentLink).not.toHaveBeenCalled();
   });
 
   it('refuses checkout and cached links when delegation ownership cannot be read', async () => {

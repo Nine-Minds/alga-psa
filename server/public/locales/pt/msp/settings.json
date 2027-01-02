@@ -1404,7 +1404,7 @@
     },
     "externalSystems": {
       "title": "Sistemas externos",
-      "subtitle": "Adicione sistemas externos personalizados para que os tickets possam apontar para registros fora do catálogo integrado.",
+      "subtitle": "Adicione sistemas externos personalizados para que os tickets possam apontar para registros fora do catálogo integrado. Tickets e projetos compartilham esta lista.",
       "addButton": "Adicionar sistema",
       "builtInTitle": "Sistemas integrados",
       "builtInSubtitle": "Disponíveis para todos os locatários; suas URLs são geradas a partir do modelo do sistema.",
@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Nome da sua empresa",
     "brandingPreviewMode": "Modo de tema de visualização da marca",
-    "brandingUpdated": "Configurações de marca atualizadas"
+    "brandingUpdated": "Configurações de marca atualizadas",
+    "notices": {
+      "severity": {
+        "info": "Informação",
+        "warning": "Aviso",
+        "critical": "Crítico"
+      },
+      "status": {
+        "live": "Ativo",
+        "scheduled": "Agendado",
+        "expired": "Expirado"
+      },
+      "audience": {
+        "all": "Todos os clientes",
+        "clients": "Clientes específicos",
+        "tags": "Clientes com etiquetas"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",
@@ -5420,6 +5437,7 @@
         "title": "Tickets em risco"
       },
       "breachChart": {
+        "measured": "{{count}} medidos",
         "breachRate": "Taxa de descumprimento",
         "empty": "Não há dados de descumprimento disponíveis",
         "title": "Descumprimentos por prioridade"
@@ -5445,6 +5463,8 @@
         "responseSla": "SLA de resposta"
       },
       "metrics": {
+        "responseMet": "{{count}} cumpridos",
+        "responseBreached": "{{count}} violados",
         "approachingBreach": "tickets próximos de descumprir o SLA",
         "atRisk": "Em risco",
         "currentlyPaused": "Pausados no momento",
@@ -5462,6 +5482,10 @@
         "unassigned": "Não atribuído"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets por dia",
+        "ticketCount_many": "{{count}} tickets",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "Descumprimentos",
         "compliance": "Conformidade",
         "compliancePercent": "% de conformidade",

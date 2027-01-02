@@ -95,6 +95,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_accounting_steps',
   'algapay_accounting_evidence',
   'accounting_sync_operations',
+  'algapay_adjustment_notice_deliveries',
+  'algapay_adjustment_notices',
   'algapay_adjustment_effects',
   'algapay_adjustment_attempts',
   'algapay_adjustment_component_allocations',
@@ -122,6 +124,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'email_conversation_correspondents',
   'email_conversation_follow_ups',
   'email_conversation_inbound_receipts',
+  'email_conversation_held_sources',
   'email_conversation_outbound_routes',
   'email_conversation_send_operations',
   'email_conversation_channels',
@@ -851,7 +854,11 @@ async function removeTenantConversationFiles(knex: Knex, tenantId: string): Prom
   const held = async (table: string) =>
     (await resolveTenantDeletionTableBoundary(knex, table, tenantDeletionBoundaryReason(table))) !== null;
   return removeConversationFileObjects(knex, tenantId,
-    { files: await held('conversation_files'), pending: await held('file_upload_session_files') });
+    {
+      files: await held('conversation_files'),
+      pending: await held('file_upload_session_files'),
+      heldReplies: await held('email_conversation_held_sources'),
+    });
 }
 
 /**

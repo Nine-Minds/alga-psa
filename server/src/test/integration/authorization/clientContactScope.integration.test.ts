@@ -461,7 +461,7 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         () => getContactsByClientModel(db, plainTenant, plainClient, 'all'));
       await expectProbeOnly('getAllActiveContacts', () => ticketLookups.getAllActiveContacts(), () => getAllActiveContactsModel(db, plainTenant));
       await expectProbeOnly('searchClientsForPicker', () => ticketLookups.searchClientsForPicker({ search: mark, status: 'all' }), async () => {
-        const { clients: found } = await searchClientsForPickerModel(db, plainTenant, user, { search: mark, status: 'all' });
+        const { clients: found } = await searchClientsForPickerModel(db, plainTenant, user, { search: mark, status: 'all' }, { requireClientName: true });
         await attachDisplayTags(db, plainTenant, user, 'client', found, (c: { client_id: string }) => c.client_id);
       });
     }, HOOK_TIMEOUT);

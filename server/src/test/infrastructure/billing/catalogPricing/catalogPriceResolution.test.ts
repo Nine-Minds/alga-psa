@@ -45,6 +45,12 @@ vi.mock('@alga-psa/auth', async () => {
   return createAuthModuleMock();
 });
 
+// The shared catalog query checks permissions in @alga-psa/authorization; this suite is about prices.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: vi.fn(async () => true),
+}));
+
 vi.mock('server/src/lib/analytics/posthog', () => ({
   analytics: {
     capture: vi.fn(),

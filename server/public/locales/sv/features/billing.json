@@ -293,7 +293,11 @@
       "validUntil": "Giltig till",
       "loadFailed": "Det gick inte att läsa in offertuppgifterna. Du kanske inte har åtkomst till offerten.",
       "acceptFailed": "Det gick inte att godkänna offerten. Försök igen.",
-      "rejectFailed": "Det gick inte att avböja offerten. Försök igen."
+      "rejectFailed": "Det gick inte att avböja offerten. Försök igen.",
+      "totalChanged": {
+        "title": "Totalbeloppet har ändrats",
+        "body": "Totalbeloppet har ändrats från {{previous}} till {{total}}. Offerten har inte accepterats. Välj Acceptera offert igen för att acceptera den med det nya totalbeloppet."
+      }
     },
     "publicDecision": {
       "accepted": {
@@ -578,6 +582,42 @@
       "transferred": "Överfört",
       "transaction": "Krediteringstransaktion",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Tillgodo och återbetalningar",
+      "policyAutomatic": "Tillgodo används automatiskt på fakturor som uppfyller villkoren.",
+      "policyStaff": "Din leverantörs personal tillämpar ditt tillgodo på fakturor.",
+      "refundCredit": "Återbetalningstillgodo (förfaller aldrig)",
+      "neverExpires": "Förfaller aldrig",
+      "includesNeverExpires": "Inkluderar {{amount}} i tillgodo som aldrig förfaller",
+      "held": "{{amount}} spärrat, kan inte användas just nu",
+      "onHold": "Spärrat",
+      "none": "Inget tillgängligt tillgodo",
+      "repaymentDue": "Ny betalning krävs",
+      "amountDue": "Belopp att betala nu: {{amount}}",
+      "remaining": "{{amount}} återstår",
+      "remainingHeld": "{{amount}} återstår, spärrat",
+      "fromInvoice": "Från faktura",
+      "usedOnInvoice": "Använt på faktura",
+      "restoredFromInvoice": "Återfört från faktura",
+      "creditNote": "Kreditnota",
+      "invoiceHistory": "Återbetalningar och tillgodo för den här fakturan",
+      "historyFailed": "Det gick inte att läsa in tillgodohistoriken.",
+      "method": {
+        "card": "ursprungliga kortet",
+        "bankAccount": "ursprungliga bankkontot",
+        "original": "ursprungliga betalningssättet"
+      },
+      "event": {
+        "cashReturned": "Återbetalat till: {{method}}",
+        "repayment": "Ny betalning: återbetalat till {{method}}",
+        "cashInProgress": "Återbetalning pågår: {{method}}",
+        "cashNotCompleted": "Återbetalningen slutfördes inte: {{method}}",
+        "refundCreditIssued": "Återbetalningstillgodo utfärdat",
+        "creditIssued": "Tillgodo utfärdat",
+        "creditApplied": "Tillgodo använt",
+        "creditRestored": "Tillgodo återfört"
+      }
     }
   },
   "dashboard": {

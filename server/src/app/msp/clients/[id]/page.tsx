@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { getClientById, canManageEntraSync } from '@alga-psa/clients/actions';
+import { getClientById, canManageEntraSync, getClientLogoChangeAccess } from '@alga-psa/clients/actions';
 import { checkCurrentUserPermission } from '@alga-psa/auth/actions/permissionActions';
 import { getClientPulse } from '@alga-psa/clients/actions/clientPulseActions';
 import { listClientTimeline } from '@alga-psa/clients/actions/clientTimelineActions';
@@ -151,6 +151,11 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
       'client update permission',
       isBoolean,
     );
+    const canChangeLogoPromise = optionalValue<boolean>(
+      getClientLogoChangeAccess(id),
+      'logo change access',
+      isBoolean,
+    );
     const seatTrialRecoveryPromise = eeProbes
       ? hasSeatTrialRecoveryAction(id).catch(() => false)
       : Promise.resolve(false);
@@ -173,6 +178,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
           huduContextPromise,
           credentialsTierOkPromise,
           canUpdateClientPromise,
+          canChangeLogoPromise,
           seatTrialRecoveryPromise,
         ]),
       ).catch(() => undefined);
@@ -204,6 +210,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
           initialHuduContext={huduContextPromise}
           initialCredentialsTierOk={credentialsTierOkPromise}
           initialCanUpdateClient={canUpdateClientPromise}
+          initialCanChangeLogo={canChangeLogoPromise}
           initialSeatTrialRecovery={seatTrialRecoveryPromise}
           initialPulse={initialPulse}
           initialTimeline={initialTimeline}

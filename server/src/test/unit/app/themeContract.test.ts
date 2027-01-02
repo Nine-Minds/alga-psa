@@ -678,7 +678,6 @@ const LITERAL_BASELINE = new Map<string, number>([
   ['packages/ui/src/editor/EmojiSuggestion.tsx', 1],
   ['packages/ui/src/editor/MentionSuggestion.tsx', 1],
   ['server/src/components/keyboard-shortcuts/KeyboardShortcutsPanel.tsx', 6],
-  ['server/src/components/settings/general/ClientPortalSettings.tsx', 6]
 ]);
 
 describe('hardcoded colour literals', () => {

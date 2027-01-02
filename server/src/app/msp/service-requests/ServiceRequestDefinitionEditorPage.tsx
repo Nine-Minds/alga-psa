@@ -1,5 +1,6 @@
 'use client';
 
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import Link from 'next/link';
@@ -11,6 +12,7 @@ import {
   deleteServiceRequestDefinitionSubmissionAction,
   getServiceRequestDefinitionSubmissionDetailAction,
   getServiceRequestDefinitionEditorDataAction,
+  getServiceRequestSubmissionPaymentLinkAction,
   getServiceRequestTicketRoutingBoardDataAction,
   getServiceRequestTicketRoutingReferenceDataAction,
   listServiceRequestDefinitionSubmissionsAction,
@@ -63,6 +65,7 @@ import {
   type ServiceRequestAudienceInitialValue,
 } from './ServiceRequestAudienceEditor';
 import { SubmissionMappingPanel } from './SubmissionMappingPanel';
+import { PaymentLinkActions } from './PaymentLinkActions';
 import { SERVICE_REQUEST_ICON_OPTIONS } from '../../../lib/service-requests/iconCatalog';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
@@ -86,7 +89,10 @@ import {
   normalizeBasicFormSchema,
   type BasicFormField,
 } from '../../../lib/service-requests/formSchema';
-import type { ServiceRequestSubmissionDeleteBlockedReasonCode } from '../../../lib/service-requests/providers/contracts';
+import type {
+  ServiceRequestPaymentLink,
+  ServiceRequestSubmissionDeleteBlockedReasonCode,
+} from '../../../lib/service-requests/providers/contracts';
 import {
   findUnknownServiceRequestTemplateTokens,
   getServiceRequestTemplateFields,
@@ -156,7 +162,7 @@ interface DefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status: ServiceRequestSubmissionExecutionStatus;
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: string | Date;
@@ -193,6 +199,88 @@ function FieldRow({ label, value }: { label: string; value: React.ReactNode }) {
     <div className="grid grid-cols-[180px_1fr] gap-block text-sm">
       <div className="font-medium text-[rgb(var(--color-text-700))]">{label}</div>
       <div className="text-[rgb(var(--color-text-900))] break-words">{value}</div>
+    </div>
+  );
+}
+
+function SubmissionPaymentLinkCell({
+  definitionId,
+  submissionId,
+}: {
+  definitionId: string;
+  submissionId: string;
+}) {
+  const { t } = useTranslation('msp/service-requests');
+  const [loading, setLoading] = useState(false);
+  const [paymentLink, setPaymentLink] = useState<ServiceRequestPaymentLink | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const activeSubmissionRef = React.useRef(submissionId);
+
+  useEffect(() => {
+    activeSubmissionRef.current = submissionId;
+    setLoading(false);
+    setPaymentLink(null);
+    setUnavailable(false);
+  }, [submissionId]);
+
+  const handleLoad = async () => {
+    const requestedSubmissionId = submissionId;
+    setLoading(true);
+    setUnavailable(false);
+    try {
+      const link = await getServiceRequestSubmissionPaymentLinkAction(definitionId, requestedSubmissionId);
+      if (activeSubmissionRef.current !== requestedSubmissionId) return;
+      if (link) {
+        setPaymentLink(link);
+        setUnavailable(false);
+      } else {
+        setPaymentLink(null);
+        setUnavailable(true);
+      }
+    } catch {
+      if (activeSubmissionRef.current !== requestedSubmissionId) return;
+      setPaymentLink(null);
+      setUnavailable(true);
+    } finally {
+      if (activeSubmissionRef.current === requestedSubmissionId) {
+        setLoading(false);
+      }
+    }
+  };
+
+  if (paymentLink) {
+    return (
+      <PaymentLinkActions
+        paymentLink={paymentLink}
+        idPrefix="service-request-submission-payment-link"
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-head">
+      <Button
+        id="service-request-submission-get-payment-link-button"
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={loading}
+        onClick={handleLoad}
+      >
+        {loading
+          ? t('editor.submissions.loadingPaymentLink', { defaultValue: 'Loading payment link…' })
+          : unavailable
+            ? t('editor.submissions.retryPaymentLink', { defaultValue: 'Try again' })
+            : t('editor.submissions.getPaymentLink', { defaultValue: 'Get payment link' })}
+      </Button>
+      {unavailable && (
+        <p role="alert" className="text-xs text-[rgb(var(--color-text-600))]">
+          {t('editor.submissions.paymentLinkUnavailable', {
+            defaultValue:
+              'The payment link is unavailable. The checkout may have expired or been paid, or Stripe could not be reached.',
+          })}
+        </p>
+      )}
     </div>
   );
 }
@@ -941,7 +1029,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               className="text-[rgb(var(--color-destructive))]"
               onClick={() => setIsDeleteDialogOpen(true)}
             >
-              <Trash2 className="mr-toolbar h-4 w-4" />
+              <Trash2 className="h-4 w-4" />
               {t('editor.delete')}
             </Button>
             <Button
@@ -1026,7 +1114,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 }))
               }
             />
-            <div className="grid gap-1 text-sm md:col-span-2">
+            <div className="grid gap-fact text-sm md:col-span-2">
               <span className="font-medium">{t('editor.basics.icon')}</span>
               <ServiceRequestIconPicker
                 selectedIcon={basicsInput.icon}
@@ -1049,7 +1137,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 id="service-request-basics-description"
                 label={t('editor.basics.description')}
                 wrapperClassName="mb-0"
-                className="min-h-[96px]"
+                minLines="few"
                 value={basicsInput.description}
                 onChange={(event) =>
                   setBasicsInput((previous) => ({
@@ -1117,7 +1205,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           <div className="flex gap-toolbar">
             <input
               id="service-request-linked-service-search"
-              className="border rounded px-3 h-control text-sm flex-1"
+              className="border rounded px-control-x h-control text-sm flex-1"
               placeholder={t('editor.linkage.searchPlaceholder')}
               value={linkedServiceQuery}
               onChange={(event) => setLinkedServiceQuery(event.target.value)}
@@ -1149,7 +1237,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               {linkedServiceResults.map((result) => (
                 <li
                   key={result.service_id}
-                  className="flex items-center justify-between border rounded p-2"
+                  className="flex items-center justify-between border rounded p-inset"
                 >
                   <div>
                     <div className="font-medium">{result.service_name}</div>
@@ -1183,7 +1271,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 collapsedLabel={t('editor.form.showFields')}
                 expandedLabel={t('editor.form.hideFields')}
                 tone="ghost"
-                className="mt-0.5"
+                className="mt-title"
                 aria-expanded={!isFormSummaryCollapsed}
                 aria-controls="service-request-editor-form-summary"
                 onClick={() => setIsFormSummaryCollapsed((previous) => !previous)}
@@ -1205,7 +1293,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             <Link
               id="service-request-editor-open-form-builder"
               href={`/msp/service-requests/${data.definitionId}/form-builder`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[rgb(var(--color-primary-500))] px-3 py-2 text-sm font-medium text-white hover:bg-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
+              className="inline-flex shrink-0 items-center gap-toolbar rounded-md bg-[rgb(var(--color-primary-500))] px-inset-x py-list-row text-sm font-medium text-white hover:bg-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
             >
               <PencilRuler className="h-4 w-4" />
               {t('editor.form.openBuilder')}
@@ -1222,7 +1310,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               {getSchemaFields(data.form.schema).map((field, index) => (
                 <li
                   key={`${field.key ?? index}-${index}`}
-                  className="flex items-center gap-toolbar rounded border border-[rgb(var(--color-border-200))] px-2 py-1.5 text-sm"
+                  className="flex items-center gap-toolbar rounded border border-[rgb(var(--color-border-200))] px-inset-x py-list-row text-sm"
                 >
                   <span className="min-w-0 flex-1 truncate">
                     {field.type === 'divider' ? t('editor.form.types.divider') : field.label || field.key}
@@ -1321,7 +1409,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           {isTicketOnlyExecution && (
             <div className="space-y-field rounded border p-tile bg-[rgb(var(--color-border-100))]">
               <h3 className="text-sm font-semibold">{t('editor.execution.ticketRouting.title')}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar">
                 <div className="grid gap-label text-sm md:col-span-2">
                   <span className="font-medium">{t('editor.execution.ticketRouting.board')}</span>
                   <BoardPicker
@@ -1444,9 +1532,9 @@ export default function ServiceRequestDefinitionEditorPage() {
                         placeholder={t('editor.execution.ticketRouting.urgencyPlaceholder')}
                       />
                     </div>
-                    <div className="grid gap-1 text-sm md:col-span-2">
+                    <div className="grid gap-toolbar text-sm md:col-span-2">
                       <span className="font-medium">{t('editor.execution.ticketRouting.priorityCalculated')}</span>
-                      <div className="rounded border px-3 py-2 text-sm bg-[rgb(var(--color-border-50))]">
+                      <div className="rounded border p-inset text-sm bg-[rgb(var(--color-border-50))]">
                         {calculatedItilPriority ? (
                           <span>
                             {t('editor.execution.ticketRouting.priorityFormula', {
@@ -1521,7 +1609,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   id="service-request-workflow-input-mapping"
                   label={t('editor.execution.workflow.inputMapping')}
                   wrapperClassName="mb-0"
-                  className="min-h-[140px] font-code"
+                  minLines="many" className="font-code"
                   value={workflowInputMappingText}
                   onChange={(event) => setWorkflowInputMappingText(event.target.value)}
                 />
@@ -1577,7 +1665,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 <summary className="cursor-pointer text-sm">
                   {t('editor.form.visibility.advancedJson')}
                 </summary>
-                <div className="mt-head space-y-1">
+                <div className="mt-head space-y-fact">
                   <div className="text-xs text-[rgb(var(--color-text-600))]">
                     {t('editor.form.visibility.advancedJsonHelp')}
                   </div>
@@ -1585,7 +1673,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     id="service-request-form-behavior-config"
                     label={t('editor.execution.advanced.config')}
                     wrapperClassName="mb-0"
-                    className="min-h-[140px] font-code"
+                    minLines="many" className="font-code"
                     value={formBehaviorConfigDraft ?? savedFormBehaviorConfigText}
                     onChange={(event) => setFormBehaviorConfigDraft(event.target.value)}
                   />
@@ -1680,7 +1768,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             <Alert variant="destructive">
               <AlertTitle>{t('editor.publishSection.validationTitle')}</AlertTitle>
               <AlertDescription>
-                <ul className="list-disc pl-5">
+                <ul className="list-disc pl-indent">
                   {validationErrors.map((error) => (
                     <li key={error}>{translateValidationError(error, t)}</li>
                   ))}
@@ -1753,7 +1841,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             </div>
           )}
           {selectedSubmissionDetail && (
-            <div className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-2">
+            <div className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-head">
               <div className="flex items-center justify-between gap-toolbar">
                 <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
                 <div className="flex items-center gap-toolbar">
@@ -1783,6 +1871,17 @@ export default function ServiceRequestDefinitionEditorPage() {
                 label={t('editor.submissions.status')}
                 value={submissionStatusLabel(selectedSubmissionDetail.execution_status, t)}
               />
+              {selectedSubmissionDetail.execution_status === 'awaiting_payment' && (
+                <FieldRow
+                  label={t('editor.submissions.paymentLink')}
+                  value={
+                    <SubmissionPaymentLinkCell
+                      definitionId={definitionId}
+                      submissionId={selectedSubmissionDetail.submission_id}
+                    />
+                  }
+                />
+              )}
               <FieldRow
                 label={t('editor.submissions.formVersion')}
                 value={t('editor.submissions.formVersionValue', {
@@ -1811,7 +1910,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                       id={`service-request-submission-ticket-${selectedSubmissionDetail.submission_id}`}
                       type="button"
                       variant="ghost"
-                      className="h-auto p-0 text-[rgb(var(--color-primary-600))] hover:bg-transparent hover:underline"
+                      size="inline" className="text-[rgb(var(--color-primary-600))] hover:bg-transparent hover:underline"
                       onClick={() => openTicketDrawer(selectedSubmissionDetail.created_ticket_id)}
                     >
                       {selectedSubmissionDetail.created_ticket_display ?? selectedSubmissionDetail.created_ticket_id}
@@ -1861,7 +1960,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
                 }}
               />
-              <div className="pt-2">
+              <div className="pt-head">
                 <div className="text-sm font-semibold">{t('editor.submissions.historyTitle')}</div>
                 {selectedSubmissionDetail.audit_events.length === 0 ? (
                   <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -1888,7 +1987,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   </ol>
                 )}
               </div>
-              <div id="service-request-submission-answers" className="pt-2 space-y-head">
+              <div id="service-request-submission-answers" className="pt-head space-y-head">
                 <div className="text-sm font-semibold">{t('editor.submissions.answersTitle')}</div>
                 {/* The answers as the requester gave them, read like the ticket reads them: a lookup
                     answer shows the person's name, never the stored id. */}
@@ -1918,18 +2017,18 @@ export default function ServiceRequestDefinitionEditorPage() {
           <aside className="space-y-block lg:sticky lg:top-page-top lg:self-start lg:max-h-[calc(100dvh-var(--ui-topbar-height)-var(--ui-space-page-top)-var(--ui-space-page-edge))] lg:overflow-y-auto">
             <Card
               id="service-request-editor-preview"
-              className="border-dashed border-2 border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] p-0 overflow-hidden"
+              className="border-dashed border-2 border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] overflow-hidden"
             >
-              <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-100))] px-tile-x py-2">
+              <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-100))] px-tile-x py-list-row">
                 <div className="flex items-center gap-toolbar">
                   <Eye className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                   <h2 className="text-sm font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))]">
                     {t('editor.preview.title')}
                   </h2>
                 </div>
-                <span className="chip-primary rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                <Badge size="sm" className="chip-primary uppercase tracking-wider border-transparent">
                   {t('editor.preview.badge')}
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-block p-card" aria-hidden="true">
@@ -1952,7 +2051,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     {t('editor.preview.formSubheading')}
                   </div>
                   <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-md">
-                    <div className="flex items-center gap-1.5 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2">
+                    <div className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset">
                       <span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--color-accent-400))]" />
                       <span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--color-status-warning))]" />
                       <span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--color-status-success))]" />

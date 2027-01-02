@@ -47,6 +47,7 @@ import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quote
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
 import { markInvoiceTaxPending, providerQuoteLineTaxResolver } from '../../../../billingClients/taxProvider/invoiceTaxPending';
+import { calculateWorkflowInvoiceTaxAfterCommit } from '../../registries/workflowInvoiceTaxRegistry';
 import { resolveTaxProviderStamp } from '../../../../billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { calculateTaxForAmount } from '../../../../billingClients/taxEngine';
 import { toQuoteTaxDate } from '../../../../billingClients/quoteTaxResolution';
@@ -1388,6 +1389,7 @@ async function convertQuoteToDraftInvoiceRecords(
       invoiceId,
       provider: taxProviderStamp.tax_provider,
     });
+    calculateWorkflowInvoiceTaxAfterCommit(knexOrTrx as Knex.Transaction, tenant, invoiceId);
   }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);
@@ -1484,6 +1486,7 @@ export interface ITagDefinition {
   background_color?: string | null;
   text_color?: string | null;
   created_at?: Date;
+  created_by?: string | null;
 }
 
 export interface ITagMapping {
