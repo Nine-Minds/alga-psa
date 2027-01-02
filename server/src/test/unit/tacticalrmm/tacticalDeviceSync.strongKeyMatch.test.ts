@@ -184,6 +184,11 @@ function createFakeKnex(state: DbState) {
         );
         return this;
       }
+      if (/COALESCE\(external_realm_id,\s*''\)\s*=\s*\?/i.test(sql)) {
+        const expected = String(bindings?.[0] ?? '');
+        this._rawChecks.push((r) => String(r.external_realm_id ?? '') === expected);
+        return this;
+      }
       if (/asset_tag_managed/i.test(sql)) {
         const expected = String(bindings?.[0] ?? '');
         this._rawChecks.push((r) => {
@@ -239,6 +244,19 @@ function createFakeKnex(state: DbState) {
       }
       if (this.table === 'tenant_external_entity_mappings') {
         toInsert.id = toInsert.id ?? `mapping_${++nextMappingId}`;
+        const dupAlga = rows.find(
+          (r) =>
+            r.tenant === toInsert.tenant &&
+            r.integration_type === toInsert.integration_type &&
+            r.alga_entity_type === toInsert.alga_entity_type &&
+            String(r.alga_entity_id) === String(toInsert.alga_entity_id) &&
+            String(r.external_realm_id ?? '') === String(toInsert.external_realm_id ?? ''),
+        );
+        if (dupAlga) {
+          const err: any = new Error('duplicate key value violates unique constraint "idx_unique_alga_mapping"');
+          err.code = '23505';
+          throw err;
+        }
       }
       if (this.table === 'assets' && !toInsert.asset_id) {
         toInsert.asset_id = `asset_${++nextAssetId}`;
@@ -627,5 +645,88 @@ describe('TacticalRMM device sync — strong-key auto-matching', () => {
     });
     expect(state.assets).toHaveLength(2);
     expect(state.assets.find((a) => a.asset_id === 'a_host_mac')?.rmm_device_id).toBeNull();
+  });
+
+  it('D5: rejects synthetic provider-prefixed asset_tag values and revives tombstoned mappings in the same realm', async () => {
+    state.assets.push(
+      {
+        tenant: 'tenant_1',
+        asset_id: 'a_synth',
+        asset_type: 'workstation',
+        client_id: 'client_1',
+        status: 'active',
+        name: 'Synthetic Tag Asset',
+        serial_number: '',
+        asset_tag: 'TACTICALRMM:AG_SYNTH',
+        asset_tag_normalized: 'TACTICALRMM:AG_SYNTH',
+        asset_tag_managed: true,
+        rmm_provider: null,
+        rmm_device_id: null,
+      },
+      {
+        tenant: 'tenant_1',
+        asset_id: 'a_tomb_tactical',
+        asset_type: 'workstation',
+        client_id: 'client_1',
+        status: 'held_by_msp',
+        name: 'Revivable Asset',
+        serial_number: 'SN-TAC-REVIVE',
+        rmm_provider: null,
+        rmm_device_id: null,
+      },
+    );
+    state.tenant_external_entity_mappings.push({
+      id: 'map_tactical_tomb',
+      tenant: 'tenant_1',
+      integration_type: 'tacticalrmm',
+      alga_entity_type: 'asset',
+      alga_entity_id: 'a_tomb_tactical',
+      external_entity_id: 'ag_old',
+      external_realm_id: '100',
+      sync_status: 'unlinked',
+      deleted_at: '2026-01-15T00:00:00.000Z',
+    });
+
+    tacticalAgentsByClientId['100'] = [
+      {
+        agent_id: 'ag_synth',
+        hostname: 'h-synth',
+        site_id: 's1',
+        operating_system: 'Windows 11',
+        serial_number: 'To Be Filled By O.E.M.',
+        asset_tag: 'tacticalrmm:ag_synth',
+      },
+      {
+        agent_id: 'ag_revived',
+        hostname: 'h-revived',
+        site_id: 's1',
+        operating_system: 'Windows 11',
+        serial_number: 'sn-tac-revive',
+      },
+    ];
+
+    const res = await runTacticalRmmDeviceSync({ tenant: 'tenant_1' });
+    expect(res).toMatchObject({
+      success: true,
+      items_processed: 2,
+      items_created: 1,
+      items_updated: 1,
+      items_failed: 0,
+    });
+    expect(state.assets.find((a) => a.asset_id === 'a_synth')?.rmm_device_id).toBeNull();
+    expect(state.assets.find((a) => a.asset_id === 'a_tomb_tactical')).toMatchObject({
+      rmm_provider: 'tacticalrmm',
+      rmm_device_id: 'ag_revived',
+    });
+    const revivedMappings = state.tenant_external_entity_mappings.filter(
+      (m) => m.alga_entity_id === 'a_tomb_tactical',
+    );
+    expect(revivedMappings).toHaveLength(1);
+    expect(revivedMappings[0]).toMatchObject({
+      id: 'map_tactical_tomb',
+      external_entity_id: 'ag_revived',
+      sync_status: 'synced',
+      deleted_at: null,
+    });
   });
 });

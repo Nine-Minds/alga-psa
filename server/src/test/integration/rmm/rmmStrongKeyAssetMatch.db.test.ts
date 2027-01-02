@@ -505,4 +505,127 @@ describe('ingestNormalizedRmmDeviceSnapshot end-to-end against real PostgreSQL',
     expect(afterSecond.status).toBe('held_by_msp');
     expect(afterSecond.agent_status).toBe('offline');
   });
+
+  it('revives a tombstoned tenant_external_entity_mappings row in the same provider and realm without 23505 on idx_unique_alga_mapping', async () => {
+    const uniqueSerial = `TOMB-SN-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const manualAssetId = await insertAsset({
+      tenant: TENANT_A,
+      clientId: clientA1,
+      name: 'Previously Unlinked Manual Asset',
+      status: 'held_by_msp',
+      assetType: 'workstation',
+      serialNumber: uniqueSerial,
+      location: 'Intake Shelf C1',
+      rmmProvider: null,
+      rmmDeviceId: null,
+    });
+
+    const oldExternalId = `datto-old-${randomUUID().slice(0, 8)}`;
+    const newExternalId = `datto-new-${randomUUID().slice(0, 8)}`;
+
+    const [tombRow] = await admin('tenant_external_entity_mappings')
+      .insert({
+        tenant: TENANT_A,
+        integration_type: 'datto',
+        alga_entity_type: 'asset',
+        alga_entity_id: manualAssetId,
+        external_entity_id: oldExternalId,
+        external_realm_id: 'site-alpha',
+        sync_status: 'unlinked',
+        deleted_at: new Date('2026-10-01T00:00:00.000Z'),
+        metadata: { reason: 'unlinked' },
+      })
+      .returning('id');
+    const tombstoneId = String(tombRow.id ?? tombRow);
+
+    const result = await ingestNormalizedRmmDeviceSnapshot({
+      tenant: TENANT_A,
+      knex: admin,
+      snapshot: {
+        provider: 'datto',
+        integrationId: integrationA,
+        externalDeviceId: newExternalId,
+        externalScopeId: 'site-alpha',
+        lifecycleState: 'active',
+        assetType: 'workstation',
+        displayName: 'RMM-REVIVED-HOST',
+        serialNumber: uniqueSerial.toLowerCase(),
+        status: 'active',
+        agentStatus: 'online',
+        lastSeenAt: '2026-12-02T10:00:00.000Z',
+        metadata: { source: 'revival_test' },
+      },
+    });
+
+    expect(result).toEqual({
+      externalDeviceId: newExternalId,
+      assetId: manualAssetId,
+      action: 'updated',
+    });
+
+    const mappings = await admin('tenant_external_entity_mappings').where({
+      tenant: TENANT_A,
+      integration_type: 'datto',
+      alga_entity_type: 'asset',
+      alga_entity_id: manualAssetId,
+    });
+    expect(mappings).toHaveLength(1);
+    expect(mappings[0]).toMatchObject({
+      id: tombstoneId,
+      external_entity_id: newExternalId,
+      external_realm_id: 'site-alpha',
+      sync_status: 'synced',
+      deleted_at: null,
+    });
+
+    const asset = await admin('assets').where({ tenant: TENANT_A, asset_id: manualAssetId }).first();
+    expect(asset).toMatchObject({
+      name: 'Previously Unlinked Manual Asset',
+      status: 'held_by_msp',
+      rmm_provider: 'datto',
+      rmm_device_id: newExternalId,
+      rmm_organization_id: 'site-alpha',
+    });
+
+    // Also verify re-tombstoning and re-ingesting with the SAME external_entity_id revives deleted_at = null cleanly.
+    await admin('assets')
+      .where({ tenant: TENANT_A, asset_id: manualAssetId })
+      .update({ rmm_provider: null, rmm_device_id: null });
+    await admin('tenant_external_entity_mappings')
+      .where({ tenant: TENANT_A, id: tombstoneId })
+      .update({ deleted_at: new Date('2026-12-03T00:00:00.000Z'), sync_status: 'unlinked' });
+
+    const sameExtRes = await ingestNormalizedRmmDeviceSnapshot({
+      tenant: TENANT_A,
+      knex: admin,
+      snapshot: {
+        provider: 'datto',
+        integrationId: integrationA,
+        externalDeviceId: newExternalId,
+        externalScopeId: 'site-alpha',
+        lifecycleState: 'active',
+        assetType: 'workstation',
+        displayName: 'RMM-REVIVED-SAME-ID',
+        serialNumber: uniqueSerial,
+        status: 'active',
+        agentStatus: 'online',
+        lastSeenAt: '2026-12-04T10:00:00.000Z',
+      },
+    });
+    expect(sameExtRes).toEqual({
+      externalDeviceId: newExternalId,
+      assetId: manualAssetId,
+      action: 'updated',
+    });
+
+    const revivedSame = await admin('tenant_external_entity_mappings')
+      .where({ tenant: TENANT_A, id: tombstoneId })
+      .first();
+    expect(revivedSame).toMatchObject({
+      id: tombstoneId,
+      external_entity_id: newExternalId,
+      sync_status: 'synced',
+      deleted_at: null,
+    });
+  });
 });

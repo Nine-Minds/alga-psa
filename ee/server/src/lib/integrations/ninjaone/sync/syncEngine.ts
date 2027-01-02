@@ -69,6 +69,7 @@ import {
   findStrongKeyAssetMatch,
   isPlaceholderAssetSerial,
   normalizeStrongAssetSerial,
+  upsertRmmAssetExternalMapping,
   type StrongAssetMatchKey,
 } from '@alga-psa/shared/rmm/strongKeyAssetMatcher';
 
@@ -982,22 +983,18 @@ export class NinjaOneSyncEngine {
       });
     }
 
-    await db.table('tenant_external_entity_mappings').insert({
-      id: trx.raw('gen_random_uuid()'),
+    await upsertRmmAssetExternalMapping(trx, {
       tenant: this.tenantId,
-      integration_type: 'ninjaone',
-      alga_entity_type: 'asset',
-      alga_entity_id: assetId,
-      external_entity_id: String(device.id),
-      external_realm_id: String(device.organizationId),
-      sync_status: 'synced',
-      last_synced_at: now,
+      integrationType: 'ninjaone',
+      assetId,
+      externalDeviceId: String(device.id),
+      externalRealmId: String(device.organizationId),
       metadata: {
         deviceName: device.displayName || device.systemName,
         nodeClass: device.nodeClass,
       },
-      created_at: now,
-      updated_at: now,
+      now,
+      generateId: true,
     });
 
     if (this.auditUserId) {
@@ -1230,22 +1227,18 @@ export class NinjaOneSyncEngine {
       });
 
     if (options?.ensureMapping && !updatedMappings) {
-      await db.table('tenant_external_entity_mappings').insert({
-        id: trx.raw('gen_random_uuid()'),
+      await upsertRmmAssetExternalMapping(trx, {
         tenant: this.tenantId,
-        integration_type: 'ninjaone',
-        alga_entity_type: 'asset',
-        alga_entity_id: assetId,
-        external_entity_id: String(device.id),
-        external_realm_id: String(device.organizationId),
-        sync_status: 'synced',
-        last_synced_at: now,
+        integrationType: 'ninjaone',
+        assetId,
+        externalDeviceId: String(device.id),
+        externalRealmId: String(device.organizationId),
         metadata: {
           deviceName: device.displayName || device.systemName,
           nodeClass: device.nodeClass,
         },
-        created_at: now,
-        updated_at: now,
+        now,
+        generateId: true,
       });
     }
 

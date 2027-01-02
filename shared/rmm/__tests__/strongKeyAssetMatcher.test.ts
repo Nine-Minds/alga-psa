@@ -7,6 +7,7 @@ import {
   normalizeStrongAssetSerial,
   normalizeStrongAssetTag,
   strongAssetTagFromSnapshot,
+  upsertRmmAssetExternalMapping,
 } from '../strongKeyAssetMatcher';
 
 vi.mock('@alga-psa/db', () => ({
@@ -219,7 +220,10 @@ function createFakeKnex(state: FakeState) {
         orderByArgs: this.orderByArgs,
       });
 
-      let rows = [...state.assets];
+      let rows =
+        this.table === 'tenant_external_entity_mappings'
+          ? ([...(state.tenant_external_entity_mappings ?? [])] as any[])
+          : ([...state.assets] as any[]);
       for (const [col, val] of this.eqs) {
         rows = rows.filter((r) => (r as any)[col] === val);
       }
@@ -241,6 +245,9 @@ function createFakeKnex(state: FakeState) {
         } else if (/asset_tag_managed/i.test(sql)) {
           const target = String(bindings[0] ?? '');
           rows = rows.filter((r) => normalizeTag(r) === target);
+        } else if (/COALESCE\(external_realm_id,\s*''\)\s*=\s*\?/i.test(sql)) {
+          const target = String(bindings[0] ?? '');
+          rows = rows.filter((r) => String(r.external_realm_id ?? '') === target);
         } else {
           throw new Error(`Unsupported raw SQL: ${sql}`);
         }
@@ -257,16 +264,38 @@ function createFakeKnex(state: FakeState) {
         rows = rows.slice(0, this.limitValue);
       }
 
-      return rows.map((r) => ({ asset_id: r.asset_id }));
+      return rows;
+    }
+
+    async first(...cols: string[]) {
+      const row = this.execute()[0];
+      if (!row) return undefined;
+      if (!cols.length) return { ...row };
+      const out: Record<string, unknown> = {};
+      for (const c of cols) out[stripAlias(c)] = row[stripAlias(c)];
+      return out;
+    }
+
+    async update(patch: Record<string, unknown>) {
+      const matched = this.execute();
+      for (const row of matched) Object.assign(row, patch);
+      return matched.length;
+    }
+
+    async insert(row: Record<string, unknown>) {
+      state.tenant_external_entity_mappings ??= [];
+      state.tenant_external_entity_mappings.push(row as any);
+      return [row];
     }
 
     then(resolve: (value: any) => void, reject?: (reason: unknown) => void) {
-      return Promise.resolve(this.execute()).then(resolve, reject);
+      return Promise.resolve(this.execute().map((r) => ({ asset_id: r.asset_id }))).then(resolve, reject);
     }
   }
 
   const knex: any = (table: string) => new QueryBuilder(table);
   knex.raw = (sql: string, bindings: unknown[] = []) => ({ sql, bindings });
+  knex.fn = { now: () => new Date('2026-12-01T00:00:00.000Z') };
   return { knex, queryLog };
 }
 
@@ -682,5 +711,74 @@ describe('findStrongKeyAssetMatch', () => {
     });
 
     expect(result).toEqual({ outcome: 'none' });
+  });
+});
+
+describe('upsertRmmAssetExternalMapping', () => {
+  it('revives a tombstoned mapping in the same realm in place instead of inserting a duplicate row', async () => {
+    const state: FakeState = {
+      assets: [],
+      tenant_external_entity_mappings: [
+        {
+          id: 'tomb_1',
+          tenant: 't1',
+          integration_type: 'datto',
+          alga_entity_type: 'asset',
+          alga_entity_id: 'asset_1',
+          external_entity_id: 'old_dev',
+          external_realm_id: 'site_1',
+          sync_status: 'unlinked',
+          deleted_at: '2026-11-01T00:00:00.000Z',
+        } as any,
+      ],
+    };
+    const { knex } = createFakeKnex(state);
+
+    await upsertRmmAssetExternalMapping(knex, {
+      tenant: 't1',
+      integrationType: 'datto',
+      assetId: 'asset_1',
+      externalDeviceId: 'new_dev',
+      externalRealmId: 'site_1',
+      metadata: { source: 'revived' },
+    });
+
+    expect(state.tenant_external_entity_mappings).toHaveLength(1);
+    expect(state.tenant_external_entity_mappings![0]).toMatchObject({
+      id: 'tomb_1',
+      external_entity_id: 'new_dev',
+      external_realm_id: 'site_1',
+      sync_status: 'synced',
+      deleted_at: null,
+      metadata: { source: 'revived' },
+    });
+  });
+
+  it('inserts a new mapping when no existing row matches the unique realm key', async () => {
+    const state: FakeState = {
+      assets: [],
+      tenant_external_entity_mappings: [],
+    };
+    const { knex } = createFakeKnex(state);
+
+    await upsertRmmAssetExternalMapping(knex, {
+      tenant: 't1',
+      integrationType: 'ninjaone',
+      assetId: 'asset_2',
+      externalDeviceId: 'dev_2',
+      externalRealmId: 'org_2',
+      metadata: { nodeClass: 'WINDOWS_WORKSTATION' },
+    });
+
+    expect(state.tenant_external_entity_mappings).toHaveLength(1);
+    expect(state.tenant_external_entity_mappings![0]).toMatchObject({
+      tenant: 't1',
+      integration_type: 'ninjaone',
+      alga_entity_type: 'asset',
+      alga_entity_id: 'asset_2',
+      external_entity_id: 'dev_2',
+      external_realm_id: 'org_2',
+      sync_status: 'synced',
+    });
   });
 });

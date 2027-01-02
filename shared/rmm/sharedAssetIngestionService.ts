@@ -10,6 +10,7 @@ import {
   isPlaceholderAssetSerial,
   normalizeStrongAssetSerial,
   strongAssetTagFromSnapshot,
+  upsertRmmAssetExternalMapping,
 } from './strongKeyAssetMatcher';
 import type {
   NormalizedRmmDeviceType,
@@ -95,6 +96,7 @@ function exactAssetMapping(
       external_entity_id: device.externalDeviceId,
       external_realm_id: device.externalScopeId,
     })
+    .whereNull('deleted_at')
     .modify(query => { if (forUpdate) query.forUpdate(); })
     .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
 }
@@ -579,6 +581,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             alga_entity_type: 'asset',
             external_entity_id: snapshot.externalDeviceId,
           })
+          .whereNull('deleted_at')
           .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
 
     let existingMapping = exactMapping ?? anyRealmMapping;
@@ -630,6 +633,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           alga_entity_type: 'asset',
           alga_entity_id: existingAsset.asset_id,
         })
+        .whereNull('deleted_at')
         .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
 
       if (assetScopedMapping?.id) {
@@ -673,6 +677,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             alga_entity_type: 'asset',
             external_entity_id: snapshot.externalDeviceId,
           })
+          .whereNull('deleted_at')
           .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
 
         if (lockedMapping?.alga_entity_id) {
@@ -700,6 +705,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
                 alga_entity_type: 'asset',
                 alga_entity_id: existingAsset.asset_id,
               })
+              .whereNull('deleted_at')
               .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
 
             if (assetScopedMapping?.id) {
@@ -824,15 +830,12 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             metadata: mappingMetadata,
           });
       } else {
-        await db.table('tenant_external_entity_mappings').insert({
+        await upsertRmmAssetExternalMapping(trx, {
           tenant,
-          integration_type: integrationType,
-          alga_entity_type: 'asset',
-          alga_entity_id: assetId,
-          external_entity_id: snapshot.externalDeviceId,
-          external_realm_id: snapshot.externalScopeId,
-          sync_status: 'synced',
-          last_synced_at: trx.fn.now(),
+          integrationType,
+          assetId,
+          externalDeviceId: snapshot.externalDeviceId,
+          externalRealmId: snapshot.externalScopeId,
           metadata: mappingMetadata,
         });
       }

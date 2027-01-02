@@ -188,6 +188,11 @@ function createFakeKnex(state: DbState) {
         );
         return this;
       }
+      if (/COALESCE\(external_realm_id,\s*''\)\s*=\s*\?/i.test(sql)) {
+        const expected = String(bindings?.[0] ?? '');
+        this._rawChecks.push((r) => String(r.external_realm_id ?? '') === expected);
+        return this;
+      }
       if (/asset_tag_managed/i.test(sql)) {
         const expected = String(bindings?.[0] ?? '');
         this._rawChecks.push((r) => {

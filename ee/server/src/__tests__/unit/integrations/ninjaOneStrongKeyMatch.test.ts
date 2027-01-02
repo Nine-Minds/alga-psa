@@ -238,6 +238,9 @@ function createFakeKnex(state: DbState) {
             typeof r.serial_number === 'string' &&
             r.serial_number.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '').toLowerCase() === target,
         );
+      } else if (/COALESCE\(external_realm_id,\s*''\)\s*=\s*\?/i.test(sql)) {
+        const target = String(bindings[0] ?? '');
+        this.rawChecks.push((r) => String(r.external_realm_id ?? '') === target);
       } else if (/asset_tag_managed/i.test(sql)) {
         const target = String(bindings[0] ?? '');
         this.rawChecks.push((r) => {
@@ -345,6 +348,20 @@ function createFakeKnex(state: DbState) {
         );
         if (dup) {
           const err: any = new Error('duplicate key value violates unique constraint "idx_unique_external_mapping"');
+          err.code = '23505';
+          throw err;
+        }
+        // Enforce total unique index idx_unique_alga_mapping (includes tombstones)
+        const dupAlga = rows.find(
+          (r) =>
+            r.tenant === row.tenant &&
+            r.integration_type === row.integration_type &&
+            r.alga_entity_type === row.alga_entity_type &&
+            String(r.alga_entity_id) === String(row.alga_entity_id) &&
+            String(r.external_realm_id ?? '') === String(row.external_realm_id ?? ''),
+        );
+        if (dupAlga) {
+          const err: any = new Error('duplicate key value violates unique constraint "idx_unique_alga_mapping"');
           err.code = '23505';
           throw err;
         }
@@ -735,5 +752,46 @@ describe('NinjaOneSyncEngine — strong-key auto-matching', () => {
     expect(asset.asset_id).not.toBe('a_host_mac');
     expect(state.assets).toHaveLength(2);
     expect(state.assets.find((a) => a.asset_id === 'a_host_mac')?.rmm_device_id).toBeNull();
+  });
+
+  it('C7: revives a tombstoned mapping in the same org realm without colliding on idx_unique_alga_mapping', async () => {
+    state.assets.push({
+      tenant: TENANT,
+      asset_id: 'manual_tomb_ninja',
+      asset_type: 'workstation',
+      client_id: CLIENT_ID,
+      status: 'held_by_msp',
+      name: 'Previously Unlinked Laptop',
+      location: 'Depot',
+      serial_number: 'SN-REVIVE-NINJA',
+      rmm_provider: null,
+      rmm_device_id: null,
+    });
+    state.tenant_external_entity_mappings.push({
+      id: 'map_ninja_tomb',
+      tenant: TENANT,
+      integration_type: 'ninjaone',
+      alga_entity_type: 'asset',
+      alga_entity_id: 'manual_tomb_ninja',
+      external_entity_id: '7000',
+      external_realm_id: '50',
+      sync_status: 'unlinked',
+      deleted_at: '2026-05-01T00:00:00.000Z',
+    });
+
+    const dev = buildDeviceDetail({ id: 7001, organizationId: 50, system: { serialNumber: 'sn-revive-ninja' } });
+    h.ninjaClient.getDevice.mockResolvedValue(dev);
+
+    const engine = new NinjaOneSyncEngine(TENANT, INTEGRATION_ID);
+    const asset = await engine.syncDevice(7001);
+
+    expect(asset.asset_id).toBe('manual_tomb_ninja');
+    expect(state.tenant_external_entity_mappings).toHaveLength(1);
+    expect(state.tenant_external_entity_mappings[0]).toMatchObject({
+      id: 'map_ninja_tomb',
+      external_entity_id: '7001',
+      sync_status: 'synced',
+      deleted_at: null,
+    });
   });
 });

@@ -151,6 +151,8 @@ function createFakeKnex(state: DbState) {
         this.wheres.push({ __not_retired: true });
       } else if (/LOWER\(BTRIM\(a\.serial_number/i.test(sql)) {
         this.wheres.push({ __serial_eq: values[0] });
+      } else if (/COALESCE\(external_realm_id,\s*''\)\s*=\s*\?/i.test(sql)) {
+        this.wheres.push({ __realm_eq: String(values[0] ?? '') });
       } else {
         this.wheres.push({ __physical_tag: values[0] });
       }
@@ -223,6 +225,10 @@ function createFakeKnex(state: DbState) {
           );
           continue;
         }
+        if ('__realm_eq' in where) {
+          rows = rows.filter((row) => String(row.external_realm_id ?? '') === where.__realm_eq);
+          continue;
+        }
         if ('__not_exists' in where) {
           const sub = where.__not_exists as SubqueryBuilder;
           rows = rows.filter((row) => !sub.matchesOuter(row));
@@ -290,6 +296,20 @@ function createFakeKnex(state: DbState) {
 
       if (this.table === 'tenant_external_entity_mappings') {
         row.id = row.id || `map_${++mappingCounter}`;
+        // Enforce total unique index idx_unique_alga_mapping across live and tombstoned rows
+        const dupAlga = rows.find(
+          (candidate) =>
+            candidate.tenant === row.tenant &&
+            candidate.integration_type === row.integration_type &&
+            candidate.alga_entity_type === row.alga_entity_type &&
+            String(candidate.alga_entity_id) === String(row.alga_entity_id) &&
+            String(candidate.external_realm_id ?? '') === String(row.external_realm_id ?? ''),
+        );
+        if (dupAlga) {
+          const err: any = new Error('duplicate key value violates unique constraint "idx_unique_alga_mapping"');
+          err.code = '23505';
+          throw err;
+        }
       }
 
       if (row.asset_id && typeof row.asset_id === 'object' && 'bindings' in row.asset_id) {
@@ -1381,6 +1401,70 @@ describe('sharedAssetIngestionService', () => {
         });
         expect(state.tenant_external_entity_mappings).toHaveLength(0);
       }
+    });
+
+    it('B8: revives a tombstoned mapping in the same realm without colliding on idx_unique_alga_mapping (both same and new externalDeviceId)', async () => {
+      const state: DbState = {
+        rmm_integrations: [{ tenant: 'tenant_1', integration_id: 'integration_1', provider: 'datto' }],
+        assets: [
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_revive',
+            asset_type: 'workstation',
+            client_id: 'client_1',
+            status: 'held_by_msp',
+            name: 'Unlinked Manual Asset',
+            location: 'Depot',
+            serial_number: 'SN-REVIVE-01',
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+        ],
+        workstation_assets: [],
+        server_assets: [],
+        tenant_external_entity_mappings: [
+          {
+            id: 'map_tombstoned',
+            tenant: 'tenant_1',
+            integration_type: 'datto',
+            alga_entity_type: 'asset',
+            alga_entity_id: 'manual_revive',
+            external_entity_id: 'datto_same_dev',
+            external_realm_id: 'scope_1',
+            sync_status: 'unlinked',
+            deleted_at: '2026-04-01T00:00:00.000Z',
+          },
+        ],
+        rmm_organization_mappings: [mappedScope],
+      };
+      const knex = createFakeKnex(state);
+
+      // Even with the same externalDeviceId as the tombstone, active lookups ignore deleted_at IS NOT NULL,
+      // strong-key matches the unmapped manual asset, and the tombstone is revived with deleted_at = null.
+      const res = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({
+          provider: 'datto',
+          externalDeviceId: 'datto_same_dev',
+          externalScopeId: 'scope_1',
+          serialNumber: 'sn-revive-01',
+        }),
+      });
+
+      expect(res).toEqual({
+        externalDeviceId: 'datto_same_dev',
+        assetId: 'manual_revive',
+        action: 'updated',
+      });
+      expect(state.tenant_external_entity_mappings).toHaveLength(1);
+      expect(state.tenant_external_entity_mappings[0]).toMatchObject({
+        id: 'map_tombstoned',
+        alga_entity_id: 'manual_revive',
+        external_entity_id: 'datto_same_dev',
+        sync_status: 'synced',
+        deleted_at: null,
+      });
     });
   });
 });

@@ -281,3 +281,78 @@ export async function findStrongKeyAssetMatch(
 
   return { outcome: 'none' };
 }
+
+export interface UpsertRmmAssetExternalMappingInput {
+  tenant: string;
+  integrationType: string;
+  assetId: string;
+  externalDeviceId: string;
+  externalRealmId?: string | null;
+  metadata?: Record<string, unknown> | null;
+  syncStatus?: string;
+  now?: string;
+  /** Populate `id` via `gen_random_uuid()` on insert when the caller explicitly passes it. */
+  generateId?: boolean;
+}
+
+/**
+ * Persist or revive an active `tenant_external_entity_mappings` row for an RMM asset.
+ *
+ * `idx_unique_alga_mapping` is a total (non-partial) unique index on
+ * `(tenant, integration_type, alga_entity_type, alga_entity_id, COALESCE(external_realm_id, ''))`.
+ * When strong-key matching links an asset that previously had a tombstoned mapping row
+ * (`deleted_at IS NOT NULL`) in the same realm, a blind `INSERT` collides with 23505.
+ * Look up any existing row on that exact unique key and revive/update it in place with
+ * `deleted_at: null`, falling back to `INSERT` only when no row exists.
+ */
+export async function upsertRmmAssetExternalMapping(
+  trx: Knex | Knex.Transaction,
+  input: UpsertRmmAssetExternalMappingInput,
+): Promise<void> {
+  const db = tenantDb(trx, input.tenant);
+  const realm = input.externalRealmId ?? null;
+  const realmKey = realm ?? '';
+  const now = input.now ?? new Date().toISOString();
+
+  const existing = await db
+    .table('tenant_external_entity_mappings')
+    .where({
+      integration_type: input.integrationType,
+      alga_entity_type: 'asset',
+      alga_entity_id: input.assetId,
+    })
+    .whereRaw("COALESCE(external_realm_id, '') = ?", [realmKey])
+    .forUpdate()
+    .first<{ id: string }>('id');
+
+  if (existing?.id) {
+    await db
+      .table('tenant_external_entity_mappings')
+      .where({ id: existing.id, integration_type: input.integrationType })
+      .update({
+        external_entity_id: input.externalDeviceId,
+        external_realm_id: realm,
+        sync_status: input.syncStatus ?? 'synced',
+        last_synced_at: trx.fn.now(),
+        metadata: input.metadata ?? null,
+        deleted_at: null,
+        updated_at: now,
+      });
+    return;
+  }
+
+  await db.table('tenant_external_entity_mappings').insert({
+    ...(input.generateId ? { id: trx.raw('gen_random_uuid()') } : {}),
+    tenant: input.tenant,
+    integration_type: input.integrationType,
+    alga_entity_type: 'asset',
+    alga_entity_id: input.assetId,
+    external_entity_id: input.externalDeviceId,
+    external_realm_id: realm,
+    sync_status: input.syncStatus ?? 'synced',
+    last_synced_at: trx.fn.now(),
+    metadata: input.metadata ?? null,
+    created_at: now,
+    updated_at: now,
+  });
+}

@@ -23,6 +23,8 @@ import {
   findStrongKeyAssetMatch,
   isPlaceholderAssetSerial,
   normalizeStrongAssetSerial,
+  strongAssetTagFromSnapshot,
+  upsertRmmAssetExternalMapping,
 } from '@alga-psa/shared/rmm/strongKeyAssetMatcher';
 import { prepareAssetIdentity } from '@alga-psa/shared/services/assetNumbering';
 
@@ -802,7 +804,7 @@ export async function runTacticalRmmDeviceSync(
                 clientId: algaClientId,
                 integrationType: PROVIDER,
                 serialNumber: hardware.serial_number,
-                assetTag: candidateAssetTag,
+                assetTag: strongAssetTagFromSnapshot({ provider: PROVIDER, assetTag: candidateAssetTag }),
                 forUpdate: true,
               });
 
@@ -884,15 +886,12 @@ export async function runTacticalRmmDeviceSync(
                     actorUserId: actorUserId ?? null,
                   });
 
-                  await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant).insert({
+                  await upsertRmmAssetExternalMapping(trx, {
                     tenant,
-                    integration_type: PROVIDER,
-                    alga_entity_type: 'asset',
-                    alga_entity_id: assetIdText,
-                    external_entity_id: agentId,
-                    external_realm_id: externalOrgId,
-                    sync_status: 'synced',
-                    last_synced_at: trx.fn.now(),
+                    integrationType: PROVIDER,
+                    assetId: assetIdText,
+                    externalDeviceId: agentId,
+                    externalRealmId: externalOrgId,
                     metadata: {
                       site_id: siteId || undefined,
                       site_name: siteName || undefined,
@@ -1030,15 +1029,12 @@ export async function runTacticalRmmDeviceSync(
                   },
                 });
             } else {
-              await tenantScopedTable(trx, 'tenant_external_entity_mappings', tenant).insert({
+              await upsertRmmAssetExternalMapping(trx, {
                 tenant,
-                integration_type: PROVIDER,
-                alga_entity_type: 'asset',
-                alga_entity_id: existingAssetId,
-                external_entity_id: agentId,
-                external_realm_id: externalOrgId,
-                sync_status: 'synced',
-                last_synced_at: trx.fn.now(),
+                integrationType: PROVIDER,
+                assetId: existingAssetId,
+                externalDeviceId: agentId,
+                externalRealmId: externalOrgId,
                 metadata: {
                   site_id: siteId || undefined,
                   site_name: siteName || undefined,
