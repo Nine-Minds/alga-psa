@@ -3265,7 +3265,12 @@
           "sourceTypes": "Tipos de origen",
           "titleTemplate": "Plantilla de título del ticket",
           "titleTemplatePlaceholder": "p. ej., [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Sin asignar"
+          "unassigned": "Sin asignar",
+          "patternSkipped": {
+            "invalid": "Regla omitida: patrón de mensaje no válido",
+            "unsupported": "Regla omitida: patrón de mensaje no admitido",
+            "too_complex": "Regla omitida: patrón de mensaje demasiado complejo"
+          }
         },
         "schedule": {
           "crossesMidnight": "La hora de finalización es anterior a la de inicio; la ventana cruza la medianoche.",
@@ -5300,7 +5305,8 @@
             "s4": "Importar el CSV de contactos de Xero de vuelta en Alga para sincronizar las actualizaciones"
           },
           "workflowTitle": "Flujo de sincronización de clientes",
-          "permissionNotice": "Exportar e importar clientes requiere la capacidad execute-exports. Solicite a un administrador que la conceda."
+          "permissionNotice": "Exportar e importar clientes requiere la capacidad execute-exports. Solicite a un administrador que la conceda.",
+          "warningsTitle": "Advertencias ({{count}})"
         },
         "settings": {
           "dateFormat": "Formato de fecha",
@@ -6303,7 +6309,9 @@
         "startBeforeEnd": "La hora de inicio debe ser anterior a la hora de finalización.",
         "timesMustDiffer": "Las horas de inicio y finalización deben ser diferentes. Use varios días para una ventana que abarque un día completo.",
         "unknownTimezone": "Zona horaria desconocida: {{timezone}}.",
-        "messagePatternInvalid": "El patrón del mensaje no es una expresión regular válida."
+        "messagePatternInvalid": "El patrón del mensaje no es una expresión regular válida.",
+        "messagePatternUnsupported": "El patrón de mensaje usa una sintaxis no admitida, como aserciones de anticipación o retrorreferencias. Elimínelo y use condiciones «contiene».",
+        "messagePatternTooComplex": "El patrón de mensaje es demasiado largo o complejo. Elimínelo y use condiciones «contiene»."
       }
     },
     "mappings": {

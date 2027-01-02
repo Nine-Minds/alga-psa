@@ -13,7 +13,8 @@ import { registerTicketConversationInboundMatcher } from '@alga-psa/shared/servi
 import { createInboundMatcher } from './inbound';
 import { createInboundArtifactDestination } from './inboundFiles';
 import { CHANNELS } from './storage';
-import { EMAIL_RECIPIENTS_DRAFT_FIELD, registerEmailConversationSendWriter, validateEmailRecipients } from './sendReview';
+import { EMAIL_RECIPIENTS_DRAFT_FIELD, validateEmailRecipients } from './sendReview';
+import { shareEmailKindDefinition } from './kindSlot';
 
 interface EmailCreationInput {
   mailboxId: string;
@@ -30,6 +31,7 @@ const emailKind: ConversationKindRegistration = {
     if (owner.ownerType !== 'ticket' || actor.tenant !== owner.tenant) {
       throw new ConversationError('CONVERSATION_NOT_SUPPORTED');
     }
+    if (access.reader.kind !== 'staff') throw new ConversationError('CONVERSATION_FORBIDDEN');
     if (input.audience === 'shared_it') {
       const { hasLiveTicketSeatArrangement } = await import('@alga-psa/tickets/lib/conversations/seatEligibility');
       if (!await hasLiveTicketSeatArrangement(trx, owner, access.ownerClientId, true)) {
@@ -72,14 +74,13 @@ const emailKind: ConversationKindRegistration = {
 };
 
 export function bindEmailConversationInboundPublisher() {
-  return bindInboundConversationPublisher(emailKind);
+  return bindInboundConversationPublisher(shareEmailKindDefinition(emailKind));
 }
 
 export function registerEmailConversationKind(): void {
   if (!isEnterprise) return;
   registerConversationDraftExtensionField(EMAIL_RECIPIENTS_DRAFT_FIELD, validateEmailRecipients);
-  registerConversationKind(emailKind);
-  registerEmailConversationSendWriter(emailKind);
+  registerConversationKind(shareEmailKindDefinition(emailKind));
 }
 
 /** Common Pro composition for HTTP ingress and both queue consumers. */
@@ -87,10 +88,11 @@ export function registerEmailConversationInboundRuntime(): () => void {
   if (!isEnterprise) return () => {};
   registerTicketConversationsParticipation();
   registerEmailConversationKind();
+  const kind = shareEmailKindDefinition(emailKind);
   const unregister = registerTicketConversationInboundMatcher({
     isTenantEligible: isTicketConversationsProAvailable,
     match: createInboundMatcher(bindEmailConversationInboundPublisher()),
-    artifactDestination: createInboundArtifactDestination(bindInboundConversationFileWriter(emailKind)),
+    artifactDestination: createInboundArtifactDestination(bindInboundConversationFileWriter(kind)),
   });
   const removeAvailability = registerEmailConversationMatcherAvailability(isTicketConversationsProAvailable);
   return () => {

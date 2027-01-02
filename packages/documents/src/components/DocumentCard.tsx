@@ -111,7 +111,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
               id={`${id}-delete-btn`}
               data-automation-id={`${id}-delete-btn`}
               onClick={onDelete}
-              variant="ghost"
+              variant="ghost" size="icon"
               className="text-red-600 hover:text-red-800"
             >
               <Trash2 className="w-4 h-4" />
@@ -122,7 +122,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
               id={`${id}-disassociate-btn`}
               data-automation-id={`${id}-disassociate-btn`}
               onClick={onDisassociate}
-              variant="ghost"
+              variant="ghost" size="icon"
               className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-800))]"
             >
               <Link2 className="w-4 h-4" />

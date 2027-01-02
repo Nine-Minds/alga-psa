@@ -44,7 +44,7 @@ export interface FeatureFlagContext {
 /** Keeps an evaluated false distinct from a fallback used after flag evaluation failed. */
 export type FeatureFlagEvaluation =
   | { status: 'evaluated'; enabled: boolean }
-  | { status: 'unavailable'; enabled: boolean };
+  | { status: 'unavailable'; enabled: boolean; reason?: 'not_configured' | 'lookup_failed' };
 
 type FeatureFlagChecker = (
   flagKey: string,
@@ -75,14 +75,14 @@ export async function evaluateFeatureFlag(
   }
 
   const checker = (globalThis as FeatureFlagCheckerRegistry)[FEATURE_FLAG_CHECKER_KEY];
-  if (!checker) return { status: 'unavailable', enabled: false };
+  if (!checker) return { status: 'unavailable', enabled: false, reason: 'not_configured' };
   try {
     const result = await checker(flagKey, context);
     if (typeof result === 'boolean') return { status: 'evaluated', enabled: result };
     if (result?.status === 'evaluated' || result?.status === 'unavailable') return result;
-    return { status: 'unavailable', enabled: false };
+    return { status: 'unavailable', enabled: false, reason: 'lookup_failed' };
   } catch {
-    return { status: 'unavailable', enabled: false };
+    return { status: 'unavailable', enabled: false, reason: 'lookup_failed' };
   }
 }
 

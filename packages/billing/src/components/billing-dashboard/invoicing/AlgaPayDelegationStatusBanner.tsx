@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -336,12 +337,11 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
           <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('invoicePreview.algapay.title', { defaultValue: 'AlgaPay collection' })}
           </span>
-          <span
+          <Badge variant="default-muted"
             id="algapay-delegation-state-badge"
-            className="inline-flex items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-700))]"
           >
             {formatDelegationStateLabel(summary.state, t)}
-          </span>
+          </Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-block text-xs text-[rgb(var(--color-text-600))]">
@@ -412,7 +412,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               })}
             </p>
             {summary.unresolvedMismatchReasons.length > 0 ? (
-              <ul className="list-disc pl-4">
+              <ul className="list-disc pl-indent">
                 {summary.unresolvedMismatchReasons.map((code) => (
                   <li key={code}>{formatMismatchReasonLabel(code, t)}</li>
                 ))}
@@ -476,7 +476,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
       ) : null}
 
       {!readOnly ? (
-        <div className="flex flex-wrap items-center gap-toolbar pt-1">
+        <div className="flex flex-wrap items-center gap-toolbar pt-fact">
           <Button
             id="algapay-delegation-refresh-button"
             type="button"

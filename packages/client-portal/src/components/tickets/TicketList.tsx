@@ -56,8 +56,10 @@ import {
   daysUntil,
   formatCategoryLabel,
 } from '@alga-psa/tickets/lib';
+import { buildTicketSearchPredicate } from './ticketSearchPredicate';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { splitTicketCategories, ticketCategoryFilter } from '@alga-psa/tickets/components/ticketCategoryFilter';
 
@@ -258,6 +260,42 @@ export function TicketList() {
     [rawStatusOptions]
   );
 
+  const passesClientFilters = useCallback(
+    (
+      ticket: ClientTicketListResponse,
+      values: {
+        response?: string;
+        priority?: string;
+        myGroups?: boolean;
+        category?: readonly string[];
+      }
+    ) => {
+      if (values.response && values.response !== 'all' && (ticket.response_state ?? 'none') !== values.response) return false;
+      if (values.priority && values.priority !== 'all' && ticket.priority_id !== values.priority) return false;
+      if (values.myGroups && !ticket.shared_with_my_groups) return false;
+
+      // R9: both a saved selection and a ticket may hold another board's copy.
+      const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
+      const inCategory = (id: string) => (id === 'no-category'
+        ? ids.length === 0
+        : ids.some((ticketId) => matchesStandardCategoryFilter(ticketId, [id], categoryAliases, retainedCategoryAliases)));
+      const { included, excluded } = splitTicketCategories(values.category);
+      if (included.length > 0 && !included.some(inCategory)) return false;
+      if (excluded.some(inCategory)) return false;
+
+      return true;
+    },
+    [categoryAliases, retainedCategoryAliases]
+  );
+
+  const searchPredicateCache = useMemo(
+    () => ({
+      key: '',
+      predicate: null as ReturnType<typeof buildTicketSearchPredicate> | null,
+    }),
+    [tickets, categoryAliases, retainedCategoryAliases]
+  );
+
   // The server answers for the status, everything else narrows what it sent.
   const list = useListController({
     id: 'client-portal-tickets',
@@ -298,22 +336,22 @@ export function TicketList() {
     ],
     rows: tickets,
     match: (ticket, { search, values }) => {
-      if (values.response && values.response !== 'all' && (ticket.response_state ?? 'none') !== values.response) return false;
-      if (values.priority !== 'all' && ticket.priority_id !== values.priority) return false;
-      if (values.myGroups && !ticket.shared_with_my_groups) return false;
+      if (!passesClientFilters(ticket, values)) return false;
 
-      // R9: both a saved selection and a ticket may hold another board's copy.
-      const ids = [ticket.category_id, ticket.subcategory_id].filter(Boolean) as string[];
-      const inCategory = (id: string) => (id === 'no-category'
-        ? ids.length === 0
-        : ids.some((ticketId) => matchesStandardCategoryFilter(ticketId, [id], categoryAliases, retainedCategoryAliases)));
-      const { included, excluded } = splitTicketCategories(values.category);
-      if (included.length > 0 && !included.some(inCategory)) return false;
-      if (excluded.some(inCategory)) return false;
-
-      const query = search.toLowerCase();
-      return !query || [ticket.title, ticket.ticket_number, ticket.source_ticket_number, ticket.status_name, ticket.priority_name]
-        .some((text) => text?.toLowerCase().includes(query));
+      if (!search.trim()) return true;
+      const cacheKey = JSON.stringify([
+        search,
+        values.response ?? 'all',
+        values.priority ?? 'all',
+        Boolean(values.myGroups),
+        values.category ?? [],
+      ]);
+      if (searchPredicateCache.key !== cacheKey || !searchPredicateCache.predicate) {
+        const visibleTickets = tickets.filter((row) => passesClientFilters(row, values));
+        searchPredicateCache.key = cacheKey;
+        searchPredicateCache.predicate = buildTicketSearchPredicate(search, visibleTickets);
+      }
+      return searchPredicateCache.predicate(ticket);
     },
   });
   const selectedStatus = list.query.values.status;
@@ -392,7 +430,7 @@ export function TicketList() {
         const hasCategory = !!(record.category_id || record.subcategory_id);
         const categoryLabel = hasCategory ? formatCategoryLabel(record, categories, categoryAliases) : null;
         return (
-          <div className="flex flex-col gap-0.5 overflow-hidden">
+          <div className="flex flex-col gap-title overflow-hidden">
             <Link
               href={`/client-portal/tickets/${record.ticket_id}`}
               className="block truncate font-semibold text-[rgb(var(--color-text-900))] hover:text-[rgb(var(--color-secondary-600))]"
@@ -400,7 +438,7 @@ export function TicketList() {
             >
               {value}
             </Link>
-            <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
+            <div className="flex items-center gap-toolbar overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
               <Link
                 href={`/client-portal/tickets/${record.ticket_id}`}
                 className="shrink-0 font-identifier text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-secondary-600))]"
@@ -446,7 +484,7 @@ export function TicketList() {
                 <button
                   id="change-ticket-status-button"
                   type="button"
-                  className="inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-[rgb(var(--color-text-700))] cursor-pointer"
+                  className="inline-flex min-w-0 items-center gap-toolbar rounded-full border px-inset-x py-fact text-xs font-medium text-[rgb(var(--color-text-700))] cursor-pointer"
                   style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -463,7 +501,7 @@ export function TicketList() {
                   .map((status) => (
                     <DropdownMenu.Item
                       key={status.value}
-                      className="px-4 py-2 text-sm hover:bg-gray-100 cursor-pointer outline-none"
+                      className="px-tile-x py-list-row text-sm hover:bg-gray-100 cursor-pointer outline-none"
                       onSelect={() => {
                         if (record.status_id !== status.value) {
                           setTicketToUpdateStatus({
@@ -597,15 +635,15 @@ export function TicketList() {
                   </div>
                 }
               >
-                <span
-                  className="px-1.5 py-0.5 text-xs font-medium rounded-full cursor-help"
+                <Badge
+                  className="cursor-help border-transparent"
                   style={{
                     color: 'rgb(var(--color-primary-500))',
                     backgroundColor: 'rgb(var(--color-primary-50))'
                   }}
                 >
                   +{additionalCount}
-                </span>
+                </Badge>
               </Tooltip>
             )}
           </div>

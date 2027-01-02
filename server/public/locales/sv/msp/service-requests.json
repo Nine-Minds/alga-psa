@@ -424,7 +424,12 @@
       "answersTitle": "Inskickade svar",
       "noResponse": "Inget svar",
       "unnamedAttachment": "Bilaga",
-      "lookupUnavailable": "(inte längre tillgänglig)"
+      "lookupUnavailable": "(inte längre tillgänglig)",
+      "paymentLink": "Betalningslänk",
+      "getPaymentLink": "Hämta betalningslänk",
+      "loadingPaymentLink": "Läser in betalningslänk…",
+      "retryPaymentLink": "Försök igen",
+      "paymentLinkUnavailable": "Betalningslänken är inte tillgänglig. Kassan kan ha gått ut eller redan betalats, eller så gick det inte att nå Stripe."
     },
     "answerMapping": {
       "title": "Svarsmappning",
@@ -1033,6 +1038,16 @@
     "awaitingPaymentBody": "Beställningen är inte klar förrän kunden har betalat och licensen har utfärdats.",
     "unpaidTitle": "Förfrågan sparad, inte betald",
     "unpaidBody": "Kassan avslutades utan betalning. Förfrågan kan skickas in igen.",
-    "cancelledTitle": "Den här förfrågan har avbrutits"
+    "cancelledTitle": "Den här förfrågan har avbrutits",
+    "paymentLinkUnavailable": "Det gick inte att läsa in betalningslänken. Öppna begärans inskickning för att försöka igen."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Skicka den här länken till kunden. Den kan användas till {{date}}.",
+    "instructions": "Skicka den här länken till kunden.",
+    "urlLabel": "Betalningslänk",
+    "copy": "Kopiera betalningslänk",
+    "open": "Öppna betalningssida",
+    "copied": "Betalningslänken kopierades.",
+    "copyFailed": "Det gick inte att kopiera betalningslänken. Markera länken ovan och kopiera den manuellt."
   }
 }

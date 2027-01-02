@@ -296,7 +296,7 @@ async function handleCallbackRequest(request: NextRequest): Promise<NextResponse
     const refreshExpiresInSeconds =
       typeof tokenData.refresh_token_expires_in === 'number'
         ? tokenData.refresh_token_expires_in
-        : 60 * 60 * 24 * 90;
+        : 60 * 60 * 24 * 60;
     const now = Date.now();
     const accessTokenExpiresAt = new Date(now + expiresInSeconds * 1000).toISOString();
     const refreshTokenExpiresAt = new Date(now + refreshExpiresInSeconds * 1000).toISOString();

@@ -238,6 +238,14 @@ describe('matchesEventFilter', () => {
     ).resolves.toBe(false);
   });
 
+  it('matches a saved tag filter by definition ID after a rename', async () => {
+    const filter = { tags: ['old name'], tag_bindings: { '["ticket","old name"]': ['stable-id'] } };
+    const getTags = vi.fn(() => ['new name']);
+    await expect(matchesEventFilter(filter, ctx({ getTags, getTagIds: () => ['stable-id'] }))).resolves.toBe(true);
+    await expect(matchesEventFilter(filter, ctx({ getTags, getTagIds: () => ['different-id'] }))).resolves.toBe(false);
+    expect(getTags).toHaveBeenCalledOnce();
+  });
+
   it('matches tags case-insensitively on an any-of basis', async () => {
     const getTags = () => ['Escalated'];
     await expect(matchesEventFilter({ tags: ['escalated'] }, ctx({ getTags }))).resolves.toBe(true);

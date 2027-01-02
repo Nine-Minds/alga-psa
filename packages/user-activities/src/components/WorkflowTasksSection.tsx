@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { WorkflowTaskActivity, ActivityFilters, ActivityType } from '@alga-psa/types';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { WorkflowTaskCard } from './ActivityCard';
@@ -59,7 +60,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
 
   return (
     <Card id="workflow-tasks-activities-card" className="col-span-1 md:col-span-2">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('sections.workflowTasks.title', { defaultValue: 'Workflow tasks' })}</CardTitle>
         <div className="flex items-center gap-toolbar">
           <Button
@@ -96,7 +97,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
             <p className="text-gray-500">{t('sections.workflowTasks.states.empty', { defaultValue: 'No workflow task activities found' })}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
+          <CardColumns wide>
             {activities.map(activity => (
               <WorkflowTaskCard
                 key={activity.id}
@@ -106,7 +107,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
                 onActionComplete={feed.refresh}
               />
             ))}
-          </div>
+          </CardColumns>
         )}
       </CardContent>
     </Card>

@@ -80,9 +80,6 @@ export class WebhookDeliveryQueue {
   private readonly config: WebhookDeliveryQueueConfig;
   private readonly prefix = 'alga-psa:webhook-out:';
   private readonly inFlightJobs = new Set<Promise<void>>();
-  private readonly sigtermHandler = () => {
-    void this.shutdown();
-  };
 
   private constructor(config: Partial<WebhookDeliveryQueueConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -107,7 +104,6 @@ export class WebhookDeliveryQueue {
     this.redis = await redisGetter();
     this.processor = processor;
     this.startProcessingLoop();
-    process.on('SIGTERM', this.sigtermHandler);
     this.isInitialized = true;
     this.isShuttingDown = false;
 
@@ -159,7 +155,6 @@ export class WebhookDeliveryQueue {
       this.processingInterval = null;
     }
 
-    process.off('SIGTERM', this.sigtermHandler);
     this.isShuttingDown = true;
 
     if (this.inFlightJobs.size > 0) {

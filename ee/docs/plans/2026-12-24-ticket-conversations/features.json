@@ -489,7 +489,7 @@
     "id": "F055",
     "area": "Email send",
     "description": "Pro: reply-all defaults come from the latest accepted reply, with new addresses highlighted",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

@@ -47,7 +47,7 @@ export function AutoTicketCallKinds({
       <legend className="text-sm font-medium">
         {t('integrations.telephony.autoTicketKinds.legend', { defaultValue: 'Which calls' })}
       </legend>
-      <div className="mt-2 space-y-2">
+      <div className="mt-head space-y-board-card">
         {AUTO_TICKET_CALL_KINDS.map((kind) => (
           <Checkbox
             key={kind}

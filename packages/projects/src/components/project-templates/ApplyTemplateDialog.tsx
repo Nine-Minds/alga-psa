@@ -17,7 +17,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import { getTemplates, applyTemplate } from '../../actions/projectTemplateActions';
-import { getProjectStatuses } from '../../actions/projectActions';
+import { searchProjectClientsForPicker, getProjectStatuses } from '../../actions/projectActions';
 import { createStatus as createStatusAction } from '@alga-psa/reference-data/actions';
 import {
   getErrorMessage,
@@ -272,7 +272,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
             <Alert variant="destructive">
               <AlertDescription>
                 {t('templates.apply.fixErrors', 'Please fix the following errors:')}
-                <ul className="list-disc pl-5 mt-1 text-sm">
+                <ul className="list-disc pl-indent mt-fact text-sm">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -316,6 +316,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
             </label>
             <ClientPicker
               id="apply-template-client"
+              searchClients={searchProjectClientsForPicker}
               selectedClientId={formData.client_id || null}
               onSelect={(clientId) => setFormData({ ...formData, client_id: clientId || '' })}
               filterState={clientFilterState}
@@ -372,20 +373,20 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                 <Label className="block text-sm font-medium mb-label">
                   {t('templates.apply.elementsToCopy', 'Template elements to copy')}
                 </Label>
-                <div className="space-y-field ml-2">
+                <div className="space-y-field ml-toolbar">
                   <Checkbox
                     id="copy-phases-checkbox"
                     label={t('templates.apply.copyPhases', 'Copy phases')}
                     checked={options.copyPhases}
                     onChange={(e) => setOptions({ ...options, copyPhases: e.target.checked })}
-                    containerClassName="mb-2"
+                    containerClassName="mb-head"
                   />
                   <Checkbox
                     id="copy-statuses-checkbox"
                     label={t('templates.apply.copyStatuses', 'Copy statuses')}
                     checked={options.copyStatuses}
                     onChange={(e) => setOptions({ ...options, copyStatuses: e.target.checked })}
-                    containerClassName="mb-2"
+                    containerClassName="mb-head"
                   />
                   <Checkbox
                     id="copy-tasks-checkbox"
@@ -401,7 +402,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                         copyServices: e.target.checked ? options.copyServices : false
                       });
                     }}
-                    containerClassName="mb-2"
+                    containerClassName="mb-head"
                   />
                   <Checkbox
                     id="copy-dependencies-checkbox"
@@ -409,7 +410,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                     checked={options.copyDependencies}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyDependencies: e.target.checked })}
-                    containerClassName="mb-2"
+                    containerClassName="mb-head"
                   />
                   <Checkbox
                     id="copy-checklists-checkbox"
@@ -417,7 +418,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                     checked={options.copyChecklists}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyChecklists: e.target.checked })}
-                    containerClassName="mb-2"
+                    containerClassName="mb-head"
                   />
                   <Checkbox
                     id="copy-services-checkbox"
@@ -425,7 +426,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                     checked={options.copyServices}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyServices: e.target.checked })}
-                    containerClassName="mb-2"
+                    containerClassName="mb-head"
                   />
                 </div>
               </div>

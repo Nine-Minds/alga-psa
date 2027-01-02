@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -143,7 +144,7 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
     return (
       <Card className="mb-block" id="draft-invoice-adjustments-card">
         <div className="p-card flex items-center justify-center">
-          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[rgb(var(--color-border-900))]"></div>
+          <Spinner size="xs" />
         </div>
       </Card>
     );

@@ -126,7 +126,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                             <Button
                                 id={`save-service-${record.service_id}`}
                                 variant="ghost"
-                                size="xs"
+                                size="icon-xs"
                                 onClick={() => handleSaveEdit(record)}
                                 className="hover:bg-[rgb(var(--color-primary-50))]"
                             >
@@ -135,7 +135,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                             <Button
                                 id={`cancel-edit-service-${record.service_id}`}
                                 variant="ghost"
-                                size="xs"
+                                size="icon-xs"
                                 onClick={handleCancelEdit}
                                 className="hover:bg-[rgb(var(--color-accent-50))]"
                             >
@@ -147,7 +147,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                             <Button
                                 id={`edit-service-${record.service_id}`}
                                 variant="ghost"
-                                size="xs"
+                                size="icon-xs"
                                 onClick={() => handleStartEdit(record)}
                                 className="hover:bg-[rgb(var(--color-border-100))]"
                             >
@@ -156,7 +156,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                             <Button
                                 id={`delete-service-${record.service_id}`}
                                 variant="ghost"
-                                size="xs"
+                                size="icon-xs"
                                 onClick={() => {
                                   setServiceToDelete(value!);
                                   setShowDeleteDialog(true);

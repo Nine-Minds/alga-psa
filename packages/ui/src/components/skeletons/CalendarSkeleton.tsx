@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Spinner from '../Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -188,7 +189,7 @@ const CalendarSkeleton = ({
           {/* Loading overlay */}
           <div className="absolute inset-0 bg-[rgb(var(--color-card))]/50 dark:bg-black/50 flex items-center justify-center">
             <div className="text-center">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+              <Spinner size="sm" className="mb-block" />
               <p className="text-gray-500">{t('skeletons.calendar.loading')}</p>
             </div>
           </div>

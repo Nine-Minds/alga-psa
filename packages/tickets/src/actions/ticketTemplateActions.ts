@@ -4,6 +4,8 @@ import type { Knex } from 'knex';
 import { findTicketFieldReferenceProblems } from '../lib/ticketFieldReferences';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
+import { TagModel } from '@alga-psa/shared/models/tagModel';
+import { deleteTagReferences, replaceTagReferences } from '@alga-psa/tags/lib/tagReferences';
 import TagDefinition from '@alga-psa/tags/models/tagDefinition';
 import type {
   ITicketTemplate,
@@ -17,10 +19,13 @@ import type {
 } from '@alga-psa/types';
 import { countDuplicableCustomFields, pickDuplicableAttributes } from '../lib/ticketDuplicate';
 import {
+  MAX_TEMPLATE_TAGS,
+  TEMPLATE_TAG_LIMIT_MESSAGE,
+  countTemplateTags,
   ticketTemplateInputSchema,
   type ParsedTicketTemplateInput,
   type TicketTemplateInput,
-} from '../lib/ticketTemplates';
+} from '../lib/ticketTemplateSchema';
 import {
   ExternalLinkValidationError,
   loadTenantExternalSystems,
@@ -36,6 +41,7 @@ import {
 } from './ticketTemplateActionErrors';
 
 const TEMPLATES = 'ticket_templates';
+const TEMPLATE_TAG_REFERRER = 'ticket_template';
 const ITEMS = 'ticket_template_checklist_items';
 const LINKS = 'ticket_template_links';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,11 +69,12 @@ function toIso(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
 }
 
-async function loadTemplateRow(trx: Knex.Transaction, tenant: string, templateId: string, opts: { activeOnly?: boolean; manualUseOnly?: boolean } = {}) {
+async function loadTemplateRow(trx: Knex.Transaction, tenant: string, templateId: string, opts: { activeOnly?: boolean; manualUseOnly?: boolean; lock?: boolean } = {}) {
   const row = UUID_PATTERN.test(templateId)
     ? await tenantDb(trx, tenant)
         .table(TEMPLATES)
         .where({ template_id: templateId, ...(opts.activeOnly || opts.manualUseOnly ? { is_active: true } : {}), ...(opts.manualUseOnly ? { offer_for_manual_use: true } : {}) })
+        .modify((query) => { if (opts.lock) query.forUpdate(); })
         .first()
     : undefined;
   if (!row) throw new TicketTemplateError('Ticket template not found', 'TEMPLATE_NOT_FOUND');
@@ -92,11 +99,22 @@ async function loadLinkRows(trx: Knex.Transaction, tenant: string, templateId: s
     .select('template_link_id', 'system', 'external_id', 'realm', 'url', 'title', 'order_number', 'metadata');
 }
 
-function toTemplate(
+async function toTemplate(
+  trx: Knex.Transaction,
   row: Record<string, any>,
   items: Record<string, any>[],
   links: Record<string, any>[] = []
-): ITicketTemplate {
+): Promise<ITicketTemplate> {
+  const ids = asJsonColumn<string[]>(row.tags ?? []);
+  const definitions = ids.length ? await tenantDb(trx, row.tenant).table('tag_definitions')
+    .where({ tagged_type: 'ticket' })
+    .whereIn('tag_id', ids)
+    .select('tag_id', 'tag_text', 'background_color', 'text_color') : [];
+  const byId = new Map(definitions.map((definition) => [definition.tag_id, definition]));
+  const tag_definitions = ids.flatMap((id) => {
+    const definition = byId.get(id);
+    return definition ? [definition] : [];
+  });
   return {
     tenant: row.tenant,
     template_id: row.template_id,
@@ -111,7 +129,8 @@ function toTemplate(
     priority_id: row.priority_id ?? null,
     itil_impact: row.itil_impact ?? null,
     itil_urgency: row.itil_urgency ?? null,
-    tags: asJsonColumn<string[]>(row.tags ?? []),
+    tags: tag_definitions.map((tag) => tag.tag_text),
+    tag_definitions,
     custom_fields: asJsonColumn<Record<string, unknown>>(row.custom_fields ?? {}),
     is_active: row.is_active,
     offer_for_manual_use: row.offer_for_manual_use,
@@ -276,7 +295,34 @@ async function insertItems(
     );
 }
 
-function templateColumns(input: ParsedTicketTemplateInput) {
+async function resolveTemplateTagIds(trx: Knex.Transaction, tenant: string, input: ParsedTicketTemplateInput, userId: string): Promise<string[]> {
+  let selected: Array<{ tag_id: string; tag_text: string }>;
+  try {
+    selected = await TagModel.getDefinitionsByIds(trx, tenant, 'ticket', input.tag_definition_ids, true);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Invalid ticket tag definition ID') {
+      throw new TicketTemplateError(error.message, 'INVALID_REFERENCES');
+    }
+    throw error;
+  }
+
+  // Definition identity is unique by exact text within this tenant and tagged type.
+  // Validate before get-or-create, which can write into a caller-owned transaction.
+  if (countTemplateTags(selected, input.tags) > MAX_TEMPLATE_TAGS) {
+    throw new TicketTemplateError(TEMPLATE_TAG_LIMIT_MESSAGE, 'TAG_LIMIT', { max: MAX_TEMPLATE_TAGS });
+  }
+
+  const ids = new Set(selected.map((tag) => tag.tag_id));
+  const textIds: string[] = [];
+  for (const text of new Set(input.tags)) {
+    const definition = await TagModel.getOrCreateTagDefinition(text, 'ticket', tenant, trx, { created_by: userId });
+    if (!ids.has(definition.tag_id)) textIds.push(definition.tag_id);
+  }
+  for (const tag of await TagModel.getDefinitionsByIds(trx, tenant, 'ticket', textIds, true)) ids.add(tag.tag_id);
+  return [...ids];
+}
+
+function templateColumns(input: ParsedTicketTemplateInput, tagIds: string[]) {
   return {
     name: input.name,
     notes: input.notes,
@@ -289,7 +335,7 @@ function templateColumns(input: ParsedTicketTemplateInput) {
     priority_id: input.priority_id,
     itil_impact: input.itil_impact,
     itil_urgency: input.itil_urgency,
-    tags: JSON.stringify(input.tags),
+    tags: JSON.stringify(tagIds),
     custom_fields: JSON.stringify(allowlistedCustomFields(input.custom_fields)),
     // Unset on update leaves the stored value alone; a new template is offered unless said otherwise.
     ...(input.offer_for_manual_use === undefined ? {} : { offer_for_manual_use: input.offer_for_manual_use }),
@@ -374,7 +420,7 @@ export const getTicketTemplate = withAuth(async (
       const row = await loadTemplateRow(trx, tenant, templateId);
       const items = await loadItemRows(trx, tenant, row.template_id);
       const links = await loadLinkRows(trx, tenant, row.template_id);
-      const template = toTemplate(row, items, links);
+      const template = await toTemplate(trx, row, items, links);
       const referenceProblems = await findTicketFieldReferenceProblems(trx, tenant, { fields: template });
       const usage = (await loadTemplateUsage(trx, tenant, [template.template_id])).get(template.template_id)!;
       return { ...template, referenceProblems, ...usage };
@@ -398,18 +444,20 @@ export const createTicketTemplate = withAuth(async (
       await requirePermission(user, 'ticket_template', 'create', trx);
       await assertValidReferences(trx, tenant, parsed);
       await assertValidLinks(trx, tenant, parsed.links);
+      const tagIds = await resolveTemplateTagIds(trx, tenant, parsed, user.user_id);
       try {
         const [row] = await tenantDb(trx, tenant)
           .table(TEMPLATES)
           .insert({
             tenant,
-            ...templateColumns(parsed),
+            ...templateColumns(parsed, tagIds),
             is_active: true,
             source_ticket_id: sourceTicketId && UUID_PATTERN.test(sourceTicketId) ? sourceTicketId : null,
             created_by: user.user_id,
             updated_by: user.user_id,
           })
           .returning('template_id');
+        await replaceTagReferences(trx, tenant, TEMPLATE_TAG_REFERRER, row.template_id, tagIds);
         await insertItems(trx, tenant, row.template_id, parsed.checklist);
         await insertLinks(trx, tenant, row.template_id, parsed.links);
         return { template_id: row.template_id as string };
@@ -435,14 +483,17 @@ export const updateTicketTemplate = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx) => {
       await requirePermission(user, 'ticket_template', 'update', trx);
-      const existing = await loadTemplateRow(trx, tenant, templateId);
+      const existing = await loadTemplateRow(trx, tenant, templateId, { lock: true });
       await assertValidReferences(trx, tenant, parsed);
       await assertValidLinks(trx, tenant, parsed.links);
+      const tagIds = await resolveTemplateTagIds(trx, tenant, parsed, user.user_id);
       try {
         await tenantDb(trx, tenant)
           .table(TEMPLATES)
           .where({ template_id: existing.template_id })
-          .update({ ...templateColumns(parsed), updated_by: user.user_id, updated_at: trx.fn.now() });
+          .update({ ...templateColumns(parsed, tagIds), updated_by: user.user_id, updated_at: trx.fn.now() });
+        await replaceTagReferences(trx, tenant, TEMPLATE_TAG_REFERRER, existing.template_id, tagIds);
+        await TagDefinition.deleteOrphaned(trx, tenant, asJsonColumn<string[]>(existing.tags ?? []).filter((id) => !tagIds.includes(id)));
         // Item ids are never referenced elsewhere, so the checklist is replaced wholesale.
         await tenantDb(trx, tenant).table(ITEMS).where({ template_id: existing.template_id }).delete();
         await insertItems(trx, tenant, existing.template_id, parsed.checklist);
@@ -471,7 +522,7 @@ export const setTicketTemplateActive = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx) => {
       await requirePermission(user, 'ticket_template', 'update', trx);
-      const existing = await loadTemplateRow(trx, tenant, templateId);
+      const existing = await loadTemplateRow(trx, tenant, templateId, { lock: true });
       try {
         await tenantDb(trx, tenant)
           .table(TEMPLATES)
@@ -498,7 +549,7 @@ export const deleteTicketTemplate = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx) => {
       await requirePermission(user, 'ticket_template', 'delete', trx);
-      const existing = await loadTemplateRow(trx, tenant, templateId);
+      const existing = await loadTemplateRow(trx, tenant, templateId, { lock: true });
       // R3: refused while any non-archived schedule (active or paused) uses the template. The tenant-composite
       // FK (ON DELETE RESTRICT) enforces the same rule for any other writer; this gives the actionable message.
       const blocking = await listBlockingSchedules(trx, tenant, existing.template_id);
@@ -509,6 +560,8 @@ export const deleteTicketTemplate = withAuth(async (
           { count: blocking.length, schedules: blocking.map((row) => row.name).join(', ') }
         );
       }
+      await deleteTagReferences(trx, tenant, TEMPLATE_TAG_REFERRER, existing.template_id);
+      await TagDefinition.deleteOrphaned(trx, tenant, asJsonColumn<string[]>(existing.tags ?? []));
       // Hard delete. Tickets keep created_from_template_id (no FK) and the activity-row name snapshot.
       await tenantDb(trx, tenant).table(ITEMS).where({ template_id: existing.template_id }).delete();
       await tenantDb(trx, tenant).table(LINKS).where({ template_id: existing.template_id }).delete();
@@ -557,7 +610,7 @@ export const listTicketTemplatesForCreate = withAuth(async (
 
 /**
  * The form prefill for "New ticket from template". Dangling references come back null with a
- * warning (D10); tags resolve to existing ticket tag definitions by text (D8).
+ * warning (D10). Tags carry their current labels and definition IDs.
  */
 export const getTicketTemplateForCreate = withAuth(async (
   user,
@@ -578,7 +631,7 @@ export const getTicketTemplateForCreate = withAuth(async (
       }
       const items = await loadItemRows(trx, tenant, row.template_id);
       const links = await loadLinkRows(trx, tenant, row.template_id);
-      const template = toTemplate(row, items, links);
+      const template = await toTemplate(trx, row, items, links);
       const systems = template.links.length > 0 ? await loadTenantExternalSystems(trx, tenant) : [];
 
       const problems = await findTicketFieldReferenceProblems(trx, tenant, { fields: template });
@@ -586,9 +639,6 @@ export const getTicketTemplateForCreate = withAuth(async (
       const boardGone = bad.has('board_id');
       const categoryGone = boardGone || bad.has('category_id');
       const subcategoryGone = categoryGone || bad.has('subcategory_id');
-
-      const definitions = template.tags.length > 0 ? await TagDefinition.getAllByType(trx, tenant, 'ticket') : [];
-      const byText = new Map(definitions.map((definition) => [definition.tag_text.trim().toLowerCase(), definition]));
 
       return {
         template_id: template.template_id,
@@ -602,16 +652,13 @@ export const getTicketTemplateForCreate = withAuth(async (
         priority_id: bad.has('priority_id') ? null : template.priority_id,
         itil_impact: template.itil_impact,
         itil_urgency: template.itil_urgency,
-        tags: template.tags.map((text) => {
-          const definition = byText.get(text.trim().toLowerCase());
-          return {
-            tag_id: definition?.tag_id ?? null,
-            tag_text: definition?.tag_text ?? text,
-            background_color: definition?.background_color ?? null,
-            text_color: definition?.text_color ?? null,
-            is_new: !definition,
-          };
-        }),
+        tags: (template.tag_definitions ?? []).map((definition) => ({
+          tag_id: definition.tag_id,
+          tag_text: definition.tag_text,
+          background_color: definition.background_color ?? null,
+          text_color: definition.text_color ?? null,
+          is_new: false,
+        })),
         checklist: template.checklist.map((item) => ({ item_name: item.item_name, is_required: item.is_required })),
         links: template.links.map((link) => {
           const definition = resolveExternalSystem(systems, link.system);

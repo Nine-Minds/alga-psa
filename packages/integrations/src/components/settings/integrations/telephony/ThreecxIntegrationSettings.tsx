@@ -227,7 +227,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
         <SettingsField
           label={t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Code boxed id="threecx-pbx-client-secret-masked" className="text-sm">••••••••</Code>
             <Button id="threecx-pbx-replace-secret" variant="outline" size="sm" disabled={!canManage || busy} onClick={() => setReplacingSecret(true)}>
               {t('integrations.telephony.providers.threecx.pbx.replaceSecret', { defaultValue: 'Replace' })}
@@ -246,7 +246,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
           {t('integrations.telephony.providers.threecx.pbx.clear', { defaultValue: 'Remove' })}
         </Button>
       </SettingsRow>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-toolbar">
         <CapabilityChip id="threecx-pbx-capability-callcontrol" label={t('integrations.telephony.providers.threecx.pbx.callControl', { defaultValue: 'Call control' })} granted={state.pbx.capabilities.callControl} t={t} />
         <CapabilityChip id="threecx-pbx-capability-xapi" label={t('integrations.telephony.providers.threecx.pbx.xapi', { defaultValue: 'Configuration API' })} granted={state.pbx.capabilities.xapi} t={t} />
         <span id="threecx-pbx-last-checked">
@@ -347,9 +347,9 @@ function ExtensionsSection({ state, t, busy, canManage, pbxConnected, runBusy, e
               <table className="w-full text-left text-sm" id="threecx-extensions-table">
                 <thead>
                   <tr className="text-foreground/80">
-                    <th className="py-1 pr-2">{t('integrations.telephony.providers.threecx.extensions.dn', { defaultValue: 'Extension' })}</th>
-                    <th className="py-1 pr-2">{t('integrations.telephony.providers.threecx.extensions.pbxUser', { defaultValue: 'PBX user' })}</th>
-                    <th className="py-1">{t('integrations.telephony.providers.threecx.extensions.algaUser', { defaultValue: 'AlgaPSA user' })}</th>
+                    <th className="py-list-row pr-cell-x">{t('integrations.telephony.providers.threecx.extensions.dn', { defaultValue: 'Extension' })}</th>
+                    <th className="py-list-row pr-cell-x">{t('integrations.telephony.providers.threecx.extensions.pbxUser', { defaultValue: 'PBX user' })}</th>
+                    <th className="py-list-row">{t('integrations.telephony.providers.threecx.extensions.algaUser', { defaultValue: 'AlgaPSA user' })}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -359,12 +359,12 @@ function ExtensionsSection({ state, t, busy, canManage, pbxConnected, runBusy, e
                       id={`threecx-extension-row-${row.dn}`}
                       className={row.userId ? '' : 'bg-[rgb(var(--badge-warning-bg))]'}
                     >
-                      <td className="py-1 pr-2 font-medium text-foreground/80">{row.dn}</td>
-                      <td className="py-1 pr-2">
+                      <td className="py-list-row pr-cell-x font-medium text-foreground/80">{row.dn}</td>
+                      <td className="py-list-row pr-cell-x">
                         {row.pbxDisplayName || '—'}
                         {row.pbxEmail ? <span className="block">{row.pbxEmail}</span> : null}
                       </td>
-                      <td className="py-1">
+                      <td className="py-list-row">
                         <CustomSelect
                           id={`threecx-extension-user-${row.dn}`}
                           options={userOptions}
@@ -620,8 +620,8 @@ function ContactQueueSection({ t, busy, canManage, runBusy, error, setError, ini
           {items.map((item) => {
             const key = item.kind === 'pending' ? item.pendingId : item.contactId;
             return (
-              <li key={key} id={`threecx-contact-queue-row-${key}`} className="space-y-2 py-2">
-                <div className="flex flex-wrap items-center gap-2">
+              <li key={key} id={`threecx-contact-queue-row-${key}`} className="space-y-head py-list-row">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   <span className="font-medium text-foreground/80">
                     {item.kind === 'pending' ? `${item.firstName} ${item.lastName}`.trim() || item.number : item.fullName}
                   </span>
@@ -931,7 +931,7 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
         <SettingsField
           label={t('integrations.telephony.providers.threecx.endpoint', { defaultValue: 'Endpoint base URL' })}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Code boxed id="threecx-endpoint-url" className="truncate text-sm">
               {state?.endpointBaseUrl ?? ''}
             </Code>
@@ -949,7 +949,7 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
 
         {hasKey && (
           <SettingsField label={t('integrations.telephony.providers.threecx.apiKey', { defaultValue: 'API key' })}>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Code boxed id="threecx-api-key-masked" className="text-sm">
                 {`••••${state?.keyLastFour ?? ''}`}
               </Code>
@@ -967,13 +967,13 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
         )}
 
         {fullKey && (
-          <div className="space-y-1 rounded border border-[rgb(var(--color-primary-300))] p-2" id="threecx-full-key">
+          <div className="space-y-fact rounded border border-[rgb(var(--color-primary-300))] p-inset" id="threecx-full-key">
             <p className="text-sm font-medium">
               {t('integrations.telephony.providers.threecx.fullKeyWarning', {
                 defaultValue: 'Copy this key now — it will not be shown again.',
               })}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Code boxed id="threecx-full-key-value" className="truncate text-sm">{fullKey}</Code>
               <Button id="threecx-copy-key" variant="outline" size="sm" onClick={() => copy(fullKey)}>
                 {t('integrations.telephony.providers.threecx.copy', { defaultValue: 'Copy' })}

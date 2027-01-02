@@ -127,7 +127,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
   if (!status) {
     return error
       ? <Alert variant="destructive" id="salesbuildr-load-error"><AlertDescription>{error}</AlertDescription></Alert>
-      : <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.loading')}</p>;
+      : <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.loading')}</p>;
   }
 
   const phaseRows: PhaseRow[] = SALESBUILDR_PHASES.flatMap((phase) => {
@@ -201,7 +201,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
         </SettingsField>
         <SettingsRow>
           <Button id="salesbuildr-save-connection" onClick={() => void saveConnection()} disabled={busy || !host.trim()}>
-            <Save className="mr-2 h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
+            <Save className="h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
           </Button>
           <Button
             id="salesbuildr-test-connection"
@@ -213,7 +213,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
           </Button>
           {status.configured && (status.isActive || status.hasApiKey) && (
             <Button id="salesbuildr-disconnect" variant="outline" disabled={busy} onClick={() => setConfirm('disconnect')}>
-              <Unlink className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
+              <Unlink className="h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
             </Button>
           )}
         </SettingsRow>
@@ -245,7 +245,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
             {!status.setupCompleted && (
               <Alert variant="warning" id="salesbuildr-setup-notice">
                 <AlertDescription>
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <p>{t('integrations.salesbuildr.setup.help')}</p>
                     <Button
                       id="salesbuildr-finish-setup"
@@ -266,7 +266,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
             {status.stuckOpportunities.total > 0 && (
               <Alert variant="warning" id="salesbuildr-stuck-opportunities">
                 <AlertDescription>
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <p>{t('integrations.salesbuildr.status.opportunitiesStuck', { opportunities: status.stuckOpportunities.total })}</p>
                     {status.stuckOpportunities.names.length > 0 && <p>{status.stuckOpportunities.names.join(' · ')}</p>}
                     <Button
@@ -290,7 +290,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
                 disabled={busy || polling}
                 onClick={() => void perform(() => syncSalesbuildrNow(), t('integrations.salesbuildr.status.queued'), true)}
               >
-                <RefreshCw className={`mr-2 h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
+                <RefreshCw className={`h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
               </Button>
             </SettingsRow>
           </SettingsPart>

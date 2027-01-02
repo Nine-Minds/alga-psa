@@ -488,7 +488,7 @@ const StripeImportReview: React.FC = () => {
         <Alert variant={reportOutcome.kind === 'partial' ? 'warning' : reportOutcome.kind === 'none' ? 'destructive' : undefined}>
           {reportOutcome.kind !== 'succeeded' && <AlertTitle id="stripe-import-summary">{outcomeText(reportOutcome)}</AlertTitle>}
           <AlertDescription>
-            <div id="stripe-import-results" className="space-y-1 max-h-80 overflow-y-auto">
+            <div id="stripe-import-results" className="space-y-fact max-h-80 overflow-y-auto">
               {report.map(({ id, result }) => {
                 const row = byId.get(id);
                 const who = result?.customerName ?? (row ? nameOf(row.customer) : id);

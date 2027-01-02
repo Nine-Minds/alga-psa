@@ -417,7 +417,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 },
               ]}
               orientation="horizontal"
-              className="gap-2"
+              className="gap-toolbar"
               disabled={disabled}
             />
           )}
@@ -427,7 +427,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 id={`${id}-move-up-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={onMoveUp}
                 disabled={disabled || !canMoveUp}
                 aria-label={t('contactPhoneNumbersEditor.row.moveUp', {
@@ -441,7 +441,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 id={`${id}-move-down-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={onMoveDown}
                 disabled={disabled || !canMoveDown}
                 aria-label={t('contactPhoneNumbersEditor.row.moveDown', {
@@ -455,7 +455,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 id={`${id}-remove-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={onRemove}
                 disabled={disabled || !canRemove}
                 aria-label={t('contactPhoneNumbersEditor.row.remove', {
@@ -835,9 +835,9 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
       )}
 
       {displayedErrors.length > 0 && (
-        <Alert variant="destructive" className="py-3">
+        <Alert variant="destructive" className="py-tile-y">
           <AlertDescription>
-            <ul className="list-disc space-y-fact pl-5">
+            <ul className="list-disc space-y-fact pl-indent">
               {displayedErrors.map((error) => (
                 <li key={error}>{error}</li>
               ))}

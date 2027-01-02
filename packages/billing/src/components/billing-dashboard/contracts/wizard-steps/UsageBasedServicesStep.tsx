@@ -274,9 +274,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
               id={`remove-usage-service-${index}`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => handleRemoveService(index)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -331,7 +331,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
             <h4 className="text-sm font-semibold mb-head">
               {t('wizardUsage.summary.title', { defaultValue: 'Usage-based summary' })}
             </h4>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <p>
                 <strong>{t('wizardUsage.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.usage_services?.length ?? 0}

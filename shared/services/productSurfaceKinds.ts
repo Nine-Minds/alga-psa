@@ -144,6 +144,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/api/v1/tickets/search', '/api/v1/tickets/recurring/**', '/api/v1/tickets/templates/**',
           '/api/v1/tickets/by-external-link/**', '/api/v1/tickets/from-asset',
           '/api/v1/projects/export', '/api/v1/projects/search', '/api/v1/projects/stats', '/api/v1/projects/tasks',
+          '/api/v1/projects/by-external-link/**', '/api/v1/projects/tasks/by-external-link/**',
           '/api/v1/assets/export', '/api/v1/assets/search', '/api/v1/assets/stats', '/api/v1/assets/documents',
           '/api/v1/assets/maintenance', '/api/v1/assets/relationships',
           '/api/v1/contacts/export', '/api/v1/contacts/search', '/api/v1/contacts/stats',

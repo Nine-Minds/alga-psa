@@ -243,8 +243,12 @@ export const createIntegrationClient = withAuth(async (
     // client needs — default billing profile, default contract, tax settings
     // and the tenant's currency. This path previously created clients with
     // none of them, which prod migration 20261023002700 had to repair.
+    // Only the declared fields are written: a server action's runtime payload is not bound by its type.
+    const { client_name, url, properties, is_inactive, client_type, account_manager_id } = client;
     const createdClient = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      createClientWithDefaults(trx, tenant, client as CreateClientWithDefaultsData)
+      createClientWithDefaults(trx, tenant, {
+        client_name, url, properties, is_inactive, client_type, account_manager_id,
+      } as CreateClientWithDefaultsData)
     );
 
     if (!createdClient) {

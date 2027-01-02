@@ -73,6 +73,8 @@ export interface UseListViewsOptions<TLive, F> {
   // one address bar race Next's action queue. Collapse to a single list-URL
   // writer once the list-query state machine has one home.
   ownsUrl?: boolean;
+  /** Resolve data needed to sanitize the specific view before applying it. */
+  sanitizeOnApply?: (settings: ListViewSettings<F>) => Promise<ReturnType<ListViewAdapter<TLive, F>['sanitize']>>;
   /**
    * The list's current search text. Display only: search is never view state, so
    * the hook never captures it; the view menu and save dialog use it to say so.
@@ -172,6 +174,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApply,
   urlHasExplicitState = false,
   ownsUrl = false,
+  sanitizeOnApply,
   searchText = '',
   ready = true,
   initial,
@@ -220,6 +223,9 @@ export function useListViews<TLive, F = Record<string, unknown>>({
    */
   const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(seededView);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
+  const sanitizeOnApplyRef = useRef(sanitizeOnApply);
+  sanitizeOnApplyRef.current = sanitizeOnApply;
+  const applySequence = useRef(0);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
   /**
@@ -272,6 +278,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   }, [toastDropped]);
 
   const applySummary = useCallback((view: ListViewSummary<F> | null) => {
+    const sequence = ++applySequence.current;
     const currentAdapter = adapterRef.current;
     // A list that owns its URL writes the applied filters and `view=` together in
     // onApply; writing here too would be the second, racing history write this
@@ -284,12 +291,22 @@ export function useListViews<TLive, F = Record<string, unknown>>({
       if (!listWritesUrl) writeViewParam(null);
       return;
     }
-    const { settings, dropped } = currentAdapter.sanitize(view.settings);
-    reportDropped(view, dropped);
-    onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
-    setActiveViewId(view.view_id);
-    setAppliedSettings(settings);
-    if (!listWritesUrl) writeViewParam(view.view_id);
+    const apply = ({ settings, dropped }: ReturnType<typeof currentAdapter.sanitize>) => {
+      if (!mountedRef.current || sequence !== applySequence.current) return;
+      reportDropped(view, dropped);
+      onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
+      setActiveViewId(view.view_id);
+      setAppliedSettings(settings);
+      if (!listWritesUrl) writeViewParam(view.view_id);
+    };
+    const sanitize = sanitizeOnApplyRef.current;
+    if (sanitize) {
+      void sanitize(view.settings).then(apply).catch((error) => {
+        console.error('[listViews] failed to validate view references', error);
+      });
+    } else {
+      apply(currentAdapter.sanitize(view.settings));
+    }
   }, [reportDropped]);
 
   useEffect(() => {
@@ -317,9 +334,10 @@ export function useListViews<TLive, F = Record<string, unknown>>({
         applySummary(listed);
         return;
       }
+      const sequence = applySequence.current;
       void (async () => {
         const result = (await getListView(requested)) as ActionResult<ListViewSummary<F>>;
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || sequence !== applySequence.current) return;
         if (!isFailure(result) && result.list_key === adapterRef.current.listKey) {
           applySummary(result);
           return;

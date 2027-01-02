@@ -1,5 +1,6 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
+import { canSearchProjectLinks } from '@alga-psa/authorization/projectSearchAuthorization';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
@@ -91,6 +92,7 @@ export function clientIdsForObjectType(access: ClientAccess | undefined, objectT
 
 export interface SearchAclPrincipal {
   canSearchTicketOrigins?: boolean;
+  canSearchProjectLinks?: boolean;
   /** Source predicates and remaining verifier types resolved once for this request. */
   sourceVisibility?: SqlFragment;
   fallbackTypes?: SearchObjectType[];
@@ -370,6 +372,9 @@ export async function resolveSearchAclPrincipal(
     userId: user.user_id,
     canSearchTicketOrigins: user.tenant
       ? await canSearchTicketOrigins(knex, user.tenant, user, requestCache)
+      : false,
+    canSearchProjectLinks: user.tenant
+      ? await canSearchProjectLinks(knex, user.tenant, user, requestCache)
       : false,
     tenant: user.tenant,
     permissions: [...permissions],

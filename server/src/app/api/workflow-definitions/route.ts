@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { handleWorkflowV2ApiError, runWorkflowV2RouteWithAuth } from 'server/src/lib/api/workflowRuntimeV2Api';
+import { handleWorkflowV2ApiError, runWorkflowV2RouteWithAuth, workflowV2ActionResponse } from 'server/src/lib/api/workflowRuntimeV2Api';
 import {
   createWorkflowDefinitionAction,
   listWorkflowDefinitionsAction
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const result = await runWorkflowV2RouteWithAuth(req, () => createWorkflowDefinitionAction(body));
-    return NextResponse.json(result, { status: 201 });
+    return workflowV2ActionResponse(result, { status: 201 });
   } catch (error) {
     return handleWorkflowV2ApiError(error);
   }

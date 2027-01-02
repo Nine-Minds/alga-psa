@@ -117,7 +117,7 @@ describe('AssetNotesPanel', () => {
       '[&_.editor-paper]:p-0',
       '[&_.bn-editor]:!px-0'
     );
-    expect(screen.getByTestId('text-editor').parentElement).not.toHaveClass('min-h-[200px]');
+    expect(screen.getByTestId('text-editor').parentElement).not.toHaveClass('min-h-48');
     expect(container.querySelector('.bg-white')).toBeNull();
     expect(screen.getByText(/Last updated:/)).toBeInTheDocument();
   });
@@ -128,7 +128,7 @@ describe('AssetNotesPanel', () => {
     const { container } = renderBentoPanel();
 
     expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
-    expect(container.querySelector('section#asset-bento-notes .animate-pulse')).toHaveClass('min-h-[100px]');
+    expect(container.querySelector('section#asset-bento-notes .animate-pulse')).toHaveClass('min-h-24');
     expect(screen.queryByRole('button', { name: 'common:actions.save' })).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe('AssetNotesPanel', () => {
     expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
     expect(container.querySelector('.bg-white')).toBeInTheDocument();
     expect(container.querySelector('#asset-bento-notes')).toBeNull();
-    expect(screen.getByTestId('text-editor').parentElement).toHaveClass('min-h-[200px]');
+    expect(screen.getByTestId('text-editor').parentElement).toHaveClass('min-h-48');
     expect(screen.getByTestId('text-editor').parentElement).not.toHaveClass(
       '[&_.editor-paper]:p-0',
       '[&_.bn-editor]:!px-0'

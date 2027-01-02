@@ -41,6 +41,14 @@ describe('Dialog width', () => {
   });
 });
 
+describe('Dialog height', () => {
+  it('follows the content unless the dialog is tall', () => {
+    expect(open({})).not.toHaveClass('h-[85vh]');
+    cleanup();
+    expect(open({ tall: true, className: 'max-w-4xl' })).toHaveClass('h-[85vh]', 'max-w-4xl');
+  });
+});
+
 describe('Dialog focus on opening', () => {
   it('goes to the first field, past the help icon of its label', async () => {
     open({

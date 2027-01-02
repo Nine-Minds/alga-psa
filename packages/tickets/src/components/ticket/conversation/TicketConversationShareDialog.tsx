@@ -105,7 +105,7 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
         saveLabel={t(confirm ? 'sharing.replaceSaved' : 'sharing.prepare')}
         isSaving={busy} saveDisabled={!chosen || !files} onCancel={close} onSave={() => void prepare()} />}>
       <DialogContent>
-        <div className="space-y-3" aria-busy={busy || (!files && !error)}>
+        <div className="space-y-block" aria-busy={busy || (!files && !error)}>
           <div>
             <CustomSelect id={`${id}-destination`} value={destination} disabled={busy}
               label={t('sharing.destination')} placeholder={t('sharing.chooseDestination')}
@@ -114,7 +114,7 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
           </div>
           {!files && !error && <p role="status">{t('sharing.loadingFiles')}</p>}
           {files && files.length > 0 && (
-            <fieldset className="space-y-2" disabled={busy}>
+            <fieldset className="space-y-head" disabled={busy}>
               <legend>{t('sharing.files')}</legend>
               {files.map(({ fileId, fileName }) => (
                 <Checkbox key={fileId} id={`${id}-file-${fileId}`} label={fileName}

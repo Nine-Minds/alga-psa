@@ -1,3 +1,4 @@
+import { crmTagTextSchema, resolveWorkflowTags, workflowTagReferenceSchema } from '../workflowTagValues';
 import { QuoteLifecycleCommandError } from '../../../../lib/quotes/quoteLifecycleEvents';
 import { lockQuoteCommand, runQuoteLifecycleCommand } from '../../../../lib/quotes/quoteLifecycleCommands';
 import { recordWorkflowQuotePublication } from '../../registries/workflowQuotePublication';
@@ -369,7 +370,7 @@ const convertQuoteInputSchema = z.object({
 
 const tagActivityInputSchema = z.object({
   activity_id: uuidSchema,
-  tags: z.array(z.string().trim().min(1)).min(1),
+  tags: z.array(z.union([crmTagTextSchema, workflowTagReferenceSchema])).min(1),
   if_exists: z.enum(['no_op', 'error']).default('no_op'),
   idempotency_key: z.string().optional(),
 });
@@ -1185,20 +1186,6 @@ async function resolveInteractionStatus(
   };
 }
 
-function validateTagText(value: string): string {
-  const tagText = value.trim();
-  if (!tagText) {
-    throw new Error('Tag text is required');
-  }
-  if (tagText.length > 50) {
-    throw new Error('Tag text too long (max 50 characters)');
-  }
-  if (!/^[a-zA-Z0-9\-_\s!@#$%^&*()+=\][{};':",./<>?]+$/.test(tagText)) {
-    throw new Error('Tag text contains invalid characters');
-  }
-  return tagText;
-}
-
 export function registerCrmActions(): void {
   const registry = getActionRegistryV2();
 
@@ -1722,8 +1709,6 @@ export function registerCrmActions(): void {
             tax_region: item.tax_region ?? null,
             tax_rate: item.tax_rate ?? null,
             location_id: item.location_id ?? null,
-            cost: item.cost ?? null,
-            cost_currency: item.cost_currency ?? null,
             created_by: tx.actorUserId,
             // Preserve the authoritative quote-time catalog-description snapshot
             // verbatim through the internal-only copy channel. This survives the
@@ -1733,6 +1718,9 @@ export function registerCrmActions(): void {
             // deleted catalog row, store null and lose the snapshot. The snapshot
             // is never sourced from caller input.
           } as any, {
+            ...(!item.service_id
+              ? { costSnapshot: { cost: item.cost ?? null, cost_currency: item.cost_currency ?? null } }
+              : {}),
             catalogDescriptionSnapshot: item.catalog_description ?? null,
             // The divergence flag travels with the text so an edited line stays edited.
             catalogDescriptionEdited: item.catalog_description_edited ?? false,
@@ -2166,12 +2154,19 @@ export function registerCrmActions(): void {
         const tagTarget = resolveSupportedActivityTagTarget(ctx, interaction as Record<string, unknown>);
         await requirePermission(ctx, tx, { resource: tagTarget.type, action: 'update' });
 
-        const normalizedTags = Array.from(new Set(input.tags.map((tag) => validateTagText(tag))));
+        const selection = await resolveWorkflowTags(tx.trx, tx.tenantId, tagTarget.type, input.tags, true);
+        const normalizedTags = [...new Set(selection.texts.map((tag) => crmTagTextSchema.parse(tag)))];
         const addedTags: Array<{ tag_id: string; tag_text: string; mapping_id: string }> = [];
         const existingTags: Array<{ tag_id: string; tag_text: string; mapping_id: string }> = [];
         const createdDefinitions: Array<{ tag_id: string; tag_text: string; created_at?: Date }> = [];
         const createdMappings: Array<{ tag_id: string; tagged_id: string; created_at?: Date }> = [];
 
+        const resolvedDefinitions = new Map<string, {
+          definition: { tag_id: string; tag_text: string; created_at?: Date };
+          created: boolean;
+        }>(selection.definitions.map((definition) => [
+          definition.tag_id, { definition: { tag_id: definition.tag_id, tag_text: definition.tag_text }, created: false },
+        ]));
         for (const tagText of normalizedTags) {
           const maybeExistingDefinition = await TagDefinition.findByTextAndType(tx.trx, tx.tenantId, tagText, tagTarget.type);
           if (!maybeExistingDefinition) {
@@ -2183,9 +2178,13 @@ export function registerCrmActions(): void {
             tx.tenantId,
             tagText,
             tagTarget.type,
-            {}
+            { created_by: tx.actorUserId }
           );
 
+          resolvedDefinitions.set(definition.tag_id, { definition, created });
+        }
+        for (const { definition, created } of resolvedDefinitions.values()) {
+          const tagText = definition.tag_text;
           const existingMapping = await tenantScopedTable(tx, 'tag_mappings')
             .where({
               tag_id: definition.tag_id,

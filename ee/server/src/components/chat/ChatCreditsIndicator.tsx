@@ -12,6 +12,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getAiAccountSummary } from '../../lib/actions/aiUsageActions';
 import type { AiAccountSummary } from '../../lib/aiGateway/types';
@@ -90,20 +91,11 @@ export function ChatCreditsIndicator({ className }: ChatCreditsIndicatorProps): 
   const total = summary.totalBalanceCredits;
   const warn = summary.lowBalance || total <= 0;
 
-  const classes = [
-    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium',
-    warn
-      ? 'border-amber-300 bg-amber-50 text-amber-700'
-      : 'border-gray-200 bg-gray-50 text-gray-600',
-    className ?? '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   return (
-    <span
+    <Badge
       id="chat-credits-indicator"
-      className={classes}
+      variant={warn ? 'warning' : 'default-muted'}
+      className={className}
       title={t('aiCredits.indicatorTooltip', {
         defaultValue: '{{credits}} AI credits remaining',
         credits: total.toLocaleString(),
@@ -111,7 +103,7 @@ export function ChatCreditsIndicator({ className }: ChatCreditsIndicatorProps): 
     >
       <Sparkles className="h-3 w-3" />
       {compactFormatter.format(total)}
-    </span>
+    </Badge>
   );
 }
 

@@ -61,7 +61,7 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
       </div>
     </div>
     {draft.currency && <p className="text-sm text-muted-foreground">{t('taxRates.cap.applicability', { currencyCode: draft.currency })}</p>}
-    {legacy && <div className="space-y-2 text-sm">
+    {legacy && <div className="space-y-head text-sm">
       <TaxCapReadout rate={draft.original} />
       <p className="text-muted-foreground">{t('taxRates.cap.legacyHelp')}</p>
       {draft.currency && <Button id="resolve-tax-rate-cap-button" type="button" variant="outline" disabled={disabled}

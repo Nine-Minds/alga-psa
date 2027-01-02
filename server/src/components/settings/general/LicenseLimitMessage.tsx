@@ -46,7 +46,7 @@ export function LicenseLimitMessage({ message, access, buttonId, t, onNavigate }
   };
 
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-toolbar gap-y-fact">
       <span>{message}</span>
       <Button id={buttonId} size="sm" variant="outline" onClick={openPurchase}>
         {t('users.license.addLicenses', { defaultValue: 'Add licenses' })}

@@ -2814,6 +2814,7 @@
       "location": "Esta localização não possui equipamento atribuído no momento."
     },
     "errors": {
+      "load": "Não foi possível carregar o equipamento.",
       "permissionDenied": "Você não tem permissão para visualizar o equipamento atribuído."
     },
     "sheet": {

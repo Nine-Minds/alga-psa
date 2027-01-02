@@ -6,6 +6,7 @@ import { detectAutomatedInboundMessage, isAutomaticMail } from '@alga-psa/shared
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
 import { listInboundEmailFiles } from '@alga-psa/shared/services/email/inboundEmailArtifactHelpers';
+import { cleanReplyFileName } from './replyRouting';
 import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import {
   isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher, type TicketConversationMatchInput,
@@ -334,8 +335,8 @@ export async function acceptInboundReply(
       if (conversation.conversation_id !== sourceId) await authorizeDestination?.(writeTrx, conversation);
       await publish(writeTrx, { tenant: tenantId, ownerType: 'ticket', ownerId: conversation.owner_id },
         conversation.conversation_id, { operationId, content }, sender, automated,
-        // A file name must not carry our reply token into the conversation.
-        listInboundEmailFiles(emailData).map(({ id, name }) => ({ id, name: name.replace(/tc1:[0-9a-f]{64}/gi, '') })));
+        // A file name must not carry our reply token or address into the conversation.
+        listInboundEmailFiles(emailData).map(({ id, name }) => ({ id, name: cleanReplyFileName(name) })));
       await addEmailConversationCorrespondents(writeTrx, tenantId, conversation.conversation_id, addresses);
       await scoped.table(CHANNELS).where({ conversation_id: conversation.conversation_id, mailbox_id: channel.mailbox_id })
         .update({
