@@ -91,7 +91,6 @@ vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
   getEntityImageUrlsBatch: vi.fn().mockResolvedValue(new Map()),
 }));
 
-import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import { ghostTicketNarrowing } from '@alga-psa/inventory/lib/ghostUsageScope';
 import { buildGhostTicketInputs, queryGhostUsageReport, selectClassifiableCandidates } from '@alga-psa/inventory/lib/ghostUsage';
 import { getGhostUsageReport, setGhostUsageDisposition } from '@alga-psa/inventory/actions/ghostUsageActions';
@@ -111,6 +110,7 @@ import { clientScopedTenantDb, resolveReportClientScope } from '../../../../../p
 import { searchClientsForPicker } from '../../../../../packages/clients/src/actions/clientPickerActions';
 import { getDeferredRevenueReport } from '../../../../../packages/reporting/src/actions/report-actions/getDeferredRevenueReport';
 import { getRecentClientInvoices } from '../../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices';
+import { getRemainingBucketUnits } from '../../../../../packages/reporting/src/actions/report-actions/getRemainingBucketUnits';
 import { exportClientsToCSV } from '../../../../../packages/clients/src/actions/clientActions';
 import { exportTicketsToCSV } from '../../../../../packages/tickets/src/actions/ticketExportActions';
 import { ContactService } from '../../../lib/api/services/ContactService';
@@ -124,9 +124,17 @@ import { findReport } from '../../../../../packages/reporting/src/catalog/report
 import { findSchedulableReport } from '../../../../../packages/reporting/src/lib/schedulable/catalog';
 import { qualifyRecipients } from '../../../../../packages/reporting/src/lib/schedulable/recipients';
 import { buildGhostUsageCsv } from '../../../../../packages/inventory/src/lib/GhostUsageReportCsv';
-import { getGhostUsageReport } from '../../../../../packages/inventory/src/actions/ghostUsageActions';
-import { getBreachRateByClient, getRecentBreaches, getSlaOverview, getTicketsAtRisk } from '../../../../../packages/sla/src/actions/slaReportingActions';
-import { getContractRevenueReport, getContractExpirationReport, getBucketUsageReport, getHourBlockUsageReport, getContractReportSummary } from '../../../../../packages/billing/src/actions/contractReportActions';
+import {
+  getAverageTimesMetrics,
+  getBreachRateByClient,
+  getBreachRateByPriority,
+  getBreachRateByTechnician,
+  getRecentBreaches,
+  getSlaComplianceRate,
+  getSlaOverview,
+  getSlaTrend,
+  getTicketsAtRisk,
+} from '../../../../../packages/sla/src/actions/slaReportingActions';
 import { getSlaBreachedTickets } from '../../../../../packages/sla/src/actions/slaBreachReportActions';
 import { getProfitabilitySummary, getTicketProfitability } from '../../../../../packages/billing/src/actions/profitabilityReportActions';
 import { getChargesForBillingProfile, getSpendByBillingProfile } from '../../../../../packages/billing/src/actions/billingProfileReportActions';
@@ -907,6 +915,225 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
       expect(await getSlaOverview()).toMatchObject({ activeTicketsCount: 4, breachedCount: 2, atRiskCount: 2 });
     });
 
+    it('enforces ticket hidden-field checks across SLA aggregates, breach drill-down, and team performance', async () => {
+      const closedSlaTickets = { a: uuidv4(), b: uuidv4() };
+      const respondedAt = new Date(startedAt.getTime() + 15 * 60_000);
+      const closedAt = new Date(startedAt.getTime() + 30 * 60_000);
+      const targetId = uuidv4();
+
+      const createRedactedTicketReader = async (label: string, redactedFields: string[]) => {
+        const userId = await createUser(db, tenant, { user_type: 'internal' });
+        const bundle = await createAuthorizationBundle(db, {
+          tenant,
+          name: `ticket-redact-${label}-${mark}`,
+          actorUserId: ids.admin,
+        });
+        await upsertBundleRule(db, {
+          tenant,
+          bundleId: bundle.bundleId,
+          revisionId: bundle.revisionId,
+          resourceType: 'ticket',
+          action: 'read',
+          templateKey: 'selected_clients',
+          constraintKey: 'hide_sensitive_fields',
+          config: { selectedClientIds: [clients.a, clients.b], redactedFields },
+          actorUserId: ids.admin,
+        });
+        await publishBundleRevision(db as any, {
+          tenant,
+          bundleId: bundle.bundleId,
+          revisionId: bundle.revisionId,
+          actorUserId: ids.admin,
+        });
+        await createBundleAssignment(db, {
+          tenant,
+          bundleId: bundle.bundleId,
+          targetType: 'user',
+          targetId: userId,
+          actorUserId: ids.admin,
+        });
+        return userId;
+      };
+
+      await db('sla_policy_targets').insert({
+        tenant,
+        target_id: targetId,
+        sla_policy_id: policy,
+        priority_id: ids.priority,
+        response_time_minutes: 60,
+        resolution_time_minutes: 240,
+      });
+      await db('tickets').where({ tenant }).whereIn('ticket_id', [tickets.a, tickets.b]).update({
+        sla_response_at: respondedAt,
+      });
+      for (const key of ['a', 'b'] as const) {
+        await db('tickets').insert({
+          tenant,
+          ticket_id: closedSlaTickets[key],
+          ticket_number: `T-${mark}-${key.toUpperCase()}-CLOSED`,
+          title: `Ticket ${key.toUpperCase()} Closed ${mark}`,
+          client_id: clients[key],
+          board_id: ids.board,
+          status_id: ids.status,
+          priority_id: ids.priority,
+          assigned_to: ids.admin,
+          entered_by: ids.admin,
+          entered_at: startedAt,
+          is_closed: true,
+          closed_at: closedAt,
+          sla_policy_id: policy,
+          sla_started_at: startedAt,
+          sla_response_met: false,
+          sla_resolution_met: true,
+          sla_response_at: respondedAt,
+          sla_resolution_at: closedAt,
+        });
+      }
+
+      try {
+        const readers = {
+          priorityId: await createRedactedTicketReader('priority-id', ['priority_id']),
+          assignedTo: await createRedactedTicketReader('assigned-to', ['assigned_to']),
+          clientId: await createRedactedTicketReader('client-id', ['client_id']),
+          enteredAt: await createRedactedTicketReader('entered-at', ['entered_at']),
+          closedAt: await createRedactedTicketReader('closed-at', ['closed_at']),
+          slaPolicyId: await createRedactedTicketReader('sla-policy-id', ['sla_policy_id']),
+          slaResponseMet: await createRedactedTicketReader('sla-response-met', ['sla_response_met']),
+          slaResolutionMet: await createRedactedTicketReader('sla-resolution-met', ['sla_resolution_met']),
+          statusId: await createRedactedTicketReader('status-id', ['status_id']),
+          wholeTicket: await createRedactedTicketReader('whole-ticket', ['ticket.*']),
+        };
+
+        // Unrestricted reader receives populated results from every covered action.
+        asUser(ids.unrestricted);
+        expect(await getAverageTimesMetrics()).toMatchObject({ avgResponseMinutes: 15, avgTargetResponseMinutes: 60 });
+        expect(await getBreachRateByPriority()).toEqual([expect.objectContaining({ dimensionId: ids.priority })]);
+        expect(await getBreachRateByTechnician()).toEqual([expect.objectContaining({ dimensionId: ids.admin })]);
+        expect(await getBreachRateByClient()).toEqual(expect.arrayContaining([
+          expect.objectContaining({ dimensionId: clients.a }),
+          expect.objectContaining({ dimensionId: clients.b }),
+        ]));
+        expect(await getSlaTrend()).toEqual([expect.objectContaining({ ticketCount: 2, breachCount: 2 })]);
+        expect(await getSlaBreachedTickets({ dimension: 'technician', dimensionId: ids.admin })).toMatchObject({
+          rows: expect.arrayContaining([expect.objectContaining({ ticketId: tickets.a })]),
+        });
+        expect(await getSlaBreachedTickets({ dimension: 'client', dimensionId: clients.a })).toMatchObject({
+          rows: expect.arrayContaining([expect.objectContaining({ ticketId: tickets.a })]),
+        });
+        expect(await getTeamPerformanceReport(90)).toMatchObject({
+          summary: { createdTickets: expect.any(Number), closedTickets: 2 },
+        });
+
+        // resourceReaders.ticket (redacts only title + client_name) keeps non-client SLA aggregates and team performance working,
+        // suppresses getBreachRateByClient, and blocks client dimension/filter probes.
+        asUser(resourceReaders.ticket);
+        expect(await getSlaComplianceRate()).toMatchObject({ totalTickets: 2 });
+        expect(await getAverageTimesMetrics()).toMatchObject({ avgResponseMinutes: 15 });
+        expect(await getBreachRateByPriority()).toEqual([expect.objectContaining({ dimensionId: ids.priority })]);
+        expect(await getBreachRateByTechnician()).toEqual([expect.objectContaining({ dimensionId: ids.admin })]);
+        expect(await getBreachRateByClient()).toEqual([]);
+        expect(await getSlaTrend()).toEqual([expect.objectContaining({ ticketCount: 1 })]);
+        expect(await getSlaBreachedTickets({ dimension: 'technician', dimensionId: ids.admin })).toMatchObject({
+          rows: expect.arrayContaining([expect.objectContaining({ ticketId: tickets.a })]),
+        });
+        expect(await getSlaBreachedTickets({ dimension: 'client', dimensionId: clients.a })).toHaveProperty('permissionError');
+        expect(await getTeamPerformanceReport(90)).toMatchObject({ summary: { closedTickets: 1 } });
+        for (const probe of [
+          () => getSlaOverview({ clientId: clients.a }),
+          () => getSlaComplianceRate({ clientId: clients.a }),
+          () => getAverageTimesMetrics({ clientId: clients.a }),
+          () => getBreachRateByPriority({ clientId: clients.a }),
+          () => getBreachRateByTechnician({ clientId: clients.a }),
+          () => getBreachRateByClient({ clientId: clients.a }),
+          () => getSlaTrend({ clientId: clients.a }),
+        ]) {
+          expect(await probe()).toHaveProperty('permissionError');
+        }
+
+        // Hiding priority_id refuses all SLA aggregate actions.
+        asUser(readers.priorityId);
+        for (const run of [
+          () => getAverageTimesMetrics(),
+          () => getBreachRateByPriority(),
+          () => getBreachRateByTechnician(),
+          () => getBreachRateByClient(),
+          () => getSlaTrend(),
+        ]) {
+          expect(await run()).toHaveProperty('permissionError');
+        }
+
+        // Hiding assigned_to refuses SLA aggregates, technician breach drill-down, and team performance.
+        asUser(readers.assignedTo);
+        for (const run of [
+          () => getAverageTimesMetrics(),
+          () => getBreachRateByPriority(),
+          () => getBreachRateByTechnician(),
+          () => getBreachRateByClient(),
+          () => getSlaTrend(),
+          () => getSlaBreachedTickets({ dimension: 'technician', dimensionId: ids.admin }),
+          () => getTeamPerformanceReport(90),
+        ]) {
+          expect(await run()).toHaveProperty('permissionError');
+        }
+
+        // Hiding client_id suppresses client grouping and refuses client drill-down and clientId filter probes.
+        asUser(readers.clientId);
+        expect(await getBreachRateByClient()).toEqual([]);
+        expect(await getSlaBreachedTickets({ dimension: 'client', dimensionId: clients.a })).toHaveProperty('permissionError');
+        for (const probe of [
+          () => getAverageTimesMetrics({ clientId: clients.a }),
+          () => getBreachRateByPriority({ clientId: clients.a }),
+          () => getBreachRateByTechnician({ clientId: clients.a }),
+          () => getSlaTrend({ clientId: clients.a }),
+        ]) {
+          expect(await probe()).toHaveProperty('permissionError');
+        }
+
+        // Hiding SLA or date fields (or whole ticket.*) refuses SLA aggregates and both breach drill-down dimensions.
+        for (const readerId of [
+          readers.enteredAt,
+          readers.slaPolicyId,
+          readers.slaResponseMet,
+          readers.slaResolutionMet,
+          readers.wholeTicket,
+        ]) {
+          asUser(readerId);
+          for (const run of [
+            () => getAverageTimesMetrics(),
+            () => getBreachRateByPriority(),
+            () => getBreachRateByTechnician(),
+            () => getBreachRateByClient(),
+            () => getSlaTrend(),
+            () => getSlaBreachedTickets({ dimension: 'technician', dimensionId: ids.admin }),
+            () => getSlaBreachedTickets({ dimension: 'client', dimensionId: clients.a }),
+          ]) {
+            expect(await run()).toHaveProperty('permissionError');
+          }
+        }
+
+        // Hiding closed_at refuses SLA aggregates (including trend) and team performance; hiding entered_at/status_id/ticket.* refuses team performance.
+        asUser(readers.closedAt);
+        for (const run of [
+          () => getAverageTimesMetrics(),
+          () => getBreachRateByPriority(),
+          () => getBreachRateByTechnician(),
+          () => getBreachRateByClient(),
+          () => getSlaTrend(),
+          () => getTeamPerformanceReport(90),
+        ]) {
+          expect(await run()).toHaveProperty('permissionError');
+        }
+        for (const readerId of [readers.enteredAt, readers.statusId, readers.wholeTicket]) {
+          asUser(readerId);
+          expect(await getTeamPerformanceReport(90)).toHaveProperty('permissionError');
+        }
+      } finally {
+        await db('tickets').where({ tenant }).whereIn('ticket_id', [closedSlaTickets.a, closedSlaTickets.b]).del();
+        await db('tickets').where({ tenant }).whereIn('ticket_id', [tickets.a, tickets.b]).update({ sla_response_at: null });
+        await db('sla_policy_targets').where({ tenant, target_id: targetId }).del();
+      }
+    });
+
     afterAll(async () => {
       await db('tickets').where({ tenant }).whereIn('ticket_id', [atRiskTickets.a, atRiskTickets.b]).del();
       await db('tickets').where({ tenant, sla_policy_id: policy }).update({
@@ -1057,6 +1284,22 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
           ytdRevenueByCurrency: expected.length ? [{ currencyCode: 'USD', totalCents: expected.length === 2 ? 57000 : 12000 }] : [],
         });
       }
+    });
+
+    it('enforces contracts-only bundle scope on getRemainingBucketUnits', async () => {
+      asUser(resourceReaders.contracts);
+      expect(await getRemainingBucketUnits({ clientId: clients.a, currentDate: today })).toEqual([
+        expect.objectContaining({ total_minutes: 120, minutes_used: 60, remaining_minutes: 60 }),
+      ]);
+      expect(await getRemainingBucketUnits({ clientId: clients.b, currentDate: today })).toMatchObject({
+        permissionError: expect.any(String),
+        messageKey: 'msp/reports:errors.report.clientOutOfScope',
+      });
+
+      asUser(ids.unrestricted);
+      expect(await getRemainingBucketUnits({ clientId: clients.b, currentDate: today })).toEqual([
+        expect.objectContaining({ total_minutes: 300, minutes_used: 180, remaining_minutes: 120 }),
+      ]);
     });
 
     it.each(['owner', 'recipient'])('refuses scheduled contract-derived report %s restricted on contracts alone', async (reader) => {

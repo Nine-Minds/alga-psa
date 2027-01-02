@@ -17,9 +17,7 @@ import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
 
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { RequestLocalAuthorizationCache, builtinClosedFields, matchRulesForAction } from '@alga-psa/authorization/kernel';
-import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
-import { isReadFieldHidden, isResourceHidden } from '@alga-psa/authorization/recordProjection';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { canUseTicketFields } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
@@ -100,21 +98,33 @@ const SLA_AGGREGATE_TICKET_FIELDS = [
   'entered_at', 'closed_at', 'is_closed',
   'sla_policy_id', 'sla_started_at', 'sla_response_met', 'sla_resolution_met',
   'sla_response_at', 'sla_resolution_at', 'sla_response_due_at', 'sla_resolution_due_at',
-].flatMap((field) => [field, `tickets.${field}`]);
+] as const;
+
+function slaFilterTicketFields(filters: ISlaReportingFilters): string[] {
+  const fields: string[] = [];
+  if (filters.dateFrom || filters.dateTo) fields.push('entered_at');
+  if (filters.clientId) fields.push('client_id', 'client_name');
+  if (filters.boardId || filters.boardIds !== undefined) fields.push('board_id', 'board_name');
+  if (filters.priorityId) fields.push('priority_id', 'priority_name');
+  if (filters.technicianId) fields.push('assigned_to', 'assigned_to_name');
+  if (filters.slaPolicyId) fields.push('sla_policy_id');
+  return fields;
+}
 
 async function assertSlaTicketFieldsReadable(
   trx: Knex.Transaction,
   tenant: string,
-  user: Parameters<typeof resolveNarrowedReadScope>[1]['user'],
+  user: Parameters<typeof canUseTicketFields>[2],
   requestCache: RequestLocalAuthorizationCache,
+  filters: ISlaReportingFilters = {},
+  extraFields: readonly string[] = [],
 ): Promise<void> {
-  const scope = await resolveNarrowedReadScope(trx, { tenant, user, resourceType: 'ticket', requestCache });
-  if (!scope) return;
-  const hidden = [
-    ...matchRulesForAction(scope.bundleRules, 'ticket', 'read').flatMap((rule) => rule.redactedFields ?? []),
-    ...builtinClosedFields({ subject: scope.subject, resource: { type: 'ticket', action: 'read' } }),
+  const requiredFields = [
+    ...SLA_AGGREGATE_TICKET_FIELDS,
+    ...slaFilterTicketFields(filters),
+    ...extraFields,
   ];
-  if (isResourceHidden(hidden, ['ticket', 'ticket.*']) || isReadFieldHidden(hidden, SLA_AGGREGATE_TICKET_FIELDS)) {
+  if (!await canUseTicketFields(trx, tenant, user, requiredFields, requestCache)) {
     throw new TicketPopulationPermissionError();
   }
 }
@@ -137,7 +147,7 @@ export const getSlaComplianceRate = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const requestCache = new RequestLocalAuthorizationCache();
-    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache);
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters);
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
       reportId: 'sla',
       dataResources: findReport('sla')?.dataResources ?? {},
@@ -164,7 +174,13 @@ export const getAverageTimesMetrics = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
+      reportId: 'sla',
+      dataResources: findReport('sla')?.dataResources ?? {},
+      requestCache,
+    });
     return querySlaAverageTimes(trx, tenant, zonedFilters(tenant, filters), scopedDb);
   }).catch(ticketPopulationError);
 });
@@ -186,7 +202,13 @@ export const getBreachRateByPriority = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters, ['priority_id', 'priority_name']);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
+      reportId: 'sla',
+      dataResources: findReport('sla')?.dataResources ?? {},
+      requestCache,
+    });
     const population: PredicateClause[] = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(zonedFilters(tenant, filters)),
       { path: 'priority_id', operator: 'is_not_empty' }];
     const query = filterReportTickets(scopedDb.table('tickets as t'), tenant, population);
@@ -227,7 +249,13 @@ export const getBreachRateByTechnician = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters, ['assigned_to', 'assigned_to_name']);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
+      reportId: 'sla',
+      dataResources: findReport('sla')?.dataResources ?? {},
+      requestCache,
+    });
     const population: PredicateClause[] = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(zonedFilters(tenant, filters)),
       { path: 'assigned_to', operator: 'is_not_empty' }];
     const query = filterReportTickets(scopedDb.table('tickets as t'), tenant, population);
@@ -270,6 +298,7 @@ export const getBreachRateByClient = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters);
     if (!await canUseTicketFields(trx, tenant, user, ['client_id', 'client_name'], requestCache)) return [];
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {}, requestCache });
     const population: PredicateClause[] = [SLA_TRACKED, SLA_MEASURED, ...slaReportPopulation(zonedFilters(tenant, filters)),
@@ -318,7 +347,13 @@ export const getSlaTrend = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
+      reportId: 'sla',
+      dataResources: findReport('sla')?.dataResources ?? {},
+      requestCache,
+    });
     const zone = reportTimeZone(tenant, filters?.timeZone) ?? 'UTC';
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const population = [SLA_TRACKED, ...slaReportPopulation(zonedFilters(tenant, { ...filters, dateFrom, timeZone: zone }), 'closed_at')];
@@ -372,6 +407,10 @@ export const getRecentBreaches = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const requestCache = new RequestLocalAuthorizationCache();
+    const filterFields = slaFilterTicketFields(filters);
+    if (filterFields.length > 0 && !await canUseTicketFields(trx, tenant, user, filterFields, requestCache)) {
+      throw new TicketPopulationPermissionError();
+    }
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {}, requestCache });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
@@ -450,6 +489,10 @@ export const getTicketsAtRisk = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const requestCache = new RequestLocalAuthorizationCache();
+    const filterFields = slaFilterTicketFields(filters);
+    if (filterFields.length > 0 && !await canUseTicketFields(trx, tenant, user, filterFields, requestCache)) {
+      throw new TicketPopulationPermissionError();
+    }
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {}, requestCache });
     const now = new Date(asOf);
     const reference = now.toISOString();
@@ -534,7 +577,7 @@ export const getSlaOverview = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const requestCache = new RequestLocalAuthorizationCache();
-    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache);
+    await assertSlaTicketFieldsReadable(trx, tenant, user, requestCache, filters);
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
       reportId: 'sla',
       dataResources: findReport('sla')?.dataResources ?? {},

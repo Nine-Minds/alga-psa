@@ -544,6 +544,68 @@ describe('SLA breach rate report (real DB)', () => {
     expect(drill.rows.every((ticket: { title: string | null }) => ticket.title === null)).toBe(true);
   });
 
+  it('refuses drill-down when the active dimension or SLA filter fields are hidden', async () => {
+    const createRedactingReader = async (redactedFields: string[]) => {
+      const userId = await createUser(db, tenantId, {
+        email: `sla-drill-redact-${randomUUID()}@example.com`,
+        user_type: 'internal',
+      });
+      const bundle = await createAuthorizationBundle(db, {
+        tenant: tenantId,
+        name: `sla-drill-redact-${randomUUID().slice(0, 6)}`,
+        actorUserId: readerId,
+      });
+      await upsertBundleRule(db, {
+        tenant: tenantId,
+        bundleId: bundle.bundleId,
+        revisionId: bundle.revisionId,
+        resourceType: 'ticket',
+        action: 'read',
+        templateKey: 'selected_boards',
+        constraintKey: 'hide_sensitive_fields',
+        config: { selectedBoardIds: [boardId], redactedFields },
+        actorUserId: readerId,
+      });
+      await publishBundleRevision(db as any, {
+        tenant: tenantId,
+        bundleId: bundle.bundleId,
+        revisionId: bundle.revisionId,
+        actorUserId: readerId,
+      });
+      await createBundleAssignment(db, {
+        tenant: tenantId,
+        bundleId: bundle.bundleId,
+        targetType: 'user',
+        targetId: userId,
+        actorUserId: readerId,
+      });
+      return userId;
+    };
+
+    const hiddenAssignee = await createRedactingReader(['assigned_to']);
+    currentUser = { user_id: hiddenAssignee, tenant: tenantId, user_type: 'internal', roles: [] };
+    expect(await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 }))
+      .toMatchObject({ permissionError: expect.any(String) });
+
+    const hiddenClient = await createRedactingReader(['client_name']);
+    currentUser = { user_id: hiddenClient, tenant: tenantId, user_type: 'internal', roles: [] };
+    expect(await getSlaBreachedTickets({ dimension: 'client', dimensionId: clientOne, range: 7 }))
+      .toMatchObject({ permissionError: expect.any(String) });
+    // Unrelated dimension still drills and projects hidden client names to null.
+    const techDrill = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });
+    expect(techDrill.rows).toHaveLength(2);
+    expect(techDrill.rows.every((ticket: { clientName: string | null }) => ticket.clientName === null)).toBe(true);
+
+    for (const field of ['entered_at', 'sla_policy_id', 'sla_response_met', 'sla_resolution_met', 'ticket.*']) {
+      const hiddenSla = await createRedactingReader([field]);
+      currentUser = { user_id: hiddenSla, tenant: tenantId, user_type: 'internal', roles: [] };
+      expect(await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 }))
+        .toMatchObject({ permissionError: expect.any(String) });
+      expect(await getSlaBreachedTickets({ dimension: 'client', dimensionId: clientOne, range: 7 }))
+        .toMatchObject({ permissionError: expect.any(String) });
+    }
+  });
+
   it('does not take row scope from the request', async () => {
     currentUser = { user_id: techOne, tenant: tenantId, user_type: 'internal', roles: [] };
     const report = await getSlaBreachRateReport({ dimension: 'technician', range: 7, rowScope: 'own' });

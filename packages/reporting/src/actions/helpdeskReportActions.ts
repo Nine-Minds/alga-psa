@@ -1,6 +1,7 @@
 'use server';
 
 import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { canUseTicketFields } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { RequestLocalAuthorizationCache, builtinClosedFields, matchRulesForAction } from '@alga-psa/authorization/kernel';
 import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
 import { isReadFieldHidden, isResourceHidden } from '@alga-psa/authorization/recordProjection';
@@ -438,6 +439,12 @@ export const getTimeUtilizationReport = withAuth(
   },
 );
 
+const TEAM_PERFORMANCE_TICKET_FIELDS = [
+  'assigned_to', 'assignee_name', 'assigned_to_name',
+  'entered_at', 'closed_at', 'is_closed',
+  'status_id', 'status', 'status_is_closed',
+] as const;
+
 export const getTeamPerformanceReport = withAuth(
   async (user, { tenant }, rangeInput?: ReportRangeInput): Promise<TeamPerformanceReport | ReportingActionError> => {
     try {
@@ -447,7 +454,15 @@ export const getTeamPerformanceReport = withAuth(
       const roster = await resolveRosterScope(user, knex);
       const ownAssigned = rosterFilter(roster, 't.assigned_to');
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
-      const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', dataResources: report.dataResources ?? {} });
+      const requestCache = new RequestLocalAuthorizationCache();
+      if (!await canUseTicketFields(knex, tenant, user, TEAM_PERFORMANCE_TICKET_FIELDS, requestCache)) {
+        throw new TicketPopulationPermissionError();
+      }
+      const db = await clientScopedTenantDb(knex, tenant, user, {
+        reportId: 'helpdesk.team_performance',
+        dataResources: report.dataResources ?? {},
+        requestCache,
+      });
       const base = ownAssigned(db.table('tickets as t'));
       const withAssignee = () => db.tenantJoin(base.clone(), 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
       const userNameExpression = knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as name");

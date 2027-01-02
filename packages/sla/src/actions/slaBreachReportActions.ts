@@ -13,9 +13,10 @@ import {
 } from '@alga-psa/db';
 import { type IUserWithRoles } from '@alga-psa/types';
 import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { canUseTicketFields } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import type { PredicateClause } from '@alga-psa/predicates';
-import { resolveTicketPopulationScope } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import { resolveTicketPopulationScope, TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
 import { ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { filterReportTickets, ticketBucketDimension, ticketRange, ticketReportPredicate } from '@alga-psa/reporting/actions/ticketReportPopulation';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
@@ -304,6 +305,13 @@ export const getSlaBreachRateReport = withAuth(
   },
 );
 
+const SLA_BREACH_DRILL_TICKET_FIELDS = [
+  'entered_at',
+  'sla_policy_id',
+  'sla_response_met',
+  'sla_resolution_met',
+] as const;
+
 /**
  * The breached tickets behind one row of the report: the same window, the same
  * dimension value, the same visibility narrowing. Every ticket listed is one
@@ -327,6 +335,15 @@ export const getSlaBreachedTickets = withAuth(
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
         const requestCache = new RequestLocalAuthorizationCache();
+        const requiredFields = [
+          ...SLA_BREACH_DRILL_TICKET_FIELDS,
+          ...(dimension === 'technician'
+            ? ['assigned_to', 'assigned_to_name']
+            : ['client_id', 'client_name']),
+        ];
+        if (!await canUseTicketFields(trx, tenant, user, requiredFields, requestCache)) {
+          throw new TicketPopulationPermissionError();
+        }
         const scopedDb = await clientScopedTenantDb(trx, tenant, user, {
           reportId: 'sla.breach_rate', dataResources: findReport('sla-breach')?.dataResources ?? {}, requestCache,
         });

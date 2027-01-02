@@ -146,10 +146,11 @@ export async function clientReportAccessError(
   user: IUserWithRoles,
   clientId: string,
   resource: 'billing' | 'time_entry',
+  dataResources: ReportDataResources | undefined = resource === 'billing' ? { clients: ['billing'] } : undefined,
 ): Promise<ReportingActionError | null> {
   if (!await hasPermission(user, resource, 'read', conn)) {
     return permissionError('Permission denied: Cannot read report data', 'msp/reports:errors.report.access.notPermitted');
   }
 
-  return clientOutOfScopeError(conn, tenant, user, clientId, resource === 'billing' ? { clients: ['billing'] } : undefined);
+  return clientOutOfScopeError(conn, tenant, user, clientId, dataResources);
 }

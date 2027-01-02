@@ -6,6 +6,12 @@ import { createUser } from '../../../test-utils/testDataFactory';
 import { getDefaultRoles } from '../../../migrations/utils/permissions/roleGrants.cjs';
 import { syncPermissionCatalog } from '../../../migrations/utils/permissions/syncPermissionCatalog.cjs';
 import { hasPermission } from '@alga-psa/authorization/rbac';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 import { getSecret } from '../../lib/utils/getSecret';
 
 const context = vi.hoisted(() => ({ tenant: '', userId: '', db: null as any }));
@@ -261,4 +267,82 @@ it('opens the client billing dashboard data as seeded PSA staff with the applica
   expect(await db('role_permissions').where({ tenant, role_id: finance.role_id, permission_id: timeRead.permission_id }).delete()).toBe(1);
   expect(await hours()).toHaveProperty('permissionError');
   expect(await billing()).toEqual(populated);
+});
+
+it('enforces a contracts-only bundle scope on getRemainingBucketUnits', async () => {
+  const f = await fixture();
+  const { tenant, clientId: clientA, financeId } = f;
+  await usage(f);
+
+  const clientB = randomUUID();
+  const contractB = randomUUID();
+  const lineB = randomUUID();
+  const bucketB = randomUUID();
+  await db('clients').insert({ tenant, client_id: clientB, client_name: 'Out-of-scope bucket client' });
+  await db('contracts').insert({ tenant, contract_id: contractB, contract_name: 'Client B bucket contract' });
+  await db('contract_lines').insert({
+    tenant, contract_line_id: lineB, contract_id: contractB,
+    contract_line_name: 'Retainer B', contract_line_type: 'Bucket', billing_frequency: 'monthly',
+    cadence_owner: 'client', is_template: false, is_active: true,
+  });
+  await db('client_contracts').insert({
+    tenant, client_contract_id: randomUUID(), client_id: clientB,
+    contract_id: contractB, start_date: '2026-03-01', end_date: null, is_active: true,
+  });
+  await db('contract_line_buckets').insert({
+    tenant, bucket_id: bucketB, contract_line_id: lineB,
+    total_minutes: 900, overage_rate: 15000, allow_rollover: false, covers_all_services: true, bucket_name: 'Client B pool',
+  });
+  await db('bucket_usage').insert({
+    tenant, usage_id: randomUUID(), client_id: clientB,
+    contract_line_id: lineB, service_catalog_id: f.serviceIds[0], bucket_id: bucketB,
+    period_start: '2026-03-01', period_end: '2026-04-01', minutes_used: 120,
+    overage_minutes: 0, rolled_over_minutes: 0,
+  });
+
+  const restrictedFinanceId = await f.staff('Finance');
+  const bundle = await createAuthorizationBundle(db, {
+    tenant,
+    name: `contracts-only-${randomUUID().slice(0, 6)}`,
+    actorUserId: financeId,
+  });
+  await upsertBundleRule(db, {
+    tenant,
+    bundleId: bundle.bundleId,
+    revisionId: bundle.revisionId,
+    resourceType: 'contracts',
+    action: 'read',
+    templateKey: 'selected_clients',
+    config: { selectedClientIds: [clientA] },
+    actorUserId: financeId,
+  });
+  await publishBundleRevision(db as any, {
+    tenant,
+    bundleId: bundle.bundleId,
+    revisionId: bundle.revisionId,
+    actorUserId: financeId,
+  });
+  await createBundleAssignment(db, {
+    tenant,
+    bundleId: bundle.bundleId,
+    targetType: 'user',
+    targetId: restrictedFinanceId,
+    actorUserId: financeId,
+  });
+
+  context.tenant = tenant;
+  context.userId = restrictedFinanceId;
+  expect(await getRemainingBucketUnits({ clientId: clientA, currentDate: '2026-03-15' })).toEqual([
+    expect.objectContaining({ contract_line_id: f.lineId, display_label: 'Retainer - Service 0', remaining_minutes: 420 }),
+  ]);
+  expect(await getRemainingBucketUnits({ clientId: clientB, currentDate: '2026-03-15' })).toMatchObject({
+    permissionError: expect.any(String),
+    messageKey: 'msp/reports:errors.report.clientOutOfScope',
+  });
+
+  // Unrestricted Finance reader still sees both clients.
+  context.userId = financeId;
+  expect(await getRemainingBucketUnits({ clientId: clientB, currentDate: '2026-03-15' })).toEqual([
+    expect.objectContaining({ contract_line_id: lineB, display_label: 'Client B pool', remaining_minutes: 780 }),
+  ]);
 });
