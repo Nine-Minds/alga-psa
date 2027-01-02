@@ -52579,13 +52579,14 @@ paths:
         endpoint, not only MCP. Validation (size, MIME type allowlist), storage,
         the document row, the association, previews and DOCUMENT_ASSOCIATED
         events run in one shared upload core; ticket attachments also write a
-        ticket activity entry. Requires document:create and <entity>:update
-        (service:update for a product), plus document:update when
-        is_client_visible is true. Errors: 400 invalid source, host not allowed
-        (code FETCH_HOST_NOT_ALLOWED; nothing is fetched and no document is
-        created), unsafe or unreachable URL (a remote error status is reported
-        in the message, never as our status), oversize, or disallowed type; 403
-        permission denied; 404 entity not found."
+        ticket activity entry. Requires document:create (or, for
+        entity_type=ticket, ticket_attachment:create with ticket:update) and
+        <entity>:update (service:update for a product), plus document:update
+        when is_client_visible is true. Errors: 400 invalid source, host not
+        allowed (code FETCH_HOST_NOT_ALLOWED; nothing is fetched and no document
+        is created), unsafe or unreachable URL (a remote error status is
+        reported in the message, never as our status), oversize, or disallowed
+        type; 403 permission denied; 404 entity not found."
       tags:
         - Documents
       security:
@@ -52625,7 +52626,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/AttachDocumentError"
         "403":
-          description: Permission denied (document:create or the entity update permission).
+          description: Permission denied (document:create, ticket_attachment:create for
+            entity_type=ticket, or the entity update permission).
           content:
             application/json:
               schema:
