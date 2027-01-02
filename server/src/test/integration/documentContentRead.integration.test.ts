@@ -393,8 +393,9 @@ describe('GET /api/v1/documents/content', () => {
       );
     }
     act(C);
-    // Small text budget so a call serves only a few files: 120 attachments need many pages.
-    process.env.ATTACHMENT_CONTENT_BUDGET_OVERRIDE = JSON.stringify({ maxTextChars: 700 });
+    // Small text budget so a call serves ~10 files: 120 attachments still span >10 pages without
+    // spending 60 full-ticket authz rounds (which hit the 120s timeout on loaded CI runners).
+    process.env.ATTACHMENT_CONTENT_BUDGET_OVERRIDE = JSON.stringify({ maxTextChars: 2500 });
     const served: string[] = [];
     let cursor: string | null = null;
     let pages = 0;
