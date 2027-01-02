@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import logger from '@alga-psa/core/logger';
 import { ingestNormalizedRmmDeviceSnapshot } from './sharedAssetIngestionService';
 import type { NormalizedRmmExternalDeviceSnapshot } from './contracts';
 
@@ -17,6 +18,10 @@ vi.mock('@alga-psa/db', () => ({
 
 type DbState = {
   tenants?: Array<any>;
+  rmm_integrations?: Array<any>;
+  asset_statuses?: Array<any>;
+  asset_custody?: Array<any>;
+  asset_custody_events?: Array<any>;
   assets: Array<any>;
   workstation_assets: Array<any>;
   server_assets: Array<any>;
@@ -30,37 +35,103 @@ type DbState = {
 let assetCounter = 0;
 let mappingCounter = 0;
 
+function stripAlias(col: string): string {
+  return col.includes('.') ? col.split('.').pop()! : col;
+}
+
 function createFakeKnex(state: DbState) {
   state.tenants ??= [{ tenant: 'tenant_1', asset_tag_claims_required: false }];
   function rowsFor(table: string): any[] {
     // Tables the assignment helper and the group lookup touch are created on
     // demand so each test only has to seed what it cares about.
-    const key = table.split(' as ')[0];
+    const key = table.split(/\s+as\s+/i)[0]!;
     if (!(state as any)[key]) (state as any)[key] = [];
     return (state as any)[key];
   }
 
   function matches(row: any, where: Record<string, any>) {
-    return Object.entries(where).every(([k, v]) => row[k] === v);
+    return Object.entries(where).every(([k, v]) => row[stripAlias(k)] === v);
+  }
+
+  class SubqueryBuilder {
+    fromTable = '';
+    eqs: Array<[string, unknown]> = [];
+    nullCols: string[] = [];
+    raws: Array<{ sql: string; bindings: unknown[] }> = [];
+
+    select() { return this; }
+    from(table: string) {
+      this.fromTable = table.split(/\s+as\s+/i)[0]!;
+      return this;
+    }
+    where(col: string | Record<string, unknown>, val?: unknown) {
+      if (typeof col === 'string') {
+        this.eqs.push([stripAlias(col), val]);
+      } else {
+        for (const [k, v] of Object.entries(col)) this.eqs.push([stripAlias(k), v]);
+      }
+      return this;
+    }
+    andWhere(col: string, val: unknown) { return this.where(col, val); }
+    whereNull(col: string) {
+      this.nullCols.push(stripAlias(col));
+      return this;
+    }
+    whereRaw(sql: string, bindings: unknown[] = []) {
+      this.raws.push({ sql, bindings });
+      return this;
+    }
+    andWhereRaw(sql: string, bindings: unknown[] = []) { return this.whereRaw(sql, bindings); }
+
+    matchesOuter(outerRow: any): boolean {
+      const rows = rowsFor(this.fromTable);
+      return rows.some((subRow) => {
+        for (const [col, val] of this.eqs) {
+          if (subRow[col] !== val) return false;
+        }
+        for (const col of this.nullCols) {
+          if (subRow[col] !== null && typeof subRow[col] !== 'undefined') return false;
+        }
+        for (const { sql, bindings } of this.raws) {
+          if (/s\.tenant\s*=\s*a\.tenant/i.test(sql) || /m\.tenant\s*=\s*a\.tenant/i.test(sql)) {
+            if (subRow.tenant !== outerRow.tenant) return false;
+          } else if (/s\.slug\s*=\s*a\.status/i.test(sql)) {
+            if (subRow.slug !== outerRow.status) return false;
+          } else if (/m\.alga_entity_id\s*=\s*a\.asset_id::text/i.test(sql)) {
+            if (String(subRow.alga_entity_id) !== String(outerRow.asset_id)) return false;
+          } else if (/m\.integration_type\s*=\s*\?/i.test(sql)) {
+            const incoming = String(bindings[0] ?? '');
+            const providers = (bindings[1] as string[]) ?? [];
+            const type = String(subRow.integration_type ?? '');
+            if (!(type === incoming || providers.includes(type) || type.startsWith('asset:'))) {
+              return false;
+            }
+          }
+        }
+        return true;
+      });
+    }
   }
 
   // LEVERAGE: pattern asset-action-query-fake — Asset scenarios duplicate an in-memory SQL adapter.
   class QueryBuilder {
     private wheres: Array<Record<string, any>> = [];
+    private orderCol?: string;
+    private limitValue?: number;
 
     constructor(table: string) {
-      this.table = table.split(' as ')[0];
+      this.table = table.split(/\s+as\s+/i)[0]!;
     }
 
     private readonly table: string;
 
     where(where: Record<string, any> | string, value?: unknown) {
-      this.wheres.push(typeof where === 'string' ? { [where]: value } : where);
+      this.wheres.push(typeof where === 'string' ? { [stripAlias(where)]: value } : where);
       return this;
     }
 
     whereNot(col: string, value: unknown) {
-      this.wheres.push({ __not: { col, value } });
+      this.wheres.push({ __not: { col: stripAlias(col), value } });
       return this;
     }
 
@@ -75,25 +146,38 @@ function createFakeKnex(state: DbState) {
 
     forKeyShare() { return this; }
 
-    whereRaw(_sql: string, values: unknown[]) {
-      this.wheres.push({ __physical_tag: values[0] });
+    whereRaw(sql: string, values: unknown[] = []) {
+      if (/LOWER\(COALESCE\(a\.status,\s*''\)\)\s*<>\s*'retired'/i.test(sql)) {
+        this.wheres.push({ __not_retired: true });
+      } else if (/LOWER\(BTRIM\(a\.serial_number/i.test(sql)) {
+        this.wheres.push({ __serial_eq: values[0] });
+      } else {
+        this.wheres.push({ __physical_tag: values[0] });
+      }
+      return this;
+    }
+
+    whereNotExists(cb: (this: SubqueryBuilder) => void) {
+      const sub = new SubqueryBuilder();
+      cb.call(sub);
+      this.wheres.push({ __not_exists: sub });
       return this;
     }
 
     whereNotNull(col: string) {
-      this.wheres.push({ __not_null: col } as any);
+      this.wheres.push({ __not_null: stripAlias(col) } as any);
       return this;
     }
 
     // setAssetAssignee closes the open assignment row (unassigned_at IS NULL)
     // and the group lookup joins asset_groups; both reach this builder now.
     whereNull(col: string) {
-      this.wheres.push({ __is_null: col } as any);
+      this.wheres.push({ __is_null: stripAlias(col) } as any);
       return this;
     }
 
     whereIn(col: string, values: any[]) {
-      this.wheres.push({ __in: { col, values } } as any);
+      this.wheres.push({ __in: { col: stripAlias(col), values } } as any);
       return this;
     }
 
@@ -105,7 +189,13 @@ function createFakeKnex(state: DbState) {
       return this;
     }
 
-    orderBy(_col: string, _dir?: string) {
+    orderBy(col: string, _dir?: string) {
+      this.orderCol = stripAlias(col);
+      return this;
+    }
+
+    limit(n: number) {
+      this.limitValue = n;
       return this;
     }
 
@@ -114,13 +204,30 @@ function createFakeKnex(state: DbState) {
     }
 
     andWhere(col: string, value: any) {
-      this.wheres.push({ [col]: value });
+      this.wheres.push({ [stripAlias(col)]: value });
       return this;
     }
 
     private filtered() {
       let rows = [...rowsFor(this.table)];
       for (const where of this.wheres) {
+        if ('__not_retired' in where) {
+          rows = rows.filter((row) => String(row.status ?? '').toLowerCase() !== 'retired');
+          continue;
+        }
+        if ('__serial_eq' in where) {
+          rows = rows.filter(
+            (row) =>
+              typeof row.serial_number === 'string' &&
+              row.serial_number.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '').toLowerCase() === where.__serial_eq,
+          );
+          continue;
+        }
+        if ('__not_exists' in where) {
+          const sub = where.__not_exists as SubqueryBuilder;
+          rows = rows.filter((row) => !sub.matchesOuter(row));
+          continue;
+        }
         if ('__physical_tag' in where) {
           rows = rows.filter((row) => (row.asset_tag_managed ? row.asset_tag_normalized
             : String(row.asset_tag ?? '').replace(/^ +| +$/g, '').replace(/[a-z]/g, (letter) => letter.toUpperCase())) === where.__physical_tag);
@@ -148,6 +255,13 @@ function createFakeKnex(state: DbState) {
         }
         rows = rows.filter((row) => matches(row, where));
       }
+      if (this.orderCol) {
+        const col = this.orderCol;
+        rows.sort((a, b) => String(a[col] ?? '').localeCompare(String(b[col] ?? '')));
+      }
+      if (typeof this.limitValue === 'number') {
+        rows = rows.slice(0, this.limitValue);
+      }
       return rows;
     }
 
@@ -156,7 +270,7 @@ function createFakeKnex(state: DbState) {
       if (!row) return undefined;
       if (!cols.length) return row;
       const result: Record<string, unknown> = {};
-      for (const col of cols) result[col] = row[col];
+      for (const col of cols) result[stripAlias(col)] = row[stripAlias(col)];
       return result;
     }
 
@@ -869,6 +983,404 @@ describe('sharedAssetIngestionService', () => {
       });
 
       expect(state.workstation_assets[0]).toMatchObject({ memory_usage_percent: null, memory_used_gb: null });
+    });
+  });
+
+  describe('strong-key auto-matching for unmapped manual assets', () => {
+    const mappedScope = {
+      tenant: 'tenant_1',
+      integration_id: 'integration_1',
+      external_organization_id: 'scope_1',
+      client_id: 'client_1',
+    };
+
+    it('B1: links unmapped manual asset by normalized serial, preserves manual fields & custody, and resolves via mapping on second sync', async () => {
+      const custodyRow = { custody_id: 'cust_1', tenant: 'tenant_1', asset_id: 'manual_1', state: 'in_office' };
+      const custodyEvent = { event_id: 'evt_1', tenant: 'tenant_1', custody_id: 'cust_1', asset_id: 'manual_1', event_type: 'received' };
+      const state: DbState = {
+        rmm_integrations: [{ tenant: 'tenant_1', integration_id: 'integration_1', provider: 'datto' }],
+        assets: [
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_1',
+            asset_type: 'workstation',
+            client_id: 'client_1',
+            status: 'held_by_msp',
+            name: 'Bench Laptop 14',
+            location: 'Repair Bench A',
+            serial_number: '  SN-MANUAL-77  ',
+            manufacturer: 'Lenovo',
+            model: 'ThinkPad T14',
+            asset_tag: 'ACME-0014',
+            asset_tag_normalized: 'ACME-0014',
+            asset_tag_managed: true,
+            ownership: 'client',
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+        ],
+        asset_custody: [custodyRow],
+        asset_custody_events: [custodyEvent],
+        workstation_assets: [],
+        server_assets: [],
+        tenant_external_entity_mappings: [],
+        rmm_organization_mappings: [mappedScope],
+      };
+      const knex = createFakeKnex(state);
+
+      const first = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({
+          provider: 'datto',
+          externalDeviceId: 'datto_dev_1',
+          displayName: 'DESKTOP-RMM99',
+          serialNumber: 'sn-manual-77',
+          location: 'Remote Site',
+          assetTag: 'datto:datto_dev_1',
+          extension: {
+            osType: 'Windows',
+            osVersion: '11 Pro',
+            manufacturer: 'Other Corp',
+            model: 'Other Model',
+          },
+        }),
+      });
+
+      expect(first).toEqual({
+        externalDeviceId: 'datto_dev_1',
+        assetId: 'manual_1',
+        action: 'updated',
+      });
+      expect(state.assets).toHaveLength(1);
+      expect(state.assets[0]).toMatchObject({
+        asset_id: 'manual_1',
+        client_id: 'client_1',
+        status: 'held_by_msp',
+        name: 'Bench Laptop 14',
+        location: 'Repair Bench A',
+        serial_number: '  SN-MANUAL-77  ',
+        manufacturer: 'Lenovo',
+        model: 'ThinkPad T14',
+        asset_tag: 'ACME-0014',
+        ownership: 'client',
+        rmm_provider: 'datto',
+        rmm_device_id: 'datto_dev_1',
+        rmm_organization_id: 'scope_1',
+        agent_status: 'online',
+      });
+      expect(state.asset_custody).toEqual([custodyRow]);
+      expect(state.asset_custody_events).toEqual([custodyEvent]);
+      expect(state.workstation_assets).toHaveLength(1);
+      expect(state.tenant_external_entity_mappings).toHaveLength(1);
+      expect(state.tenant_external_entity_mappings[0]).toMatchObject({
+        integration_type: 'datto',
+        alga_entity_id: 'manual_1',
+        external_entity_id: 'datto_dev_1',
+        sync_status: 'synced',
+      });
+
+      // Second sync resolves via exactAssetMapping and does not wipe non-empty serial when omitted
+      const second = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({
+          provider: 'datto',
+          externalDeviceId: 'datto_dev_1',
+          displayName: 'DESKTOP-RMM99',
+          serialNumber: null,
+          agentStatus: 'offline',
+        }),
+      });
+      expect(second).toEqual({
+        externalDeviceId: 'datto_dev_1',
+        assetId: 'manual_1',
+        action: 'updated',
+      });
+      expect(state.assets).toHaveLength(1);
+      expect(state.assets[0].serial_number).toBe('  SN-MANUAL-77  ');
+      expect(state.tenant_external_entity_mappings).toHaveLength(1);
+    });
+
+    it('B2: falls back to physical asset_tag when serial is missing/blocklisted and ignores synthetic provider tags', async () => {
+      const state: DbState = {
+        assets: [
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_tag',
+            asset_type: 'unknown',
+            client_id: 'client_1',
+            status: 'in_stock',
+            name: 'Tagged Workstation',
+            location: '',
+            serial_number: '',
+            asset_tag: 'PHYS-9001',
+            asset_tag_normalized: 'PHYS-9001',
+            asset_tag_managed: true,
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_synth',
+            asset_type: 'workstation',
+            client_id: 'client_1',
+            status: 'active',
+            name: 'Should Not Match Synthetic',
+            serial_number: '',
+            asset_tag: 'TANIUM:DEVICE_1',
+            asset_tag_normalized: 'TANIUM:DEVICE_1',
+            asset_tag_managed: true,
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+        ],
+        workstation_assets: [],
+        server_assets: [],
+        tenant_external_entity_mappings: [],
+        rmm_organization_mappings: [mappedScope],
+      };
+      const knex = createFakeKnex(state);
+
+      // Synthetic tag ignored -> creates new asset
+      const synthResult = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({
+          provider: 'tanium',
+          externalDeviceId: 'device_1',
+          serialNumber: 'To Be Filled By O.E.M.',
+          assetTag: 'tanium:device_1',
+        }),
+      });
+      expect(synthResult.action).toBe('created');
+      expect(synthResult.assetId).not.toBe('manual_synth');
+
+      // Real physical tag matches when serial is blocklisted; unknown asset_type upgrades to workstation
+      const tagResult = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({
+          provider: 'tanium',
+          externalDeviceId: 'device_2',
+          serialNumber: '00000000',
+          assetTag: ' phys-9001 ',
+          assetType: 'workstation',
+        }),
+      });
+      expect(tagResult).toEqual({
+        externalDeviceId: 'device_2',
+        assetId: 'manual_tag',
+        action: 'updated',
+      });
+      expect(state.assets.find((a) => a.asset_id === 'manual_tag')).toMatchObject({
+        asset_type: 'workstation',
+        name: 'Tagged Workstation',
+        rmm_provider: 'tanium',
+        rmm_device_id: 'device_2',
+        serial_number: '', // Placeholder serial is not backfilled
+      });
+    });
+
+    it('B3: creates new asset when incoming serial is blocklisted even if manual asset holds the same placeholder', async () => {
+      const state: DbState = {
+        assets: [
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_oem',
+            asset_type: 'workstation',
+            client_id: 'client_1',
+            status: 'active',
+            name: 'OEM Manual',
+            serial_number: 'To Be Filled By O.E.M.',
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_zeros',
+            asset_type: 'workstation',
+            client_id: 'client_1',
+            status: 'active',
+            name: 'Zeros Manual',
+            serial_number: '00000000',
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+        ],
+        workstation_assets: [],
+        server_assets: [],
+        tenant_external_entity_mappings: [],
+        rmm_organization_mappings: [mappedScope],
+      };
+      const knex = createFakeKnex(state);
+
+      const res1 = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({ externalDeviceId: 'dev_oem', serialNumber: 'To Be Filled By O.E.M.' }),
+      });
+      const res2 = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex,
+        snapshot: buildSnapshot({ externalDeviceId: 'dev_zeros', serialNumber: '00000000' }),
+      });
+
+      expect(res1.action).toBe('created');
+      expect(res2.action).toBe('created');
+      expect(state.assets).toHaveLength(4);
+      expect(state.assets.find((a) => a.asset_id === 'manual_oem')?.rmm_device_id).toBeNull();
+      expect(state.assets.find((a) => a.asset_id === 'manual_zeros')?.rmm_device_id).toBeNull();
+    });
+
+    it('B4: logs warning and creates new asset when 2 manual assets share the same normalized serial', async () => {
+      const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+      try {
+        const state: DbState = {
+          assets: [
+            { tenant: 'tenant_1', asset_id: 'dup_1', asset_type: 'workstation', client_id: 'client_1', status: 'active', name: 'Dup 1', serial_number: 'DUP-SN-1', rmm_provider: null, rmm_device_id: null },
+            { tenant: 'tenant_1', asset_id: 'dup_2', asset_type: 'workstation', client_id: 'client_1', status: 'in_stock', name: 'Dup 2', serial_number: 'dup-sn-1', rmm_provider: null, rmm_device_id: null },
+          ],
+          workstation_assets: [],
+          server_assets: [],
+          tenant_external_entity_mappings: [],
+          rmm_organization_mappings: [mappedScope],
+        };
+        const knex = createFakeKnex(state);
+
+        const result = await ingestNormalizedRmmDeviceSnapshot({
+          tenant: 'tenant_1',
+          knex,
+          snapshot: buildSnapshot({ externalDeviceId: 'dev_dup', serialNumber: 'DUP-SN-1' }),
+        });
+
+        expect(result.action).toBe('created');
+        expect(state.assets).toHaveLength(3);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('strong-key auto-match'),
+          expect.objectContaining({
+            matchKey: 'serial',
+            candidateAssetIds: ['dup_1', 'dup_2'],
+          }),
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('B5: never links retired, cross-client, or already-RMM-mapped assets', async () => {
+      const state: DbState = {
+        assets: [
+          { tenant: 'tenant_1', asset_id: 'retired_1', asset_type: 'workstation', client_id: 'client_1', status: 'retired', name: 'Retired', serial_number: 'SN-RET-1', rmm_provider: null, rmm_device_id: null },
+          { tenant: 'tenant_1', asset_id: 'other_client_1', asset_type: 'workstation', client_id: 'client_2', status: 'active', name: 'Other Client', serial_number: 'SN-CLIENT-2', rmm_provider: null, rmm_device_id: null },
+          { tenant: 'tenant_1', asset_id: 'other_rmm_1', asset_type: 'workstation', client_id: 'client_1', status: 'active', name: 'Ninja Managed', serial_number: 'SN-NINJA-1', rmm_provider: 'ninjaone', rmm_device_id: '999' },
+        ],
+        workstation_assets: [],
+        server_assets: [],
+        tenant_external_entity_mappings: [],
+        rmm_organization_mappings: [mappedScope],
+      };
+      const knex = createFakeKnex(state);
+
+      for (const [devId, sn] of [
+        ['dev_ret', 'SN-RET-1'],
+        ['dev_client', 'SN-CLIENT-2'],
+        ['dev_other_rmm', 'SN-NINJA-1'],
+      ]) {
+        const res = await ingestNormalizedRmmDeviceSnapshot({
+          tenant: 'tenant_1',
+          knex,
+          snapshot: buildSnapshot({ externalDeviceId: devId, serialNumber: sn }),
+        });
+        expect(res.action).toBe('created');
+      }
+
+      expect(state.assets).toHaveLength(6);
+      expect(state.assets.find((a) => a.asset_id === 'other_rmm_1')?.rmm_provider).toBe('ninjaone');
+    });
+
+    it('B6: never matches by identical displayName/hostname or MAC address alone', async () => {
+      const state: DbState = {
+        assets: [
+          {
+            tenant: 'tenant_1',
+            asset_id: 'manual_host_only',
+            asset_type: 'workstation',
+            client_id: 'client_1',
+            status: 'active',
+            name: 'Endpoint One',
+            serial_number: 'DIFFERENT-SN',
+            attributes: { mac_address: 'AA:BB:CC:DD:EE:FF' },
+            rmm_provider: null,
+            rmm_device_id: null,
+          },
+        ],
+        workstation_assets: [],
+        server_assets: [],
+        tenant_external_entity_mappings: [],
+        rmm_organization_mappings: [mappedScope],
+      };
+
+      const res = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1',
+        knex: createFakeKnex(state),
+        snapshot: buildSnapshot({
+          externalDeviceId: 'dev_host',
+          displayName: 'Endpoint One',
+          serialNumber: null,
+          assetTag: 'tanium:dev_host',
+          extension: { systemInfo: { macAddress: 'AA:BB:CC:DD:EE:FF' } },
+        }),
+      });
+
+      expect(res.action).toBe('created');
+      expect(state.assets).toHaveLength(2);
+    });
+
+    it('B7: deleted and tombstoned unmapped snapshots return skipped without touching manual assets', async () => {
+      for (const lifecycleState of ['deleted', 'tombstoned'] as const) {
+        const state: DbState = {
+          assets: [
+            {
+              tenant: 'tenant_1',
+              asset_id: 'manual_keep',
+              asset_type: 'workstation',
+              client_id: 'client_1',
+              status: 'held_by_msp',
+              name: 'Manual Kept',
+              serial_number: 'SN-KEEP-1',
+              rmm_provider: null,
+              rmm_device_id: null,
+            },
+          ],
+          workstation_assets: [],
+          server_assets: [],
+          tenant_external_entity_mappings: [],
+          rmm_organization_mappings: [mappedScope],
+        };
+
+        const res = await ingestNormalizedRmmDeviceSnapshot({
+          tenant: 'tenant_1',
+          knex: createFakeKnex(state),
+          snapshot: buildSnapshot({
+            externalDeviceId: 'dev_deleted',
+            lifecycleState,
+            serialNumber: 'SN-KEEP-1',
+          }),
+        });
+
+        expect(res).toEqual({
+          externalDeviceId: 'dev_deleted',
+          action: 'skipped',
+          error: 'No existing mapping to mark as deleted',
+        });
+        expect(state.assets[0]).toMatchObject({
+          status: 'held_by_msp',
+          rmm_provider: null,
+          rmm_device_id: null,
+        });
+        expect(state.tenant_external_entity_mappings).toHaveLength(0);
+      }
     });
   });
 });

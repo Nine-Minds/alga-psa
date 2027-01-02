@@ -13,13 +13,19 @@ type DbState = {
   rmm_integrations: Array<any>;
   rmm_organization_mappings: Array<any>;
   assets: Array<any>;
+  asset_statuses?: Array<any>;
   workstation_assets: Array<any>;
   server_assets: Array<any>;
   tenant_external_entity_mappings: Array<any>;
 };
 
+function stripAlias(col: string): string {
+  return col.includes('.') ? col.split('.').pop()! : col;
+}
+
 function createFakeKnex(state: DbState) {
   const now = new Date('2026-02-13T12:00:00.000Z');
+  state.asset_statuses ??= [];
 
   function tableRows(table: string): any[] {
     const key = table.replace(/\s+as\s+\w+$/i, '') as keyof DbState;
@@ -35,16 +41,66 @@ function createFakeKnex(state: DbState) {
       // Support "c.client_name as company_name" patterns by returning undefined for non-existing keys.
       const m = c.match(/(.+)\s+as\s+(.+)/i);
       if (m) {
-        out[m[2]!.trim()] = (row as any)[m[1]!.trim()];
+        out[m[2]!.trim()] = (row as any)[stripAlias(m[1]!.trim())];
       } else {
-        out[c] = (row as any)[c];
+        const key = stripAlias(c);
+        out[key] = (row as any)[key];
       }
     }
     return out;
   }
 
   function matchesWhere(row: any, where: Record<string, any>) {
-    return Object.entries(where).every(([k, v]) => row[k] === v);
+    return Object.entries(where).every(([k, v]) => row[stripAlias(k)] === v);
+  }
+
+  class SubQB {
+    fromTable = '';
+    eqs: Array<[string, unknown]> = [];
+    nullCols: string[] = [];
+    raws: Array<{ sql: string; bindings: unknown[] }> = [];
+
+    select() { return this; }
+    from(table: string) {
+      this.fromTable = table.replace(/\s+as\s+\w+$/i, '');
+      return this;
+    }
+    where(col: string | Record<string, unknown>, val?: unknown) {
+      if (typeof col === 'string') this.eqs.push([stripAlias(col), val]);
+      else for (const [k, v] of Object.entries(col)) this.eqs.push([stripAlias(k), v]);
+      return this;
+    }
+    andWhere(col: string, val: unknown) { return this.where(col, val); }
+    whereNull(col: string) { this.nullCols.push(stripAlias(col)); return this; }
+    whereRaw(sql: string, bindings: unknown[] = []) { this.raws.push({ sql, bindings }); return this; }
+    andWhereRaw(sql: string, bindings: unknown[] = []) { return this.whereRaw(sql, bindings); }
+
+    matchesOuter(outerRow: any): boolean {
+      const rows = tableRows(this.fromTable);
+      return rows.some((subRow) => {
+        for (const [col, val] of this.eqs) {
+          if (subRow[col] !== val) return false;
+        }
+        for (const col of this.nullCols) {
+          if (subRow[col] !== null && typeof subRow[col] !== 'undefined') return false;
+        }
+        for (const { sql, bindings } of this.raws) {
+          if (/s\.tenant\s*=\s*a\.tenant/i.test(sql) || /m\.tenant\s*=\s*a\.tenant/i.test(sql)) {
+            if (subRow.tenant !== outerRow.tenant) return false;
+          } else if (/s\.slug\s*=\s*a\.status/i.test(sql)) {
+            if (subRow.slug !== outerRow.status) return false;
+          } else if (/m\.alga_entity_id\s*=\s*a\.asset_id::text/i.test(sql)) {
+            if (String(subRow.alga_entity_id) !== String(outerRow.asset_id)) return false;
+          } else if (/m\.integration_type\s*=\s*\?/i.test(sql)) {
+            const incoming = String(bindings[0] ?? '');
+            const providers = (bindings[1] as string[]) ?? [];
+            const type = String(subRow.integration_type ?? '');
+            if (!(type === incoming || providers.includes(type) || type.startsWith('asset:'))) return false;
+          }
+        }
+        return true;
+      });
+    }
   }
 
   class QB {
@@ -52,13 +108,18 @@ function createFakeKnex(state: DbState) {
     private _whereNot: Record<string, any>[] = [];
     private _notIn: Array<{ col: string; vals: any[] }> = [];
     private _notNull: string[] = [];
+    private _isNull: string[] = [];
     private _andWhere: Array<{ col: string; val: any }> = [];
-    private _rawTextEq: { col: string; val: string } | null = null;
+    private _rawChecks: Array<(row: any) => boolean> = [];
+    private _notExists: SubQB[] = [];
+    private _selectCols?: string[];
+    private _orderBy?: string;
+    private _limit?: number;
 
     constructor(private readonly table: string) {}
 
-    where(where: Record<string, any>) {
-      this._where.push(where);
+    where(where: Record<string, any> | string, val?: unknown) {
+      this._where.push(typeof where === 'string' ? { [stripAlias(where)]: val } : where);
       return this;
     }
 
@@ -68,25 +129,73 @@ function createFakeKnex(state: DbState) {
     }
 
     whereNotIn(col: string, vals: any[]) {
-      this._notIn.push({ col, vals: (vals ?? []).map((v) => String(v)) });
+      this._notIn.push({ col: stripAlias(col), vals: (vals ?? []).map((v) => String(v)) });
       return this;
     }
 
     whereNotNull(col: string) {
-      this._notNull.push(col);
+      this._notNull.push(stripAlias(col));
+      return this;
+    }
+
+    whereNull(col: string) {
+      this._isNull.push(stripAlias(col));
       return this;
     }
 
     andWhere(col: string, val: any) {
-      this._andWhere.push({ col, val });
+      this._andWhere.push({ col: stripAlias(col), val });
       return this;
     }
 
-    whereRaw(sql: string, bindings: any[]) {
-      // Only support: 'assets.asset_id::text = ?'
-      const m = sql.match(/assets\.asset_id::text\s*=\s*\?/i);
-      if (m) {
-        this._rawTextEq = { col: 'asset_id', val: String(bindings?.[0] ?? '') };
+    forUpdate() {
+      return this;
+    }
+
+    orderBy(col: string, _dir?: string) {
+      this._orderBy = stripAlias(col);
+      return this;
+    }
+
+    limit(n: number) {
+      this._limit = n;
+      return this;
+    }
+
+    whereNotExists(cb: (this: SubQB) => void) {
+      const sub = new SubQB();
+      cb.call(sub);
+      this._notExists.push(sub);
+      return this;
+    }
+
+    whereRaw(sql: string, bindings: any[] = []) {
+      if (/assets\.asset_id::text\s*=\s*\?/i.test(sql)) {
+        const expected = String(bindings?.[0] ?? '');
+        this._rawChecks.push((r) => String(r.asset_id) === expected);
+        return this;
+      }
+      if (/LOWER\(COALESCE\(a\.status,\s*''\)\)\s*<>\s*'retired'/i.test(sql)) {
+        this._rawChecks.push((r) => String(r.status ?? '').toLowerCase() !== 'retired');
+        return this;
+      }
+      if (/LOWER\(BTRIM\(a\.serial_number/i.test(sql)) {
+        const expected = String(bindings?.[0] ?? '');
+        this._rawChecks.push(
+          (r) =>
+            typeof r.serial_number === 'string' &&
+            r.serial_number.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '').toLowerCase() === expected,
+        );
+        return this;
+      }
+      if (/asset_tag_managed/i.test(sql)) {
+        const expected = String(bindings?.[0] ?? '');
+        this._rawChecks.push((r) => {
+          const normalized = r.asset_tag_managed
+            ? r.asset_tag_normalized
+            : String(r.asset_tag ?? '').replace(/^ +| +$/g, '').replace(/[a-z]/g, (c) => c.toUpperCase());
+          return normalized === expected;
+        });
         return this;
       }
       throw new Error(`Unsupported whereRaw: ${sql}`);
@@ -98,14 +207,25 @@ function createFakeKnex(state: DbState) {
       for (const w of this._whereNot) rows = rows.filter((r) => !matchesWhere(r, w));
       for (const ni of this._notIn) rows = rows.filter((r) => !ni.vals.includes(String(r[ni.col])));
       for (const nn of this._notNull) rows = rows.filter((r) => r[nn] !== null && typeof r[nn] !== 'undefined');
+      for (const nl of this._isNull) rows = rows.filter((r) => r[nl] === null || typeof r[nl] === 'undefined');
       for (const aw of this._andWhere) rows = rows.filter((r) => r[aw.col] === aw.val);
-      if (this._rawTextEq) rows = rows.filter((r) => String(r[this._rawTextEq!.col]) === this._rawTextEq!.val);
+      for (const check of this._rawChecks) rows = rows.filter(check);
+      for (const sub of this._notExists) rows = rows.filter((r) => !sub.matchesOuter(r));
+      if (this._orderBy) {
+        const col = this._orderBy;
+        rows.sort((a, b) => String(a[col] ?? '').localeCompare(String(b[col] ?? '')));
+      }
+      if (typeof this._limit === 'number') rows = rows.slice(0, this._limit);
       return rows;
     }
 
-    async select(cols?: string[] | string) {
-      const colsArr = typeof cols === 'string' ? [cols] : cols;
-      return this.filtered().map((r) => applySelect(r, colsArr as any));
+    select(cols?: string[] | string) {
+      this._selectCols = typeof cols === 'string' ? [cols] : cols;
+      return this;
+    }
+
+    then(resolve: (value: any) => void, reject?: (reason: unknown) => void) {
+      return Promise.resolve(this.filtered().map((r) => applySelect(r, this._selectCols))).then(resolve, reject);
     }
 
     async first(cols?: string[] | string) {
