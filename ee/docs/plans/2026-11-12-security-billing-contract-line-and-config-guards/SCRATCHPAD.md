@@ -483,3 +483,19 @@ NODE_OPTIONS=--max-old-space-size=14000 npm run typecheck -w server
 - **Builds & typechecks**: `@alga-psa/billing` build (both `tsup` stages), `@alga-psa/billing` source + tooling typechecks (`10000` MiB), and `server` typecheck (`14000` MiB) all passed.
 - **Isolated Next.js production build**: first attempt of `npm run build:turbo -w server` (`NEXT_BUILD_CPUS=2`, `RAYON_NUM_THREADS=2`, `NODE_OPTIONS=--max-old-space-size=8000`, `NEXT_DIST_DIR=.next-billing-repair-check`) inside a private mount namespace (empty `tmpfs` over `secrets/tenants`) exited 137 (OOM with 2 GiB host swap). Retry with a temporary 16 GiB swap file compiled in 8.4 min, generated 79/79 static pages, wrote `BUILD_ID` (`build-1798857526261`), `routes-manifest.json`, and `server/app-paths-manifest.json`, and exited 0. The temporary swap file and `.next-billing-repair-check` directory were removed immediately afterward, leaving `secrets/tenants` permissions untouched (`drwx------ 2 installer alga`).
 - **Exclusions (host-only / inherited `main`)**: Helm tests (`helm` not installed), `guard:no-bidi-control-chars` ripgrep PCRE2 invocation (replaced by Python scan of changed files), docker parity / built-output workflow guards, and unrelated `main` failures (lint spacing / `invoiceQueries.ts` `user_type` from PR #5333; `workspaceTransferPreflight` from PR #5305; host-missing `hocuspocus` packages).
+
+### Post-push conflict resolution with `origin/main` (`01d80c1934`)
+
+After pushing `53b2678cc6`, GitHub reported PR #5112 as `mergeable: false` (`mergeable_state: "dirty"`), preventing `pull_request` workflows from running. Merged `origin/main` (`01d80c1934`) in `3365b6fd55`:
+
+- Resolved four content conflicts:
+  - `packages/billing/src/lib/billing/contractAuthorization.ts`: retained `assertMspBillingPrincipal` and `assertMspBillingPermission` alongside `main`'s identical `hasMspBillingPermission`.
+  - `server/src/app/api/v1/integrations/rmm/[provider]/device-sync/route.ts` and `sync/route.ts`: combined `main`'s `rmmDeviceSyncUpdateSchema` / `rmmSyncTriggerSchema` imports with the branch's `hasApiContextPermission` guard.
+  - `server/src/test/unit/product/support/coverageDefinitions.ts`: retained both `mspBillingPermissionError` and `main`'s `loadAuthorizedWorkflowTask` / `applyWorkflowTaskAccess`.
+- Guarded `main`'s newly added `repairContractLineServiceConfiguration` in `packages/billing/src/actions/contractLineServiceActions.ts` with `assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live')` and added it to `server/src/test/integration/billing/billingPortalDenialMatrix.integration.test.ts`.
+- Post-merge verification on `3365b6fd55`:
+  - Focused billing boundary/authz/panel refusal lane (`billingMspActionBoundary`, `contractAuthorization`, `bucketPoolEditor.refusal`, `prepaidBlockPanel`): 4 files, 48 passed, 0 failed, 0 skipped.
+  - REST authorization, sibling intersection, permission/read coverage, and OpenAPI/MCP/chat registry reproducibility: 9 files, 235 passed, 0 failed, 0 skipped.
+  - PostgreSQL integration lane (`exportedInvoiceDeletion`, `billingPortalDenialMatrix`, `clientContractLineUnassign.routes`, `contractActionsMspAuthorization`, `contractLineService.routes`): 5 files, 428 passed, 0 failed, 0 skipped.
+  - Static guards (`guard:citus-sql`, `guard:ee-import-counterparts`, `guard:ext-v2`, `guard:no-tracked-env-backups`, `guard:override-references`, `guard:ticket-board-field-rules`, `guard:hocuspocus-compose-build`, `guard:service-principals-boundary`, `guard:microsoft-graph-endpoints`, `guard:keyboard-shortcuts-boundary`): all passed.
+  - `@alga-psa/billing` build passed; `@alga-psa/billing` and `server` typechecks reported 0 errors in branch/billing/server files (only `TS2307: Cannot find module 're2js'` in `shared/rmm/alerts/legacyMessagePattern.ts`, added by `origin/main` after host `node_modules` installation).
