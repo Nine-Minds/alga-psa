@@ -1340,9 +1340,9 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
       onSelect: (value: string) => void,
       columns: number
     ) => (
-      <div className="space-y-1.5">
+      <div className="space-y-fact">
         <p className="text-xs text-slate-500">{label}</p>
-        <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        <div className="grid gap-fact" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {options.map((option) => {
             const Icon = option.icon;
             const isSelected = option.value === currentValue;
@@ -1352,7 +1352,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   type="button"
                   onClick={() => onSelect(option.value)}
                   className={clsx(
-                    'min-h-control py-1 rounded border transition-colors inline-flex flex-col items-center justify-center gap-0.5',
+                    'min-h-control py-fact rounded border transition-colors inline-flex flex-col items-center justify-center gap-title',
                     isSelected
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                       : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1386,7 +1386,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 
     return (
       <div
-        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
+        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head"
         data-automation-id="designer-container-layout-controls"
       >
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutControls', { defaultValue: 'Layout controls' })}</p>
@@ -1394,9 +1394,9 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           setNodeProp(selectedNode.id, 'layout.display', value, true);
         }, 2)}
         {layoutMode === 'grid' && (
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <p className="text-xs text-slate-500">{t('designer.shell.groups.columns', { defaultValue: 'Columns' })}</p>
-            <div className="grid grid-cols-2 gap-2" data-automation-id="designer-container-layout-grid-presets">
+            <div className="grid grid-cols-2 gap-board-card" data-automation-id="designer-container-layout-grid-presets">
               {GRID_COLUMN_PRESETS.map((preset) => {
                 const isSelected = normalizeGridTemplateColumns(preset.template) === activeGridTemplateColumns;
                 const presetLabel = t(`designer.shell.gridPreset.${preset.id}`, { defaultValue: preset.label });
@@ -1408,7 +1408,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                       setNodeProp(selectedNode.id, 'layout.gridTemplateColumns', preset.template, true);
                     }}
                     className={clsx(
-                      'rounded border px-2 py-2 text-left transition-colors',
+                      'rounded border px-inset-x py-list-row text-left transition-colors',
                       isSelected
                         ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -1418,7 +1418,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                     data-automation-id={`designer-container-layout-grid-preset-${preset.id}`}
                   >
                     <div
-                      className="mb-2 grid h-8 gap-1"
+                      className="mb-head grid h-control gap-toolbar"
                       style={{
                         gridTemplateColumns: preset.tracks.map((track) => `minmax(0, ${track}fr)`).join(' '),
                       }}
@@ -1535,7 +1535,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 
     return (
       <div
-        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
+        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head"
         data-automation-id="designer-size-controls"
       >
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.size', { defaultValue: 'Size' })}</p>
@@ -1562,7 +1562,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             if (event.key === 'Enter') applyLength('style.width', event.currentTarget.value, true);
           }}
         />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-toolbar">
           {renderLimitInput('style.minWidth', t('designer.inspector.minWidth', { defaultValue: 'Min width' }))}
           {renderLimitInput('style.maxWidth', t('designer.inspector.maxWidth', { defaultValue: 'Max width' }))}
         </div>
@@ -1589,7 +1589,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             if (event.key === 'Enter') applyLength('style.height', event.currentTarget.value, true);
           }}
         />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-toolbar">
           {renderLimitInput('style.minHeight', t('designer.inspector.minHeight', { defaultValue: 'Min height' }))}
           {renderLimitInput('style.maxHeight', t('designer.inspector.maxHeight', { defaultValue: 'Max height' }))}
         </div>
@@ -1615,11 +1615,11 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
     ];
     return (
       <div
-        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-1.5"
+        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-fact"
         data-automation-id="designer-arrange-controls"
       >
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.arrange.title', { defaultValue: 'Arrange' })}</p>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-5 gap-fact">
           {buttons.map(({ command, label, hint, icon: Icon, destructive }) => (
             <Tooltip key={command} content={hint}>
               <button
@@ -1629,7 +1629,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 onClick={() => structureCommands.run[command]()}
                 aria-label={hint}
                 className={clsx(
-                  'flex h-12 flex-col items-center justify-center gap-0.5 rounded border text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                  'flex h-control-lg flex-col items-center justify-center gap-title rounded border text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   destructive
                     ? 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-destructive hover:bg-destructive/10'
                     : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1693,7 +1693,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 
     return (
       <div
-        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
+        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head"
         data-automation-id="designer-flex-item-controls"
       >
         <div className="space-y-fact">
@@ -1704,9 +1704,9 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               : t('designer.shell.flexItemHint.column', { defaultValue: 'In this vertical stack, these settings control how the item shares height with its siblings.' })}
           </p>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-fact">
           <p className="text-xs text-slate-500">{t('designer.shell.flexBehavior', { defaultValue: '{{axis}} behavior', axis: mainAxisLabel })}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-board-card">
             {flexItemPresetOptions(t).map((option) => {
               const isSelected = option.value === selectedFlexItemPreset;
               return (
@@ -1715,7 +1715,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   type="button"
                   onClick={() => applyFlexPreset(option.value)}
                   className={clsx(
-                    'rounded border px-2 py-2 text-left transition-colors',
+                    'rounded border px-inset-x py-list-row text-left transition-colors',
                     isSelected
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                       : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -1810,7 +1810,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 
     return (
       <div
-        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
+        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head"
         data-automation-id="designer-field-display-controls"
       >
         <div className="space-y-fact">
@@ -1819,7 +1819,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             {fieldDefinition.description} {t('designer.shell.displayFormat.onlyDataField', { defaultValue: 'This only applies to Data field nodes.' })}
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 gap-board-card">
           {selectedFieldDisplayFormats.map((option) => {
             const isSelected = option === selectedDisplayFormat;
             return (
@@ -1828,7 +1828,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 type="button"
                 onClick={() => setNodeProp(selectedNode.id, 'metadata.displayFormat', option, true)}
                 className={clsx(
-                  'rounded border px-2 py-2 text-left transition-colors',
+                  'rounded border px-inset-x py-list-row text-left transition-colors',
                   isSelected
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                     : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -1882,7 +1882,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
       const removeItem = (itemId: string) => updateItems(items.filter((item) => item.id !== itemId), true);
 
       return (
-        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2">
+        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-field">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.attachments', { defaultValue: 'Attachments' })}</p>
           <div>
             <label className="text-xs text-slate-500 block mb-label">{t('designer.shell.attachments.title', { defaultValue: 'Title' })}</label>
@@ -1905,8 +1905,8 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           </div>
           {items.length === 0 && <p className="text-xs text-slate-500">{t('designer.shell.attachments.empty', { defaultValue: 'No attachments defined.' })}</p>}
           {items.map((item) => (
-            <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-2 space-y-toolbar bg-slate-50 dark:bg-[rgb(var(--color-background))]">
-              <div className="flex items-center justify-between">
+            <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-inset space-y-toolbar bg-slate-50 dark:bg-[rgb(var(--color-background))]">
+              <div className="flex items-center justify-between gap-toolbar">
                 <Input
                   id={`attachment-label-${item.id}`}
                   value={item.label ?? ''}
@@ -1917,7 +1917,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 <Button
                   id={`designer-attachment-remove-${item.id}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => removeItem(item.id)}
                 >
                   ✕
@@ -1953,7 +1953,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         applyMetadata({ symbology: next }, true);
       };
       return (
-        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-field">
+        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-field">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.barcode', { defaultValue: 'Barcode' })}</p>
           <div>
             <label htmlFor="designer-barcode-symbology" className="text-xs text-slate-500 dark:text-slate-400 block mb-label">
@@ -2033,10 +2033,10 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           setNodeProp(selectedNode.id, 'style.aspectRatio', normalized, commit);
         };
 		      return (
-		        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2">
+		        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-field">
 		          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.media', { defaultValue: 'Media' })}</p>
           {(
-            <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label={t('designer.inspector.mediaSource', { defaultValue: 'Image source' })}>
+            <div className="grid grid-cols-2 gap-toolbar" role="radiogroup" aria-label={t('designer.inspector.mediaSource', { defaultValue: 'Image source' })}>
               {([
                 ['logo', t('designer.inspector.mediaSourceLogo', { defaultValue: 'Company logo' })],
                 ['custom', t('designer.inspector.mediaSourceCustom', { defaultValue: 'Custom image' })],
@@ -2087,7 +2087,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               onChange={(event) => applyMetadata({ src: event.target.value, url: event.target.value }, false)}
               onBlur={(event) => applyMetadata({ src: event.target.value, url: event.target.value }, true)}
             />
-            <div className="mt-2">
+            <div className="mt-head">
               <DocumentImagePickerWidget
                 currentSrc={metadata.src ?? metadata.url ?? ''}
                 onSourceChange={(url, commit) => applyMetadata({ src: url, url }, commit)}
@@ -2117,7 +2117,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               },
               5
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-toolbar">
               {renderIconButtonGroup(
                 'media-horizontal-align',
                 t('designer.shell.groups.horizontalAlign', { defaultValue: 'Horizontal align' }),
@@ -2145,7 +2145,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 	                onBlur={(event) => applyAspectRatio(event.target.value, true)}
 	              />
 	            </div>
-		          <div className="pt-2 border-t border-slate-100 space-y-fact">
+		          <div className="pt-line border-t border-slate-100 space-y-fact">
 	            <Button
 	              id="designer-fit-parent-section-to-media"
 	              variant="outline"
@@ -2536,7 +2536,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
     <div
       className={clsx(
         'relative flex flex-col border border-slate-200 rounded-lg overflow-hidden',
-        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[480px]'
+        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[30rem]'
       )}
     >
       <DesignerToolbar
@@ -2555,7 +2555,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         onRedo={redo}
         onGridSizeChange={setGridSize}
       />
-      <div className="border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x py-1.5 text-xs text-slate-600 dark:text-slate-400">
+      <div className="border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x py-list-row text-xs text-slate-600 dark:text-slate-400">
         <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.shell.selectedLabel', { defaultValue: 'Selected:' })}</span>{' '}
         {selectedNode ? (
           <span data-automation-id="designer-selected-context">
@@ -2566,12 +2566,12 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             <span className="text-slate-500" data-automation-id="designer-selected-context">
               {t('designer.shell.selectedNone', { defaultValue: 'None' })}
             </span>
-            <span className="ml-2 text-slate-400" data-automation-id="designer-no-selection-help">
-              <span className="rounded-full border border-slate-300/70 dark:border-slate-600/70 bg-white/70 dark:bg-slate-800/70 px-1.5 py-0.5 text-slate-500 dark:text-slate-400">
+            <span className="ml-toolbar text-slate-400" data-automation-id="designer-no-selection-help">
+              <span className="rounded-full border border-slate-300/70 dark:border-slate-600/70 bg-white/70 dark:bg-slate-800/70 px-fact py-title text-slate-500 dark:text-slate-400">
                 {t('designer.shell.clickBlockHint', { defaultValue: 'Click a block on canvas' })}
               </span>{' '}
               {t('designer.shell.orUse', { defaultValue: 'or use' })}{' '}
-              <span className="rounded-full border border-slate-300/70 dark:border-slate-600/70 bg-white/70 dark:bg-slate-800/70 px-1.5 py-0.5 text-slate-500 dark:text-slate-400">
+              <span className="rounded-full border border-slate-300/70 dark:border-slate-600/70 bg-white/70 dark:bg-slate-800/70 px-fact py-title text-slate-500 dark:text-slate-400">
                 {t('designer.shell.plusInLeftPanelHint', { defaultValue: '+ in the left panel' })}
               </span>
               .
@@ -2584,7 +2584,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 	        // Floats over the designer: an in-flow banner would push the canvas down and back.
 	        <div
 	          className={clsx(
-            'pointer-events-none absolute left-1/2 top-28 z-50 -translate-x-1/2 rounded-md border px-tile-x py-2 text-xs shadow-md',
+            'pointer-events-none absolute left-1/2 top-28 z-50 -translate-x-1/2 rounded-md border px-tile-x py-list-row text-xs shadow-md',
             dropFeedback.tone === 'error'
               ? 'border-destructive/30 bg-[rgb(var(--color-card))] text-destructive'
               : 'border-primary/30 bg-[rgb(var(--color-card))] text-primary'
@@ -2669,7 +2669,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 <div className="mb-fact flex items-center justify-between gap-toolbar">
                   <label htmlFor="selected-name" className="text-xs text-slate-500">{t('designer.inspector.layerName', { defaultValue: 'Layer name' })}</label>
                   <span
-                    className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300"
+                    className="rounded bg-slate-100 dark:bg-slate-800 px-fact py-title text-[10px] font-medium text-slate-600 dark:text-slate-300"
                     data-automation-id="designer-selected-node-type"
                   >
                     {selectedNodeTypeLabel}
@@ -2689,7 +2689,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 />
                 {renameSuggestion && renameSuggestion.nodeId === selectedNode.id && (
                   <div
-                    className="mt-1 flex items-center justify-between gap-toolbar rounded border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 text-[11px] text-blue-700 dark:text-blue-300"
+                    className="mt-help flex items-center justify-between gap-toolbar rounded border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-inset-x py-fact text-[11px] text-blue-700 dark:text-blue-300"
                     data-automation-id="designer-inner-rename-suggestion"
                   >
                     <span className="min-w-0 truncate">
@@ -2713,7 +2713,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               </div>
               <NodeOverridesSummary node={selectedNode} nodesById={nodesById} onJumpToTab={setInspectorTab} />
               <div
-                className={clsx('grid gap-1 rounded-md bg-slate-100 dark:bg-slate-800 p-1', selectedHasContentTab ? 'grid-cols-3' : 'grid-cols-2')}
+                className={clsx('grid gap-toolbar rounded-md bg-slate-100 dark:bg-slate-800 p-fact', selectedHasContentTab ? 'grid-cols-3' : 'grid-cols-2')}
                 role="tablist"
                 aria-label={t('designer.inspector.tabsLabel', { defaultValue: 'Inspector sections' })}
               >
@@ -2729,7 +2729,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                       aria-selected={active}
                       onClick={() => setInspectorTab(tab)}
                       className={clsx(
-                        'h-7 rounded text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                        'h-control rounded text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                         active
                           ? 'bg-white dark:bg-[rgb(var(--color-card))] text-slate-900 dark:text-slate-100 shadow-sm'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -2745,7 +2745,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   <>
                     {selectedFieldType && (
                       <div
-                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-fact"
+                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-fact"
                         data-automation-id="designer-selected-field-type-panel"
                       >
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.inspector.fieldTypeLabel', { defaultValue: 'Field type' })}</p>
@@ -2788,7 +2788,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   </>
                 )}
                 {selectedPreset && (
-                  <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-slate-600 dark:text-slate-400 space-y-fact">
+                  <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset text-xs text-slate-600 dark:text-slate-400 space-y-fact">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutPreset', { defaultValue: 'Layout preset' })}</span>
                       <button
@@ -2808,7 +2808,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           ) : (
             <div className="space-y-field">
               <div
-                className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-tile-y space-y-field"
+                className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-inset-x py-tile-y space-y-field"
                 data-automation-id="designer-page-setup-panel"
               >
                 <div className="space-y-fact">
@@ -3022,7 +3022,7 @@ const DesignerBreadcrumbs: React.FC<DesignerBreadcrumbsProps> = ({ nodes, select
 
   if (breadcrumbs.length === 0) {
     return (
-      <div className="flex h-9 items-center border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex h-control items-center border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x text-xs text-slate-500 dark:text-slate-400">
         {t('designer.breadcrumbs.emptyHelp', { defaultValue: 'Select a component on the canvas to view its hierarchy.' })}
       </div>
     );
@@ -3030,8 +3030,8 @@ const DesignerBreadcrumbs: React.FC<DesignerBreadcrumbsProps> = ({ nodes, select
 
   return (
     // Same height with or without a selection, so selecting never shifts the canvas.
-    <div className="h-9 overflow-hidden border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1">
-      <span className="font-semibold text-slate-700 dark:text-slate-300 mr-1">{t('designer.breadcrumbs.hierarchy', { defaultValue: 'Hierarchy' })}</span>
+    <div className="h-control overflow-hidden border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x text-xs text-slate-600 dark:text-slate-400 flex items-center gap-toolbar">
+      <span className="font-semibold text-slate-700 dark:text-slate-300 mr-toolbar">{t('designer.breadcrumbs.hierarchy', { defaultValue: 'Hierarchy' })}</span>
       {breadcrumbs.map((node, index) => {
         const isActive = index === breadcrumbs.length - 1;
         return (
@@ -3039,7 +3039,7 @@ const DesignerBreadcrumbs: React.FC<DesignerBreadcrumbsProps> = ({ nodes, select
             {index > 0 && <span className="text-slate-400">/</span>}
             <button
               type="button"
-              className={`px-1 py-0.5 rounded ${
+              className={`px-fact py-title rounded ${
                 isActive ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 cursor-default' : 'hover:underline text-slate-600 dark:text-slate-400'
               }`}
               onClick={() => {

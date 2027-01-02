@@ -115,7 +115,7 @@ export const OutlineView: React.FC = () => {
           rowRef={isSelected ? selectedRowRef : undefined}
           expanded={hasChildren && isExpanded}
           className={clsx(
-            'flex items-center py-1 px-2 cursor-pointer text-xs rounded',
+            'flex items-center py-fact px-inset-x cursor-pointer text-xs rounded',
             isSelected
               ? 'bg-primary-600 text-white'
               : 'hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
@@ -134,7 +134,7 @@ export const OutlineView: React.FC = () => {
                 : t('designer.outline.expand', { defaultValue: 'Expand {{name}}', name: name || typeLabel })
             }
             className={clsx(
-              'w-4 h-4 flex items-center justify-center mr-1 rounded hover:bg-black/10',
+              'w-4 h-4 flex items-center justify-center mr-toolbar rounded hover:bg-black/10',
               !hasChildren && 'invisible'
             )}
             onClick={(event) => {
@@ -146,7 +146,7 @@ export const OutlineView: React.FC = () => {
           </button>
           <span className="truncate flex-1">{name || typeLabel}</span>
           {name && name !== typeLabel && (
-            <span className={clsx('ml-2 shrink-0 text-[10px]', isSelected ? 'text-white/80' : 'text-slate-400 dark:text-slate-500')}>
+            <span className={clsx('ml-toolbar shrink-0 text-[10px]', isSelected ? 'text-white/80' : 'text-slate-400 dark:text-slate-500')}>
               {typeLabel}
             </span>
           )}
@@ -160,13 +160,13 @@ export const OutlineView: React.FC = () => {
 
   const rootNode = nodesById[rootId];
   if (!rootNode) {
-    return <div className="flex-1 overflow-y-auto py-2" />;
+    return <div className="flex-1 overflow-y-auto py-list-row" />;
   }
 
   return (
     <div
       ref={paneRef}
-      className="relative flex-1 overflow-y-auto py-2"
+      className="relative flex-1 overflow-y-auto py-list-row"
       role="tree"
       aria-label={t('designer.outline.title', { defaultValue: 'Outline' })}
       {...{ [DESIGNER_OUTLINE_PANE_ATTRIBUTE]: 'true' }}

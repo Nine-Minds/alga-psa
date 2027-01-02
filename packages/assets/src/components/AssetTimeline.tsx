@@ -450,7 +450,7 @@ export function AssetTimeline({
       action={<BentoChip>{String(counts.all)}</BentoChip>}
     >
       {!compact ? (
-        <div className="mb-head flex flex-wrap gap-1">
+        <div className="mb-head flex flex-wrap gap-toolbar">
           {(['all', 'service', 'changes', 'maintenance', 'system'] as Lane[])
             .filter((key) => key === 'all' || counts[key] > 0)
             .map((key) => (
@@ -460,21 +460,21 @@ export function AssetTimeline({
                 type="button"
                 onClick={() => setLane(key)}
                 aria-pressed={lane === key}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+                className={`rounded-full px-inset-x py-title text-xs font-semibold transition-colors ${
                   lane === key
                     ? 'chip-primary'
                     : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-200))]'
                 }`}
               >
                 {laneLabel(key)}
-                <span className="ml-1 tabular-nums text-[10px] opacity-70">{counts[key]}</span>
+                <span className="ml-toolbar tabular-nums text-[10px] opacity-70">{counts[key]}</span>
               </button>
             ))}
         </div>
       ) : null}
 
       {historyLoading && events.length === 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
           <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
         </div>
@@ -488,7 +488,7 @@ export function AssetTimeline({
               })}
         </BentoTileEmpty>
       ) : (
-        <ul className="relative pl-6">
+        <ul className="relative">
           <span
             className="absolute left-[7px] top-2 bottom-2 w-px bg-[rgb(var(--color-border-200))]"
             aria-hidden="true"
@@ -496,36 +496,38 @@ export function AssetTimeline({
           {visible.map((event) => {
             const Icon = event.icon;
             return (
-              <li key={event.id} className="relative pb-block last:pb-0 min-w-0">
+              <li key={event.id} className="relative flex gap-toolbar pb-block last:pb-0 min-w-0">
                 <span
-                  className="absolute -left-6 top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
+                  className="mt-title flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
                   aria-hidden="true"
                 >
                   <Icon className={`h-2.5 w-2.5 ${BENTO_TONE_TEXT[event.tone]}`} />
                 </span>
-                <div className="flex items-baseline gap-toolbar min-w-0">
-                  {event.href ? (
-                    <a
-                      id={`${id}-link-${event.id}`}
-                      href={event.href}
-                      className="text-sm font-medium text-[rgb(var(--color-primary-600))] truncate min-w-0 hover:underline"
-                    >
-                      {event.title}
-                    </a>
-                  ) : (
-                    <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate min-w-0">
-                      {event.title}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-toolbar min-w-0">
+                    {event.href ? (
+                      <a
+                        id={`${id}-link-${event.id}`}
+                        href={event.href}
+                        className="text-sm font-medium text-[rgb(var(--color-primary-600))] truncate min-w-0 hover:underline"
+                      >
+                        {event.title}
+                      </a>
+                    ) : (
+                      <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate min-w-0">
+                        {event.title}
+                      </span>
+                    )}
+                    <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
+                      {formatEventAge(event.at, now, t, i18n?.language)}
                     </span>
-                  )}
-                  <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
-                    {formatEventAge(event.at, now, t, i18n?.language)}
-                  </span>
                 </div>
                 {event.detail || event.actor ? (
                   <div className="text-xs text-[rgb(var(--color-text-500))] truncate">
                     {[event.detail, event.actor].filter(Boolean).join(' · ')}
                   </div>
                 ) : null}
+                </div>
               </li>
             );
           })}
@@ -533,7 +535,7 @@ export function AssetTimeline({
       )}
 
       {maxRows && events.length > maxRows ? (
-        <p className="mt-2 text-xs text-[rgb(var(--color-text-400))]">
+        <p className="mt-head text-xs text-[rgb(var(--color-text-400))]">
           {t('assetTimeline.moreEvents', {
             defaultValue: 'Showing {{shown}} of {{total}} events.',
             shown: visible.length,

@@ -718,7 +718,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               onClick={() => fetchRuns(0, false)}
               disabled={isLoading}
             >
-              <RefreshCw className="h-4 w-4 mr-toolbar" />
+              <RefreshCw className="h-4 w-4" />
               {t('runList.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </div>
@@ -747,7 +747,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           />
         )}
 
-        <Card className="p-0 overflow-hidden">
+        <Card className="overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
@@ -810,7 +810,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                       ) : (
                         <span>{run.workflow_name ?? run.workflow_id}</span>
                       )}
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <Badge className="bg-gray-100 text-gray-700 border-gray-200 text-[10px]">
                           {/* How this run started; runs without a trigger type were started by hand. */}
                           {formatWorkflowRunTrigger(run.trigger_type ?? null, run.trigger_type ? null : (run as { event_type?: string | null }).event_type ?? null)}
@@ -837,7 +837,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                         <div className="font-identifier text-[11px] text-gray-700 break-all">
                           {run.source_payload_schema_ref}
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-toolbar">
                           {run.trigger_mapping_applied ? (
                             <Badge variant="info" className="text-[10px]">
                               {t('runList.table.trigger.mapped', { defaultValue: 'Mapped' })}
@@ -982,7 +982,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                     onClick={() => handleSelectAdjacentRun(-1)}
                     disabled={!canSelectPreviousRun}
                   >
-                    <ChevronLeft className="mr-1 h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" />
                     {t('runList.preview.previous', { defaultValue: 'Previous' })}
                   </Button>
                   <Button
@@ -993,7 +993,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                     disabled={!canSelectNextRun}
                   >
                     {t('runList.preview.next', { defaultValue: 'Next' })}
-                    <ChevronRight className="ml-1 h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                   <Button
                     id="workflow-run-preview-open-full-page"
@@ -1001,7 +1001,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                     size="sm"
                     onClick={() => window.location.assign(`/msp/workflows/runs/${selectedRunId}`)}
                   >
-                    <ExternalLink className="mr-1 h-4 w-4" />
+                    <ExternalLink className="h-4 w-4" />
                     {t('runList.preview.openFullPage', { defaultValue: 'Open full page' })}
                   </Button>
                 </>

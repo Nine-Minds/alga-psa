@@ -377,7 +377,7 @@ export function ServiceSelectionDialog({
                 id={`quick-add-service-type-button-${index}`}
                 variant="soft"
                 size="sm"
-                className="flex items-center gap-1"
+                className="flex items-center"
                 onClick={() => {
                   // Find all services of this type and select them
                   const serviceIdsOfType = services

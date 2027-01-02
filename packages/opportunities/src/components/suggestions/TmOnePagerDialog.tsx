@@ -69,10 +69,10 @@ export function TmOnePagerDialog({
             <table className="w-full border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                  <th className="py-1.5 pr-4 font-semibold text-[rgb(var(--color-text-700))]">
+                  <th className="py-list-row pr-cell-x font-semibold text-[rgb(var(--color-text-700))]">
                     {t('opportunities.onePager.month', 'Month')}
                   </th>
-                  <th className="py-1.5 text-right font-semibold text-[rgb(var(--color-text-700))]">
+                  <th className="py-list-row text-right font-semibold text-[rgb(var(--color-text-700))]">
                     {t('opportunities.onePager.billed', 'Billed')}
                   </th>
                 </tr>
@@ -80,17 +80,17 @@ export function TmOnePagerDialog({
               <tbody>
                 {data.monthly_totals.map((bucket) => (
                   <tr key={bucket.month} className="border-b border-[rgb(var(--color-border-100,241_245_249))] last:border-b-0">
-                    <td className="py-1 pr-4 tabular-nums text-[12px] text-[rgb(var(--color-text-500))]">{bucket.month}</td>
-                    <td className="py-1 text-right tabular-nums text-[rgb(var(--color-text-900))]">
+                    <td className="py-list-row pr-cell-x tabular-nums text-[12px] text-[rgb(var(--color-text-500))]">{bucket.month}</td>
+                    <td className="py-list-row text-right tabular-nums text-[rgb(var(--color-text-900))]">
                       {fmt(bucket.total_cents)}
                     </td>
                   </tr>
                 ))}
                 <tr>
-                  <td className="py-1.5 pr-4 font-semibold text-[rgb(var(--color-text-900))]">
+                  <td className="py-list-row pr-cell-x font-semibold text-[rgb(var(--color-text-900))]">
                     {t('opportunities.onePager.average', 'Monthly average')}
                   </td>
-                  <td className="py-1.5 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                  <td className="py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                     {fmt(data.monthly_avg_cents)}
                   </td>
                 </tr>

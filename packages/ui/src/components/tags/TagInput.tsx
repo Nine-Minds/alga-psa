@@ -185,9 +185,9 @@ export const TagInput: React.FC<TagInputProps> = ({
             setIsEditing(true);
             onOpen?.();
           }}
-          className={`text-gray-500 hover:text-gray-700 ${sizeConfig.buttonClass}`}
+          className="text-gray-500 hover:text-gray-700"
           variant="icon"
-          size="icon"
+          size="icon-bare"
           style={{ visibility: isEditing ? 'hidden' : 'visible' }}
         >
           <Plus size={sizeConfig.iconSize} />
@@ -199,37 +199,36 @@ export const TagInput: React.FC<TagInputProps> = ({
         createPortal(
           <div
             ref={containerRef}
-            className="fixed z-[100001] flex items-center"
+            className="fixed z-[100001] flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-fact shadow-md"
             style={{
               top: `${buttonPosition.top}px`,
               left: `${buttonPosition.left}px`
             }}
           >
-            <div className={`flex shadow-md rounded-md bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] ${size === 'sm' ? 'shadow-sm' : ''}`}>
-              <Input
-                ref={inputRef}
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyPress}
-                className={`rounded-l-md focus:ring-offset-0 focus:z-10 border-0 ${sizeConfig.inputClass}`}
-                placeholder={placeholder ?? t(allowCreate ? 'tags.fields.newTag.placeholder' : 'tags.fields.existingTag.placeholder')}
-                autoFocus
-                autoComplete="off"
-                containerClassName="m-0"
-              />
-              <Button
-                id="tag-save-button"
-                type="button"
-                onClick={() => handleSave()}
-                disabled={isSaving || !inputValue.trim() || !canSubmit}
-                className={`rounded-r-md font-medium border-0 whitespace-nowrap ${sizeConfig.saveClass}`}
-                variant={isSaving || !inputValue.trim() || !canSubmit ? "outline" : "default"}
-                size={size === 'sm' ? "xs" : "sm"}
-              >
-                {isSaving ? t('tags.actions.saving') : t('actions.save')}
-              </Button>
-            </div>
+            <Input
+              ref={inputRef}
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyPress}
+              size={size}
+              className={sizeConfig.inputClass}
+              placeholder={placeholder ?? t(allowCreate ? 'tags.fields.newTag.placeholder' : 'tags.fields.existingTag.placeholder')}
+              autoFocus
+              autoComplete="off"
+              containerClassName="m-0"
+            />
+            <Button
+              id="tag-save-button"
+              type="button"
+              onClick={() => handleSave()}
+              disabled={isSaving || !inputValue.trim() || !canSubmit}
+              className="whitespace-nowrap"
+              variant={isSaving || !inputValue.trim() || !canSubmit ? "outline" : "default"}
+              size={sizeConfig.buttonSize}
+            >
+              {isSaving ? t('tags.actions.saving') : t('actions.save')}
+            </Button>
           </div>,
           document.body
         )

@@ -383,13 +383,13 @@ export function CredentialsScreen({
                         )}
                         {item.isRestricted && (
                           <Badge variant="warning" id={`credentials-row-restricted-${id}`}>
-                            <Lock className="mr-1 h-3 w-3" />
+                            <Lock className="h-3 w-3" />
                             {t('credentials.table.restrictedOn')}
                           </Badge>
                         )}
                         {item.hasOtp && (
                           <Badge variant="outline" id={`credentials-row-totp-${id}`}>
-                            <Timer className="mr-1 h-3 w-3" />
+                            <Timer className="h-3 w-3" />
                             {t('credentials.table.totpOn')}
                           </Badge>
                         )}
@@ -446,7 +446,7 @@ export function CredentialsScreen({
                           href={item.externalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
+                          className="inline-flex items-center gap-toolbar text-sm text-[rgb(var(--color-primary-600))] hover:underline"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -459,7 +459,7 @@ export function CredentialsScreen({
                           onClick={() => handleReveal(id)}
                           disabled={revealingIds[id] === true}
                         >
-                          <Eye className="mr-1 h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
                           {t('credentials.table.reveal')}
                         </Button>
                       ) : (
@@ -469,7 +469,7 @@ export function CredentialsScreen({
                           size="sm"
                           onClick={() => handleHide(id)}
                         >
-                          <EyeOff className="mr-1 h-3.5 w-3.5" />
+                          <EyeOff className="h-3.5 w-3.5" />
                           {t('credentials.table.hide')}
                         </Button>
                       )}
@@ -488,7 +488,7 @@ export function CredentialsScreen({
                         <Button
                           id={`credentials-row-edit-${id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => {
                             setEditing(item);
                             setFormOpen(true);
@@ -501,7 +501,7 @@ export function CredentialsScreen({
                         <Button
                           id={`credentials-screen-history-${id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           aria-label={t('credentials.audit.rowAction')}
                           title={t('credentials.audit.rowAction')}
                           onClick={() => setHistoryTarget(item)}
@@ -513,7 +513,7 @@ export function CredentialsScreen({
                         <Button
                           id={`credentials-row-restrict-${id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => setRestrictTarget(item)}
                         >
                           <Users className="h-3.5 w-3.5" />
@@ -523,7 +523,7 @@ export function CredentialsScreen({
                         <Button
                           id={`credentials-row-delete-${id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleDelete(item)}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-red-500 dark:text-red-400" />
@@ -533,7 +533,7 @@ export function CredentialsScreen({
                         <Button
                           id={`credentials-row-detach-${id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleDetach(item)}
                         >
                           <Unlink className="h-3.5 w-3.5 text-red-500 dark:text-red-400" />
@@ -566,7 +566,7 @@ export function CredentialsScreen({
               size="sm"
               onClick={() => setEntityView('attach')}
             >
-              <Link2 className="mr-toolbar h-4 w-4" />
+              <Link2 className="h-4 w-4" />
               {t('credentials.screen.linkExisting')}
             </Button>
           )}
@@ -668,7 +668,7 @@ export function CredentialsScreen({
         className="max-w-lg"
       >
         <DialogContent>
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {historyTarget?.name}
             </p>

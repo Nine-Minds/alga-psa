@@ -84,6 +84,7 @@ import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { BuiltinAssetSpecFields, useBuiltinAssetTypeOptions } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { BUILTIN_ASSET_SPEC_FIELDS, normalizeAssetSpecValues, type AssetSpecValues } from '@alga-psa/core/builtinAssetSpecs';
 
 const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
@@ -682,7 +683,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         <div className="flex justify-between items-center mb-field">
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('quickAddProduct.fields.pricing.label', { defaultValue: 'Pricing *' })}
-            <span className="text-xs font-normal text-muted-foreground ml-2">
+            <span className="text-xs font-normal text-muted-foreground ml-toolbar">
               ({t('quickAddProduct.fields.pricing.rateType.rate', { defaultValue: 'Rate' })})
             </span>
           </label>
@@ -766,7 +767,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
                   onClick={() => {
                     const next = prices.filter((_, i) => i !== index);
                     setPrices(next);
@@ -781,7 +782,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground mt-2">
+        <p className="text-xs text-muted-foreground mt-head">
           {t('quickAddProduct.fields.pricing.help', {
             defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
           })}
@@ -1102,15 +1103,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
           {(formProduct.item_kind ?? 'product') === 'product' && (
             <div className="border rounded-lg">
-              <button
+              <Button
                 id="quick-add-product-inventory-toggle-section"
-                type="button"
-                className="w-full flex justify-between items-center px-tile-x py-tile-y text-sm font-medium text-[rgb(var(--color-text-700))]"
+                variant="ghost"
+                size="row"
+                className="justify-between"
                 onClick={() => setInvSectionOpen((o) => !o)}
               >
                 <span>{t('quickAddProduct.fields.inventory.label', { defaultValue: 'Inventory' })}</span>
                 <span className="text-muted-foreground">{invSectionOpen ? '▾' : '▸'}</span>
-              </button>
+              </Button>
               {invSectionOpen && (
                 <div className="px-tile-x pb-field pt-field space-y-field border-t">
                   <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
@@ -1287,7 +1289,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
                       {inv.creates_asset_on_delivery &&
                         BUILTIN_ASSET_SPEC_FIELDS[inv.default_asset_type] && (
-                          <div className="space-y-2">
+                          <div className="space-y-head">
                             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                               {t('quickAddProduct.fields.inventory.specDefaults', {
                                 defaultValue: 'Default specs for delivered assets',
@@ -1364,9 +1366,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                                   {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency) : '—'}
                                 </span>
                                 {o.is_preferred && (
-                                  <span className="rounded px-1.5 py-0.5 text-xs border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]">
+                                  <Badge className="border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))] border-transparent">
                                     {t('quickAddProduct.vendorOffers.preferred', { defaultValue: 'Preferred' })}
-                                  </span>
+                                  </Badge>
                                 )}
                               </div>
                             ))}
@@ -1385,7 +1387,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                             id="quick-add-product-kit-pricing-mode"
                             value={inv.kit_pricing_mode}
                             onChange={(e) => handleKitPricingChange(e.target.value as KitPricingMode)}
-                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
+                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x h-control text-sm"
                           >
                             <option value="sum">
                               {t('quickAddProduct.fields.inventory.kitPricingSum', {

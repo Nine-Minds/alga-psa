@@ -267,7 +267,7 @@ export function EntraSetupWizard({
 
     if (stepId === 'discover') {
       return (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Button
             id="entra-setup-run-discovery"
             type="button"
@@ -321,7 +321,7 @@ export function EntraSetupWizard({
         }
         subtitle={t('integrations.entra.setup.description')}
         actions={isConnected ? (
-          <div className="flex flex-shrink-0 items-center gap-2" id="entra-setup-connection-state">
+          <div className="flex flex-shrink-0 items-center gap-toolbar" id="entra-setup-connection-state">
             <Badge variant="success">
               {t('integrations.entra.setup.connectedVia', {
                 method: status?.connectionType

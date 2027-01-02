@@ -175,15 +175,15 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         <div className="space-y-fact">
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.region', { defaultValue: 'Region:' })}</span>
-                                <span className="ml-2 text-sm">{regionName}</span>
+                                <span className="ml-toolbar text-sm">{regionName}</span>
                             </div>
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.taxPercentage', { defaultValue: 'Tax percentage:' })}</span>
-                                <span className="ml-2 text-sm">{taxPercentage !== undefined ? `${taxPercentage}%` : t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
+                                <span className="ml-toolbar text-sm">{taxPercentage !== undefined ? `${taxPercentage}%` : t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
                             </div>
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.description', { defaultValue: 'Description:' })}</span>
-                                <span className="ml-2 text-sm">{description || t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
+                                <span className="ml-toolbar text-sm">{description || t('clientTaxRates.na', { defaultValue: 'N/A' })}</span>
                             </div>
                         </div>
                     )

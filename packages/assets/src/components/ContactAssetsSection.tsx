@@ -43,7 +43,7 @@ export function ContactAssetsSection({ contactId, id = 'contact-assets' }: { con
           <div
             key={group.group_id}
             id={`${id}-workspace-${group.group_id}`}
-            className="flex items-center justify-between gap-block py-2 text-sm"
+            className="flex items-center justify-between gap-block py-list-row text-sm"
           >
             <span className="truncate font-medium text-[rgb(var(--color-text-800))]">{group.name}</span>
             <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">

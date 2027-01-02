@@ -47,7 +47,7 @@ function providerDirectory(p: TrustedIdp): string {
 /** A group title that carries its place in the setup sequence. */
 function StepTitle({ step, title }: { step: number; title: string }) {
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-toolbar">
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-primary-600))] text-xs font-semibold text-white">
         {step}
       </span>
@@ -61,7 +61,7 @@ function DisclosureButton({ id, open, onToggle, children }: { id: string; open: 
   return (
     <SettingsRow>
       <Button id={id} variant="ghost" className="-ml-control-x" aria-expanded={open} onClick={onToggle}>
-        <ChevronDown className={`mr-1 h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`} />
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`} />
         {children}
       </Button>
     </SettingsRow>
@@ -492,7 +492,7 @@ export default function McpServerSettings() {
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`mcp-agent-actions-${a.agent_id}`} variant="ghost" className="h-control w-control p-0" onClick={(e) => e.stopPropagation()}>
+              <Button id={`mcp-agent-actions-${a.agent_id}`} variant="ghost" size="icon-xs" onClick={(e) => e.stopPropagation()}>
                 <span className="sr-only">{t('mcpServer.agents.actions.openMenu', { defaultValue: 'Open agent actions' })}</span>
                 <MoreVertical className="h-4 w-4" />
               </Button>
@@ -577,7 +577,7 @@ export default function McpServerSettings() {
     <div id="mcp-server-settings">
       <SettingsSections>
         {error && (
-          <div id="mcp-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]">
+          <div id="mcp-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]">
             {error}
           </div>
         )}
@@ -808,7 +808,7 @@ export default function McpServerSettings() {
                   )}
                 </SettingsField>
                 <SettingsField label={t('mcpServer.agents.fields.roles', { defaultValue: 'Roles' })}>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  <div className="flex flex-wrap gap-x-block gap-y-board-card">
                     {roles.map((r) => (
                       <Checkbox
                         key={r.role_id}

@@ -113,6 +113,12 @@ export function Clean({ t, dateNavigator, density, rows, row, id, errors, start,
       <DropdownMenu><DropdownMenuTrigger asChild><Button id="row-menu">{t('projectList.columns.actions', 'Actions')}</Button></DropdownMenuTrigger></DropdownMenu>
       <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label="View background jobs" /></DropdownMenuTrigger></DropdownMenu>
       <Button id="add-column">{t('addColumn', 'Add column')}</Button>
+      <Button id="copy" size="icon" className="ml-auto w-full max-w-xs mt-field [&_svg]:h-3 [&>span]:p-fact rounded-none" />
+      <Input id="secret" trailingAdornment={<Button id="show" size="icon-bare" />} className="max-h-40 w-24" style={{ width: 90 }} />
+      <TextArea id="note" minLines="few" style={{ maxHeight: 200 }} />
+      <Card className="p-card"><CardContent flush className="space-y-field" /></Card>
+      <Card className={row.compact ? 'p-tile' : 'p-empty'} />
+      <FolderInput className="h-4 w-4" />
       <Input id="kind" type={row.type === 'date' ? 'text' : 'email'} />
     </>
   );

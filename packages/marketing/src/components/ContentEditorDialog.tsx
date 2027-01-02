@@ -144,7 +144,7 @@ export function ContentEditorDialog({
                 <Button
                   id={`marketing-content-variant-remove-${platform}`}
                   type="button"
-                  size="xs"
+                  size="icon-xs"
                   variant="ghost"
                   className="absolute right-0 top-0"
                   onClick={() =>
@@ -161,7 +161,7 @@ export function ContentEditorDialog({
             ))}
           </div>
           {availablePlatforms.length > 0 && (
-            <div className="mt-2 flex items-end gap-toolbar">
+            <div className="mt-head flex items-end gap-toolbar">
               <CustomSelect
                 id="marketing-content-variant-platform"
                 options={availablePlatforms.map((platform) => ({ value: platform, label: platform }))}

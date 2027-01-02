@@ -156,7 +156,7 @@ export function AssetIdentityMeta({
     .filter(Boolean);
   if (!parts.length && !typeIcon) return null;
   return (
-    <div className="flex items-center gap-1 text-xs text-[rgb(var(--color-text-400))] min-w-0">
+    <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-400))] min-w-0">
       {typeIcon ? <span className="flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3">{typeIcon}</span> : null}
       <span className="truncate">{parts.join(' · ')}</span>
     </div>

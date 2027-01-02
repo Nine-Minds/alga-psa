@@ -309,7 +309,7 @@ export function TemplateFixedFeeServicesStep({
           </div>
         </div>
 
-        <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-2 text-sm">
+        <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-head text-sm">
           <p>
             <strong>{t('templateFixed.preview.cadenceOwnerLabel', { defaultValue: 'Cadence owner:' })}</strong>{' '}
             {recurringPreview.cadenceOwnerLabel}
@@ -325,7 +325,7 @@ export function TemplateFixedFeeServicesStep({
             <strong>{recurringPreview.materializedPeriodsHeading}:</strong>
           </p>
           <p>{recurringPreview.materializedPeriodsSummary}</p>
-          <ul className="list-disc pl-5 space-y-fact">
+          <ul className="list-disc pl-indent space-y-fact">
             {recurringPreview.materializedPeriods.map((period) => (
               <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                 <span>
@@ -440,9 +440,9 @@ export function TemplateFixedFeeServicesStep({
                 id={`template-fixed-remove-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveService(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
               >
                 <X className="h-4 w-4" />
               </Button>

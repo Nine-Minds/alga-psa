@@ -16,7 +16,7 @@ export default function ClientSurveySummaryCard({ summary }: ClientSurveySummary
 
   return (
     <Card className="bg-white shadow-sm">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base font-semibold text-gray-900">
           {t('clientSummary.title', { defaultValue: 'Satisfaction' })}
         </CardTitle>

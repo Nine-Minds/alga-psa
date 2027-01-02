@@ -43,7 +43,7 @@ export function PaymentFailedBanner() {
   return (
     <button
       onClick={handleClick}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium bg-red-100 text-red-800 border border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-700 cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+      className="inline-flex items-center gap-toolbar rounded-full px-inset-x py-fact text-xs font-medium bg-red-100 text-red-800 border border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-700 cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
     >
       <AlertTriangle className="h-3 w-3" />
       <span>

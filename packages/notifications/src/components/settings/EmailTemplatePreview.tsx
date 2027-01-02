@@ -177,11 +177,11 @@ export function EmailTemplatePreview({
   }, [sourceMap, highlightOffset, documentEpoch]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       {renderedSubject && (
         <div>
           <Label className="text-xs text-gray-500">{t('notifications.emailTemplatesUi.preview.subjectLabel', 'Subject preview')}</Label>
-          <div className="p-2 bg-gray-50 rounded border text-sm">
+          <div className="p-inset bg-gray-50 rounded border text-sm">
             {renderedSubject}
           </div>
         </div>
@@ -193,7 +193,7 @@ export function EmailTemplatePreview({
           srcDoc={renderedHtml}
           sandbox="allow-same-origin"
           title={t('notifications.emailTemplatesUi.preview.iframeTitle', 'Email template preview')}
-          className="w-full min-h-[200px] bg-white"
+          className="w-full min-h-48 bg-white"
           style={{ border: 'none' }}
         />
       </div>
