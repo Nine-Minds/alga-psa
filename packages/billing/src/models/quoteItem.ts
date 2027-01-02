@@ -243,8 +243,6 @@ const QuoteItem = {
             .orderBy('effective_date', 'desc')
             .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired');
           const importedItemIds = await priceBookCreatedCatalogItemIds(trx, tenant, [item.service_id]);
-          // Zero is a valid quote price only when the caller supplied it
-          // explicitly, so a missing rate stays missing.
           resolvedUnitPrice = selectEffectiveCatalogRate<ServicePriceLookupRow>({
             serviceId: item.service_id,
             priceRows,

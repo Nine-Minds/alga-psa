@@ -2194,6 +2194,8 @@
       "mixedFrequencyTitle": "Beräknad summa per faktureringsfrekvens",
       "perFrequency": "{{amount}} {{period}}",
       "perMonthEquivalent": "cirka {{amount}} per månad",
+      "loadingProductPrices": "Läser in produktpriser…",
+      "productPricesUnavailable": "Produktpriser är inte tillgängliga",
       "savedDraftValueMonthly": "Sparat utkastvärde: {{amount}} per månad"
     },
     "finalChecklist": {

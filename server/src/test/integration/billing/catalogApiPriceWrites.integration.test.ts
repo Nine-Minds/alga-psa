@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { tenantDb } from '@alga-psa/db';
+import { addDays } from 'date-fns';
+import { advanceCatalogRateRevision, readCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { ServiceCatalogService } from '@/lib/api/services/ServiceCatalogService';
@@ -25,8 +26,13 @@ let serviceTypeId: string;
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
-  return { ...actual, requireTenantId: vi.fn(async () => tenantId) };
+  return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })), requireTenantId: vi.fn(async () => tenantId) };
 });
+vi.mock('@alga-psa/auth', async () => {
+  const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
+  return createAuthModuleMock();
+});
+vi.mock('@alga-psa/authorization/rbac', async () => import('@alga-psa/auth/rbac'));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(async () => undefined), publishWorkflowEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
 const HOOK_TIMEOUT = 300_000;
@@ -69,8 +75,8 @@ async function post(body: unknown): Promise<Outcome> {
 const get = (id: string) => serviceFor(ServiceCatalogService).getById(id, ctx());
 
 async function seedService(opts: {
-  defaultRate?: number;
-  prices?: Array<{ currency_code: string; rate: number; effective_date?: string; display_order?: number }>;
+  defaultRate?: number | null;
+  prices?: Array<{ currency_code: string; rate: number; effective_date?: string; display_order?: number; is_retired?: boolean; price_book_id?: string }>;
   itemKind?: 'service' | 'product';
   tenant?: string;
   sku?: string;
@@ -84,7 +90,7 @@ async function seedService(opts: {
     service_name: `Svc ${serviceId.slice(0, 8)}`,
     billing_method: kind === 'product' ? 'usage' : 'fixed',
     custom_service_type_id: serviceTypeId,
-    default_rate: opts.defaultRate ?? 10000,
+    default_rate: opts.defaultRate === undefined ? 10000 : opts.defaultRate,
     unit_of_measure: 'each',
     item_kind: kind,
     is_active: true,
@@ -99,6 +105,8 @@ async function seedService(opts: {
       rate: price.rate,
       effective_date: price.effective_date ?? '1970-01-01',
       display_order: price.display_order ?? 0,
+      is_retired: price.is_retired ?? false,
+      price_book_id: price.price_book_id ?? null,
     });
   }
   return serviceId;
@@ -112,6 +120,49 @@ const snapshot = async (serviceId: string) => ({
   rows: (await rows(serviceId)).map((r: any) => [r.currency_code, Number(r.rate), String(r.effective_date), r.display_order]),
   defaultRate: await defaultRateOf(serviceId),
 });
+
+async function seedKitPricingControls() {
+  async function seedProduct(rate: number) {
+    return seedService({ itemKind: 'product', defaultRate: rate, prices: [{ currency_code: 'USD', rate }] });
+  }
+  const parts = await seedProduct(0);
+  const fixed = await seedProduct(3200);
+  const free = await seedProduct(0);
+  await table('product_inventory_settings').insert([
+    { tenant: tenantId, service_id: parts, is_kit: true, kit_pricing_mode: 'sum' },
+    { tenant: tenantId, service_id: fixed, is_kit: true, kit_pricing_mode: 'fixed', kit_fixed_price: 3200 },
+  ]);
+  return { parts, fixed, free };
+}
+
+const draftCollisionMessage = /USD.*unpublished price book.*Review draft.*resolve.*retry/i;
+
+async function seedDraftCollision(draftDate = new Date().toISOString().slice(0, 10)) {
+  const draftId = uuidv4();
+  await table('catalog_price_books').insert({
+    tenant: tenantId, price_book_id: draftId, name: `Review draft ${draftId.slice(0, 8)}`, status: 'draft', effective_date: draftDate,
+  });
+  const published = await table('catalog_price_books').where({ name: 'Published prices' }).first('price_book_id');
+  const publishedId = published?.price_book_id ?? uuidv4();
+  if (!published) {
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: publishedId, name: 'Published prices', status: 'scheduled', effective_date: PAST,
+    });
+  }
+  return seedService({ itemKind: 'product', prices: [
+    { currency_code: 'USD', rate: 10000, effective_date: PAST, price_book_id: publishedId },
+    { currency_code: 'EUR', rate: 8000, effective_date: PAST, display_order: 1, price_book_id: publishedId },
+    { currency_code: 'USD', rate: 15000, effective_date: draftDate, price_book_id: draftId },
+  ] });
+}
+
+async function priceState(id: string) {
+  return {
+    rows: await rows(id),
+    mirror: await defaultRateOf(id),
+    revision: await readCatalogRateRevision(db, tenantId),
+  };
+}
 
 describe('services REST API price writes (alga0002016)', () => {
   beforeAll(async () => {
@@ -140,10 +191,274 @@ describe('services REST API price writes (alga0002016)', () => {
     await db?.destroy();
   }, HOOK_TIMEOUT);
 
+  it('agrees with the picker on effective, retired, unpublished, future, legacy and zero product prices', async () => {
+    const { getServiceCatalogRatesForCurrency, searchServiceCatalogForPicker } =
+      await import('@alga-psa/billing/actions/serviceActions');
+    const tenantCurrency = 'AUD';
+    const draftId = uuidv4();
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: draftId, name: 'Draft product prices', effective_date: PAST, status: 'draft',
+    });
+    const tomorrow = new Date();
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const tomorrowDate = tomorrow.toISOString().slice(0, 10);
+    const latest = await seedService({ itemKind: 'product', prices: [
+      { currency_code: tenantCurrency, rate: 2200, effective_date: '2021-01-01' },
+      { currency_code: tenantCurrency, rate: 1100, effective_date: PAST },
+    ] });
+    const retired = await seedService({ itemKind: 'product', prices: [
+      { currency_code: tenantCurrency, rate: 1200, effective_date: PAST, is_retired: true },
+    ] });
+    const draft = await seedService({ itemKind: 'product', defaultRate: null, prices: [
+      { currency_code: tenantCurrency, rate: 1300, effective_date: PAST, price_book_id: draftId },
+    ] });
+    const future = await seedService({ itemKind: 'product', defaultRate: null, prices: [
+      { currency_code: tenantCurrency, rate: 1400, effective_date: tomorrowDate },
+    ] });
+    const legacy = await seedService({ itemKind: 'product', defaultRate: 1500 });
+    const foreignMirror = await seedService({ itemKind: 'product', defaultRate: 1600, prices: [
+      { currency_code: 'CAD', rate: 1600, effective_date: PAST },
+    ] });
+    const unsetLegacy = await seedService({ itemKind: 'product', defaultRate: 0 });
+    const zero = await seedService({ itemKind: 'product', prices: [
+      { currency_code: tenantCurrency, rate: 0, effective_date: PAST },
+    ] });
+
+    const expected = {
+      [latest]: 2200, [retired]: null, [draft]: null, [future]: null, [legacy]: 1500, [foreignMirror]: null, [unsetLegacy]: null, [zero]: 0,
+    };
+    const ids = Object.keys(expected);
+    await table('default_billing_settings').insert({ tenant: tenantId, default_currency_code: tenantCurrency });
+    try {
+      for (const [currency, rates] of [
+        [tenantCurrency, expected], ['NZD', Object.fromEntries(ids.map((id) => [id, null]))],
+      ] as const) {
+        const picker = await searchServiceCatalogForPicker({ currency_code: currency, item_kinds: ['product'], limit: 100 });
+        if (!('items' in picker)) throw new Error('Picker failed to load the pricing fixtures');
+        expect(Object.fromEntries(picker.items.filter((item) => ids.includes(item.service_id))
+          .map((item) => [item.service_id, item.currency_rate]))).toEqual(rates);
+        expect(await getServiceCatalogRatesForCurrency(ids, currency)).toEqual(rates);
+      }
+    } finally {
+      await table('default_billing_settings').delete();
+    }
+  });
+
+  it('resolves existing parts-priced kits as missing without hiding intentional catalog prices', async () => {
+    const { getServiceCatalogRatesForCurrency } = await import('@alga-psa/billing/actions/serviceActions');
+    const { parts, fixed, free } = await seedKitPricingControls();
+    expect(await getServiceCatalogRatesForCurrency([parts, fixed, free], 'USD'))
+      .toEqual({ [parts]: null, [fixed]: 3200, [free]: 0 });
+  });
+
+  it('does not return the automatic kit zero as a price the contract picker can prime', async () => {
+    const { searchServiceCatalogForPicker } = await import('@alga-psa/billing/actions/serviceActions');
+    const { parts, fixed, free } = await seedKitPricingControls();
+    const picker = await searchServiceCatalogForPicker({ currency_code: 'USD', item_kinds: ['product'], limit: 100 });
+    if (!('items' in picker)) throw new Error('Picker failed to load the kit fixtures');
+    const rates = Object.fromEntries(picker.items.filter((item) => [parts, fixed, free].includes(item.service_id))
+      .map((item) => [item.service_id, item.currency_rate]));
+    expect(rates).toEqual({ [parts]: null, [fixed]: 3200, [free]: 0 });
+  });
+
+  it('keeps the quote picker rate for the same kit projections', async () => {
+    const { searchServiceCatalogForPicker } = await import('@alga-psa/billing/actions/serviceActions');
+    const { parts, fixed } = await seedKitPricingControls();
+    const picker = await searchServiceCatalogForPicker({
+      currency_code: 'USD', item_kinds: ['product'], limit: 100, pricing_context: 'quote',
+    });
+    if (!('items' in picker)) throw new Error('Quote picker failed to load the kit fixtures');
+    expect(picker.items.find((item) => item.service_id === parts)?.currency_rate).toBe(0);
+    expect(picker.items.find((item) => item.service_id === fixed)?.currency_rate).toBe(3200);
+  });
+
+  it.each([15000, 17000])('rejects an ordinary edit of %s when a draft occupies today’s price key', async (rate) => {
+    const id = await seedDraftCollision();
+    const before = await priceState(id);
+    const { updateServicePricing, getServiceCatalogRatesForCurrency } = await import('@alga-psa/billing/actions/serviceActions');
+    const result = await updateServicePricing(id, {}, [
+      { currency_code: 'EUR', rate: 8600 }, { currency_code: 'USD', rate },
+    ]);
+
+    expect(await getServiceCatalogRatesForCurrency([id], 'USD')).toEqual({ [id]: 10000 });
+    expect(result).toMatchObject({ actionError: expect.stringMatching(draftCollisionMessage) });
+    expect(await priceState(id)).toEqual(before);
+  });
+
+  it.each(['explicit removal', 'replacement omission'])('rejects %s while a draft occupies today’s retirement key', async (operation) => {
+    const id = await seedDraftCollision();
+    const before = await priceState(id);
+    const { removeServicePrice, getServiceCatalogRatesForCurrency } = await import('@alga-psa/billing/actions/serviceActions');
+
+    if (operation === 'explicit removal') {
+      expect(await removeServicePrice(id, 'USD'))
+        .toMatchObject({ actionError: expect.stringMatching(draftCollisionMessage) });
+    } else {
+      const result = await put(id, { prices: [{ currency_code: 'EUR', rate: 8000 }] });
+      expect(result.status).toBe(400);
+      expect(result.error).toMatchObject({ message: expect.stringMatching(draftCollisionMessage) });
+    }
+
+    expect(await getServiceCatalogRatesForCurrency([id], 'USD')).toEqual({ [id]: 10000 });
+    expect(await priceState(id)).toEqual(before);
+  });
+
+  it('edits and retires effective prices while preserving older unpublished rows', async () => {
+    const id = await seedDraftCollision('2021-01-01');
+    const { getServiceCatalogRatesForCurrency, removeServicePrice } = await import('@alga-psa/billing/actions/serviceActions');
+    const rate = () => getServiceCatalogRatesForCurrency([id], 'USD');
+    const draft = (await rows(id)).find((row) => Number(row.rate) === 15000);
+    const beforeRevision = BigInt(await readCatalogRateRevision(db, tenantId));
+
+    expect((await put(id, { default_rate: 15000 })).status).toBe(200);
+    expect(await rate()).toEqual({ [id]: 15000 });
+    expect(await defaultRateOf(id)).toBe(15000);
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBeGreaterThan(beforeRevision);
+
+    const beforeRemoval = BigInt(await readCatalogRateRevision(db, tenantId));
+    expect(await removeServicePrice(id, 'USD')).toBe(true);
+    expect(await rate()).toEqual({ [id]: null });
+    expect(await getServiceCatalogRatesForCurrency([id], 'EUR')).toEqual({ [id]: 8000 });
+    expect(await defaultRateOf(id)).toBe(8000);
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBeGreaterThan(beforeRemoval);
+    expect((await rows(id)).find((row) => row.price_id === draft.price_id)).toEqual(draft);
+  });
+
+  it('commits and audits same-day published edits and retirements', async () => {
+    const { getServiceCatalogRatesForCurrency } = await import('@alga-psa/billing/actions/serviceActions');
+    const today = new Date().toISOString().slice(0, 10);
+    const bookId = uuidv4();
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: bookId, name: 'Published today', status: 'scheduled', effective_date: today,
+    });
+    const id = await seedService({ itemKind: 'product', prices: [
+      { currency_code: 'USD', rate: 10000, display_order: 0, effective_date: today, price_book_id: bookId },
+      { currency_code: 'EUR', rate: 8000, display_order: 1, effective_date: today, price_book_id: bookId },
+    ] });
+    const revision = BigInt(await readCatalogRateRevision(db, tenantId));
+    const [usd, eur] = await rows(id);
+
+    expect((await put(id, { prices: [{ currency_code: 'USD', rate: 12500 }] })).status).toBe(200);
+    expect(await getServiceCatalogRatesForCurrency([id], 'USD')).toEqual({ [id]: 12500 });
+    expect(await getServiceCatalogRatesForCurrency([id], 'EUR')).toEqual({ [id]: null });
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBeGreaterThan(revision);
+    expect(await rows(id)).toEqual([
+      expect.objectContaining({ price_id: usd.price_id, price_book_id: null, is_retired: false }),
+      expect.objectContaining({ price_id: eur.price_id, price_book_id: bookId, is_retired: true }),
+    ]);
+    const audit = await table('audit_logs').whereIn('record_id', [usd.price_id, eur.price_id])
+      .select('record_id', 'operation');
+    expect(audit).toEqual(expect.arrayContaining([
+      { record_id: usd.price_id, operation: 'service_price.price_book_row_detached' },
+      { record_id: eur.price_id, operation: 'service_price.price_book_row_retired' },
+    ]));
+  });
+
+  it('uses the same UTC effective date for revision reads, contract lookups and the picker', async () => {
+    const {
+      getProductCatalogRateRevision, getServiceCatalogRatesForCurrency, searchServiceCatalogForPicker,
+    } = await import('@alga-psa/billing/actions/serviceActions');
+    const scheduledDate = '2027-03-02';
+    const bookId = uuidv4();
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: bookId, name: 'Scheduled replacement', status: 'scheduled', effective_date: scheduledDate,
+    });
+    const id = await seedService({ itemKind: 'product', prices: [
+      { currency_code: 'USD', rate: 10000, effective_date: PAST },
+      { currency_code: 'USD', rate: 12500, effective_date: scheduledDate, price_book_id: bookId },
+    ] });
+    const product = await table('service_catalog').where({ service_id: id }).first();
+    const revision = await readCatalogRateRevision(db, tenantId);
+    const initialPrices = await rows(id);
+    // Mock the server clock while leaving DB I/O timers alone.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const [instant, effectiveDate, rate] of [
+        ['2027-03-01T23:59:59.999Z', '2027-03-01', 10000],
+        ['2027-03-02T00:00:00.000Z', scheduledDate, 12500],
+      ] as const) {
+        vi.setSystemTime(new Date(instant));
+        expect(await getProductCatalogRateRevision()).toMatchObject({ effectiveDate, revision });
+        expect(await getServiceCatalogRatesForCurrency([id], 'USD')).toEqual({ [id]: rate });
+        const picker = await searchServiceCatalogForPicker({
+          currency_code: 'USD', item_kinds: ['product'], search: product.service_name,
+        });
+        expect(picker).toMatchObject({ items: [expect.objectContaining({ service_id: id, currency_rate: rate })] });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await readCatalogRateRevision(db, tenantId)).toBe(revision);
+    expect(await rows(id)).toEqual(initialPrices);
+  });
+
+  it('commits and rolls back the atomic product save and revision together', async () => {
+    const { updateServicePricing, updateService, removeServicePrice, getProductCatalogRateRevision } =
+      await import('@alga-psa/billing/actions/serviceActions');
+    const today = new Date().toISOString().slice(0, 10);
+    const id = await seedService({ itemKind: 'product', prices: [{ currency_code: 'USD', rate: 10000, effective_date: today }] });
+    const idForRemoval = await seedService({ itemKind: 'product', prices: [{
+      currency_code: 'USD', rate: 10000, effective_date: addDays(new Date(), 1).toISOString().slice(0, 10),
+    }] });
+    const otherBefore = await readCatalogRateRevision(db, otherTenantId);
+    // Keep a separate connection checked out so all assertions observe the
+    // action's committed state under READ COMMITTED.
+    await db.transaction(async (observer) => {
+      const revision = () => readCatalogRateRevision(observer, tenantId);
+      const state = async () => ({
+        catalog: await tenantDb(observer, tenantId).table('service_catalog').where({ service_id: id }).first(),
+        prices: await tenantDb(observer, tenantId).table('service_prices').where({ service_id: id }),
+        revision: await revision(),
+      });
+      const initial = BigInt(await revision());
+      expect(await updateServicePricing(id, { cost: 3000, cost_currency: 'CAD' }, [{ currency_code: 'USD', rate: 12500 }]))
+        .toMatchObject({ service: { service_id: id } });
+      const committed = await state();
+      expect(committed.prices).toHaveLength(1);
+      expect(Number(committed.prices[0].rate)).toBe(12500);
+      expect(Number(committed.catalog.default_rate)).toBe(12500);
+      expect(Number(committed.catalog.cost)).toBe(3000);
+      expect(committed.catalog.cost_currency).toBe('CAD');
+      expect(BigInt(committed.revision)).toBe(initial + 1n);
+      expect(await getProductCatalogRateRevision()).toMatchObject({ tenant: tenantId, revision: committed.revision, canViewCost: true });
+
+      // The price writer and revision bump run before the model rejects the
+      // negative cost. Neither can escape the rolled-back transaction.
+      await expect(updateServicePricing(id, { cost: -1 }, [{ currency_code: 'USD', rate: 19000 }])).rejects.toThrow();
+      expect(await state()).toEqual(committed);
+
+      expect(await updateService(id, { cost: 3200, cost_currency: 'EUR' })).toMatchObject({ service_id: id });
+      expect(Number((await state()).catalog.cost)).toBe(3200);
+      expect(BigInt(await revision())).toBe(initial + 2n);
+      expect(await updateService(id, { description: 'Metadata only' })).toMatchObject({ service_id: id });
+      expect(BigInt(await revision())).toBe(initial + 2n);
+
+      expect(await removeServicePrice(idForRemoval, 'USD')).toBe(true);
+      expect(await tenantDb(observer, tenantId).table('service_prices').where({ service_id: idForRemoval })).toHaveLength(0);
+      expect(BigInt(await revision())).toBe(initial + 3n);
+    });
+    expect(await readCatalogRateRevision(db, otherTenantId)).toBe(otherBefore);
+  }, HOOK_TIMEOUT);
+
+  it('coalesces bulk bumps, serializes independent commits and discards savepoint bumps', async () => {
+    const before = BigInt(await readCatalogRateRevision(db, tenantId));
+    await Promise.all(Array.from({ length: 3 }, () => db.transaction(async (trx) => {
+      await expect(trx.transaction(async (savepoint) => {
+        await advanceCatalogRateRevision(savepoint, tenantId);
+        throw new Error('rollback savepoint');
+      })).rejects.toThrow('rollback savepoint');
+      await advanceCatalogRateRevision(trx, tenantId);
+      await advanceCatalogRateRevision(trx, tenantId);
+    })));
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(before + 3n);
+  }, HOOK_TIMEOUT);
+
   it('1. PUT prices upserts at today (earlier row kept), syncs default_rate, and GET shows it as prices[0]', async () => {
     const id = await seedService({ defaultRate: 10000, prices: [{ currency_code: 'USD', rate: 10000 }] });
+    const revision = BigInt(await readCatalogRateRevision(db, tenantId));
     const result = await put(id, { prices: [{ currency_code: 'USD', rate: 12500 }] });
     expect(result.status).toBe(200);
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(revision + 1n);
     expect(await defaultRateOf(id)).toBe(12500);
     const read = await get(id);
     expect(Number(read!.prices![0].rate)).toBe(12500);
@@ -303,7 +618,9 @@ describe('services REST API price writes (alga0002016)', () => {
   it('10. products API: PUT prices syncs default_rate and update is transactional', async () => {
     const productId = await seedService({ itemKind: 'product', defaultRate: 100, prices: [{ currency_code: 'USD', rate: 100 }] });
     const parsed = updateProductSchema.parse({ prices: [{ currency_code: 'EUR', rate: 3300 }, { currency_code: 'USD', rate: 3400 }] });
+    const initialRevision = BigInt(await readCatalogRateRevision(db, tenantId));
     await serviceFor(ProductCatalogService).update(productId, parsed as never, ctx());
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(initialRevision + 1n);
     expect(await defaultRateOf(productId)).toBe(3300);
     const read = await serviceFor(ProductCatalogService).getById(productId, ctx());
     expect(read!.prices!.map((p: any) => p.currency_code)).toEqual(['EUR', 'USD']);
@@ -320,6 +637,7 @@ describe('services REST API price writes (alga0002016)', () => {
       ),
     ).rejects.toMatchObject({ statusCode: 409 });
     expect(await snapshot(productId)).toEqual(before);
+    expect(BigInt(await readCatalogRateRevision(db, tenantId))).toBe(initialRevision + 1n);
   }, HOOK_TIMEOUT);
 
   it('11. tenant isolation: another tenant cannot write this tenant\'s prices', async () => {

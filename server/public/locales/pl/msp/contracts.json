@@ -2198,6 +2198,8 @@
       "mixedFrequencyTitle": "Szacowana suma według częstotliwości rozliczeń",
       "perFrequency": "{{amount}} {{period}}",
       "perMonthEquivalent": "ok. {{amount}} miesięcznie",
+      "loadingProductPrices": "Wczytywanie cen produktów…",
+      "productPricesUnavailable": "Ceny produktów są niedostępne",
       "savedDraftValueMonthly": "Zapisana wartość wersji roboczej: {{amount}} miesięcznie"
     },
     "finalChecklist": {

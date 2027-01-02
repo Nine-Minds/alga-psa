@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import knex, { type Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { readCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import {
   createDraftPriceBook,
@@ -529,6 +529,7 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     );
     expect(preview.impact!.totalMonthlyDeltaByCurrency.USD).toBe(5000);
 
+    const beforePublication = BigInt(await readCatalogRateRevision(db, tenant));
     // 2. Unauthorized auto_apply must be blocked when policyVersion.auto_apply === false.
     const blockedAuto = await applyCatalogPricingPublication(db, tenant, {
       serviceId: productId,
@@ -539,6 +540,7 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
       expectedPreviewToken: preview.previewToken,
     });
     expect(blockedAuto.status).toBe('blocked');
+    expect(BigInt(await readCatalogRateRevision(db, tenant))).toBe(beforePublication);
     expect(blockedAuto.issues[0].issue_code).toBe('unauthorized_auto_apply');
     const pricesAfterBlocked = await tenantDb(db, tenant)
       .table('service_prices')
@@ -563,6 +565,7 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     expect(applied.alreadyApplied).toBe(false);
     expect(applied.reusedExisting).toBe(false);
     expect(applied.defaultRateUpdated).toBe(false);
+    expect(BigInt(await readCatalogRateRevision(db, tenant))).toBe(beforePublication + 1n);
     expect(applied.publication?.service_price_id).toBeTruthy();
 
     // Future-dated write MUST NOT move service_catalog.default_rate (stays 9500).
@@ -593,6 +596,7 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     expect(replayed.reusedExisting).toBe(true);
     expect(replayed.publication?.publication_id).toBe(applied.publication?.publication_id);
     expect(replayed.writtenPrices).toEqual([]);
+    expect(BigInt(await readCatalogRateRevision(db, tenant))).toBe(beforePublication + 1n);
 
     const pricesAfterReplay = await tenantDb(db, tenant)
       .table('service_prices')
@@ -782,6 +786,7 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     expect(previewA.standingQuantity).toBe(15);
     expect(previewA.resolvedEffectiveDate).toBe('2026-07-01');
 
+    const beforeContractPublication = await readCatalogRateRevision(db, tenant);
     const applyA = await applyContractItemPricingPublication(db, tenant, {
       clientContractId: clientA.clientContractId,
       contractLineId: clientA.contractLineId,
@@ -793,6 +798,7 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
       expectedPreviewToken: previewA.previewToken,
     });
     expect(applyA.status).toBe('applied');
+    expect(await readCatalogRateRevision(db, tenant)).toBe(beforeContractPublication);
     expect(applyA.alreadyApplied).toBe(false);
     expect(applyA.preservedQuantity).toBe(15);
     expect(Number(applyA.revision?.quantity)).toBe(15);

@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { selectEffectiveCatalogRate } from '../src/lib/catalog/effectiveCatalogRate';
 
 const mocks = vi.hoisted(() => ({
   createClientContractFromWizard: vi.fn(),
@@ -45,7 +46,18 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      status: 'authenticated',
+      data: { user: { tenant: 'test-tenant', id: 'test-user' }, session_id: 'test-session' },
+    }),
+  };
+});
+
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: true }),
   getServiceCatalogRatesForCurrency: mocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: mocks.getServiceCatalogCostInfo,
 }));
@@ -79,7 +91,15 @@ const CATALOG_RATES: Record<string, Record<string, number | null>> = {
   AUD: {
     'svc-priced': 10000,
     'svc-aud-only': 20000,
-    'svc-unpriced': null,
+    'svc-unpriced': selectEffectiveCatalogRate({
+      serviceId: 'svc-unpriced',
+      priceRows: [],
+      currencyCode: 'AUD',
+      tenantCurrency: 'AUD',
+      defaultRate: 0,
+      createdByPriceBook: false,
+      today: '2026-12-27',
+    }),
   },
   NZD: {
     'svc-priced': 11000,
@@ -95,7 +115,7 @@ const PICKER_PRODUCTS = [
 ];
 
 vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', () => ({
-  ServiceCatalogPicker: ({ id, selectedLabel, currencyCode, onSelect }: any) => (
+  ServiceCatalogPicker: ({ id, selectedLabel, currencyCode, onSelect, priceStamp }: any) => (
     <div data-testid={id}>
       <span>{selectedLabel}</span>
       {PICKER_PRODUCTS.map((item) => (
@@ -106,7 +126,7 @@ vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', ()
             onSelect({
               ...item,
               currency_rate: CATALOG_RATES[currencyCode]?.[item.service_id] ?? null,
-            })
+            }, priceStamp)
           }
         >
           {`pick ${id} ${item.service_id}`}
@@ -151,6 +171,7 @@ vi.mock('../src/components/billing-dashboard/contracts/wizard-steps/ContractCrea
   ContractCreatedConfirmation: () => <div data-testid="step-created" />,
 }));
 
+import { notifyCatalogRateChange } from '@alga-psa/ui/lib/catalogRateNotifications';
 import { resetProductCatalogRatesCache } from '../src/hooks/useProductCatalogRates';
 import type { ContractWizardData } from '../src/components/billing-dashboard/contracts/ContractWizard';
 
@@ -209,7 +230,7 @@ describe('ContractWizard product pricing validation', () => {
     await screen.findByRole('button', { name: 'Add product' });
   }
 
-  it('blocks Next and Skip on Products when a selected product has no catalog price or override, unblocks after override, and re-blocks if cleared', async () => {
+  it('blocks Next and Skip on Products for an unset legacy zero, unblocks after a manual zero override, and re-blocks if cleared', async () => {
     await openAtProductsStep();
 
     // Empty product list keeps Skip available.
@@ -219,7 +240,7 @@ describe('ContractWizard product pricing validation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
 
-    // Pick a product with no AUD catalog price.
+    // Pick a product whose only source in AUD is its unset legacy zero.
     fireEvent.click(screen.getByText('pick product-select-0 svc-unpriced'));
 
     await waitFor(() => expect(screen.getByText(RED_ALERT)).toBeInTheDocument());
@@ -235,7 +256,7 @@ describe('ContractWizard product pricing validation', () => {
 
     // Entering an override hides both the amber hint and the red alert, re-enables Skip, and lets Next advance.
     const rateInput = document.getElementById('product-rate-0') as HTMLInputElement;
-    fireEvent.change(rateInput, { target: { value: '42.50' } });
+    fireEvent.change(rateInput, { target: { value: '0.00' } });
 
     expect(screen.queryByText(NO_PRICE_HINT)).toBeNull();
     expect(screen.queryByText(RED_ALERT)).toBeNull();
@@ -244,11 +265,16 @@ describe('ContractWizard product pricing validation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByTestId('step-hourly');
 
+    // A catalog refresh keeps the draft's intentional zero.
+    await act(async () => notifyCatalogRateChange('test-tenant', 'svc-unpriced'));
+
     // Return to Products and clear the override: amber hint, red alert, Skip block, and Next block all return.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('button', { name: 'Add product' });
 
     const returnedInput = document.getElementById('product-rate-0') as HTMLInputElement;
+    expect(returnedInput).toHaveValue('0.00');
+    expect(screen.queryByText(NO_PRICE_HINT)).toBeNull();
     fireEvent.change(returnedInput, { target: { value: '' } });
 
     expect(screen.getByText(NO_PRICE_HINT)).toBeInTheDocument();
@@ -365,13 +391,13 @@ describe('ContractWizard product pricing validation', () => {
 
     // Now simulate switching back to a currency whose lookup is pending before clicking Finish Setup.
     let resolvePending: ((value: Record<string, number | null>) => void) | null = null;
-    resetProductCatalogRatesCache();
     mocks.getServiceCatalogRatesForCurrency.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolvePending = resolve;
         }),
     );
+    act(() => notifyCatalogRateChange('test-tenant', 'svc-aud-only'));
 
     fireEvent.click(document.getElementById('wizard-progress-revisit-1')!);
     await screen.findByTestId('step-basics');

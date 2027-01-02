@@ -12,6 +12,7 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { convertPriceBookSpreadsheet, inferPriceBookMapping } from '@alga-psa/migration-connectors/csv';
+import { readCatalogRateRevision, withTransaction } from '@alga-psa/db';
 
 vi.mock('@alga-psa/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/server')>()),
@@ -323,8 +324,62 @@ describe('price book lifecycle (T12–T14) and RBAC of the actions (T15)', () =>
     // Discard is for drafts only.
     const scheduled = await book('Scheduled', addDays(TODAY, 120));
     expect(JSON.stringify(await discardPriceBookAction(scheduled))).toMatch(/draft/i);
-    const draft = await book('Draft', addDays(TODAY, 130), 'draft');
-    expect(await discardPriceBookAction(draft)).toEqual({ success: true });
+  });
+
+  it.each([false, true])('discards a draft with catalog rows (forced rollback: %s)', async (rollback) => {
+    const draft = await book('Interrupted draft', TODAY, 'draft');
+    for (const service_name of ['First item', 'Second item']) {
+      const serviceId = await createTestService(context, { service_name, seedServicePrice: false });
+      await row(serviceId, 150, TODAY, draft);
+    }
+
+    const revision = () => readCatalogRateRevision(context.db, context.tenantId);
+    const prices = () => context.db('service_prices').where({ tenant: context.tenantId, price_book_id: draft });
+    const before = BigInt(await revision());
+    // Use a real savepoint inside TestContext's per-test transaction.
+    vi.mocked(withTransaction).mockImplementationOnce((knex, callback) => knex.transaction(async (trx) => {
+      const result = await callback(trx);
+      if (rollback) throw new Error('Forced rollback after discard cleanup');
+      return result;
+    }));
+    const result = await discardPriceBookAction(draft);
+
+    if (rollback) {
+      expect(result).toHaveProperty('actionError');
+      expect((await prices()).map((price) => Number(price.rate))).toEqual([150, 150]);
+      expect(BigInt(await revision())).toBe(before);
+      expect((await books().where({ price_book_id: draft }).first()).status).toBe('draft');
+    } else {
+      expect(result).toEqual({ success: true, removedPrices: 2 });
+      expect(await prices()).toHaveLength(0);
+      expect(BigInt(await revision())).toBe(before + 1n);
+      expect((await books().where({ price_book_id: draft }).first()).status).toBe('discarded');
+    }
+  });
+
+  it('discards a staged-only draft without advancing the catalog rate revision', async () => {
+    const draft = await book('Staged draft', TODAY, 'draft');
+    const serviceId = await createTestService(context, { seedServicePrice: false });
+    const jobId = uuidv4();
+    await context.db('migration_jobs').insert({
+      tenant: context.tenantId, migration_job_id: jobId, owner_user_id: context.userId,
+      source_file_name: 'staged.csv', package_sha256: 'staged-test', state: 'applying',
+      price_book_id: draft, price_book_currency_code: 'USD',
+    });
+    const stagedPrices = () => context.db('catalog_price_book_staged_prices')
+      .where({ tenant: context.tenantId, price_book_id: draft });
+    await stagedPrices().insert({
+      tenant: context.tenantId, staged_price_id: uuidv4(), migration_job_id: jobId,
+      price_book_id: draft, price_id: uuidv4(), service_id: serviceId,
+      currency_code: 'USD', rate: 150, effective_date: TODAY, primary_currency_code: 'USD',
+      created_by: context.userId,
+    });
+    const before = await readCatalogRateRevision(context.db, context.tenantId);
+    vi.mocked(withTransaction).mockImplementationOnce((knex, callback) => knex.transaction(callback));
+
+    expect(await discardPriceBookAction(draft)).toEqual({ success: true, removedPrices: 0 });
+    expect(await stagedPrices()).toHaveLength(0);
+    expect(await readCatalogRateRevision(context.db, context.tenantId)).toBe(before);
     expect((await books().where({ price_book_id: draft }).first()).status).toBe('discarded');
   });
 

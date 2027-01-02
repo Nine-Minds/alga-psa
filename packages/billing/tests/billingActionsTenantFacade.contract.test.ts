@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import knex from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { buildPriceBookCreatedCatalogItemQuery } from '../src/lib/catalog/publishedPriceBookRows';
+import { buildPriceBookCreatedCatalogItemQuery, publishedServicePriceRows } from '../src/lib/catalog/publishedPriceBookRows';
 import { buildCanonicalTemplateLineQuery } from '../src/repositories/contractTemplateLineRepository';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
@@ -83,6 +83,7 @@ describe('billing action tenant facade migration contract', () => {
 
   it('keeps billing action joins tenant-scoped through observable facade queries', async () => {
     const serviceActions = readSource('packages/billing/src/actions/serviceActions.ts');
+    const currentCatalogRates = readSource('packages/billing/src/lib/catalog/currentCatalogRates.ts');
     const invoiceQueries = readSource('packages/billing/src/actions/invoiceQueries.ts');
     const billingCycleActions = readSource('packages/billing/src/actions/billingCycleActions.ts');
 
@@ -94,17 +95,27 @@ describe('billing action tenant facade migration contract', () => {
       expect(compiled.sql).toContain('"job"."tenant" = "outcome"."tenant"');
       expect(compiled.bindings).toContain('tenant-a');
       expect(compiled.sql).toContain('"outcome"."target_entity_id" in (?)');
+
+      const prices = publishedServicePriceRows(connection, 'tenant-a').whereIn('service_id', ['service-a']).toSQL();
+      expect(prices.sql).toContain('"service_prices"."tenant" = ?');
+      expect(prices.sql).toContain('published_book.tenant = service_prices.tenant');
+      expect(prices.bindings).toContain('tenant-a');
     } finally {
       await connection.destroy();
     }
 
-    // The catalog picker reads currency prices through the tenant facade and
-    // resolves import provenance through the tenant-scoped join compiled above.
-    expect(serviceActions).toContain("facade.table('service_prices')");
-    expect(serviceActions).toContain('priceBookCreatedCatalogItemIds(trx, tenant, serviceIds)');
-    expect(serviceActions).not.toMatch(/\b(FROM|JOIN)\s+service_prices\s+(sp\w*|AS\b|WHERE\b|ON\b)/i);
-    expect(serviceActions).not.toContain("trx('service_prices')");
-    expect(serviceActions).not.toContain("trx.table('service_prices')");
+    // The picker forwards its pricing context to the tenant-scoped resolver,
+    // which uses the price and import-provenance queries compiled above.
+    expect(serviceActions).toContain(
+      'resolveCurrentCatalogRates(trx, tenant, rows, currencyCode, options.pricing_context)',
+    );
+    expect(currentCatalogRates).toContain('publishedServicePriceRows(trx, tenant)');
+    expect(currentCatalogRates).toContain('priceBookCreatedCatalogItemIds(trx, tenant, serviceIds)');
+    for (const source of [serviceActions, currentCatalogRates]) {
+      expectNoDirectRoots(source, ['service_prices']);
+      expect(source).not.toContain("trx.table('service_prices')");
+      expect(source).not.toMatch(/\b(FROM|JOIN)\s+service_prices\s+(sp\w*|AS\b|WHERE\b|ON\b)/i);
+    }
 
     expect(invoiceQueries).toContain("db.subquery('invoice_charges as ic')");
     expect(invoiceQueries).toContain("db.tenantJoin(subquery, 'invoice_charge_details as iid'");

@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -88,6 +90,7 @@ type ServiceSortField = (typeof SORTABLE_COLUMN_IDS)[number];
 const BULK_CHUNK_SIZE = 10;
 
 const ServiceCatalogManager: React.FC = () => {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   const { money } = useCurrencyFormat();
   const { formatDate } = useFormatters();
@@ -487,17 +490,20 @@ const ServiceCatalogManager: React.FC = () => {
         const { service_id: _serviceId, tenant: _tenant, ...patch } = service as IService & {
           tenant?: string;
         };
-        await applyServicePriceChange({
+        const result = await applyServicePriceChange({
           serviceId: service.service_id,
           servicePatch: patch,
           prices,
           effectiveDate,
         });
+        if (isActionPermissionError(result) || isActionMessageError(result)) throw new Error(getErrorMessage(result));
       } else {
         // Update the service fields and its price rows atomically, deriving
         // default_rate from the primary row at save time.
-        await updateServicePricing(service.service_id, service, prices);
+        const result = await updateServicePricing(service.service_id, service, prices);
+        if (isActionPermissionError(result) || isActionMessageError(result)) throw new Error(getErrorMessage(result));
       }
+      notifyRates(service.service_id);
 
       await fetchServices();
 
@@ -562,6 +568,7 @@ const ServiceCatalogManager: React.FC = () => {
         return;
       }
       
+      notifyRates(serviceToDelete);
       await fetchServices();
       
       setError(null);
@@ -711,6 +718,7 @@ const ServiceCatalogManager: React.FC = () => {
         }
       }
 
+      if (deleted > 0) notifyRates();
       const names = blockedNames.join(', ');
       const unresolved = blockedNames.length + failed;
       if (unresolved === 0) {

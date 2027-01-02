@@ -10,11 +10,23 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
+  effectiveDate: '2026-12-27',
   getServiceCatalogRatesForCurrency: vi.fn(),
   getServiceCatalogCostInfo: vi.fn(),
 }));
 
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      status: 'authenticated',
+      data: { user: { tenant: 'test-tenant', id: 'test-user' }, session_id: 'test-session' },
+    }),
+  };
+});
+
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', effectiveDate: actionMocks.effectiveDate, canViewCost: true }),
   getServiceCatalogRatesForCurrency: actionMocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: actionMocks.getServiceCatalogCostInfo,
 }));
@@ -54,11 +66,11 @@ const PRODUCTS: Record<string, any> = {
 
 // One button per product so a test can "pick" it in a given row.
 vi.mock('../src/components/billing-dashboard/contracts/ServiceCatalogPicker', () => ({
-  ServiceCatalogPicker: ({ id, selectedLabel, onSelect }: any) => (
+  ServiceCatalogPicker: ({ id, selectedLabel, onSelect, priceStamp }: any) => (
     <div data-testid={id}>
       <span>{selectedLabel}</span>
       {Object.values(PRODUCTS).map((item: any) => (
-        <button key={item.service_id} type="button" onClick={() => onSelect(item)}>
+        <button key={item.service_id} type="button" onClick={() => onSelect(item, priceStamp)}>
           {`pick ${id} ${item.service_id}`}
         </button>
       ))}
@@ -90,6 +102,7 @@ const NO_DEFAULT = /no default price and no override/;
 describe('ProductsStep pricing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actionMocks.effectiveDate = '2026-12-27';
     resetProductCatalogRatesCache();
     actionMocks.getServiceCatalogRatesForCurrency.mockImplementation(async (ids: string[], currency: string) =>
       Object.fromEntries(ids.map((id) => [
@@ -112,7 +125,7 @@ describe('ProductsStep pricing', () => {
     first.unmount();
     render(<Harness initial={draft} />);
 
-    expect(screen.getByTestId('product-catalog-price-0').textContent).toBe('Catalog price in AUD: AUD 100.00');
+    expect((await screen.findByTestId('product-catalog-price-0')).textContent).toBe('Catalog price in AUD: AUD 100.00');
     expect(screen.queryByText(NO_PRICE)).toBeNull();
     expect(screen.queryByText(NO_DEFAULT)).toBeNull();
   });
@@ -192,13 +205,13 @@ describe('ProductsStep pricing', () => {
     expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
   });
 
-  it('treats a non-positive catalog price (0) with no override as missing and shows both hint and alert', async () => {
+  it('displays an explicit zero catalog price without asking for an override', async () => {
     actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-b': 0 });
     render(<Harness currency="NZD" initial={[{ service_id: 'svc-b', service_name: 'Product B', quantity: 1 }]} />);
 
-    await waitFor(() => expect(screen.getByText(NO_DEFAULT)).not.toBeNull());
-    expect(screen.getByText(/No NZD price in the catalog/)).not.toBeNull();
-    expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
+    expect((await screen.findByTestId('product-catalog-price-0')).textContent).toBe('Catalog price in NZD: NZD 0.00');
+    expect(screen.queryByText(/No NZD price in the catalog/)).toBeNull();
+    expect(screen.queryByText(NO_DEFAULT)).toBeNull();
   });
 
   it('keeps each remaining row on its own price when the first of three products is removed', async () => {
@@ -229,6 +242,20 @@ describe('ProductsStep pricing', () => {
       expect(screen.getByTestId('product-catalog-price-0').textContent).toBe('Catalog price in AUD: AUD 200.00'));
     expect(actionMocks.getServiceCatalogRatesForCurrency).toHaveBeenCalledWith(['svc-b'], 'AUD');
     expect(screen.queryByText(NO_DEFAULT)).toBeNull();
+  });
+
+  it('refreshes the catalog rate after UTC rollover and retains the authored draft', async () => {
+    const draft = [
+      { service_id: 'svc-a', service_name: 'Product A', quantity: 3 },
+      { service_id: 'svc-b', service_name: 'Product B', quantity: 1, custom_rate: 0 },
+    ];
+    render(<Harness initial={draft} />);
+    await screen.findByText('Catalog price in AUD: AUD 100.00');
+    actionMocks.effectiveDate = '2026-12-28';
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-a': 14000, 'svc-b': 22000 });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(screen.getByTestId('product-catalog-price-0').textContent).toBe('Catalog price in AUD: AUD 140.00');
+    expect(latestData.product_services).toEqual(draft);
   });
 
   it('shows cost and margin in the contract currency, and labels a foreign cost currency without a margin', async () => {

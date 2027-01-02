@@ -2194,6 +2194,8 @@
       "mixedFrequencyTitle": "〖Ḗşŧīḿȧŧḗḓ ŧȯŧȧŀ ƀẏ ƀīŀŀīƞɠ ƒřḗʠŭḗƞƈẏ ···············〗",
       "perFrequency": "〖{{amount}} {{period}} ·········〗",
       "perMonthEquivalent": "〖ȧƀȯŭŧ {{amount}} ȧ ḿȯƞŧħ ··········〗",
+      "loadingProductPrices": "〖Ŀȯȧḓīƞɠ ƥřȯḓŭƈŧ ƥřīƈḗş… ··········〗",
+      "productPricesUnavailable": "〖Ƥřȯḓŭƈŧ ƥřīƈḗş ŭƞȧṽȧīŀȧƀŀḗ ···········〗",
       "savedDraftValueMonthly": "〖Şȧṽḗḓ ḓřȧƒŧ ṽȧŀŭḗ: {{amount}} ƥḗř ḿȯƞŧħ ················〗"
     },
     "finalChecklist": {

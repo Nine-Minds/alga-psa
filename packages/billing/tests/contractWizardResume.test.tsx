@@ -228,7 +228,17 @@ vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
   getClientByIdForBilling: vi.fn(async (clientId: string) => ({ client_id: clientId, billing_cycle: 'monthly' })),
 }));
 
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      status: 'authenticated',
+      data: { user: { tenant: 'test-tenant', id: 'test-user' }, session_id: 'test-session' },
+    }),
+  };
+});
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: false }),
   getServiceCatalogRatesForCurrency: vi.fn(async (ids: string[]) =>
     Object.fromEntries(ids.map((id) => [id, 10000])),
   ),

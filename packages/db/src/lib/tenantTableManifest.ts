@@ -868,6 +868,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'contract_pricing_schedules', deletion: 'ordered' },
   { table: 'service_catalog_mode_defaults', deletion: 'ordered' },
   { table: 'service_rate_tiers', deletion: 'ordered' },
+  { table: 'catalog_rate_revisions', deletion: 'ordered' },
   { table: 'service_prices', deletion: 'ordered' },
   { table: 'catalog_price_books', deletion: 'ordered' },
   { table: 'catalog_price_book_staged_prices', deletion: 'ordered' },

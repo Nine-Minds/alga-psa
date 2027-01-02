@@ -21,7 +21,7 @@ import { restoreFolderOwner } from './documentFolders';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { applyQuietCore } from './quietCoreApplier';
 import type { Knex } from 'knex';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { advanceCatalogRateRevision, tenantDb, withTransaction } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type WorkspaceField } from '@alga-psa/migration-spec';
 import { MigrationLedger } from './MigrationLedger';
 import { migrationTargetPolicies, tenantImportScope } from '../types';
@@ -286,6 +286,7 @@ export class MigrationDomainApplier {
           return payload?.rate_minor == null;
         });
 
+        if (itemOnlyIds.size > 0) await advanceCatalogRateRevision(trx, this.tenant);
         if (itemOnly || itemOnlyIds.size > 0) {
           const createdItems = await tx.table('migration_record_outcomes as outcome')
             .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
@@ -401,6 +402,7 @@ export class MigrationDomainApplier {
           });
       }
 
+      if (itemOnlyIds.size > 0) await advanceCatalogRateRevision(trx, this.tenant);
       await tx.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
         price_book_published_at: trx.fn.now(),
         updated_at: trx.fn.now(),

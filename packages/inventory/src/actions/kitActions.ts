@@ -2,7 +2,7 @@
 
 import { Knex } from 'knex';
 import { revalidatePath } from 'next/cache';
-import { withTransaction, createTenantKnex } from '@alga-psa/db';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, withTransaction, createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { IKitComponent, ISalesOrderLine, KitPricingMode } from '@alga-psa/types';
@@ -668,6 +668,7 @@ export const createKitProduct = withAuth(
             kit_fixed_price: fixedPrice,
           });
 
+        await advanceCatalogRateRevision(trx, tenant);
         return service.service_id as string;
       });
 
@@ -745,6 +746,9 @@ export const updateKitProduct = withAuth(
           .update(serviceUpdate);
 
         // LEVERAGE: friction catalog-price-writer — single-row epoch seed bypasses writeServiceCatalogPricing (display_order relies on the column default 0); kit projection price, single currency. Route through the writer once it is reachable from this package.
+        const previousPrice = await trx('service_prices')
+          .where({ tenant, service_id: kitServiceId, currency_code: currency, effective_date: '1970-01-01' })
+          .first('rate');
         await trx('service_prices')
           .insert({
             tenant,
@@ -764,6 +768,11 @@ export const updateKitProduct = withAuth(
             cost_currency: currency,
             updated_at: trx.fn.now(),
           });
+        if (!previousPrice || Number(previousPrice.rate) !== catalogProjection
+          || normalizeKitPricingMode(current.kit_pricing_mode) !== mode
+          || catalogRateFieldsChanged(current, serviceUpdate)) {
+          await advanceCatalogRateRevision(trx, tenant);
+        }
       });
 
       await publishServiceCatalogSearchEvent('SERVICE_CATALOG_UPDATED', tenant, kitServiceId, {

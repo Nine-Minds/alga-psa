@@ -5,8 +5,7 @@ import { catalogCostPolicyForUser, resolveCatalogCostPolicy } from '@alga-psa/au
 import { revalidatePath } from 'next/cache'
 import Service, { parseServiceReadRows, serviceSchema, splitServicePricesByEffectiveDate } from '../models/service';
 import type { IService, IServiceType, IServicePrice, DeletionValidationResult } from '@alga-psa/types';
-import { withTransaction } from '@alga-psa/db';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, createTenantKnex, readCatalogRateRevision, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { normalizeCatalogDescription } from '../lib/quoteItemCatalogDescription';
 import { ServiceTypeModel } from '../models/serviceType'; // Import ServiceTypeModel
@@ -42,14 +41,9 @@ import {
   type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
-import {
-  latestEffectivePriceRowsIncludingRetiredByCurrency,
-  priceBookCreatedCatalogItemIds,
-  primaryCurrencyFromEffectiveRows,
-  publishedServicePriceRows,
-} from '../lib/catalog/publishedPriceBookRows';
-import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { activateDuePriceBookItems } from '../lib/catalog/priceBooks';
+import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
+import { getPartsPricedKitIds, resolveCurrentCatalogRates } from '../lib/catalog/currentCatalogRates';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -172,6 +166,7 @@ export interface PaginatedServicesResponse {
   totalCount: number;
   page: number;
   pageSize: number;
+  partsPricedKitIds?: string[];
 }
 
 export interface ServiceListOptions {
@@ -189,6 +184,7 @@ export interface ServiceListOptions {
   custom_service_type_id?: string;
   sort?: 'service_name' | 'billing_method' | 'default_rate' | 'sku';
   order?: 'asc' | 'desc';
+  includePartsPricedKitIds?: boolean;
 }
 
 export interface CatalogPickerSearchOptions {
@@ -198,13 +194,16 @@ export interface CatalogPickerSearchOptions {
   is_active?: boolean;
   item_kinds?: Array<'service' | 'product'>;
   billing_methods?: Array<'fixed' | 'hourly' | 'usage'>;
-  /** When provided, includes the currency-specific rate from service_prices (if available). */
+  /** When provided, includes the effective catalog rate for this currency (if available). */
   currency_code?: string;
   /** Adds `image_document_id` to products that have a picture the caller may read. */
   include_images?: boolean;
+  /** Quotes keep their catalog projection for parts-priced kits. */
+  pricing_context?: 'quote';
 }
 
 export type CatalogPickerItem = CatalogPicker & {
+  /** Effective catalog rate for the requested currency, or null when unavailable. */
   currency_rate?: number | null;
   has_currency_prices?: boolean;
   image_document_id?: string | null;
@@ -227,7 +226,6 @@ export const searchServiceCatalogForPicker = withAuth(async (
     if (!result) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     const rows: CatalogPickerItem[] = result.items;
     const { totalCount } = result;
-    const facade = tenantDb(trx, tenant);
     const productIds = canReadImages
       ? rows.filter((row) => row.item_kind === 'product').map((row) => row.service_id)
       : [];
@@ -237,54 +235,24 @@ export const searchServiceCatalogForPicker = withAuth(async (
       for (const row of rows) row.image_document_id = images.get(row.service_id)?.document_id ?? null;
     }
 
-    if (!options.currency_code || rows.length === 0) {
+    const currencyCode = options.currency_code?.trim().toUpperCase();
+    if (!currencyCode || rows.length === 0) {
       return { items: rows, totalCount };
     }
 
-    // Pricebook rows are effective-dated, while the catalog contains all
-    // future schedules in the same table. Resolve a single current row per
-    // currency before shaping picker items so each selected product exactly
-    // matches QuoteItem.create's quote-currency lookup and retirement rules.
-    const currencyCode = options.currency_code.trim().toUpperCase();
-    const today = todayCalendarDate();
     const serviceIds = rows.map((row) => row.service_id);
-    const [tenantCurrency, currencyPriceIds, effectivePriceRows, importedItemIds] = await Promise.all([
-      getEffectiveTenantDefaultCurrency(trx, tenant),
-      facade.table('service_prices')
+    const [rates, currencyPriceIds] = await Promise.all([
+      resolveCurrentCatalogRates(trx, tenant, rows, currencyCode, options.pricing_context),
+      publishedServicePriceRows(trx, tenant)
         .whereIn('service_id', serviceIds)
-        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
-        .distinct('service_id')
-        .select('service_id'),
-      facade.table('service_prices')
-        .whereIn('service_id', serviceIds)
-        .where('effective_date', '<=', today)
-        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
-        .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
-      priceBookCreatedCatalogItemIds(trx, tenant, serviceIds),
+        .distinct('service_id'),
     ]);
-    const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
-    const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
-    const items = rows.map((item) => {
-      const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
-        { rate: number | string; is_retired?: boolean | null } | undefined;
-      const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
-      let currencyRate: number | null = exact && !exact.is_retired ? Number(exact.rate) : null;
-
-      // The untagged legacy mirror is applicable only in tenant currency and
-      // only when no effective primary row assigns it to another currency.
-      if (!exact && currencyCode === tenantCurrency
-        && (!primaryCurrency || primaryCurrency === currencyCode)
-        && !importedItemIds.has(String(item.service_id))
-        && item.default_rate != null) {
-        currencyRate = Number(item.default_rate);
-      }
-
-      return {
-        ...item,
-        currency_rate: currencyRate,
-        has_currency_prices: hasCurrencyPrices.has(item.service_id),
-      };
-    });
+    const hasCurrencyPrices = new Set(currencyPriceIds.map((row) => row.service_id));
+    const items = rows.map((item) => ({
+      ...item,
+      currency_rate: rates[item.service_id],
+      has_currency_prices: hasCurrencyPrices.has(item.service_id),
+    }));
 
     return {
       items,
@@ -324,28 +292,33 @@ export const getServiceCatalogRatesForCurrency = withAuth(async (
   const result: Record<string, number | null> = Object.fromEntries(
     uniqueServiceIds.map((serviceId) => [serviceId, null])
   );
-  if (uniqueServiceIds.length === 0 || !currencyCode) {
+  const normalizedCurrency = currencyCode?.trim().toUpperCase();
+  if (uniqueServiceIds.length === 0 || !normalizedCurrency) {
     return result;
   }
 
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const rows = await tenantDb(trx, tenant)
-      .table('service_prices')
+    const items = await tenantDb(trx, tenant)
+      .table('service_catalog')
       .whereIn('service_id', uniqueServiceIds)
-      .where('currency_code', currencyCode)
-      .select('service_id', trx.raw('CAST(rate AS FLOAT) as rate')) as Array<{ service_id: string; rate: number | null }>;
+      .select<{ service_id: string; default_rate: string | number | null }[]>('service_id', 'default_rate');
+    const rates = await resolveCurrentCatalogRates(trx, tenant, items, normalizedCurrency);
+    return { ...result, ...rates };
+  });
+});
 
-    for (const row of rows) {
-      result[row.service_id] = row.rate != null && row.rate > 0 ? Math.round(row.rate) : null;
-    }
-    return result;
+export const getProductCatalogRateRevision = withAuth(async (user, { tenant }) => {
+  if (!await hasCommercialReadPermission(user)) return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
+    const revision = await readCatalogRateRevision(trx, tenant);
+    const canViewCost = await canReadCatalogCost(trx, tenant, user);
+    return { tenant, userId: user.user_id, revision, effectiveDate: todayCalendarDate(), canViewCost };
   });
 });
 
 export interface ProductCatalogCostInfo {
-  /** Legacy currency-untagged catalog default rate (minor units). */
-  default_rate: number | null;
   /** Catalog cost (minor units), when visible to the caller. */
   cost?: number | null;
   /** ISO 4217 currency of `cost`, when visible to the caller. */
@@ -359,7 +332,7 @@ export interface ProductCatalogCostInfoResult {
 }
 
 /**
- * Legacy default rate plus (permission gated) cost for catalog items. Companion
+ * Permission-gated cost for catalog items. Companion
  * to getServiceCatalogRatesForCurrency; both are read by useProductCatalogRates.
  * Cost is withheld server-side so it never reaches a caller who may not see it.
  */
@@ -380,13 +353,10 @@ export const getServiceCatalogCostInfo = withAuth(async (
     });
     const items: Record<string, ProductCatalogCostInfo> = {};
     for (const row of result?.items ?? []) {
-      items[row.service_id] = {
-        default_rate: row.default_rate != null ? Math.round(row.default_rate) : null,
-        ...('cost' in row ? {
-          cost: row.cost != null ? Math.round(row.cost) : null,
-          cost_currency: row.cost_currency ?? null,
-        } : {}),
-      };
+      items[row.service_id] = 'cost' in row ? {
+        cost: row.cost != null ? Math.round(row.cost) : null,
+        cost_currency: row.cost_currency ?? null,
+      } : {};
     }
     return { canViewCost: result !== null && await canReadCatalogCost(trx, tenant, user), items };
   });
@@ -487,6 +457,9 @@ export const getServices = withAuth(async (
                 services: maskCatalogCost(validatedServices, servicesData.some((row) => 'cost' in row)),
                 totalCount,
                 page,
+                ...(options.includePartsPricedKitIds ? {
+                  partsPricedKitIds: [...await getPartsPricedKitIds(trx, tenant, serviceIds)],
+                } : {}),
                 pageSize
             };
         });
@@ -600,6 +573,7 @@ async function insertCatalogServiceInTransaction(
     userId: string,
     tenant: string,
     serviceData: CreateServiceInput,
+    deferRateRevision = false,
 ): Promise<IService> {
     const { custom_service_type_id } = serviceData;
 
@@ -648,7 +622,7 @@ async function insertCatalogServiceInTransaction(
     };
 
     // 4. Create the service using the model
-    const service = await Service.create(trx, finalServiceData as Omit<IService, 'service_id'>);
+    const service = await Service.create(trx, finalServiceData as Omit<IService, 'service_id'>, { deferRateRevision });
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_CREATED', tenant, service.service_id, {
         userId,
         itemKind: service.item_kind,
@@ -707,13 +681,14 @@ export const createServiceWithPricing = withAuth(async (
         const costPolicy = await catalogCostPolicyForUser(user);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
+            const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData, true);
             const { servicePatch } = await writeServiceCatalogPricing(trx, tenant, created.service_id, {
                 current: roundFormPrices(prices),
             });
             if (servicePatch.default_rate !== undefined && servicePatch.default_rate !== created.default_rate) {
                 await Service.update(trx, created.service_id, servicePatch);
             }
+            await advanceCatalogRateRevision(trx, tenant);
             const complete = await Service.getById(trx, created.service_id);
             safeRevalidate('/msp/billing');
             return costPolicy.project(complete ?? created);
@@ -1348,7 +1323,7 @@ export const updateServicePricing = withAuth(async (
 
       const updatedService = await Service.update(trx, serviceId, normalizedServiceData);
       if (updatedService === null) {
-        return notFound();
+        throw new Error(`Service with id ${serviceId} not found during pricing update`);
       }
 
       await publishServiceCatalogSearchEvent('SERVICE_CATALOG_UPDATED', tenant, serviceId, {
@@ -1376,7 +1351,7 @@ export const updateServicePricing = withAuth(async (
 /**
  * Remove a specific price for a service
  */
-export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: string, currencyCode: string): Promise<boolean | ActionPermissionError> => {
+export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: string, currencyCode: string): Promise<boolean | ServiceActionError | ActionPermissionError> => {
   const canUpdate = await hasPermission(user, 'service', 'update');
   if (!canUpdate) {
     return permissionError('Permission denied: Cannot update service pricing', 'msp/service-catalog:errors.permissions.updatePricing');
@@ -1391,6 +1366,7 @@ export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: s
       return result;
     });
   } catch (error) {
+    if (isServiceCatalogPricingError(error)) return actionError(error.message);
     console.error(`Error removing price for service ${serviceId} in ${currencyCode}:`, error);
     throw error;
   }

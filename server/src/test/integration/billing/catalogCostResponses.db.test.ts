@@ -253,7 +253,7 @@ describe('serialized catalog costs on a migrated database', () => {
       }
       expect(serialize(await billing.getServiceCatalogCostInfo([productId]))).toEqual({
         canViewCost: principal === editor,
-        items: { [productId]: { default_rate: sellingRate, ...(principal === editor ? allowed : {}) } },
+        items: { [productId]: principal === editor ? allowed : {} },
       });
       expect(serialize(await billing.getServiceCatalogRatesForCurrency([productId], sellingCurrency)))
         .toEqual({ [productId]: sellingRate });

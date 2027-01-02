@@ -25,7 +25,8 @@ export interface EffectiveCatalogRateInput<T extends EffectivePriceRow & { rate?
  *
  * A retired exact row is an explicit "no rate". The untagged legacy mirror is
  * safe only while no effective primary row assigns it to a different currency.
- * Missing applicability stays missing: callers must never read it as zero.
+ * A legacy zero can represent an unset price. An applicable price row can
+ * explicitly set the rate to zero.
  */
 export function selectEffectiveCatalogRate<T extends EffectivePriceRow & { rate?: unknown }>(
   input: EffectiveCatalogRateInput<T>,
@@ -43,6 +44,9 @@ export function selectEffectiveCatalogRate<T extends EffectivePriceRow & { rate?
     && (!primary || primary === currencyCode)
     && !createdByPriceBook
     && defaultRate != null
-  ) return Number(defaultRate);
+  ) {
+    const legacyRate = Number(defaultRate);
+    return legacyRate === 0 ? null : legacyRate;
+  }
   return null;
 }

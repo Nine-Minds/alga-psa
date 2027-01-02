@@ -35,16 +35,18 @@ function getCacheKey(params: {
   item_kinds?: ItemKind[];
   currency_code?: string;
   include_images?: boolean;
+  pricing_context?: 'quote';
 }): string {
   return JSON.stringify({
     search: params.search,
     page: params.page,
     limit: params.limit,
     is_active: params.is_active,
-    billing_methods: params.billing_methods?.sort(),
-    item_kinds: params.item_kinds?.sort(),
+    billing_methods: params.billing_methods?.slice().sort(),
+    item_kinds: params.item_kinds?.slice().sort(),
     currency_code: params.currency_code,
     include_images: params.include_images,
+    pricing_context: params.pricing_context,
   });
 }
 
@@ -57,8 +59,9 @@ function getCachedOrFetch(params: {
   item_kinds?: ItemKind[];
   currency_code?: string;
   include_images?: boolean;
-}): Promise<{ items: CatalogPickerItem[]; totalCount: number }> {
-  const cacheKey = getCacheKey(params);
+  pricing_context?: 'quote';
+}, priceStamp?: string): Promise<{ items: CatalogPickerItem[]; totalCount: number }> {
+  const cacheKey = JSON.stringify([priceStamp, getCacheKey(params)]);
   const now = Date.now();
 
   // Check for valid cached entry
@@ -111,14 +114,17 @@ function ProductThumbnail({ documentId }: { documentId: string }): React.JSX.Ele
 interface ServiceCatalogPickerProps {
   value: string;
   selectedLabel?: string;
-  onSelect: (item: ServiceCatalogPickerItem) => void;
+  onSelect: (item: ServiceCatalogPickerItem, priceStamp?: string) => void;
+  /** Identity and revision generation of a pricing surface that can prime prices. */
+  priceStamp?: string;
   /** Called when user adds a custom line item via the dropdown footer. */
   onAddCustom?: (description: string) => void;
   billingMethods?: BillingMethod[];
   itemKinds?: ItemKind[];
   isActive?: boolean;
-  /** When provided, the picker returns the currency-specific rate from service_prices alongside default_rate. */
+  /** When provided, the picker returns the effective rate for that currency. */
   currencyCode?: string;
+  pricingContext?: 'quote';
   /** Shows the picture of products that have one. */
   showProductImages?: boolean;
   placeholder?: string;
@@ -138,6 +144,8 @@ export function ServiceCatalogPicker({
   itemKinds,
   isActive = true,
   currencyCode,
+  pricingContext,
+  priceStamp,
   showProductImages = false,
   placeholder,
   label,
@@ -147,7 +155,7 @@ export function ServiceCatalogPicker({
   debounceMs = 300,
 }: ServiceCatalogPickerProps): React.JSX.Element {
   const { t } = useTranslation('msp/contracts');
-  const lastItemsByIdRef = useRef<Record<string, ServiceCatalogPickerItem>>({});
+  const lastItemsByIdRef = useRef<{ items: Record<string, ServiceCatalogPickerItem>; stamp?: string }>({ items: {} });
   const resolvedPlaceholder = placeholder ?? t('servicePicker.catalog.placeholder', { defaultValue: 'Select item...' });
 
   const loadOptions = useCallback(
@@ -161,13 +169,14 @@ export function ServiceCatalogPicker({
         billing_methods: billingMethods,
         item_kinds: itemKinds,
         currency_code: currencyCode,
+        ...(pricingContext ? { pricing_context: pricingContext } : {}),
         ...(showProductImages ? { include_images: true } : {}),
-      });
+      }, priceStamp);
 
-      lastItemsByIdRef.current = result.items.reduce<Record<string, ServiceCatalogPickerItem>>((acc, item) => {
-        acc[item.service_id] = item;
-        return acc;
-      }, {});
+      lastItemsByIdRef.current = {
+        items: Object.fromEntries(result.items.map((item) => [item.service_id, item])),
+        stamp: priceStamp,
+      };
 
       const options: SelectOption[] = result.items.map((item) => ({
         value: item.service_id,
@@ -189,14 +198,15 @@ export function ServiceCatalogPicker({
 
       return { options, total: result.totalCount };
     },
-    [billingMethods, currencyCode, isActive, itemKinds, showProductImages, t]
+    [billingMethods, currencyCode, isActive, itemKinds, priceStamp, pricingContext, showProductImages, t]
   );
 
   const handleChange = useCallback(
     async (nextValue: string) => {
-      const cached = lastItemsByIdRef.current[nextValue];
+      const { items, stamp } = lastItemsByIdRef.current;
+      const cached = items[nextValue];
       if (cached) {
-        onSelect(cached);
+        onSelect(cached, stamp);
         return;
       }
 

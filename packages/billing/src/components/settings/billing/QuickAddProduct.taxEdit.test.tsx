@@ -11,10 +11,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
  */
 
 const mocks = vi.hoisted(() => ({
-  updateService: vi.fn(),
+  updateServicePricing: vi.fn(),
+  notifyRates: vi.fn(),
   createService: vi.fn(),
   getServiceTypesForSelection: vi.fn(),
-  setServicePrices: vi.fn(),
   createServiceTypeInline: vi.fn(),
   updateServiceTypeInline: vi.fn(),
   deleteServiceTypeInline: vi.fn(),
@@ -30,12 +30,12 @@ const mocks = vi.hoisted(() => ({
   getServiceCategories: vi.fn(),
 }));
 
+vi.mock('@alga-psa/ui/lib/catalogRateNotifications', () => ({ useCatalogRateNotifier: () => mocks.notifyRates }));
 vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
-  updateService: (...args: unknown[]) => mocks.updateService(...args),
+  updateServicePricing: (...args: unknown[]) => mocks.updateServicePricing(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),
   getServiceTypesForSelection: (...args: unknown[]) => mocks.getServiceTypesForSelection(...args),
-  setServicePrices: (...args: unknown[]) => mocks.setServicePrices(...args),
   createServiceTypeInline: (...args: unknown[]) => mocks.createServiceTypeInline(...args),
   updateServiceTypeInline: (...args: unknown[]) => mocks.updateServiceTypeInline(...args),
   deleteServiceTypeInline: (...args: unknown[]) => mocks.deleteServiceTypeInline(...args),
@@ -166,8 +166,8 @@ async function renderEdit(product: any) {
 async function submitAndGetUpdatePayload(product: any) {
   await renderEdit(product);
   fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
-  await waitFor(() => expect(mocks.updateService).toHaveBeenCalledTimes(1));
-  return mocks.updateService.mock.calls[0][1] as Record<string, unknown>;
+  await waitFor(() => expect(mocks.updateServicePricing).toHaveBeenCalledTimes(1));
+  return mocks.updateServicePricing.mock.calls[0][1] as Record<string, unknown>;
 }
 
 describe('QuickAddProduct edit-mode tax selection', () => {
@@ -188,8 +188,7 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     mocks.getServiceCategories.mockResolvedValue([]);
     mocks.getProductInventorySettings.mockResolvedValue(null);
     mocks.listVendorProducts.mockResolvedValue([]);
-    mocks.updateService.mockResolvedValue({ service_id: 'prod-1' });
-    mocks.setServicePrices.mockResolvedValue(undefined);
+    mocks.updateServicePricing.mockResolvedValue({ service_id: 'prod-1' });
   });
   afterEach(cleanup);
 
@@ -208,14 +207,22 @@ describe('QuickAddProduct edit-mode tax selection', () => {
 
     fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
     await waitFor(() => expect(screen.getByText('At least one non-zero price is required')).toBeTruthy());
-    expect(mocks.updateService).not.toHaveBeenCalled();
-    expect(mocks.setServicePrices).not.toHaveBeenCalled();
+    expect(mocks.updateServicePricing).not.toHaveBeenCalled();
 
     fireEvent.change(priceInput, { target: { value: '25' } });
     fireEvent.blur(priceInput);
     fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
-    await waitFor(() => expect(mocks.setServicePrices).toHaveBeenCalledTimes(1));
-    expect(mocks.setServicePrices).toHaveBeenCalledWith('prod-1', [{ currency_code: 'USD', rate: 2500 }]);
+    await waitFor(() => expect(mocks.notifyRates).toHaveBeenCalledWith('prod-1'));
+    expect(mocks.updateServicePricing).toHaveBeenCalledWith('prod-1', expect.any(Object), [{ currency_code: 'USD', rate: 2500 }]);
+  });
+
+  it('keeps the form open and sends no invalidation when the atomic save fails', async () => {
+    mocks.updateServicePricing.mockResolvedValueOnce({ actionError: 'Pricing changed. Retry your edit.' });
+    await renderEdit(productFixture(null));
+    fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
+    expect(await screen.findByText('Pricing changed. Retry your edit.')).toBeTruthy();
+    expect(mocks.notifyRates).not.toHaveBeenCalled();
+    expect(taxSelect()).toBeTruthy();
   });
 
   it('retains a saved tax rate UUID on update', async () => {

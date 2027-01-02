@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
@@ -152,6 +154,7 @@ export default function ProductMarketplacePanel({
   serviceId,
   onCatalogPriceApplied,
 }: ProductMarketplacePanelProps): React.JSX.Element {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [overview, setOverview] = useState<ProductMarketplaceOverview | null>(null);
@@ -427,6 +430,7 @@ export default function ProductMarketplacePanel({
               })
             : t('marketplace.product.toast.published', { defaultValue: 'Catalogue price published.' })
         );
+        if (!res.alreadyApplied) notifyRates(serviceId);
         await loadOverview();
         onCatalogPriceApplied?.();
       }

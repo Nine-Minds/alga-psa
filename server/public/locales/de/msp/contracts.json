@@ -2194,6 +2194,8 @@
       "mixedFrequencyTitle": "Geschätzte Gesamtsumme nach Abrechnungshäufigkeit",
       "perFrequency": "{{amount}} {{period}}",
       "perMonthEquivalent": "ca. {{amount}} pro Monat",
+      "loadingProductPrices": "Produktpreise werden geladen…",
+      "productPricesUnavailable": "Produktpreise nicht verfügbar",
       "savedDraftValueMonthly": "Gespeicherter Entwurfswert: {{amount}} pro Monat"
     },
     "finalChecklist": {

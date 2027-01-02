@@ -518,6 +518,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'contract_pricing_schedules',
   'service_catalog_mode_defaults',
   'service_rate_tiers',
+  'catalog_rate_revisions',
   'service_prices',
   'catalog_price_books',
   'catalog_price_book_staged_prices',

@@ -1738,7 +1738,7 @@ export class ProductMigrationApplier implements EntityApplier {
       cost: hasCost ? record.cost_minor : null,
       cost_currency: costCurrency,
       ...(hasPrice && !context.configuration.priceBook ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
-    });
+    }, { deferRateRevision: Boolean(context.configuration.priceBook) });
 
     return {
       targetEntityType: this.targetEntityType,
@@ -1822,7 +1822,7 @@ export class ServiceMigrationApplier implements EntityApplier {
       is_active: context.configuration.priceBook ? false : record.is_active === 0 ? false : true,
       // The price arrives as a catalog_prices record in the same file.
       default_rate: 0,
-    });
+    }, { deferRateRevision: Boolean(context.configuration.priceBook) });
     return {
       targetEntityType: this.targetEntityType,
       targetEntityId: created.serviceId,

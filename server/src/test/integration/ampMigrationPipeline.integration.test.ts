@@ -17,7 +17,7 @@ import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyH
 import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
-import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { readCatalogRateRevision, runWithTenant, tenantDb } from '@alga-psa/db';
 import { buildUnifiedTicketTimeline } from '@alga-psa/shared/lib/ticketActivity';
 import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
@@ -2541,6 +2541,7 @@ describe('AMP migration pipeline integration', () => {
       const firstId = await seedProduct(fixture, typeId, 'RESUME-1', 'Resume one', 1000);
       const secondId = await seedProduct(fixture, typeId, 'RESUME-2', 'Resume two', 2000);
       await tenantTable(fixture.tenantId, 'service_prices').whereIn('service_id', [firstId, secondId]).update({ effective_date: '2020-01-01' });
+      const revisionBefore = BigInt(await readCatalogRateRevision(db, fixture.tenantId));
       const { migrationJobId, priceBookId } = await stageImport(fixture,
         'SKU,Name,Price\nRESUME-1,Resume one,15.00\nRESUME-2,Resume two,25.00\n',
         { name: 'Resumable two price revision', date: FUTURE_DATE, serviceTypeId: typeId },
@@ -2563,6 +2564,7 @@ describe('AMP migration pipeline integration', () => {
         stopAfterFirst.mockRestore();
       }
       expect(await tenantTable(fixture.tenantId, 'catalog_price_book_staged_prices').where({ migration_job_id: migrationJobId })).toHaveLength(1);
+      expect(BigInt(await readCatalogRateRevision(db, fixture.tenantId))).toBe(revisionBefore);
       // The background worker owns the terminal job transition after the
       // applier reports cancellation; model that persisted transition before
       // exercising the public resume preflight action.
@@ -2579,6 +2581,7 @@ describe('AMP migration pipeline integration', () => {
       expect((await planOf(fixture, migrationJobId)).rows.every((row) => !row.alreadyApplied)).toBe(true);
       const resumed = await apply(fixture, migrationJobId);
       expect(resumed).toMatchObject({ cancelled: false, failed: 0 });
+      expect(BigInt(await readCatalogRateRevision(db, fixture.tenantId))).toBe(revisionBefore + 1n);
       expect(await tenantTable(fixture.tenantId, 'catalog_price_book_staged_prices').where({ migration_job_id: migrationJobId })).toHaveLength(0);
       for (const [id, rate] of [[firstId, 1500], [secondId, 2500]] as const) {
         const published = await pricesOf(fixture, id).where({ price_book_id: priceBookId, effective_date: FUTURE_DATE });

@@ -29,7 +29,7 @@ import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/worksp
 import { BILLING_DETAIL_OF, uncarriedBillingColumns, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
-import { tenantDb } from '@alga-psa/db';
+import { readCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 
@@ -493,6 +493,8 @@ describe('billing details of a full transfer', () => {
     } finally { shared.close(); await coManaged.dispose(); }
 
     const { target, activate } = await transfer(path);
+    expect(BigInt(await readCatalogRateRevision(db, target))).toBeGreaterThan(0n);
+    expect(await readCatalogRateRevision(db, source)).toBe('0');
     const own = (table: string) => db(table).where({ tenant: target });
     const restored = await own('service_catalog').where({ service_name: 'Firewall 9000' }).first();
     expect(restored).toMatchObject({ item_kind: 'product', sku: 'FW-9000', default_rate: '500', cost: '300' });

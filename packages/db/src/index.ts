@@ -359,3 +359,11 @@ export {
 
 // Generic acceptance engine (signed-link decisions); consumers arrive in S31/S33.
 export * from './services/acceptance/acceptanceEngine';
+
+export {
+  advanceCatalogRateRevision,
+  catalogRateFieldsChanged,
+  hasCatalogRateFields,
+  lockCatalogRateFields,
+  readCatalogRateRevision,
+} from './lib/catalogRateRevision';

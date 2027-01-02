@@ -23,7 +23,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
+import { isServiceCatalogPricingError, writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
 import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import {
   normalizeProvenance,
@@ -425,6 +425,7 @@ export const applyServicePriceChange = withAuth(
         return { success: true as const };
       });
     } catch (error) {
+      if (isServiceCatalogPricingError(error)) return actionError(error.message);
       console.error('[servicePriceRolloutActions] applyServicePriceChange failed:', error);
       return actionError(
         'Could not save the price change. No changes were made.',

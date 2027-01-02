@@ -18,6 +18,7 @@ import {
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { resolveContractAuthoringRate } from '../../../lib/contractAuthoringRate';
 
 const isReturnedActionError = (value: unknown): boolean =>
@@ -26,7 +27,7 @@ const isReturnedActionError = (value: unknown): boolean =>
 export interface ContractLineServiceSelection {
   service: IService;
   quantity: number;
-  customRate: number;
+  customRate: number | null;
   configurationType: 'Fixed' | 'Hourly' | 'Usage';
   typeConfig: Partial<
     IContractLineServiceFixedConfig |
@@ -52,8 +53,9 @@ export function ServiceSelectionDialog({
   onServicesSelected,
   existingServiceIds = []
 }: ServiceSelectionDialogProps) {
-  const { t } = useTranslation('msp/service-catalog');
+  const { t } = useTranslation(['msp/service-catalog', 'msp/contracts']);
   const { formatCurrency } = useFormatters();
+  const [partsPricedKitIds, setPartsPricedKitIds] = useState<Set<string>>(new Set());
   const [services, setServices] = useState<IService[]>([]);
   const [filteredServices, setFilteredServices] = useState<IService[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,8 +65,18 @@ export function ServiceSelectionDialog({
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
 
+  const productIds = React.useMemo(
+    () => services.filter((service) => service.item_kind === 'product').map((service) => service.service_id),
+    [services],
+  );
+  const { rates: productRates } = useProductCatalogRates(
+    isOpen && contractLineType === 'Fixed' ? currencyCode : undefined,
+    productIds,
+  );
+
   // Fetch services when dialog opens
   useEffect(() => {
+    let cancelled = false;
     const fetchServices = async () => {
       if (!isOpen) return;
       
@@ -75,8 +87,10 @@ export function ServiceSelectionDialog({
         const servicesResponse = await getServices(1, 999, {
           item_kind: contractLineType === 'Fixed' ? 'any' : 'service',
           is_active: true,
+          ...(contractLineType === 'Fixed' ? { includePartsPricedKitIds: true } : {}),
         });
 
+        if (cancelled) return;
         if (isReturnedActionError(servicesResponse)) {
           setError(getErrorMessage(servicesResponse));
           return;
@@ -98,17 +112,20 @@ export function ServiceSelectionDialog({
           service => !existingServiceIds.includes(service.service_id)
         );
         
+        setPartsPricedKitIds(new Set(servicesResponse.partsPricedKitIds));
         setServices(availableServices);
         setFilteredServices(availableServices);
       } catch (err) {
+        if (cancelled) return;
         console.error('Error fetching services:', err);
         setError(t('serviceSelection.errors.load', { defaultValue: 'Failed to load services' }));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchServices();
+    void fetchServices();
+    return () => { cancelled = true; };
   }, [contractLineType, existingServiceIds, isOpen, t]);
 
   // Filter services based on search query and selected category
@@ -149,6 +166,15 @@ export function ServiceSelectionDialog({
     });
   };
 
+  const resolveRate = (service: IService): number | null | undefined => {
+    if (service.item_kind === 'product') {
+      const catalogRate = productRates[service.service_id];
+      if (catalogRate) return catalogRate.currency_rate;
+      return partsPricedKitIds.has(service.service_id) ? null : undefined;
+    }
+    return resolveContractAuthoringRate(service, currencyCode).rate ?? 0;
+  };
+
   const handleAddServices = async () => {
     if (selectedServices.length === 0) return;
     
@@ -162,13 +188,14 @@ export function ServiceSelectionDialog({
           throw new Error(`Selected service ${serviceId} is no longer available`);
         }
 
-        const resolved = resolveContractAuthoringRate(selectedService, currencyCode);
-        const resolvedRate = resolved.rate ?? 0;
+        // The editor continues to look up a product's price live. A stored
+        // rate is only set when the author explicitly enters an override.
+        const resolvedRate = selectedService.item_kind === 'product' ? null : resolveRate(selectedService) ?? null;
         const typeConfig = contractLineType === 'Hourly'
-          ? { hourly_rate: resolvedRate }
+          ? { hourly_rate: resolvedRate ?? undefined }
           : contractLineType === 'Usage'
             ? {
-                base_rate: resolvedRate,
+                base_rate: resolvedRate ?? undefined,
                 unit_of_measure: selectedService.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
               }
             // A Fixed member's authoring default is the catalog price per unit.
@@ -242,7 +269,7 @@ export function ServiceSelectionDialog({
             <Button
               id="add-selected-services-button"
               onClick={handleAddServices}
-              disabled={selectedServices.length === 0 || adding}
+              disabled={selectedServices.length === 0 || loading || adding || Boolean(error)}
             >
               {adding
                 ? t('serviceSelection.actions.adding', { defaultValue: 'Adding...' })
@@ -355,8 +382,14 @@ export function ServiceSelectionDialog({
                       <TableCell>{service.unit_of_measure}</TableCell>
                       <TableCell>
                         {(() => {
-                          const resolved = resolveContractAuthoringRate(service, currencyCode);
-                          return formatCurrency((resolved.rate ?? 0) / 100, currencyCode);
+                          const rate = resolveRate(service);
+                          if (rate === undefined) return '—';
+                          return rate === null
+                            ? t('msp/contracts:wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
+                                defaultValue: 'No {{currency}} price in the catalog. Enter a unit price.',
+                                currency: currencyCode,
+                              })
+                            : formatCurrency(rate / 100, currencyCode);
                         })()}
                       </TableCell>
                     </TableRow>

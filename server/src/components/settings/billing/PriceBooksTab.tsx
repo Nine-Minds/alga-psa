@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React from 'react';
 import toast from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
@@ -47,6 +49,7 @@ export default function PriceBooksTab({
 }: {
   marketplaceSubscriptionsEnabled?: boolean;
 } = {}): React.JSX.Element {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   const { formatDate } = useFormatters();
   const format = useCurrencyFormat();
@@ -151,15 +154,19 @@ export default function PriceBooksTab({
   const confirmReactivate = async () => {
     if (!reactivate || !reactivate.preview || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}` || reactivatePending) return;
     const result = await makePriceBookActiveAgainAction(reactivate.book.price_book_id, { name: reactivate.name, effectiveDate: iso(reactivate.date), previewToken: reactivate.preview.previewToken });
-    if ('priceBookId' in result) { toast.success(t('priceBooks.toast.reactivated', { defaultValue: 'Price book created.' })); setReactivate(null); await load(); }
+    if ('priceBookId' in result) { notifyRates(); toast.success(t('priceBooks.toast.reactivated', { defaultValue: 'Price book created.' })); setReactivate(null); await load(); }
     else handleError(result);
   };
 
   const runConfirmed = async () => {
     if (!confirm) return;
     const result = confirm.kind === 'withdraw' ? await withdrawPriceBookAction(confirm.book.price_book_id) : await discardPriceBookAction(confirm.book.price_book_id);
-    if ('permissionError' in result || 'error' in result) handleError(result as never);
-    else toast.success(confirm.kind === 'withdraw' ? t('priceBooks.toast.withdrawn', { defaultValue: 'Price book withdrawn.' }) : t('priceBooks.toast.discarded', { defaultValue: 'Draft discarded.' }));
+    if ('removedPrices' in result) {
+      if (result.removedPrices > 0) notifyRates();
+      toast.success(confirm.kind === 'withdraw' ? t('priceBooks.toast.withdrawn', { defaultValue: 'Price book withdrawn.' }) : t('priceBooks.toast.discarded', { defaultValue: 'Draft discarded.' }));
+    } else {
+      handleError(result);
+    }
     setConfirm(null);
     await load();
   };

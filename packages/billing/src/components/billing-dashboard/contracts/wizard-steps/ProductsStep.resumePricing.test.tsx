@@ -16,7 +16,18 @@ const actionMocks = vi.hoisted(() => ({
   getServiceCatalogCostInfo: vi.fn(),
 }));
 
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      status: 'authenticated',
+      data: { user: { tenant: 'test-tenant', id: 'test-user' }, session_id: 'test-session' },
+    }),
+  };
+});
+
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: true }),
   getServiceCatalogRatesForCurrency: actionMocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: actionMocks.getServiceCatalogCostInfo,
 }));
@@ -114,7 +125,7 @@ describe('ProductsStep draft resume pricing', () => {
     cleanup();
   });
 
-  it('hydrates a resumed non-USD catalog-priced product from a cold cache without false alerts and preserves it across remount', async () => {
+  it('hydrates and reloads a resumed non-USD catalog-priced product without false alerts', async () => {
     const ratesDeferred = createDeferred<Record<string, number | null>>();
     const costDeferred = createDeferred<{
       canViewCost: boolean;
@@ -168,12 +179,17 @@ describe('ProductsStep draft resume pricing', () => {
     expect(screen.queryByText(NO_DEFAULT_PRICE)).toBeNull();
     expect((document.getElementById('product-rate-0') as HTMLInputElement).value).toBe('');
 
-    // Unmounting and remounting (e.g. stepping away and back in the wizard) preserves the price with no alerts.
     firstMount.unmount();
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValueOnce({ 'prod-eur-1': 16900 });
+    actionMocks.getServiceCatalogCostInfo.mockResolvedValueOnce({
+      canViewCost: false,
+      items: { 'prod-eur-1': { default_rate: null, cost: null, cost_currency: null } },
+    });
     render(<ResumedProductsHarness currencyCode="EUR" products={resumedProducts} />);
 
-    expect(screen.getByTestId('product-catalog-price-0').textContent).toBe(
-      'Catalog price in EUR: EUR 149.00',
+    expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
+    expect((await screen.findByTestId('product-catalog-price-0')).textContent).toBe(
+      'Catalog price in EUR: EUR 169.00',
     );
     expect(screen.queryByText(/No EUR price in the catalog/i)).toBeNull();
     expect(screen.queryByText(CANNOT_BE_BILLED)).toBeNull();

@@ -131,14 +131,14 @@ async function seedTenantEnvironment(conn: Knex, tenant: string, currencyCode: s
     updated_at: conn.fn.now(),
   });
 
-  const createdProduct = await createProductCore(conn as unknown as Knex.Transaction, tenant, {
+  const createdProduct = await conn.transaction((trx) => createProductCore(trx, tenant, {
     service_name: 'Microsoft 365 Business Premium',
     sku: 'M365-BP',
     description: 'M365 Business Premium seat licence',
     custom_service_type_id: serviceTypeId,
     unit_of_measure: 'seat',
     prices: [{ currency_code: currencyCode, rate: 2200 }],
-  });
+  }));
 
   return {
     serviceTypeId,
@@ -787,11 +787,17 @@ describeDb('Slice S17 — Marketplace Catalog, Spreadsheet Import, Client Alloca
     const { serviceTypeId } = await seedTenantEnvironment(db, tenantId, 'EUR');
     const names = ['Лицензия', 'ライセンス'];
     const serviceIds: string[] = [];
-    for (const service_name of names) {
-      serviceIds.push((await createProductCore(db as unknown as Knex.Transaction, tenantId, {
-        service_name, custom_service_type_id: serviceTypeId, unit_of_measure: 'unit', prices: [{ currency_code: 'EUR', rate: 100 }],
-      })).serviceId);
-    }
+    await db.transaction(async (trx) => {
+      for (const serviceName of names) {
+        const product = await createProductCore(trx, tenantId, {
+          service_name: serviceName,
+          custom_service_type_id: serviceTypeId,
+          unit_of_measure: 'unit',
+          prices: [{ currency_code: 'EUR', rate: 100 }],
+        });
+        serviceIds.push(product.serviceId);
+      }
+    });
     const mapping = { Name: 'name', Cost: 'wholesale_cost', MSRP: 'suggested_retail' };
     const config = async (file: string, costs: [string, string][], effectiveDate: string) => {
       const csvPath = path.join(tempCsvDir, file);

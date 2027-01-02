@@ -59,6 +59,14 @@ vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   getServices: actionMocks.getServices,
 }));
 
+vi.mock('../src/hooks/useProductCatalogRates', () => ({
+  useProductCatalogRates: (_currency: string, serviceIds: string[]) => ({
+    rates: serviceIds.includes('parts-kit') ? { 'parts-kit': { currency_rate: null } } : {},
+    canViewCost: false,
+    isLoading: false,
+  }),
+}));
+
 vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
   applyContractLineServiceMembershipChanges: actionMocks.applyContractLineServiceMembershipChanges,
   getContractLineServicesWithConfigurations: actionMocks.getContractLineServicesWithConfigurations,
@@ -621,6 +629,39 @@ describe('contract line service membership editing', () => {
     expect(actionMocks.applyContractLineServiceMembershipChanges).not.toHaveBeenCalled();
     expect(actionMocks.updateConfiguration).not.toHaveBeenCalled();
     expect(actionMocks.updateContractLine).not.toHaveBeenCalled();
+  });
+
+  it.each([['250', 25000], ['0', 0]])('saves an entered parts-priced kit rate of %s through the outer editor', async (amount, cents) => {
+    actionMocks.getServices.mockResolvedValueOnce({
+      services: [{
+        service_id: 'parts-kit', service_name: 'Parts-priced kit', item_kind: 'product',
+        unit_of_measure: 'kit', default_rate: 0, prices: [{ currency_code: 'USD', rate: 0 }],
+      }],
+      partsPricedKitIds: ['parts-kit'],
+    });
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByText('Parts-priced kit'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add selected services' }));
+
+    expect(actionMocks.getServices).toHaveBeenCalledWith(1, 999, expect.objectContaining({ includePartsPricedKitIds: true }));
+    const rate = document.getElementById('rate-draft-service-config:parts-kit') as HTMLInputElement;
+    expect(rate.value).toBe('');
+    expect.soft(rate.required).toBe(true);
+    expect(actionMocks.saveContractLineEdit).not.toHaveBeenCalled();
+
+    fireEvent.change(rate, { target: { value: amount } });
+    fireEvent.blur(rate);
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+      added_service_ids: ['parts-kit'],
+      members: expect.arrayContaining([
+        expect.objectContaining({ service_id: 'parts-kit', configuration_type: 'Fixed', custom_rate: cents, base_rate: cents }),
+      ]),
+    })));
   });
 
   it('preserves the selected base rate when creating a usage-service configuration', async () => {

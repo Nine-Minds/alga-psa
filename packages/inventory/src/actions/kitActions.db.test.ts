@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import knexLib, { type Knex } from 'knex';
+import { readCatalogRateRevision } from '@alga-psa/db';
 
 const testState = vi.hoisted(() => ({
   trx: null as any,
@@ -8,7 +9,8 @@ const testState = vi.hoisted(() => ({
   user: { user_id: 'kit-action-test-user' },
 }));
 
-vi.mock('@alga-psa/db', () => ({
+vi.mock('@alga-psa/db', async (original) => ({
+  ...await original<typeof import('@alga-psa/db')>(),
   createTenantKnex: vi.fn(async () => ({ knex: testState.trx })),
   withTransaction: vi.fn(async (_db: unknown, callback: (trx: Knex.Transaction) => Promise<unknown>) =>
     callback(testState.trx)),
@@ -197,6 +199,8 @@ describe('kit actions (real DB, rolled back)', () => {
 
   it('T003: updates identity and fixed pricing while rejecting a missing fixed amount', async () => {
     const fixed = await createKit(`Fixed ${randomUUID()}`, 'fixed', 10000);
+    const observerRevision = await readCatalogRateRevision(knex, testState.tenant);
+    expect(await readCatalogRateRevision(testState.trx, testState.tenant)).toBe(String(BigInt(observerRevision) + 1n));
     const updated = await updateKitProduct(fixed.service_id, {
       service_name: 'Updated fixed kit',
       sku: `UPDATED-${randomUUID().slice(0, 8)}`,
@@ -215,6 +219,8 @@ describe('kit actions (real DB, rolled back)', () => {
     expect(Number(catalog.default_rate)).toBe(15000);
     expect(settings).toMatchObject({ kit_pricing_mode: 'fixed' });
     expect(Number(settings.kit_fixed_price)).toBe(15000);
+    expect(await readCatalogRateRevision(testState.trx, testState.tenant)).toBe(String(BigInt(observerRevision) + 1n));
+    expect(await readCatalogRateRevision(knex, testState.tenant)).toBe(observerRevision);
 
     const sum = await createKit(`Sum ${randomUUID()}`);
     expect(await updateKitProduct(sum.service_id, { kit_pricing_mode: 'fixed' })).toMatchObject({

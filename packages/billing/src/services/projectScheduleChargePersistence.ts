@@ -1,7 +1,7 @@
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import type { IBillingCharge, IClient } from '@alga-psa/types';
 import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
@@ -173,6 +173,7 @@ async function ensureProjectScheduleExportServices(
         item_kind: 'service',
         is_active: true,
       }).returning('service_id');
+      await advanceCatalogRateRevision(trx, tenant);
     }
     result[definition.chargeType] = String(service.service_id);
   }

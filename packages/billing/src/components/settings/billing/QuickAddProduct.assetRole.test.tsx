@@ -6,10 +6,9 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 /** QuickAddProduct asset_role persistence and serialized hint (S20 / F054). */
 
 const mocks = vi.hoisted(() => ({
-  updateService: vi.fn(),
+  updateServicePricing: vi.fn(),
   createService: vi.fn(),
   getServiceTypesForSelection: vi.fn(),
-  setServicePrices: vi.fn(),
   createServiceTypeInline: vi.fn(),
   updateServiceTypeInline: vi.fn(),
   deleteServiceTypeInline: vi.fn(),
@@ -27,10 +26,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
-  updateService: (...args: unknown[]) => mocks.updateService(...args),
+  updateServicePricing: (...args: unknown[]) => mocks.updateServicePricing(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),
   getServiceTypesForSelection: (...args: unknown[]) => mocks.getServiceTypesForSelection(...args),
-  setServicePrices: (...args: unknown[]) => mocks.setServicePrices(...args),
   createServiceTypeInline: (...args: unknown[]) => mocks.createServiceTypeInline(...args),
   updateServiceTypeInline: (...args: unknown[]) => mocks.updateServiceTypeInline(...args),
   deleteServiceTypeInline: (...args: unknown[]) => mocks.deleteServiceTypeInline(...args),
@@ -159,8 +157,7 @@ describe('QuickAddProduct asset role (F054)', () => {
     mocks.getServiceTypesForSelection.mockResolvedValue([{ id: 'st1', name: 'Hardware', is_standard: false }]);
     mocks.getServiceCategories.mockResolvedValue([]);
     mocks.listVendorProducts.mockResolvedValue([]);
-    mocks.updateService.mockResolvedValue({ service_id: 'prod-role-1' });
-    mocks.setServicePrices.mockResolvedValue(undefined);
+    mocks.updateServicePricing.mockResolvedValue({ service_id: 'prod-role-1' });
     mocks.updateInventorySettings.mockResolvedValue({});
     flagState.assetCheckout = false;
   });

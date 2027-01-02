@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   return {
     knex: { fn: { now: () => 'now' } },
     trx,
+    advanceCatalogRateRevision: vi.fn(async () => undefined),
     persistTenantOnboardingProgress: vi.fn(async () => undefined),
     saveTenantOnboardingProgress: vi.fn(async () => {
       throw new Error('Transaction callbacks must not use the public progress action');
@@ -36,6 +37,7 @@ function queryFor(table: string) {
 }
 
 vi.mock('@alga-psa/db', () => ({
+  advanceCatalogRateRevision: mocks.advanceCatalogRateRevision,
   createTenantKnex: vi.fn(async () => ({ knex: mocks.knex })),
   tenantDb: vi.fn(() => ({
     table: (table: string) => queryFor(table),
@@ -129,6 +131,7 @@ describe('transaction-owned onboarding progress persistence', () => {
       priorities: [],
     })).resolves.toMatchObject({ success: true });
 
+    expect(mocks.advanceCatalogRateRevision).toHaveBeenCalledExactlyOnceWith(mocks.trx, 'tenant-1');
     expect(mocks.withTransaction).toHaveBeenCalledTimes(4);
     expect(mocks.persistTenantOnboardingProgress).toHaveBeenCalledTimes(4);
     for (const [activeTrx, tenant] of mocks.persistTenantOnboardingProgress.mock.calls) {

@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { primeProductCatalogRates, useProductCatalogRates } from '../../../../hooks/useProductCatalogRates';
+import { useProductCatalogRates } from '../../../../hooks/useProductCatalogRates';
 import { isProductMissingPrice } from '../../../../lib/productPricingStatus';
 import { productUnitMarginCents } from '../../../../lib/productUnitMargin';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
@@ -43,7 +43,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
   // The draft holds only what the user chose (product, quantity, override). Catalog price and
   // cost always come from the shared lookup keyed by (contract currency, service id) — the same
   // one the Review step and Contract Lines use — so nothing here can go stale or drift by row.
-  const { rates: catalogRates, canViewCost } = useProductCatalogRates(
+  const { rates: catalogRates, canViewCost, isLoading, pickerStamp, prime } = useProductCatalogRates(
     data.currency_code,
     data.product_services.map((line) => line.service_id),
   );
@@ -62,12 +62,11 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
     updateData({ product_services: next });
   };
 
-  const handleProductChange = (index: number, item: ServiceCatalogPickerItem) => {
+  const handleProductChange = (index: number, item: ServiceCatalogPickerItem, priceStamp?: string) => {
     // The picker row was fetched in the contract currency: hand its price to the shared lookup
     // so the row is priced at once (the lookup still fetches cost).
-    primeProductCatalogRates(data.currency_code, item.service_id, {
+    prime(item.service_id, priceStamp, {
       currency_rate: item.currency_rate ?? null,
-      default_rate: item.default_rate ?? null,
     });
     const next = [...data.product_services];
     next[index] = {
@@ -98,7 +97,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
 
   return (
     <ReflectionContainer id="products-step">
-      <div className="space-y-field">
+      <div className="space-y-field" aria-busy={isLoading}>
         <div className="mb-block">
           <h3 className="text-lg font-semibold mb-title">{t('wizardProducts.heading', { defaultValue: 'Products' })}</h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -126,10 +125,9 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             const lookup = line.service_id ? catalogRates[line.service_id] : undefined;
             // undefined = not known yet (lookup in flight): claim nothing about the price meanwhile.
             const currencyRate: number | null | undefined = lookup?.currency_rate;
-            const legacyDefaultRate = lookup?.default_rate ?? null;
             const isMissingPrice = isProductMissingPrice(line, lookup);
             const effectiveUnitPrice =
-              line.custom_rate ?? (currencyRate != null && currencyRate > 0 ? currencyRate : null);
+              line.custom_rate ?? currencyRate ?? null;
             const showCost = canViewCost && lookup?.cost != null;
             const costCurrency = lookup?.cost_currency ?? null;
             const costInOtherCurrency = Boolean(costCurrency && costCurrency !== data.currency_code);
@@ -164,7 +162,8 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       id={`product-select-${index}`}
                       value={line.service_id}
                       selectedLabel={line.service_name}
-                      onSelect={(item) => handleProductChange(index, item)}
+                      onSelect={(item, stamp) => handleProductChange(index, item, stamp)}
+                      priceStamp={pickerStamp}
                       itemKinds={['product']}
                       currencyCode={data.currency_code}
                       placeholder={t('wizardProducts.labels.selectProductPlaceholder', {
@@ -190,19 +189,20 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
 
                     <div className="space-y-label">
                       <Label htmlFor={`product-rate-${index}`} className="text-sm">
-                        {t('wizardProducts.labels.overrideUnitPriceOptional', {
-                          defaultValue: 'Override unit price (optional)',
-                        })}
+                        {isMissingPrice
+                          ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
+                          : t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })}
                       </Label>
                       <CurrencyInput
                         id={`product-rate-${index}`}
+                        required={isMissingPrice}
                         currencyCode={data.currency_code}
                         value={line.custom_rate !== undefined ? line.custom_rate / 100 : undefined}
                         onChange={(amount) => handleOverrideChange(index, amount)}
                         placeholder=""
                         containerClassName="w-40"
                       />
-                      {currencyRate != null && currencyRate > 0 ? (
+                      {currencyRate != null ? (
                         <div className="text-xs text-muted-foreground" data-testid={`product-catalog-price-${index}`}>
                           {t('wizardProducts.labels.catalogPriceInCurrency', {
                             defaultValue: 'Catalog price in {{currency}}:',
@@ -212,18 +212,10 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                         </div>
                       ) : isMissingPrice ? (
                         <div className="text-xs text-amber-700">
-                          {legacyDefaultRate !== null && legacyDefaultRate > 0
-                            ? t('wizardProducts.validation.noCurrencyPriceWithLegacyHint', {
-                                defaultValue:
-                                  'No {{currency}} price in the catalog. Legacy default rate: {{rate}}. Enter a unit price in {{currency}}.',
-                                currency: data.currency_code,
-                                rate: (legacyDefaultRate / 100).toFixed(2),
-                              })
-                            : t('wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
-                                defaultValue:
-                                  'No {{currency}} price in the catalog. Enter a unit price.',
-                                currency: data.currency_code,
-                              })}
+                          {t('wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
+                            defaultValue: 'No {{currency}} price in the catalog. Enter a unit price.',
+                            currency: data.currency_code,
+                          })}
                         </div>
                       ) : null}
                       {showCost ? (

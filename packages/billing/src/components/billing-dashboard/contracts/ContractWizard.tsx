@@ -593,7 +593,8 @@ export function ContractWizard({
 
   // Share the module-level catalog pricing cache across steps so step 2
   // validation, the Skip guard, and step 5 Finish checks stay in sync with
-  // ProductsStep and ReviewContractStep without duplicate fetches.
+  // ProductsStep and ReviewContractStep without duplicate fetches. During
+  // refresh an evicted price is unknown, and explicit overrides still validate.
   const productServiceIds = useMemo(
     () =>
       open && !isTemplateMode

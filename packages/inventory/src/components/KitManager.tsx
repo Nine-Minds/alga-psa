@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, RefreshCw, ShoppingCart } from 'lucide-react';
@@ -110,6 +112,7 @@ function isReturnedActionError(value: unknown): value is ReturnedActionError {
 }
 
 export function KitManager({ initialKits, serviceTypes, componentCandidates: initialCandidates }: KitManagerProps) {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('features/inventory');
   const [kits, setKits] = useState<KitSummary[]>(initialKits || []);
   const [candidates, setCandidates] = useState<KitComponentCandidate[]>(initialCandidates || []);
@@ -310,6 +313,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         setCreateError(getErrorMessage(created));
         return;
       }
+      notifyRates(created.service_id);
       closeCreateDialog();
       await refreshKits();
       setSelectedKitId(created.service_id);
@@ -342,6 +346,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         toast.error(getErrorMessage(updated));
         return;
       }
+      notifyRates(updated.service_id);
       setDetail(updated);
       setPricingMode(updated.kit_pricing_mode);
       setFixedPriceInput(centsToInput(updated.kit_fixed_price));

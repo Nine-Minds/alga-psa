@@ -12,7 +12,7 @@
  * propagate as `ServiceCatalogPricingError`.
  */
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, tenantDb } from '@alga-psa/db';
 import { resolveCatalogUnitForCreate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
@@ -48,7 +48,8 @@ export interface ServiceCoreWriteResult {
 export async function createServiceCore(
   trx: Knex.Transaction,
   tenant: string,
-  input: ServiceCoreInput
+  input: ServiceCoreInput,
+  options: { deferRateRevision?: boolean } = {},
 ): Promise<ServiceCoreWriteResult> {
   const { prices, scheduled_prices: scheduledPrices, ...serviceInput } = input;
   // default_rate is the mirror of the primary price; derive it from prices[0]
@@ -90,6 +91,7 @@ export async function createServiceCore(
     });
   }
 
+  if (!options.deferRateRevision) await advanceCatalogRateRevision(trx, tenant);
   return {
     serviceId: created.service_id,
     itemKind: created.item_kind as 'service' | 'product',

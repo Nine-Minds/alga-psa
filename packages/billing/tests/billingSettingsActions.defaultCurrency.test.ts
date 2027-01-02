@@ -32,6 +32,7 @@ const mockState: MockState = {
 const mockCreateTenantKnex = vi.fn(async () => ({ knex: {} }));
 const mockHasPermission = vi.fn(async () => true);
 const mockLockTenantBilling = vi.fn(async () => undefined);
+const mockAdvanceCatalogRateRevision = vi.fn(async () => undefined);
 const mockSyncDefaultContractCurrency = vi.fn(async (_trx: unknown, params: { clientId: string; targetCurrencyCode: string }) => {
   if (mockState.blockedClientIds.has(params.clientId)) {
     return {
@@ -172,6 +173,7 @@ const mockWithTransaction = vi.fn(
 );
 
 vi.mock('@alga-psa/db', () => ({
+  advanceCatalogRateRevision: mockAdvanceCatalogRateRevision,
   createTenantKnex: (...args: unknown[]) => mockCreateTenantKnex(...args),
   withTransaction: (...args: unknown[]) => mockWithTransaction(...args),
   tenantDb: (conn: any, tenant: string) => ({
@@ -333,6 +335,7 @@ describe('updateDefaultBillingSettings — default currency', () => {
     expect(settingsUpdates()[0]?.payload).toMatchObject({
       default_currency_code: 'AUD',
     });
+    expect(mockAdvanceCatalogRateRevision).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'tenant-1');
   });
 
   it('locks the settings row before deciding whether to propagate', async () => {
@@ -564,6 +567,7 @@ describe('updateDefaultBillingSettings — client currency propagation', () => {
     expect(result).not.toHaveProperty('propagatedClientCount');
     expect(clientUpdates()).toHaveLength(0);
     expect(mockState.clients.map((client) => client.default_currency_code)).toEqual(['USD', 'EUR', 'USD']);
+    expect(mockAdvanceCatalogRateRevision).not.toHaveBeenCalled();
   });
 
   it('does not touch clients for an unrelated partial billing-settings save', async () => {

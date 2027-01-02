@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -98,6 +100,7 @@ const nextMonthBoundary = (): Date => {
 };
 
 export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceSubscriptionsEnabled: marketplaceSubscriptionsEnabledProp = false }: Props): React.JSX.Element {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/billing-settings');
   const { t: tImport } = useTranslation('msp/settings');
   const { t: tCommon } = useTranslation('common');
@@ -356,6 +359,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         if (generation !== responseGeneration.current) return;
         if ('error' in current) continue;
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(current.jobState)) {
+          if (current.revisionPublished && (current.bookStatus === 'scheduled' || current.bookStatus === 'superseded')) notifyRates();
           setReport(current); setStep('result'); onApplied(); return;
         }
       }
@@ -387,6 +391,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
           continue;
         }
         if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(persisted.jobState)) {
+          if (persisted.revisionPublished && (persisted.bookStatus === 'scheduled' || persisted.bookStatus === 'superseded')) notifyRates();
           setReport(persisted); setStep('result'); onApplied(); return;
         }
         if (['needs_configuration', 'ready', 'blocked'].includes(persisted.jobState)) {

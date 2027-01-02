@@ -11,7 +11,7 @@
  * Placement: EE (`ee/server/src`) — paid Pro/Enterprise capability.
  */
 import type { Knex } from 'knex';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { advanceCatalogRateRevision, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IContractLineUnitPricingRevision, IServicePrice } from '@alga-psa/types';
 import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
 import {
@@ -1747,10 +1747,12 @@ export async function applyCatalogPricingPublication(
     // (effective-today primary currency). Future-dated writes never move `default_rate`.
     let defaultRateUpdated = false;
     if (writeResult.servicePatch.default_rate !== undefined) {
-      await tenantDb(trx, tenant)
+      const updated = await tenantDb(trx, tenant)
         .table('service_catalog')
         .where({ service_id: input.serviceId })
+        .whereRaw('default_rate IS DISTINCT FROM ?', [writeResult.servicePatch.default_rate])
         .update({ default_rate: writeResult.servicePatch.default_rate });
+      if (updated > 0) await advanceCatalogRateRevision(trx, tenant);
       defaultRateUpdated = true;
     }
 

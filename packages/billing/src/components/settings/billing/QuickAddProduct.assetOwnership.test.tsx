@@ -6,10 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 /** QuickAddProduct default asset ownership (S7 / F014, T007). */
 
 const mocks = vi.hoisted(() => ({
-  updateService: vi.fn(),
+  updateServicePricing: vi.fn(),
   createService: vi.fn(),
   getServiceTypesForSelection: vi.fn(),
-  setServicePrices: vi.fn(),
   createServiceTypeInline: vi.fn(),
   updateServiceTypeInline: vi.fn(),
   deleteServiceTypeInline: vi.fn(),
@@ -27,10 +26,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
-  updateService: (...args: unknown[]) => mocks.updateService(...args),
+  updateServicePricing: (...args: unknown[]) => mocks.updateServicePricing(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),
   getServiceTypesForSelection: (...args: unknown[]) => mocks.getServiceTypesForSelection(...args),
-  setServicePrices: (...args: unknown[]) => mocks.setServicePrices(...args),
   createServiceTypeInline: (...args: unknown[]) => mocks.createServiceTypeInline(...args),
   updateServiceTypeInline: (...args: unknown[]) => mocks.updateServiceTypeInline(...args),
   deleteServiceTypeInline: (...args: unknown[]) => mocks.deleteServiceTypeInline(...args),
@@ -155,8 +153,7 @@ describe('QuickAddProduct default asset ownership', () => {
     mocks.getServiceTypesForSelection.mockResolvedValue([{ id: 'st1', name: 'Standard', is_standard: false }]);
     mocks.getServiceCategories.mockResolvedValue([]);
     mocks.listVendorProducts.mockResolvedValue([]);
-    mocks.updateService.mockResolvedValue({ service_id: 'prod-1' });
-    mocks.setServicePrices.mockResolvedValue(undefined);
+    mocks.updateServicePricing.mockResolvedValue({ service_id: 'prod-1' });
     mocks.updateInventorySettings.mockResolvedValue({});
   });
   afterEach(cleanup);

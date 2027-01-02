@@ -3,22 +3,55 @@
 import React from 'react';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import toast from 'react-hot-toast';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetProductCatalogRatesCache, useProductCatalogRates } from '@alga-psa/billing/hooks/useProductCatalogRates';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 
 const actions = vi.hoisted(() => ({
   list: vi.fn(),
   preview: vi.fn(),
   activate: vi.fn(),
+  discard: vi.fn(),
+  withdraw: vi.fn(),
+  rates: vi.fn(),
+  postMessage: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/priceBookActions', () => ({
   listPriceBooksAction: actions.list,
   previewMakePriceBookActiveAgainAction: actions.preview,
   makePriceBookActiveAgainAction: actions.activate,
-  discardPriceBookAction: vi.fn(),
+  discardPriceBookAction: actions.discard,
   downloadPriceBookCsvAction: vi.fn(),
-  withdrawPriceBookAction: vi.fn(),
+  withdrawPriceBookAction: actions.withdraw,
+}));
+vi.mock('react-hot-toast', () => {
+  const toast = { success: vi.fn(), error: vi.fn(), custom: vi.fn() };
+  return { toast, default: toast };
+});
+vi.mock('next-auth/react', async () => {
+  const { createContext } = await import('react');
+  return {
+    SessionContext: createContext({
+      data: { user: { tenant: 'tenant-a', id: 'user-a' }, session_id: 'session-a' },
+      status: 'authenticated',
+    }),
+  };
+});
+vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getProductCatalogRateRevision: vi.fn(async () => ({
+    tenant: 'tenant-a', userId: 'user-a', revision: '1', canViewCost: false,
+  })),
+  getServiceCatalogRatesForCurrency: actions.rates,
+  getServiceCatalogCostInfo: vi.fn(async () => ({
+    canViewCost: false,
+    items: {
+      first: { cost: null, cost_currency: null },
+      second: { cost: null, cost_currency: null },
+    },
+  })),
 }));
 const localeState = vi.hoisted(() => ({ resources: null as null | Record<string, unknown> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -61,6 +94,91 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null })
 vi.mock('../../components/settings/billing/PriceBookImportDialog', () => ({ default: () => null }));
 
 import PriceBooksTab from '../../components/settings/billing/PriceBooksTab';
+
+describe('catalog rate refresh after price book removal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetProductCatalogRatesCache();
+    localeState.resources = null;
+    vi.stubGlobal('BroadcastChannel', class {
+      postMessage = actions.postMessage;
+      close() {}
+    });
+    actions.rates.mockResolvedValue({ first: 150, second: 200 });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function confirmRemoval(kind: 'Discard' | 'Withdraw', children?: React.ReactNode) {
+    actions.list.mockResolvedValue([{
+      price_book_id: 'book-1', name: 'Test book', effective_date: '2026-01-01',
+      displayStatus: kind === 'Discard' ? 'draft' : 'scheduled',
+      itemCount: 2, currencyCount: 1, appliedByName: null, applied_at: null, importJobIds: [],
+    }]);
+    render(<><PriceBooksTab />{children}</>);
+    await screen.findByText('Test book');
+    fireEvent.click(screen.getByRole('button', { name: 'Price book actions' }));
+    fireEvent.click(screen.getByRole('button', { name: kind }));
+    const confirm = document.getElementById('price-book-confirm-dialog-confirm')!;
+    return () => fireEvent.click(confirm);
+  }
+
+  function PricingSubscriber() {
+    const { rates } = useProductCatalogRates('USD', ['first', 'second']);
+    return <output>
+      {rates.first?.currency_rate ?? '—'} / {rates.second?.currency_rate ?? '—'}
+    </output>;
+  }
+
+  it('refreshes both warmed prices and sends one tenant-wide hint after discard succeeds', async () => {
+    const confirm = await confirmRemoval('Discard', <PricingSubscriber />);
+    await screen.findByText('150 / 200');
+    let finishDiscard!: (result: { success: true; removedPrices: number }) => void;
+    actions.discard.mockReturnValueOnce(new Promise((resolve) => { finishDiscard = resolve; }));
+    confirm();
+    expect(actions.discard).toHaveBeenCalledExactlyOnceWith('book-1');
+    expect(actions.postMessage).not.toHaveBeenCalled();
+    expect(screen.getByText('150 / 200')).toBeDefined();
+
+    actions.rates.mockResolvedValue({ first: 100, second: null });
+    await act(async () => finishDiscard({ success: true, removedPrices: 2 }));
+    expect(screen.getByText('100 / —')).toBeDefined();
+    expect(actions.rates).toHaveBeenCalledTimes(2);
+    expect(actions.postMessage).toHaveBeenCalledExactlyOnceWith({ tenant: 'tenant-a', serviceId: undefined });
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Draft discarded.');
+  });
+
+  it.each([
+    ['staged-only discard', { success: true, removedPrices: 0 }],
+    ['permission failure', permissionError('Permission denied')],
+    ['transaction failure', actionError('Discard rolled back')],
+    ['rejected book status', actionError('Only a draft price book can be discarded')],
+  ])('sends no hint after %s', async (_scenario, result) => {
+    actions.discard.mockResolvedValueOnce(result);
+    const confirm = await confirmRemoval('Discard');
+    confirm();
+    await waitFor(() => expect(actions.list).toHaveBeenCalledTimes(2));
+    expect(actions.discard).toHaveBeenCalledExactlyOnceWith('book-1');
+    expect(actions.postMessage).not.toHaveBeenCalled();
+    if ('success' in result) {
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith('Draft discarded.');
+    } else {
+      const errorToast = 'permissionError' in result ? toast.custom : toast.error;
+      expect(errorToast).toHaveBeenCalledOnce();
+      expect(toast.success).not.toHaveBeenCalled();
+    }
+  });
+
+  it('still sends one tenant-wide hint after a withdrawal removes prices', async () => {
+    actions.withdraw.mockResolvedValueOnce({ removedPrices: 2 });
+    const confirm = await confirmRemoval('Withdraw');
+    confirm();
+    await waitFor(() => expect(actions.list).toHaveBeenCalledTimes(2));
+    expect(actions.withdraw).toHaveBeenCalledExactlyOnceWith('book-1');
+    expect(actions.postMessage).toHaveBeenCalledExactlyOnceWith({ tenant: 'tenant-a', serviceId: undefined });
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Price book withdrawn.');
+  });
+});
 
 describe('price-book reactivation impact details', () => {
   beforeEach(() => {

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createHash } from 'node:crypto';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { advanceCatalogRateRevision, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { featureFlags } from '@alga-psa/core/server';
@@ -353,7 +353,9 @@ export const makePriceBookActiveAgainAction = withAuth(async (
           actorUserId: user.user_id,
         });
         if (written.servicePatch.default_rate !== undefined) {
-          await tenantDb(trx, tenant).table('service_catalog').where({ service_id: serviceId }).update(written.servicePatch);
+          const updated = await tenantDb(trx, tenant).table('service_catalog').where({ service_id: serviceId })
+            .whereRaw('default_rate IS DISTINCT FROM ?', [written.servicePatch.default_rate]).update(written.servicePatch);
+          if (updated > 0) await advanceCatalogRateRevision(trx, tenant);
         }
       }
       await markPriceBookApplied(trx, tenant, book.price_book_id, user.user_id);
@@ -397,19 +399,20 @@ export const withdrawPriceBookAction = withAuth(async (
   }
 });
 
-/** Discards a draft price book. A draft has no catalog rows, so nothing else changes. */
+/** Discards a draft and reports any catalog price rows removed with it. */
 export const discardPriceBookAction = withAuth(async (
   user,
   { tenant },
   priceBookId: string,
-): Promise<{ success: true } | PriceBookActionError> => {
+): Promise<{ success: true; removedPrices: number } | PriceBookActionError> => {
   const denied = await gate(user, tenant, [['service', 'update']]);
   if (denied) return denied;
   const { knex } = await createTenantKnex();
   try {
-    await withTransaction(knex, (trx: Knex.Transaction) => discardDraftPriceBook(trx, tenant, priceBookId, user.user_id));
+    const { removedPrices } = await withTransaction(knex, (trx: Knex.Transaction) =>
+      discardDraftPriceBook(trx, tenant, priceBookId, user.user_id));
     revalidatePath('/msp/settings/billing');
-    return { success: true as const };
+    return { success: true, removedPrices };
   } catch (error) {
     return failure(error, 'msp/billing-settings:priceBooks.errors.discardFailed');
   }

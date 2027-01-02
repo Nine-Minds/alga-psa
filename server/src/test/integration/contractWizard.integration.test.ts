@@ -366,6 +366,37 @@ describe('createClientContractFromWizard', () => {
       createdIds.clientId = await insertClient(db, tenantId, `${name} Client`);
     }
 
+    it.each([undefined, 2400, 0])('requires an explicit contract rate for a parts-priced kit (override %s)', async (custom_rate) => {
+      await seedCatalog('fixed', 'product', 'Parts-priced Kit');
+      const serviceId = createdIds.serviceId!;
+      await tenantTable(db, tenantId, 'service_catalog').where({ service_id: serviceId }).update({
+        billing_method: 'usage', default_rate: 0,
+      });
+      await tenantTable(db, tenantId, 'product_inventory_settings').insert({
+        tenant: tenantId, service_id: serviceId, is_kit: true, kit_pricing_mode: 'sum',
+      });
+      await tenantTable(db, tenantId, 'service_prices').insert({
+        tenant: tenantId, service_id: serviceId, currency_code: 'USD', rate: 0, effective_date: '1970-01-01',
+      });
+
+      const submission = finishCreate(createdIds.clientId!, {
+        contract_name: 'Parts-priced Kit Agreement',
+        currency_code: 'USD',
+        billing_frequency: 'monthly',
+        product_services: [{ service_id: serviceId, quantity: 1, custom_rate }],
+      });
+      if (custom_rate === undefined) {
+        await expect(submission).rejects.toThrow(/do not have USD pricing.*Parts-priced Kit/i);
+      } else {
+        const result = await submission;
+        const lines = await linesOf(result.contract_id);
+        const member = await tenantTable(db, tenantId, 'contract_line_service_configuration')
+          .where({ contract_line_id: lines[0].contract_line_id, service_id: serviceId }).first('custom_rate');
+        expect(member?.custom_rate).not.toBeNull();
+        expect(Number(member?.custom_rate)).toBe(custom_rate);
+      }
+    });
+
     it('an annual Products contract created in advance stores advance and its service periods follow it', async () => {
       createdIds = {};
       await seedCatalog('fixed', 'product', 'Advance Annual Product');

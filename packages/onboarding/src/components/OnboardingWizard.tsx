@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
@@ -60,6 +62,7 @@ export function OnboardingWizard({
   isRevisit = false,
   productCode = 'psa',
 }: OnboardingWizardProps) {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/onboarding');
   const activeStepIndexes = getOnboardingWizardStepIndexes(productCode);
   const requiredStepPositions = getOnboardingWizardRequiredStepPositions(productCode);
@@ -363,6 +366,7 @@ export function OnboardingWizard({
               }
               // Store service ID
               if (billingResult.data?.serviceId) {
+                notifyRates(billingResult.data.serviceId);
                 setWizardData(prev => ({ ...prev, serviceId: billingResult.data.serviceId }));
               }
             }

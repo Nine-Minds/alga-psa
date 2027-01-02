@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, lockCatalogRateFields, tenantDb } from '@alga-psa/db';
 import { AMP_212_TABLES, workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { ownRows } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
@@ -258,7 +258,7 @@ export async function matchSeededRow(
     const replaced = target && (await context.rowsFromBefore(trx, table, key)).some(existing => String(existing[key]) === target && stillTheSame(entity, existing, native));
     if (entity === 'services') await freeProductCodes(own, context, native, replaced ? target : undefined);
     if (replaced) {
-      if (entity === 'services') await clearSetUp(own, target);
+      if (entity === 'services') await clearSetUp(trx, context.tenant, target);
       await align(trx, context, entity, target, native, payload);
       return matched(target);
     }
@@ -276,7 +276,7 @@ export async function matchSeededRow(
       if (NATURAL_KEYS[entity]) { await align(trx, context, entity, target, native, payload); return matched(id); }
       if (!rule.shared && await claimed(trx, context, entity, target)) continue;
       if (!spelledSame(existing) && await spelledSameElsewhere(trx, context, entity, rule, existing, native, payload)) continue;
-      if (entity === 'services') await clearSetUp(own, target);
+      if (entity === 'services') await clearSetUp(trx, context.tenant, target);
       if (alignedBy(rule, payload)) await align(trx, context, entity, target, native, payload);
       if (entity === 'work_statuses' && flag(existing.is_closed) !== flag(native.is_closed) && !(existing.is_default && native.is_closed)) {
         // No ticket uses this status yet, and the restored ones rely on what it means.
@@ -311,11 +311,23 @@ async function align(trx: Knex.Transaction, context: ApplierContext, entity: Amp
   }
   for (const column of RULES[entity]?.keeps ?? []) delete values[column];
   if (entity === 'work_categories') await freeStandardCategory(tenantDb(trx, context.tenant), values, target);
-  if (Object.keys(values).length) await tenantDb(trx, context.tenant).table(table).where({ [key]: target }).update(values);
+  if (!Object.keys(values).length) return;
+  const previous = entity === 'services' ? await lockCatalogRateFields(trx, context.tenant, target, values) : undefined;
+  const update = tenantDb(trx, context.tenant).table(table).where({ [key]: target }).update(values);
+  if (!previous) {
+    await update;
+    return;
+  }
+  const [updated] = await update.returning('*');
+  if (updated && catalogRateFieldsChanged(previous, updated)) await advanceCatalogRateRevision(trx, context.tenant);
 }
 
-async function clearSetUp(own: ReturnType<typeof tenantDb>, item: string): Promise<void> {
-  for (const [table, column] of Object.entries(SET_UP_WITH_ITEM)) await own.table(table).where({ [column]: item }).delete();
+async function clearSetUp(trx: Knex.Transaction, tenant: string, item: string): Promise<void> {
+  const own = tenantDb(trx, tenant);
+  for (const [table, column] of Object.entries(SET_UP_WITH_ITEM)) {
+    const removed = await own.table(table).where({ [column]: item }).delete();
+    if (table === 'service_prices' && removed > 0) await advanceCatalogRateRevision(trx, tenant);
+  }
 }
 
 /**

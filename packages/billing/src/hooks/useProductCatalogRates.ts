@@ -1,183 +1,330 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { SessionContext } from 'next-auth/react';
 import {
+  getProductCatalogRateRevision,
   getServiceCatalogCostInfo,
   getServiceCatalogRatesForCurrency,
 } from '@alga-psa/billing/actions/serviceActions';
+import { useActionPolling } from '@alga-psa/ui/hooks/useActionPolling';
+import { subscribeToCatalogRateChanges } from '@alga-psa/ui/lib/catalogRateNotifications';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
-/**
- * Catalog pricing for one product in a given contract currency. This is the ONE
- * lookup the contract wizard's Products step, its Review step and the Contract
- * Lines tab share, so they cannot disagree about what a catalog-priced product
- * is worth.
- *
- * Every price is keyed by its identity, (contract currency, service id) — never
- * by a row position and never copied onto a draft row — so removing a row,
- * leaving a step, resuming a draft or changing the contract currency cannot
- * attach a price to the wrong product or the wrong currency.
- */
 export interface ProductCatalogRates {
-  /** `service_prices.rate` in the contract currency (minor units); null when the catalog has none. */
   currency_rate: number | null;
-  /** Legacy currency-untagged `service_catalog.default_rate` (minor units). */
-  default_rate: number | null;
-  /** Catalog cost (minor units). Null when absent OR when the caller may not see cost. */
   cost: number | null;
-  /** Currency of `cost`; it can differ from the contract currency and is never converted. */
   cost_currency: string | null;
 }
 
 interface CacheEntry extends ProductCatalogRates {
-  fetchedAt: number;
-  /**
-   * False for an entry primed from a picker selection: its price is known but its
-   * cost (and the caller's cost visibility) is not, so the hook still fetches it.
-   */
   complete: boolean;
 }
 
-const CACHE_TTL_MS = 30_000;
-// Per contract currency, then per service id.
-const cache = new Map<string, Map<string, CacheEntry>>();
-const inFlight = new Map<string, Promise<void>>();
-let cachedCanViewCost = false;
+// Browser hints cover interactive saves. A shared, visible-tab revision probe
+// covers server jobs, API writes, missed hints and UTC date rollovers. Complete
+// entries stay reusable while the persisted revision, UTC date and cost access match.
+const REVISION_INTERVAL_MS = 30_000;
+type Revision = { tenant: string; userId: string; revision: string; effectiveDate: string; canViewCost: boolean };
 
-const isFresh = (entry: CacheEntry | undefined, now: number): entry is CacheEntry =>
-  Boolean(entry && entry.complete && now - entry.fetchedAt < CACHE_TTL_MS);
+class CatalogRateCache {
+  readonly entries = new Map<string, Map<string, CacheEntry>>();
+  readonly listeners = new Map<symbol, () => void>();
+  private readonly requests = new Map<string, Promise<void>>();
+  private revisionRead?: Promise<Revision>;
+  private observed?: Revision;
+  private revisionUnavailable = false;
+  private unsubscribe?: () => void;
+  generation = 0;
+  private version = 0;
+  private costAuthorizationEpoch = 0;
+  visible = false;
+  canViewCost = false;
 
-function entriesFor(currencyCode: string): Map<string, CacheEntry> {
-  let byId = cache.get(currencyCode);
-  if (!byId) {
-    byId = new Map();
-    cache.set(currencyCode, byId);
+  constructor(readonly key: string, readonly tenant: string, private readonly userId: string) {}
+
+  snapshot = () => this.version;
+
+  private publish() {
+    this.version++;
+    for (const listener of this.listeners.values()) listener();
   }
-  return byId;
-}
 
-async function loadMissing(currencyCode: string, ids: string[]): Promise<void> {
-  const [rates, costInfo] = await Promise.all([
-    getServiceCatalogRatesForCurrency(ids, currencyCode),
-    getServiceCatalogCostInfo(ids),
-  ]);
-  const rateMap =
-    rates && !isActionMessageError(rates) && !isActionPermissionError(rates)
-      ? (rates as Record<string, number | null>)
-      : null;
-  const info =
-    costInfo && !isActionMessageError(costInfo) && !isActionPermissionError(costInfo) ? costInfo : null;
-  // A failed lookup is not cached: leaving it out lets the next render retry.
-  if (!rateMap) return;
-  if (info) cachedCanViewCost = info.canViewCost;
+  private onVisibility = () => {
+    this.visible = document.visibilityState === 'visible';
+    this.publish();
+    if (this.visible) void this.probe();
+  };
 
-  const byId = entriesFor(currencyCode);
-  const now = Date.now();
-  for (const id of ids) {
-    const extra = info?.items[id];
-    byId.set(id, {
-      currency_rate: rateMap[id] ?? null,
-      default_rate: extra?.default_rate ?? null,
-      cost: extra?.cost ?? null,
-      cost_currency: extra?.cost_currency ?? null,
-      fetchedAt: now,
-      // Without the cost lookup the entry is price-only; a later render retries the rest.
-      complete: info !== null,
+  private onFocus = () => {
+    if (document.visibilityState === 'visible') void this.probe();
+  };
+
+  subscribe(token: symbol, listener: () => void) {
+    if (this.listeners.size === 0) {
+      this.visible = document.visibilityState === 'visible';
+      this.unsubscribe = subscribeToCatalogRateChanges(({ tenant, serviceId }) => {
+        if (tenant !== this.tenant) return;
+        this.revisionUnavailable = false;
+        this.invalidate(serviceId);
+      });
+      window.addEventListener('focus', this.onFocus);
+      document.addEventListener('visibilitychange', this.onVisibility);
+    }
+    this.listeners.set(token, listener);
+    this.publish();
+    return () => {
+      this.listeners.delete(token);
+      if (this.listeners.size === 0) {
+        this.unsubscribe?.();
+        window.removeEventListener('focus', this.onFocus);
+        document.removeEventListener('visibilitychange', this.onVisibility);
+        // Saves can go unobserved while no pricing surface is subscribed.
+        // Reopening starts with a fresh revision read and empty prices.
+        this.visible = false;
+        this.observed = undefined;
+        this.revisionUnavailable = false;
+        this.requests.clear();
+        this.invalidate();
+        return;
+      }
+      this.publish();
+    };
+  }
+
+  private invalidate(serviceId?: string) {
+    this.generation++;
+    // A new generation must start a new revision read as well as a new price
+    // request. An earlier response may have started before the commit.
+    this.revisionRead = undefined;
+    if (serviceId) {
+      for (const entries of this.entries.values()) entries.delete(serviceId);
+    } else {
+      this.entries.clear();
+      this.canViewCost = false;
+    }
+    this.publish();
+  }
+
+  private readRevision(): Promise<Revision> {
+    if (this.revisionRead) return this.revisionRead;
+    const request = getProductCatalogRateRevision().then((result) => {
+      if (!result || isActionMessageError(result) || isActionPermissionError(result)
+        || result.tenant !== this.tenant || result.userId !== this.userId) {
+        throw new Error('Catalog revision is unavailable');
+      }
+      return result;
+    }).finally(() => {
+      if (this.revisionRead === request) this.revisionRead = undefined;
     });
+    this.revisionRead = request;
+    return request;
+  }
+
+  private observe(revision: Revision) {
+    const previous = this.observed;
+    this.observed = revision;
+    if (previous && (previous.revision !== revision.revision
+      || previous.effectiveDate !== revision.effectiveDate
+      || previous.canViewCost !== revision.canViewCost)) {
+      this.invalidate();
+    }
+  }
+
+  probe = async () => {
+    if (!this.listeners.size || !this.visible) return;
+    const generation = this.generation;
+    try {
+      const revision = await this.readRevision();
+      if (generation !== this.generation) return;
+      this.revisionUnavailable = false;
+      this.observe(revision);
+      // Refresh incomplete batches after a normal probe, including a failed
+      // lookup at the same revision. Successes remain reusable.
+      this.retryIncomplete();
+    } catch {
+      if (generation !== this.generation) return;
+      // The caller's authorization or revision could not be confirmed.
+      // Clear cached values and retry on the next normal trigger.
+      this.revisionUnavailable = true;
+      if (this.entries.size > 0 || this.canViewCost) this.invalidate();
+    }
+  };
+
+  private retryIncomplete() {
+    this.retryVersion++;
+    this.publish();
+  }
+
+  retryVersion = 0;
+
+  private entriesFor(currency: string) {
+    let entries = this.entries.get(currency);
+    if (!entries) {
+      entries = new Map();
+      this.entries.set(currency, entries);
+    }
+    return entries;
+  }
+
+  prime(currency: string, serviceId: string, stamp: string,
+    rates: Pick<ProductCatalogRates, 'currency_rate'>) {
+    if (!this.listeners.size || this.revisionUnavailable) return;
+    if (stamp !== this.pickerStamp(currency) || this.entries.get(currency)?.get(serviceId)?.complete) return;
+    if (rates.currency_rate == null) return;
+    this.entriesFor(currency).set(serviceId, { ...rates, cost: null, cost_currency: null, complete: false });
+    this.publish();
+  }
+
+  pickerStamp(currency: string) {
+    return JSON.stringify([this.key, currency, this.generation]);
+  }
+
+  load(currency: string, ids: string[]) {
+    if (!this.listeners.size || this.revisionUnavailable) return;
+    const missing = ids.filter((id) => !this.entries.get(currency)?.get(id)?.complete);
+    if (missing.length === 0) return;
+    const generation = this.generation;
+    const key = JSON.stringify([generation, currency, missing]);
+    if (this.requests.has(key)) return;
+    const request = this.fetchRates(currency, missing, generation).catch(() => {
+      // Leave incomplete entries retryable on the next mount, focus or probe.
+    }).finally(() => {
+      if (this.requests.get(key) === request) this.requests.delete(key);
+      if (generation === this.generation) this.publish();
+    });
+    this.requests.set(key, request);
+    this.publish();
+  }
+
+  private async fetchRates(currency: string, ids: string[], generation: number) {
+    const before = await this.readRevision();
+    if (generation !== this.generation) return;
+    this.observe(before);
+    if (generation !== this.generation) return;
+    const costAuthorizationEpoch = this.costAuthorizationEpoch;
+    const [rates, costInfo] = await Promise.allSettled([
+      getServiceCatalogRatesForCurrency(ids, currency),
+      getServiceCatalogCostInfo(ids),
+    ]);
+    if (generation !== this.generation) return;
+    // Use a new read begun after both lookups settled. A poll or another batch
+    // may have started its revision read while the lookups were still running.
+    // Observing a new UTC date here discards a batch that straddled midnight.
+    await this.revisionRead?.catch(() => undefined);
+    if (generation !== this.generation) return;
+    const after = await this.readRevision();
+    if (generation !== this.generation) return;
+    this.observe(after);
+    if (generation !== this.generation) return;
+
+    const rateMap = rates.status === 'fulfilled' ? rates.value : undefined;
+    const info = costInfo.status === 'fulfilled' ? costInfo.value : undefined;
+    const authorizedInfo = info && !isActionMessageError(info) && !isActionPermissionError(info) ? info : undefined;
+    const costAllowed = before.canViewCost && after.canViewCost && authorizedInfo?.canViewCost === true;
+    if (!costAllowed) this.costAuthorizationEpoch++;
+    const canViewCost = costAllowed && costAuthorizationEpoch === this.costAuthorizationEpoch;
+    if (!costAllowed && this.canViewCost) {
+      for (const entries of this.entries.values()) {
+        for (const [id, entry] of entries) {
+          entries.set(id, { ...entry, cost: null, cost_currency: null, complete: false });
+        }
+      }
+    }
+    if (!costAllowed || canViewCost) this.canViewCost = canViewCost;
+    if (!rateMap || isActionMessageError(rateMap) || isActionPermissionError(rateMap)) return;
+    const entries = this.entriesFor(currency);
+    for (const id of ids) {
+      if (!Object.hasOwn(rateMap, id)) continue;
+      if (rateMap[id] == null && !authorizedInfo) continue;
+      const extra = authorizedInfo?.items[id];
+      entries.set(id, {
+        currency_rate: rateMap[id] ?? null,
+        cost: canViewCost ? extra?.cost ?? null : null,
+        cost_currency: canViewCost ? extra?.cost_currency ?? null : null,
+        complete: Boolean(authorizedInfo) && (!costAllowed || canViewCost),
+      });
+    }
+  }
+
+  get isLoading() {
+    const prefix = `[${this.generation},`;
+    return [...this.requests.keys()].some((key) => key.startsWith(prefix));
   }
 }
 
-/**
- * Record a catalog price that is already in hand (a picker row fetched in the
- * contract currency) so the selection shows its price immediately instead of
- * flashing "unknown" until the lookup returns. The entry is keyed by the same
- * (currency, service) identity as every lookup, and is marked incomplete so
- * the hook still fetches cost for it. A complete entry is never downgraded.
- */
-export function primeProductCatalogRates(
-  currencyCode: string | null | undefined,
-  serviceId: string | null | undefined,
-  rates: Pick<ProductCatalogRates, 'currency_rate' | 'default_rate'>,
-): void {
-  if (!currencyCode || !serviceId) return;
-  const byId = entriesFor(currencyCode);
-  if (byId.get(serviceId)?.complete) return;
-  byId.set(serviceId, {
-    currency_rate: rates.currency_rate,
-    default_rate: rates.default_rate,
-    cost: null,
-    cost_currency: null,
-    fetchedAt: Date.now(),
-    complete: false,
-  });
-}
+const caches = new Map<string, CatalogRateCache>();
+const emptySnapshot = () => 0;
 
-/** Test seam: drop everything this module remembers. */
+/** Test seam. */
 export function resetProductCatalogRatesCache(): void {
-  cache.clear();
-  inFlight.clear();
-  cachedCanViewCost = false;
+  caches.clear();
 }
 
 export function useProductCatalogRates(
   currencyCode: string | null | undefined,
   productIds: ReadonlyArray<string | null | undefined>,
-): {
-  rates: Record<string, ProductCatalogRates | undefined>;
-  /** True when the caller may see catalog cost; cost must not be rendered otherwise. */
-  canViewCost: boolean;
-  isLoading: boolean;
-} {
+) {
+  const currency = currencyCode?.trim().toUpperCase();
+  const auth = useContext(SessionContext);
+  const session = auth?.data;
+  const tenant = session?.user?.tenant;
+  const userId = session?.user?.id;
+  const sessionId = session?.session_id;
+  const identity = auth?.status === 'authenticated' && tenant && userId && sessionId
+    ? JSON.stringify([tenant, userId, sessionId]) : null;
+  const cache = useMemo(() => {
+    if (typeof window === 'undefined' || !identity || !tenant || !userId) return;
+    let scope = caches.get(identity);
+    if (!scope) {
+      scope = new CatalogRateCache(identity, tenant, userId);
+      caches.set(identity, scope);
+    }
+    return scope;
+  }, [identity, tenant, userId]);
+
+  const [token] = useState(() => Symbol());
+  const activeCache = currency ? cache : undefined;
+  const subscribe = useMemo(() => activeCache
+    ? (listener: () => void) => activeCache.subscribe(token, listener)
+    : () => () => {}, [activeCache, token]);
+  const version = useSyncExternalStore(subscribe, activeCache?.snapshot ?? emptySnapshot, emptySnapshot);
+  const ownsPoll = activeCache?.listeners.keys().next().value === token;
+  useActionPolling(() => activeCache?.probe(), {
+    enabled: Boolean(ownsPoll && activeCache?.visible),
+    intervalMs: REVISION_INTERVAL_MS,
+    runImmediately: false,
+  });
+
   const idsKey = Array.from(new Set(productIds.filter((id): id is string => Boolean(id)))).sort().join(',');
-  const [version, setVersion] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
+  const generation = activeCache?.generation;
+  const retryVersion = activeCache?.retryVersion;
+  useEffect(() => {
+    void activeCache?.probe();
+  }, [activeCache]);
 
   useEffect(() => {
-    if (!currencyCode || !idsKey) return;
-    const now = Date.now();
-    const byId = cache.get(currencyCode);
-    const missing = idsKey.split(',').filter((id) => !isFresh(byId?.get(id), now));
-    if (missing.length === 0) return;
-
-    let cancelled = false;
-    const requestKey = `${currencyCode}:${missing.join(',')}`;
-    let request = inFlight.get(requestKey);
-    if (!request) {
-      request = loadMissing(currencyCode, missing)
-        .catch((error) => console.error('Error loading product catalog prices:', error))
-        .finally(() => inFlight.delete(requestKey));
-      inFlight.set(requestKey, request);
-    }
-    setIsLoading(true);
-    request.then(() => {
-      if (cancelled) return;
-      setIsLoading(false);
-      setVersion((v) => v + 1);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [currencyCode, idsKey]);
+    if (activeCache && currency && idsKey) activeCache.load(currency, idsKey.split(','));
+  }, [activeCache, currency, idsKey, generation, retryVersion]);
 
   const rates = useMemo(() => {
+    const entries = currency ? activeCache?.entries.get(currency) : undefined;
     const out: Record<string, ProductCatalogRates | undefined> = {};
-    if (!currencyCode || !idsKey) return out;
-    const byId = cache.get(currencyCode);
     for (const id of idsKey.split(',')) {
-      const entry = byId?.get(id);
-      if (entry) {
-        out[id] = {
-          currency_rate: entry.currency_rate,
-          default_rate: entry.default_rate,
-          cost: entry.cost,
-          cost_currency: entry.cost_currency,
-        };
-      }
+      const entry = entries?.get(id);
+      if (entry) out[id] = entry;
     }
     return out;
-    // `version` bumps when the module cache has been filled.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currencyCode, idsKey, version]);
+  }, [activeCache, currency, idsKey, version]);
 
-  return { rates, canViewCost: cachedCanViewCost, isLoading };
+  return {
+    rates,
+    canViewCost: activeCache?.canViewCost ?? false,
+    isLoading: activeCache?.isLoading ?? false,
+    checkFreshness: activeCache?.probe,
+    pickerStamp: currency ? activeCache?.pickerStamp(currency) : undefined,
+    prime: (serviceId: string, stamp: string | undefined, value: Pick<ProductCatalogRates, 'currency_rate'>) => {
+      if (currency && stamp) activeCache?.prime(currency, serviceId, stamp, value);
+    },
+  };
 }

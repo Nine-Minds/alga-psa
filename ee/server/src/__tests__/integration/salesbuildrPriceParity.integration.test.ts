@@ -82,6 +82,7 @@ async function priceBook(status: string, effective_date: string) {
 
 describe('price parity with quotes', () => {
   it.each<[string, string, () => Promise<string>, number | null]>([
+    ['no price when the legacy default is zero and there is no price row', 'USD', () => product(0, []), null],
     ['the legacy catalog rate when there is no price row', 'USD', () => product(1500, []), 1500],
     ['the latest dated price, not a future one', 'USD', () => product(1, [{ rate: 1000 }, { rate: 2000, effective_date: past }, { rate: 9000, effective_date: tomorrow }]), 2000],
     ['no price once it is retired', 'USD', () => product(1500, [{ rate: 1000 }, { rate: 1000, effective_date: past, is_retired: true }]), null],

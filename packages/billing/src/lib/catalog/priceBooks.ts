@@ -9,7 +9,7 @@
  */
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
-import { tenantDb } from '@alga-psa/db';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, lockCatalogRateFields, withTransaction, tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from '../billing/billingMutationLock';
 import { calendarDateFromSqlDate } from '../billing/dateOnly';
 import { EPOCH_EFFECTIVE_DATE, ServiceCatalogPricingError, todayCalendarDate } from './serviceCatalogPricing';
@@ -106,6 +106,10 @@ export async function activateDuePriceBookItems(
     .where('sc.available_from', '<=', today)
     .whereIn('book.status', ['scheduled', 'superseded'])
     .select('sc.service_id', 'sc.available_requested_active');
+  if (due.length === 0) return 0;
+  if (!trx.isTransaction) return withTransaction(trx, (tx) => activateDuePriceBookItems(tx, tenant, today));
+  const transaction = trx as Knex.Transaction;
+  await lockTenantBilling(transaction, tenant);
   for (const item of due as Array<{ service_id: string; available_requested_active: boolean | null }>) {
     const effectiveRows = await onlyPublishedPriceBookRows(
       db.table('service_prices').where({ service_id: item.service_id }),
@@ -114,15 +118,18 @@ export async function activateDuePriceBookItems(
     const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectiveRows, today);
     const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
     const primary = primaryCurrency ? latestByCurrency.get(`${item.service_id}|${primaryCurrency}`) : undefined;
-    await db.table('service_catalog').where({ service_id: item.service_id, tenant })
+    const ratePatch = primary && !primary.is_retired ? { default_rate: Number((primary as unknown as { rate: number }).rate) } : {};
+    const previousRates = await lockCatalogRateFields(transaction, tenant, item.service_id, ratePatch);
+    const updated = await db.table('service_catalog').where({ service_id: item.service_id, tenant })
       .whereNotNull('available_from_price_book_id')
       .update({
         is_active: item.available_requested_active === true,
-        ...(primary && !primary.is_retired ? { default_rate: Number((primary as unknown as { rate: number }).rate) } : {}),
+        ...ratePatch,
         available_from_price_book_id: null,
         available_from: null,
         available_requested_active: null,
       });
+    if (updated && catalogRateFieldsChanged(previousRates, ratePatch)) await advanceCatalogRateRevision(transaction, tenant);
   }
   return due.length;
 }
@@ -483,6 +490,7 @@ export async function publishStagedPriceBookRates(
   }
 
   await db.table('catalog_price_book_staged_prices').where({ migration_job_id: migrationJobId, price_book_id: priceBookId }).del();
+  await advanceCatalogRateRevision(trx, tenant);
   return staged.length;
 }
 
@@ -492,7 +500,7 @@ export async function discardDraftPriceBook(
   tenant: string,
   priceBookId: string,
   actor: string | null,
-): Promise<void> {
+): Promise<{ removedPrices: number }> {
   await lockTenantBilling(trx, tenant);
   const book = await getPriceBook(trx, tenant, priceBookId);
   if (!book) throw new ServiceCatalogPricingError(['Price book not found.']);
@@ -506,7 +514,8 @@ export async function discardDraftPriceBook(
   // a still-draft book. They were never billing-visible and must not reserve
   // unique (service, currency, date) keys after the operator discards it.
   await db.table('catalog_price_book_staged_prices').where({ price_book_id: priceBookId }).del();
-  await db.table('service_prices').where({ price_book_id: priceBookId }).del();
+  const removedPrices = await db.table('service_prices').where({ price_book_id: priceBookId }).del();
+  if (removedPrices > 0) await advanceCatalogRateRevision(trx, tenant);
   // Completed imports own their created catalog identities, including items
   // intentionally left inactive. Only incomplete jobs leave provisional rows
   // that should be cleaned up with the discarded draft.
@@ -535,6 +544,7 @@ export async function discardDraftPriceBook(
   }
   await db.table('catalog_price_books').where({ price_book_id: priceBookId })
     .update({ status: 'discarded', updated_by: actor, updated_at: trx.fn.now() });
+  return { removedPrices };
 }
 
 /**
@@ -570,6 +580,7 @@ export async function withdrawScheduledPriceBook(
   await db.table('catalog_price_books').where({ price_book_id: priceBookId })
     .update({ status: 'discarded', updated_by: actor, updated_at: trx.fn.now() });
   await refreshSupersededPriceBooks(trx, tenant, today);
+  if (removedPrices > 0) await advanceCatalogRateRevision(trx, tenant);
   return { removedPrices };
 }
 

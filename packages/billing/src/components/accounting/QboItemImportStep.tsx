@@ -1,5 +1,7 @@
 'use client';
 
+import { useCatalogRateNotifier } from '@alga-psa/ui/lib/catalogRateNotifications';
+
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -129,6 +131,7 @@ function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPrevi
 }
 
 export function QboItemImportStep() {
+  const notifyRates = useCatalogRateNotifier();
   const { t } = useTranslation('msp/integrations');
   const [serviceTypes, setServiceTypes] = React.useState<Array<{ id: string; name: string }>>([]);
   const [serviceTypeId, setServiceTypeId] = React.useState('');
@@ -199,7 +202,9 @@ export function QboItemImportStep() {
     setExecuting(true);
     setExecuteError(null);
     try {
-      setResult(await executeQboItemImport(options()));
+      const imported = await executeQboItemImport(options());
+      if (imported.created > 0 || imported.updated > 0) notifyRates();
+      setResult(imported);
       setPreview(null);
     } catch (err) {
       setExecuteError(

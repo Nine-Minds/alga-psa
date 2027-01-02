@@ -1,4 +1,5 @@
-import { requireTenantId, tenantDb } from '@alga-psa/db';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { advanceCatalogRateRevision, catalogRateFieldsChanged, hasCatalogRateFields, lockCatalogRateFields, requireTenantId, tenantDb, withTransaction } from '@alga-psa/db';
 import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import type { IService, IServicePrice } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
@@ -436,7 +437,13 @@ const Service = {
 
   // Note: Input type validation (exactly one ID) is expected to be handled by the caller (e.g., serviceAction)
   // or potentially by refining createServiceSchema further if desired.
-  create: async (knexOrTrx: Knex | Knex.Transaction, serviceData: Omit<IService, 'service_id'> & { tenant?: string }): Promise<IService> => {
+  create: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    serviceData: Omit<IService, 'service_id'> & { tenant?: string },
+    options: { deferRateRevision?: boolean } = {},
+  ): Promise<IService> => {
+    if (!knexOrTrx.isTransaction) return withTransaction(knexOrTrx, (trx) => Service.create(trx, serviceData, options));
+    const trx = knexOrTrx as Knex.Transaction;
     const dbTenant = await requireTenantId(knexOrTrx);
 
     // Use the tenant from the serviceData if provided, otherwise use the one from getCurrentTenantId
@@ -540,6 +547,8 @@ const Service = {
         .insert(newService)
         .returning('*'); // Return all columns to match IService
 
+      if (!options.deferRateRevision) await advanceCatalogRateRevision(trx, effectiveTenant);
+
       log.info('[Service.create] Successfully created service:', createdService);
       
       // After creation, fetch the complete service with type name by joining with type tables
@@ -591,7 +600,9 @@ const Service = {
   },
 
   update: async (knexOrTrx: Knex | Knex.Transaction, service_id: string, serviceData: Partial<IService>): Promise<IService | null> => {
-    const tenant = await requireTenantId(knexOrTrx);
+    if (!knexOrTrx.isTransaction) return withTransaction(knexOrTrx, (trx) => Service.update(trx, service_id, serviceData));
+    const trx = knexOrTrx as Knex.Transaction;
+    const tenant = await requireTenantId(trx);
 
     try {
       // Remove tenant, service_type_name, prices and scheduled_prices from update
@@ -652,6 +663,8 @@ const Service = {
 
       // Ensure updateData conforms to Partial<IService> based on the *new* interface
       // Zod validation could be added here too if needed for partial updates.
+      if (hasCatalogRateFields(cleanedUpdateData)) await lockTenantBilling(trx, tenant);
+      const previousRates = await lockCatalogRateFields(trx, tenant, service_id, cleanedUpdateData);
       const [updatedServiceData] = await tenantScopedTable<IService>(knexOrTrx, tenant, 'service_catalog')
         .where({
           service_id
@@ -663,6 +676,8 @@ const Service = {
         log.info(`[Service.update] No service found with ID: ${service_id} or tenant mismatch`);
         return null;
       }
+
+      if (catalogRateFieldsChanged(previousRates, updatedServiceData)) await advanceCatalogRateRevision(trx, tenant);
 
       // After update, fetch the complete service with type name by joining with type tables
       const completeService = await serviceCatalogWithType(knexOrTrx, tenant)

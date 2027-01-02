@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn(), advanceCatalogRateRevision: vi.fn() }));
 vi.mock('@alga-psa/shared/billingClients/tenantUnitsOfMeasure', () => ({
   resolveCatalogUnitForCreate: vi.fn(async () => ({})),
   resolveCatalogUnitForUpdate: vi.fn(async () => ({})),

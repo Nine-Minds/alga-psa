@@ -30,6 +30,7 @@ class PickerQuery {
   }
   modify() { return this; }
   distinct() { return this; }
+  pluck(column: string) { return Promise.resolve(this.state.rows.map((row) => row[column])); }
 
   whereILike(column: string, value: string) {
     this.state.searches.push({ column, value });
@@ -96,7 +97,9 @@ vi.mock('@alga-psa/db', () => ({
     return fn(currentTrx);
   },
   tenantDb: () => ({
-    table: () => new PickerQuery(currentState),
+    table: (table: string) => new PickerQuery(
+      ['service_prices', 'product_inventory_settings'].includes(table) ? { ...currentState, rows: [] } : currentState,
+    ),
     tenantJoin: (query: unknown) => query,
   }),
 }));
@@ -123,13 +126,11 @@ vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
 
 vi.mock('../src/lib/catalog/priceBooks', () => ({
   activateDuePriceBookItems: vi.fn(async () => 0),
-  onlyPublishedPriceBookRows: (builder: unknown) => builder,
 }));
 
-vi.mock('../src/lib/catalog/publishedPriceBookRows', () => ({
-  latestEffectivePriceRowsIncludingRetiredByCurrency: () => new Map(),
+vi.mock('../src/lib/catalog/publishedPriceBookRows', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/lib/catalog/publishedPriceBookRows')>(),
   priceBookCreatedCatalogItemIds: async () => new Set(),
-  primaryCurrencyFromEffectiveRows: () => null,
 }));
 
 vi.mock('../src/lib/catalog/tenantDefaultCurrency', () => ({
@@ -183,6 +184,7 @@ describe('searchServiceCatalogForPicker authorization and cost masking', () => {
       expect(result.items[0]).not.toHaveProperty('cost');
       expect(result.items[0]).not.toHaveProperty('cost_currency');
       expect(result.items[0].default_rate).toBe(1500);
+      if (options.currency_code) expect(result.items[0].currency_rate).toBe(1500);
     }
     expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', currentTrx);
     expect(currentState.selected.filter((column) => /sc\.cost/.test(column))).toEqual([]);

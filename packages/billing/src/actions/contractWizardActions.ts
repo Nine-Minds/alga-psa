@@ -29,6 +29,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
+import { resolveCurrentCatalogRates } from '../lib/catalog/currentCatalogRates';
 import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
@@ -1818,13 +1819,6 @@ async function runClientContractWizardSave(
         }
       });
 
-      // Product services with custom_rate specified
-      filteredProductServices.forEach((s: any) => {
-        if (s.custom_rate !== undefined && s.custom_rate !== null) {
-          servicesWithCustomRates.add(s.service_id);
-        }
-      });
-
       // Fixed services: a line with a bundle base rate covers all of ITS OWN services with the flat fee,
       // so they need no individual currency pricing. Otherwise check each service's own custom_rate.
       // Unit-priced services carry their own explicit unit rate (validated above), so they never depend
@@ -1868,30 +1862,38 @@ async function runClientContractWizardSave(
         }
       });
 
-      // Only check currency prices for services WITHOUT custom rates
+      const productsNeedingPrice = new Set(filteredProductServices
+        .filter((product) => product.custom_rate == null)
+        .map((product) => product.service_id));
+      const productIds = new Set(filteredProductServices.map((product) => product.service_id));
+      const productRates = await resolveCurrentCatalogRates(trx, tenant,
+        services.filter((service) => productsNeedingPrice.has(service.service_id)), contractCurrency);
+      const missingPriceIds = new Set([...productsNeedingPrice].filter((id) => productRates[id] == null));
+
       const serviceIdsNeedingCurrencyCheck = allServiceIds.filter(
-        (id) =>
+        (id) => !productIds.has(id) && (
           !servicesWithCustomRates.has(id) ||
           (fixedUncoveredInSomeLine.has(id) &&
-            firstPositiveRateInCents(fixedModeDefaultsByServiceId.get(id)) === undefined),
+            firstPositiveRateInCents(fixedModeDefaultsByServiceId.get(id)) === undefined)
+        ),
       );
-
       if (serviceIdsNeedingCurrencyCheck.length > 0) {
-        // Citus cannot route the published-book subquery through the nullable
-        // side of a catalog LEFT JOIN. We already have the tenant's catalog rows.
         const pricedIds = new Set(await publishedServicePriceRows(trx, tenant)
           .where('currency_code', contractCurrency)
           .whereIn('service_id', serviceIdsNeedingCurrencyCheck)
           .pluck('service_id'));
-        const missingPriceServices = [...new Set(serviceIdsNeedingCurrencyCheck)]
-          .filter(id => !pricedIds.has(id) && serviceCatalogById.has(id))
-          .map(id => serviceCatalogById.get(id));
-        if (missingPriceServices.length > 0) {
-          throw currencyPricingMissingError(
-            contractCurrency,
-            missingPriceServices.map((s) => `"${s.service_name}"`),
-          );
+        for (const id of serviceIdsNeedingCurrencyCheck) {
+          if (!pricedIds.has(id)) missingPriceIds.add(id);
         }
+      }
+      const missingPriceServices = [...missingPriceIds]
+        .filter((id) => serviceCatalogById.has(id))
+        .map((id) => serviceCatalogById.get(id));
+      if (missingPriceServices.length > 0) {
+        throw currencyPricingMissingError(
+          contractCurrency,
+          missingPriceServices.map((service) => `"${service.service_name}"`),
+        );
       }
 
       for (const item of filteredFixedServices) {
