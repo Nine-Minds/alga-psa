@@ -457,10 +457,10 @@ export default function ScheduleReportDialog({
           </p>
           <div
             id="reports-schedule-users"
-            className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+            className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-inset"
           >
             {userOptions.length === 0 ? (
-              <p className="p-1 text-sm text-[rgb(var(--color-text-500))]">
+              <p className="p-fact text-sm text-[rgb(var(--color-text-500))]">
                 {t('scheduledReports.fields.noEligibleUsers', {
                   defaultValue: 'No user in this workspace is allowed to receive this report.',
                 })}
@@ -484,10 +484,10 @@ export default function ScheduleReportDialog({
             <Label>{t('scheduledReports.fields.contactRecipients', { defaultValue: 'Client contacts' })}</Label>
             <div
               id="reports-schedule-contacts"
-              className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+              className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-inset"
             >
               {contactOptions.length === 0 ? (
-                <p className="p-1 text-sm text-[rgb(var(--color-text-500))]">
+                <p className="p-fact text-sm text-[rgb(var(--color-text-500))]">
                   {t('scheduledReports.fields.noContacts', {
                     defaultValue: 'Pick a client to choose contacts.',
                   })}

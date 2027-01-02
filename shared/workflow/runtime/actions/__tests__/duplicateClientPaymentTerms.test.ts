@@ -6,6 +6,7 @@ vi.mock('../businessOperations/shared', async importOriginal => ({
   ...await importOriginal<typeof import('../businessOperations/shared')>(),
   withTenantTransaction: (tx: unknown, run: (tx: unknown) => unknown) => run(tx),
   requirePermission: vi.fn(),
+  hasPermissionByUserId: vi.fn(async () => true),
   writeRunAudit: vi.fn(),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));

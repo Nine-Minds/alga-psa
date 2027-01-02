@@ -121,16 +121,16 @@ export default function ConnectSsoWrapper() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-12">
+      <div className="flex flex-col items-center justify-center py-empty">
         <Spinner size="sm" />
-        <p className="mt-4 text-sm text-muted-foreground">{t('pages.loading.ssoSettings', { defaultValue: 'Loading SSO settings...' })}</p>
+        <p className="mt-block text-sm text-muted-foreground">{t('pages.loading.ssoSettings', { defaultValue: 'Loading SSO settings...' })}</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="text-center py-12">
+      <div className="text-center py-empty">
         <p className="text-destructive">{error}</p>
       </div>
     );

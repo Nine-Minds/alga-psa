@@ -635,11 +635,6 @@
     "signin": {
       "title": "Aanmelden"
     },
-    "verifyEmail": {
-      "layout": {
-        "title": "E-mail verifiëren"
-      }
-    },
     "checkEmail": {
       "layout": {
         "title": "Controleer uw e-mail"
@@ -662,11 +657,6 @@
         "layout": {
           "title": "Portaalinstellingen"
         }
-      }
-    },
-    "register": {
-      "layout": {
-        "title": "Registreren"
       }
     },
     "team": {

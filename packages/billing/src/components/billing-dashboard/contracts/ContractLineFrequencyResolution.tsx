@@ -94,7 +94,7 @@ export function ContractLineFrequencyResolution({
     // blocked until the user picks a frequency the schedule can actually bill.
     const supported = isSupportedContractCadenceFrequency(selected);
     return (
-      <div className="mt-2 space-y-label" data-automation-id={`contract-line-frequency-select-${lineId}`}>
+      <div className="mt-head space-y-label" data-automation-id={`contract-line-frequency-select-${lineId}`}>
         <Label className="text-xs uppercase tracking-wide text-muted-foreground">
           {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
         </Label>
@@ -148,7 +148,7 @@ export function ContractLineFrequencyResolution({
   const unresolved = intent.status === 'ok-client-cycle' || resolvedToClientCycle ? null : intent;
 
   return (
-    <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
+    <div className="mt-head space-y-head" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
       <Label className="text-xs uppercase tracking-wide text-muted-foreground">
         {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
       </Label>

@@ -5,6 +5,9 @@ import { deriveInvoiceStatus } from './balanceDue';
 import { assertAlgaPayDelegatedInvoiceMutationAllowedInTx } from '../services/algapay/delegationMutationGuard';
 import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
 import { requireRefundCreditIssuance, type RefundCreditSource } from './refundCreditApplication';
+import {
+  creditNoticesByAdjustment, recordAdjustmentNotices, type AdjustmentNoticeIntent,
+} from '../services/algapay/adjustmentNoticeIntents';
 
 /**
  * Canonical reversal of the credits applied to an invoice — the single
@@ -330,6 +333,7 @@ export async function reverseCreditApplicationsForInvoice(
   }
 
   const reversedApplications: ReversedCreditApplication[] = [];
+  const restoredNotices: AdjustmentNoticeIntent[] = [];
   let totalRestored = 0;
 
   for (const { txn, appliedCredits, appliedAmount } of activeApplications) {
@@ -362,8 +366,9 @@ export async function reverseCreditApplicationsForInvoice(
       const reversal = restoredForApplication === appliedAmount
         ? { reversal_of: txn.transaction_id }
         : { partial_reversal_of: txn.transaction_id };
+      const reversalTransactionId = uuidv4();
       await db.table('transactions').insert({
-        transaction_id: uuidv4(),
+        transaction_id: reversalTransactionId,
         client_id: txn.client_id,
         invoice_id: invoiceId,
         amount: restoredForApplication,
@@ -382,6 +387,15 @@ export async function reverseCreditApplicationsForInvoice(
         currency_code: txn.currency_code ?? null,
       });
 
+      const draws = appliedCredits.flatMap((applied) => {
+        const legId = lockedCredits.get(applied.creditId)?.refund_origin_leg_id;
+        const effect = legId ? effects.find((row) =>
+          row.effect_kind === 'credit_application' && row.transaction_id === txn.transaction_id && row.leg_id === legId) : undefined;
+        return effect ? [{ adjustment_id: effect.adjustment_id, amount_minor: applied.amount }] : [];
+      });
+      const subjectId = restoredForApplication === -Number(txn.amount) ? txn.transaction_id : reversalTransactionId;
+      restoredNotices.push(...creditNoticesByAdjustment('credit_restored', subjectId, invoiceId, draws));
+
       reversedApplications.push({
         transactionId: txn.transaction_id,
         restoredAmount: restoredForApplication,
@@ -390,6 +404,8 @@ export async function reverseCreditApplicationsForInvoice(
       totalRestored += restoredForApplication;
     }
   }
+
+  await recordAdjustmentNotices(trx, tenant, restoredNotices);
 
   // A voided or unfinalized invoice carries no spendable applied credit. A
   // settled invoice can retain the credit still needed to cover its balance.

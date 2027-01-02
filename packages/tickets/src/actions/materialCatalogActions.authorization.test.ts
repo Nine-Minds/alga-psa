@@ -33,6 +33,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) => action(h.currentUser, { tenant: h.tenant }, ...args),
 }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
 vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: (...args: any[]) => h.permission(...args) }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => h.createTenantKnex(...args),
@@ -58,6 +59,7 @@ vi.mock('@alga-psa/inventory/lib', async () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/consume', () => ({
   InsufficientStockError: class InsufficientStockError extends Error {},
+  insufficientStockMessageFrom: (err: Error) => err.message,
   stockConflictResultFrom: () => null,
 }));
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({

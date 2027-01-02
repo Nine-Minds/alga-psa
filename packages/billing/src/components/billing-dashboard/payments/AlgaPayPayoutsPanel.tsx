@@ -81,14 +81,14 @@ export function AlgaPayPayoutsPanel({
               disabled={refreshing}
               onClick={onRefreshPayouts}
             >
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing
                 ? t('payments.payouts.refreshing', { defaultValue: 'Refreshing...' })
                 : t('payments.payouts.refresh', { defaultValue: 'Refresh payouts' })}
             </Button>
           ) : null}
         </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent>
           {payouts.length === 0 ? (
             <div
               id="algapay-payouts-empty"
@@ -225,7 +225,7 @@ export function AlgaPayPayoutsPanel({
                 <div className="text-[rgb(var(--color-text-500))]">
                   {t('payments.payouts.columns.gross', { defaultValue: 'Gross' })}
                 </div>
-                <div className="mt-0.5 font-semibold text-[rgb(var(--color-text-900))]">
+                <div className="mt-title font-semibold text-[rgb(var(--color-text-900))]">
                   {formatMinorAmount(
                     selectedPayout.grossAmountMinor,
                     selectedPayout.currencyCode,
@@ -237,7 +237,7 @@ export function AlgaPayPayoutsPanel({
                 <div className="text-[rgb(var(--color-text-500))]">
                   {t('payments.payouts.columns.fees', { defaultValue: 'Fees' })}
                 </div>
-                <div className="mt-0.5 font-semibold text-[rgb(var(--color-text-900))]">
+                <div className="mt-title font-semibold text-[rgb(var(--color-text-900))]">
                   {formatMinorAmount(
                     selectedPayout.feeAmountMinor,
                     selectedPayout.currencyCode,
@@ -249,7 +249,7 @@ export function AlgaPayPayoutsPanel({
                 <div className="text-[rgb(var(--color-text-500))]">
                   {t('payments.payouts.columns.net', { defaultValue: 'Net' })}
                 </div>
-                <div className="mt-0.5 font-semibold text-[rgb(var(--color-text-900))]">
+                <div className="mt-title font-semibold text-[rgb(var(--color-text-900))]">
                   {formatMinorAmount(
                     selectedPayout.netAmountMinor,
                     selectedPayout.currencyCode,
@@ -259,7 +259,7 @@ export function AlgaPayPayoutsPanel({
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-head">
               <h4 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))]">
                 {t('payments.payouts.includedPayments', { defaultValue: 'Included invoices & payments' })}
               </h4>

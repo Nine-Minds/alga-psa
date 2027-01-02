@@ -210,15 +210,15 @@ function StepHistory() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b text-muted-foreground">
-                      <th className="pb-1 pr-3 text-left font-medium">
+                      <th className="pb-list-row pr-cell-x text-left font-medium">
                         {t('integrations.qbo.onboardingWizard.history.columns.algaNumber', { defaultValue: 'Alga #' })}
                       </th>
-                      <th className="pb-1 pr-3 text-left font-medium">
+                      <th className="pb-list-row pr-cell-x text-left font-medium">
                         {t('integrations.qbo.onboardingWizard.history.columns.qboNumber', {
                           defaultValue: 'QBO doc #',
                         })}
                       </th>
-                      <th className="pb-1 text-right font-medium">
+                      <th className="pb-list-row text-right font-medium">
                         {t('integrations.qbo.onboardingWizard.history.columns.total', { defaultValue: 'Total' })}
                       </th>
                     </tr>
@@ -226,9 +226,9 @@ function StepHistory() {
                   <tbody className="divide-y">
                     {matches.confident.map((m) => (
                       <tr key={m.invoiceId}>
-                        <td className="py-1 pr-3">{m.invoiceNumber}</td>
-                        <td className="py-1 pr-3">{m.externalDocNumber}</td>
-                        <td className="py-1 text-right">{formatNumber(Number(m.invoiceTotal) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-list-row pr-cell-x">{m.invoiceNumber}</td>
+                        <td className="py-list-row pr-cell-x">{m.externalDocNumber}</td>
+                        <td className="py-list-row text-right">{formatNumber(Number(m.invoiceTotal) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -237,7 +237,7 @@ function StepHistory() {
             )}
 
             {matches.confident.length > 0 && linked === null && (
-              <div className="flex items-center gap-toolbar pt-1">
+              <div className="flex items-center gap-toolbar pt-fact">
                 <Checkbox
                   id="qbo-history-backfill"
                   checked={backfill}
@@ -322,15 +322,15 @@ function StepHistory() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b text-muted-foreground">
-                      <th className="pb-1 pr-3 text-left font-medium">
+                      <th className="pb-list-row pr-cell-x text-left font-medium">
                         {t('integrations.qbo.onboardingWizard.history.columns.algaNumber', { defaultValue: 'Alga #' })}
                       </th>
-                      <th className="pb-1 pr-3 text-left font-medium">
+                      <th className="pb-list-row pr-cell-x text-left font-medium">
                         {t('integrations.qbo.onboardingWizard.history.columns.qboNumber', {
                           defaultValue: 'QBO doc #',
                         })}
                       </th>
-                      <th className="pb-1 pr-3 text-left font-medium">
+                      <th className="pb-list-row pr-cell-x text-left font-medium">
                         {t('integrations.qbo.onboardingWizard.history.columns.reason', { defaultValue: 'Reason' })}
                       </th>
                     </tr>
@@ -338,9 +338,9 @@ function StepHistory() {
                   <tbody className="divide-y">
                     {matches.review.map((m) => (
                       <tr key={`${m.invoiceId}-${m.externalId}`}>
-                        <td className="py-1 pr-3">{m.invoiceNumber}</td>
-                        <td className="py-1 pr-3">{m.externalDocNumber}</td>
-                        <td className="py-1 pr-3 text-muted-foreground">{reasonLabels[m.reason] ?? reasonLabels.other}</td>
+                        <td className="py-list-row pr-cell-x">{m.invoiceNumber}</td>
+                        <td className="py-list-row pr-cell-x">{m.externalDocNumber}</td>
+                        <td className="py-list-row pr-cell-x text-muted-foreground">{reasonLabels[m.reason] ?? reasonLabels.other}</td>
                       </tr>
                     ))}
                   </tbody>

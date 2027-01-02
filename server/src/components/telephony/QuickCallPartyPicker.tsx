@@ -153,7 +153,7 @@ export function QuickCallPartyPicker({
       </p>
 
       {candidates.length > 0 && (
-        <ul id="quick-call-candidates" className="mt-block space-y-2">
+        <ul id="quick-call-candidates" className="mt-block space-y-board-card">
           {candidates.map((candidate, index) => (
             <li key={`${candidate.contactId ?? candidate.clientId ?? index}`}>
               <Button
@@ -195,7 +195,7 @@ export function QuickCallPartyPicker({
               })}
         </p>
         {hits.length > 0 && (
-          <ul id="quick-call-search-results" className="mt-head space-y-2">
+          <ul id="quick-call-search-results" className="mt-head space-y-board-card">
             {hits.map((hit) => (
               <li key={`${hit.type}-${hit.id}`}>
                 <Button

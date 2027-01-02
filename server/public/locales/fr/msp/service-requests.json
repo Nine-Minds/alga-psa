@@ -424,7 +424,12 @@
       "answersTitle": "Réponses soumises",
       "noResponse": "Aucune réponse",
       "unnamedAttachment": "Pièce jointe",
-      "lookupUnavailable": "(n'est plus disponible)"
+      "lookupUnavailable": "(n'est plus disponible)",
+      "paymentLink": "Lien de paiement",
+      "getPaymentLink": "Obtenir le lien de paiement",
+      "loadingPaymentLink": "Chargement du lien de paiement…",
+      "retryPaymentLink": "Réessayer",
+      "paymentLinkUnavailable": "Le lien de paiement n'est pas disponible. La page de paiement a peut-être expiré ou déjà été réglée, ou Stripe est inaccessible."
     },
     "answerMapping": {
       "title": "Correspondance des réponses",
@@ -1033,6 +1038,16 @@
     "awaitingPaymentBody": "La commande ne sera terminée qu'une fois le paiement du client reçu et la licence délivrée.",
     "unpaidTitle": "Demande enregistrée, non payée",
     "unpaidBody": "La page de paiement s'est fermée sans paiement. La demande peut être renvoyée.",
-    "cancelledTitle": "Cette demande a été annulée"
+    "cancelledTitle": "Cette demande a été annulée",
+    "paymentLinkUnavailable": "Le lien de paiement n'a pas pu être chargé. Ouvrez la soumission de la demande pour réessayer."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Envoyez ce lien au client. Il peut être utilisé jusqu'au {{date}}.",
+    "instructions": "Envoyez ce lien au client.",
+    "urlLabel": "Lien de paiement",
+    "copy": "Copier le lien de paiement",
+    "open": "Ouvrir la page de paiement",
+    "copied": "Lien de paiement copié.",
+    "copyFailed": "Impossible de copier le lien de paiement. Sélectionnez le lien ci-dessus et copiez-le manuellement."
   }
 }

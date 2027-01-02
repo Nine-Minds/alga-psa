@@ -337,7 +337,7 @@ const HuntressIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                 onClick={handlePollNow}
                 disabled={isPending || !status.routing_config_complete}
               >
-                <RefreshCw className="mr-1 h-4 w-4" />{' '}
+                <RefreshCw className="h-4 w-4" />{' '}
                 {t('integrations.rmm.huntress.connection.pollNow', { defaultValue: 'Poll now' })}
               </Button>
               <Button
@@ -346,7 +346,7 @@ const HuntressIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                 onClick={handleDisconnect}
                 disabled={isPending}
               >
-                <Unlink className="mr-1 h-4 w-4" />{' '}
+                <Unlink className="h-4 w-4" />{' '}
                 {t('integrations.rmm.huntress.connection.disconnect', { defaultValue: 'Disconnect' })}
               </Button>
             </SettingsRow>

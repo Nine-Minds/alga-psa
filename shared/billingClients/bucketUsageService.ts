@@ -255,33 +255,64 @@ export async function loadAfterHoursRuleForBucket(
         return null;
     }
 
-    const schedule = await loadPoolBusinessHoursSchedule(trx, tenant, scheduleId);
+    const schedule = await loadBillingBusinessHoursSchedule(trx, tenant, scheduleId);
     return schedule ? { multiplier: afterHoursMultiplier, schedule } : null;
 }
 
-/** Schedule facts shared by live draw classification and scenario history. */
-export async function loadPoolBusinessHoursSchedule(
+/** An assigned SLA schedule owns its timezone. Default hours use the client's timezone when set. */
+export async function loadClientBillingBusinessHoursSchedule(
     knex: Knex,
     tenant: string,
-    scheduleId: string
+    client?: { sla_policy_id?: string | null; timezone?: string | null },
+): Promise<BusinessHoursScheduleInput | null> {
+    if (client?.sla_policy_id) {
+        const policy = await tenantDb(knex, tenant).table('sla_policies')
+            .where({ sla_policy_id: client.sla_policy_id })
+            .first('business_hours_schedule_id');
+        if (policy?.business_hours_schedule_id) {
+            const assigned = await loadBillingBusinessHoursSchedule(knex, tenant, policy.business_hours_schedule_id);
+            if (assigned) return assigned;
+        }
+    }
+    const fallback = await loadBillingBusinessHoursSchedule(knex, tenant);
+    return fallback && { ...fallback, timezone: client?.timezone || fallback.timezone };
+}
+
+/** Schedule facts shared by live draw classification and scenario history. */
+export function loadPoolBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId: string,
+): Promise<BusinessHoursScheduleInput | null> {
+    return loadBillingBusinessHoursSchedule(knex, tenant, scheduleId);
+}
+
+/** Load a pool's explicit schedule, or the default schedule used for hourly billing. */
+export async function loadBillingBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId?: string,
 ): Promise<BusinessHoursScheduleInput | null> {
     const db = tenantDb(knex, tenant);
     const scheduleRow = await db.table('business_hours_schedules')
-        .where({ tenant, schedule_id: scheduleId })
-        .first<{ timezone: string; is_24x7: boolean } | undefined>();
+        .modify((query) => {
+            if (scheduleId) query.where({ schedule_id: scheduleId });
+            else query.where({ is_default: true }).orderBy("schedule_id");
+        })
+        .first<{ schedule_id: string; timezone: string; is_24x7: boolean } | undefined>();
 
     if (!scheduleRow) {
         return null;
     }
 
     const entries = await db.table('business_hours_entries')
-        .where({ tenant, schedule_id: scheduleId })
+        .where({ schedule_id: scheduleRow.schedule_id })
         .select('day_of_week', 'start_time', 'end_time', 'is_enabled');
 
     const holidays = await db.table('holidays')
         .where({ tenant })
         .where(builder => {
-            builder.whereNull('schedule_id').orWhere('schedule_id', scheduleId);
+            builder.whereNull('schedule_id').orWhere('schedule_id', scheduleRow.schedule_id);
         })
         .select('holiday_date', 'is_recurring');
 

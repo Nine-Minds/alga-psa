@@ -4,6 +4,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Upload, FileText, AlertCircle, CheckCircle2, HelpCircle, ChevronDown, ChevronUp, XCircle } from 'lucide-react';
@@ -150,10 +151,12 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
       <CardContent className="space-y-field">
         {/* Help Section */}
         <div className="border rounded-lg">
-          <button
-            type="button"
+          <Button
+            id="xero-csv-tax-import-help-toggle"
             onClick={() => setShowHelp(!showHelp)}
-            className="flex items-center justify-between w-full p-tile text-left hover:bg-muted/50"
+            variant="ghost"
+            size="row"
+            className="justify-between font-normal"
           >
             <div className="flex items-center gap-toolbar">
               <HelpCircle className="h-5 w-5 text-blue-500" />
@@ -164,7 +167,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
             ) : (
               <ChevronDown className="h-5 w-5 text-muted-foreground" />
             )}
-          </button>
+          </Button>
           {showHelp && (
             <div className="px-tile-x pb-tile-y space-y-block text-sm text-muted-foreground">
               <ol className="list-decimal list-inside space-y-fact">
@@ -271,17 +274,17 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                 <table className="min-w-full divide-y divide-border">
                   <thead className="bg-muted/50 sticky top-0">
                     <tr>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.status', { defaultValue: 'Status' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.xeroInvoice', { defaultValue: 'Xero invoice' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.algaInvoice', { defaultValue: 'Alga invoice' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.contact', { defaultValue: 'Contact' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.taxAmount', { defaultValue: 'Tax amount' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.status', { defaultValue: 'Status' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.xeroInvoice', { defaultValue: 'Xero invoice' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.algaInvoice', { defaultValue: 'Alga invoice' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.contact', { defaultValue: 'Contact' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.taxAmount', { defaultValue: 'Tax amount' })}</th>
                     </tr>
                   </thead>
                   <tbody className="bg-card divide-y divide-border">
                     {previewResult.preview.slice(0, 20).map((item, index) => (
                       <tr key={index} className={item.status === 'matched' ? '' : 'bg-muted/50'}>
-                        <td className="px-3 py-list-row">
+                        <td className="px-cell-x py-list-row">
                           {item.status === 'matched' ? (
                             <CheckCircle2 className="h-4 w-4 text-green-500" />
                           ) : item.status === 'already_imported' ? (
@@ -290,16 +293,16 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                             <XCircle className="h-4 w-4 text-red-500" />
                           )}
                         </td>
-                        <td className="px-3 py-list-row text-sm">{item.xeroInvoiceNumber}</td>
-                        <td className="px-3 py-list-row text-sm">{item.algaInvoiceNumber || '—'}</td>
-                        <td className="px-3 py-list-row text-sm">{item.contactName}</td>
-                        <td className="px-3 py-list-row text-sm">{formatCurrency(item.taxAmount * 100)}</td>
+                        <td className="px-cell-x py-list-row text-sm">{item.xeroInvoiceNumber}</td>
+                        <td className="px-cell-x py-list-row text-sm">{item.algaInvoiceNumber || '—'}</td>
+                        <td className="px-cell-x py-list-row text-sm">{item.contactName}</td>
+                        <td className="px-cell-x py-list-row text-sm">{formatCurrency(item.taxAmount * 100)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {previewResult.preview.length > 20 && (
-                  <div className="px-3 py-2 text-xs text-muted-foreground bg-muted/50">
+                  <div className="p-inset text-xs text-muted-foreground bg-muted/50">
                     {t('integrations.csv.taxImport.preview.showingFirst20', { defaultValue: 'Showing first 20 of {{count}} rows', count: previewResult.preview.length })}
                   </div>
                 )}
@@ -315,7 +318,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                     .filter(p => p.status === 'unmatched' && p.reason)
                     .slice(0, 10)
                     .map((item, index) => (
-                      <div key={index} className="text-destructive bg-destructive/10 px-3 py-1 rounded text-sm">
+                      <div key={index} className="text-destructive bg-destructive/10 px-inset-x py-fact rounded text-sm">
                         {item.reason}: {item.algaInvoiceId || item.xeroInvoiceNumber}
                       </div>
                     ))}
@@ -348,7 +351,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isValidating ? (
               <>
-                <span className="animate-spin mr-toolbar">⏳</span>
+                <Spinner size="button" />
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -362,12 +365,12 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isImporting ? (
               <>
-                <span className="animate-spin mr-toolbar">⏳</span>
+                <Spinner size="button" variant="inverted" />
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4 mr-toolbar" />
+                <Upload className="h-4 w-4" />
                 {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}

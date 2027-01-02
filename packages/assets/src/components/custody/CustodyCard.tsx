@@ -167,30 +167,30 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
               {open.state === 'in_office' ? (
                 <>
                   <Button id={`${id}-move`} size="xs" variant="outline" onClick={() => setDialog('move')}>
-                    <ArrowRightLeft className="mr-1 h-3.5 w-3.5" />
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
                     {t('custody.actions.move', { defaultValue: 'Move' })}
                   </Button>
                   <Button id={`${id}-hand-off`} size="xs" variant="outline" onClick={() => setDialog('handOff')}>
-                    <HandHelping className="mr-1 h-3.5 w-3.5" />
+                    <HandHelping className="h-3.5 w-3.5" />
                     {t('custody.actions.handOff', { defaultValue: 'Hand off' })}
                   </Button>
                   <Button id={`${id}-ship`} size="xs" variant="outline" onClick={() => setDialog('ship')}>
-                    <Truck className="mr-1 h-3.5 w-3.5" />
+                    <Truck className="h-3.5 w-3.5" />
                     {t('custody.actions.ship', { defaultValue: 'Ship to vendor' })}
                   </Button>
                 </>
               ) : (
                 <Button id={`${id}-receive-back`} size="xs" variant="outline" onClick={() => setDialog('receiveBack')}>
-                  <PackageCheck className="mr-1 h-3.5 w-3.5" />
+                  <PackageCheck className="h-3.5 w-3.5" />
                   {t('custody.actions.receiveBack', { defaultValue: 'Receive back' })}
                 </Button>
               )}
               <Button id={`${id}-return`} size="xs" variant="outline" onClick={() => setDialog('return')}>
-                <Undo2 className="mr-1 h-3.5 w-3.5" />
+                <Undo2 className="h-3.5 w-3.5" />
                 {t('custody.actions.returnToClient', { defaultValue: 'Return to client' })}
               </Button>
               <Button id={`${id}-edit`} size="xs" variant="ghost" onClick={() => setDialog('edit')}>
-                <Pencil className="mr-1 h-3.5 w-3.5" />
+                <Pencil className="h-3.5 w-3.5" />
                 {t('custody.actions.edit', { defaultValue: 'Edit details' })}
               </Button>
             </div>
@@ -203,7 +203,7 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
           </BentoTileEmpty>
           {canUpdate ? (
             <Button id={`${id}-open`} size="xs" variant="outline" onClick={() => setOpening(true)}>
-              <PackageOpen className="mr-1 h-3.5 w-3.5" />
+              <PackageOpen className="h-3.5 w-3.5" />
               {t('custody.actions.receiveIntoCustody', { defaultValue: 'Receive into custody' })}
             </Button>
           ) : null}
@@ -211,11 +211,11 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
       )}
 
       {open || pastEpisodes.length > 0 ? (
-        <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
+        <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-line">
           <button
             id={`${id}-toggle-history`}
             type="button"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             aria-expanded={showHistory}
             onClick={() => setShowHistory((v) => !v)}
           >
@@ -262,16 +262,16 @@ function CustodyEventList({ id, assetId, lang }: { id: string; assetId: string; 
     });
   }, [data, t]);
 
-  if (isLoading) return <div className="mt-2 h-8 animate-pulse rounded-md skeleton-fill" />;
+  if (isLoading) return <div className="mt-head h-control animate-pulse rounded-md skeleton-fill" />;
   if (rows.length === 0) {
     return (
-      <p id={id} className="mt-2 text-xs text-[rgb(var(--color-text-400))]">
+      <p id={id} className="mt-head text-xs text-[rgb(var(--color-text-400))]">
         {t('custody.card.noEvents', { defaultValue: 'No custody events recorded.' })}
       </p>
     );
   }
   return (
-    <ul id={id} className="mt-2 space-y-fact">
+    <ul id={id} className="mt-head space-y-fact">
       {rows.map(({ event, description, documentIds }) => (
         <li key={event.event_id} className="text-xs">
           <div className="font-medium text-[rgb(var(--color-text-800))]">{description?.title ?? event.event_type}</div>

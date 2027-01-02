@@ -13,6 +13,7 @@ import type { Asset } from '@alga-psa/types';
 import { getRmmProviderDisplayName } from '../lib/rmmProviderDisplay';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatRmmAgentStatus } from '../hooks/useRmmAgentStatusOptions';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface RmmStatusIndicatorProps {
   asset: Asset;
@@ -56,7 +57,7 @@ export function RmmStatusIndicator({
   if (isUnknown) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 ${sizeClasses[size]} text-gray-400 ${className}`}
+        className={`inline-flex items-center gap-toolbar ${sizeClasses[size]} text-gray-400 ${className}`}
         title={t('rmmStatusIndicator.titles.unknown', { defaultValue: 'Agent status unknown' })}
       >
         <Cloud className={iconSizes[size]} />
@@ -73,7 +74,7 @@ export function RmmStatusIndicator({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 ${sizeClasses[size]} ${
+      className={`inline-flex items-center gap-toolbar ${sizeClasses[size]} ${
         isOnline ? 'text-emerald-600' : isOverdue ? 'text-amber-600' : 'text-gray-500'
       } ${className}`}
       title={t('rmmStatusIndicator.titles.status', {
@@ -124,19 +125,19 @@ export function RmmBadge({
 
   if (isUnknown) {
     return (
-      <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/10 text-gray-600 ${className}`}
+      <Badge
+        className={`border-transparent bg-gray-500/10 text-gray-600 ${className}`}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
         {formatAgentStatus('unknown')}
-      </span>
+      </Badge>
     );
   }
 
   return (
     <div className={`inline-flex flex-col ${className}`}>
-      <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${
+      <Badge
+        className={`border-transparent ${
           isOnline
             ? 'bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20'
             : isOverdue
@@ -154,9 +155,9 @@ export function RmmBadge({
           : isOverdue
             ? formatAgentStatus('overdue')
             : formatAgentStatus('offline')}
-      </span>
+      </Badge>
       {showLastSeen && asset.last_seen_at && (
-        <span className="text-[10px] text-gray-400 mt-0.5 text-center">
+        <span className="text-[10px] text-gray-400 mt-title text-center">
           {formatRelativeTime(asset.last_seen_at, t)}
         </span>
       )}

@@ -825,6 +825,7 @@ data on a screen. The rules and values are in
 | Tables 2 | Column widths and how spare space is shared | Implemented |
 | Record pages | One arrangement of the first row, sections and side column on nine record pages; the breadcrumb names every one of them | Implemented |
 | Others | Every remaining page, dialog, wizard and drawer on the named steps; one frame for overlays; the 33 record pages left | Implemented. The calendars were left alone on purpose |
+| Last sweep | No hand-set size on a shared control, no raw distance outside the calendars and drawings, no page edge of its own; lint errors for all three; the route sweep | Implemented. What the route sweep found is under [After the last sweep](#after-the-last-sweep) |
 
 ### Chosen values
 
@@ -847,8 +848,7 @@ data on a screen. The rules and values are in
   are the page title and subtitle (operator, 2026-12-26).
 - The ticket title that appeared on scroll is gone (operator, 2026-12-30; before that it stood in
   the top row). The breadcrumb names the ticket at every scroll position, so nothing else has to.
-- Client cards stand in `CardColumns`, 12, 24, 36 or 48 to a page. The other card grids take it
-  in the list pages card.
+- Cards of different heights stand in `CardColumns`, 12, 24, 36 or 48 to a page.
 - The side menus of the MSP app and the client portal have identical paddings (operator,
   2026-12-24). Both read `packages/ui/src/components/sideMenu.tsx`.
 - A shared `Card` part has the same padding and title gap on every screen, and a screen
@@ -861,17 +861,9 @@ data on a screen. The rules and values are in
 | What | Where |
 |---|---|
 | The MSP schedule, the dispatch board and the portal's appointment calendar keep every measure they had, outer margins included | Operator, 2026-12-31: the 15 minute steps are on purpose. Dialogs opened from them have the shared frame |
-| Small gaps with a number, 2 to 8 px, inside chips, badges, icon buttons and menu rows | Across the packages, counted by `ui-page-spacing` |
-| The invoice designer and the workflow designer: palettes, canvas, inspector rows | They are tools with a grid of their own. Their outer bars and panels are moved |
-| The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
-| About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
-| 300 to 400 shared controls and cards set their own padding | Across the packages |
-| About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
-| Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
-| Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
-| Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
-| Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
 | Own control sizes | Extension iframes |
+| The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
+| In `CardColumns` a row of cards is as tall as its tallest card | Firefox only: it can't break a column on demand |
 
 ### Record pages
 
@@ -969,6 +961,194 @@ workflow designer, the full-size document view and the community edition's reduc
 `ProviderSetupWizardDialog` has no `WizardProgress`: its first step is the choice of the mail provider and
 its second the form of that provider, so there are no steps to name. It uses the shared dialog frame.
 `BillingSetupWizard` has no `WizardProgress` either: it is a dialog with a single step, on the shared dialog frame.
+
+### After the last sweep
+
+Every shared control takes its size from a prop ("Shapes of the shared controls" in
+[Sizes and spacing](../ui/design_guidelines.md#sizes-and-spacing)). Screens had set one by hand on 820
+elements in 401 files, and the shared controls themselves on 57.
+
+| Rule | Counts | At the start of the card | Now |
+|---|---|---|---|
+| `ui-control-size` (new) | A height or padding on a shared control | 877 elements | 0, no baseline |
+| `ui-route-page-edge` (new) | A page or layout file with an edge of its own | 4 files, three of them test pages | 0, no baseline |
+| `ui-page-spacing` | Raw distances in every file without a rule of its own | 5,895 | 216, may only fall |
+| `ui-overlay-spacing` | The same in dialogs, wizards and drawers | 988 | 0, may only fall |
+| `ui-settings-spacing` | The same in settings groups | 819 | 0, no baseline |
+| `ui-record-spacing` | The same on record pages | 435 | 0, no baseline |
+| `ui-list-spacing` | The same on list pages | 387 | 0, no baseline |
+| `ui-raw-button` | `<button>` | 573 | 447 |
+
+**Raw distances by package**, all five rules together:
+
+| Package | Before | Left |
+|---|---|---|
+| `ee/server` | 1,742 in 148 files | 8 |
+| `packages/billing` | 1,239 in 181 files | 62 |
+| `packages/tickets` | 864 in 68 files | 0 |
+| `server` | 805 in 141 files | 0 |
+| `packages/projects` | 626 in 52 files | 0 |
+| `packages/client-portal` | 432 in 63 files | 17 |
+| `packages/assets` | 401 in 61 files | 0 |
+| `packages/integrations` | 398 in 44 files | 0 |
+| `packages/scheduling` | 346 in 43 files | 123 |
+| `packages/clients` | 303 in 52 files | 0 |
+| `packages/inventory` | 214 in 23 files | 0 |
+| `packages/documents` | 162 in 24 files | 0 |
+| `packages/onboarding` | 158 in 10 files | 0 |
+| `packages/notifications` | 127 in 16 files | 0 |
+| `ee/packages/workflows` | 99 in 10 files | 0 |
+| `packages/opportunities` | 81 in 17 files | 0 |
+| `packages/user-activities` | 76 in 15 files | 0 |
+| `packages/sla` | 73 in 11 files | 0 |
+| 15 smaller packages | 378 in 98 files | 0 |
+| **Total** | **8,524 in 1,077 files** | **216 in 21 files** |
+
+The files are in the baseline of the card before, commit `97ba3c38c2`:
+
+```sh
+git show 97ba3c38c2:eslint-plugin-custom-rules/ui-chrome-baseline.json |
+  jq -r 'to_entries[] | (.value | with_entries(select(.key | endswith("-spacing"))) | add // 0) as $n | select($n > 0) | "\($n) \(.key)"'
+```
+
+The 216 that are left stand in 21 files: the three calendars, the canvas of the invoice designer and
+the workflow graph. They are drawings; the palettes, panels and bars around them have the named steps.
+
+The first reading missed classes that stand in a constant and reach a `className` by name: 75 more in 24
+files. Six belong to the canvas of the invoice designer, so its ceiling is 60 and not 54. The others
+are reworked, and the rules now follow such a name. The row heights of the ticket list's density setting
+moved to `LIST_ROW_DENSITY_CLASSES` in `ListToolbar`, beside the filter band's.
+
+**What a user sees.** Icon and label of a button stand 8 px apart everywhere, where about 210 had 4. Icon
+buttons are 34, 24 or 16 px, so a table row with a row menu is 40 px high instead of 48. Text areas open
+at 96 or 144 px. Plain tables have the distances of `DataTable`. Chips are badges of one size. Controls
+that touched stand 8 px apart. Cards of different heights leave no holes. Documents folder view: two columns
+of cards. Documents list view: the table scrolls inside its frame, the page no longer scrolls sideways. In 25 files the action of a card stands at the right end of its heading, where it stood centred
+under it.
+
+The sweep does not see a button while it is busy. Read from the code, 19 buttons in 13 files held a
+spinner of 24 or 40 px, and most grew while they worked; all hold the 16 px one now. On filled buttons
+the spinner is white. A "show password" button takes clicks over the full height of its field and 8 px to
+each side of its icon.
+
+**The sweep.** `tools/ui-sweep/measure-routes.mjs` opens every route of the running app and measures it
+([README](../../tools/ui-sweep/README.md)). It ran on 2026-12-31 and 2027-01-01 against a seeded database
+of its own: 232 routes, and at 1440 px also every tab, every view of a side menu and every "New" and "Add"
+button on them, 367 more views.
+
+| Run | Routes measured | Defects at the end |
+|---|---|---|
+| 1440 px, light, with tabs and "New" and "Add" | 230 | 0 |
+| 1440 px, dark | 230 | 0 |
+| 1024 px, light | 230 | 0 |
+| 390 px, light, side menu closed | 230 | 0 |
+
+These four runs did not compare the width of a page with the window, and they measured after six seconds
+even when a list was still loading. So they missed that the Documents page was 640 px wider than the window
+at 1440 px: in Chromium, `CardColumns` was as wide as its columns times the longest title. The tool now
+reports "page wider than the window" from 1024 px up and waits up to 30 seconds for the requests to end.
+
+A second sweep on 2027-01-01, on the seeded database of the development app at 1440 px in light, with both:
+
+| What was opened | Measured | Wider than the window |
+|---|---|---|
+| Routes | 212 of 232; the other 20 had no record | 0. Documents was 640 px wider before the fix |
+| Tabs and views of a side menu, without "New" and "Add" | 139 | 0 |
+
+It opened each page in one view only, so it missed an older fault: Documents in List view, with both side
+panes open, was 506 px wider than the window. A long file name made its column grow. That is older than this
+card and fixed here. The other pages with a second view were then measured in each of their views with the
+same `measurePage()`, at 1440 px in light:
+
+| Page | Views | Wider than the window |
+|---|---|---|
+| Documents, both panes open | Grid, List; page 2, another page size and the loading placeholders in both | 0; List was 506 px wider before the fix |
+| Clients | Cards, Table | 0 |
+| Opportunities, work queue | Cards, Table | 0 |
+| User activities | Cards, Table | 0 |
+| Assets, maintenance | List, Calendar, plan queue, history | 0 |
+| Project | Kanban, List, Timeline, Billing | 0; the board and the chart scroll in their own frame |
+| Portal project | Kanban, List | 0; the board scrolls in its own frame |
+
+In narrow windows the fix for List view must not cost the documents their room: the filters keep their
+width, so a documents column that may shrink goes down to nothing. Only the frame of the table leaves the
+width of its content out (`contain: inline-size`); the column stays as wide as the folders and the buttons
+beside them. Documents, both panes open, in light:
+
+| Window | Filters, documents: List | Filters, documents: Grid | Page scrolls sideways |
+|---|---|---|---|
+| 390 px, side menu closed | 205, 461 | 205, 442 | Yes, as before; folders, documents and page buttons are all reached |
+| 768 px, side menu open | 205, 461 | 205, 442 | Yes, as before; the same |
+| 768 px, side menu closed | 208, 461 | 226, 442 | No |
+| 820 px, side menu closed | 260, 461 | 278, 442 | No |
+| 1024 px, side menu open | 272, 461 | 290, 442 | No |
+| 1024 px, side menu closed | 320, 604 | 320, 604 | No |
+| 1440 px, side menu open | 320, 828 | 320, 828 | No |
+
+The other pages were not run again at 1024 px, and nothing was in the dark theme. Both looks also found these:
+
+| Page | What | Value | Now |
+|---|---|---|---|
+| Portal project, documents of a task | Upload beside the button that opens the list | 24 and 34 high | 34 |
+| Settings, Entra, connection | "Import" beside a select in a table row | 24 and 34 high | Open |
+| Ticket page | Name of an asset, a link in a sentence, beside "Remove" | 20 and 34 high | Left: text beside a button |
+| Maintenance, month at a glance | Days of a small calendar | 1 apart | Left: as before this card |
+| Project, Timeline | "Legend" icon beside "Export image" | 24 and 34 high | Open: unequal before this card too |
+| Opportunities, work queue, Cards | A next action of one unbroken word of 62 letters runs out of its card | 257 wider than the card | Open: it did not wrap before this card either |
+
+The two routes the first four runs did not measure, `/msp/co-management/customer-tickets/[relationshipId]/[ticketId]`
+and `/msp/co-management/tasks/[customerTenant]/[relationshipId]/[taskId]`, only send the visitor on, and need a
+second company to do so.
+
+Pages that differed, all fixed:
+
+| Page | What differed | Value | Now |
+|---|---|---|---|
+| Client portal, every page | User menu beside the theme switch | 32 and 34 high | 34 |
+| Ticket page | Title and action of seven tiles | 2 apart | 8 |
+| Ticket page | Previous and next beside the back control | 24 and 34 high | 34 |
+| Contact | "View all" and the plus in three tiles | 4 apart | 8 |
+| Project template | Density buttons | 6 apart | 8 |
+| Every list with pages | Page buttons | 6 apart | 8 |
+| Extensions list | A link that looks like a button, in a table cell | 24 and 34 high | 34 |
+| Project task | Order of the comments beside "Add comment" | 24 and 34 high | 34 |
+| Maintenance | List and Calendar | 0 apart, drawn by hand | `ViewSwitcher` |
+| Asset types, interaction types: new type | Categories of the icon picker | 4 apart | 8 |
+| New asset | Client beside location | 4 px lower | One line |
+| New purchase order, sales order, license | A date beside a field | 6 px higher | One line: `Label` has the line height of every other label |
+| New sales order | Button that removes a line | 8 px lower, 7 apart | One line, 8 apart |
+| Ticket template | Notes of one line beside a field | 36 and 34 high | 34 |
+| Settings, billing and inventory side menus | "Back to main" | 4 px further in | In line with the entries |
+
+Looking at the pictures and at each old padding that made room for something found more, where a step was
+narrower than what stood there, or not as square:
+
+| Where | What happened | Now |
+|---|---|---|
+| Search in the side menu, asset timeline, pricing schedule, time sheet | The icon, marker or button stood over the text | In one flex row with it |
+| Invoice in the portal, task lists | Rows of a bundle and of a status lost their indent | `indent` |
+| Unit history | The dots stood beside their line | On it |
+| 36 round or square grounds of an icon (surveys, billing overview, sign-in, knowledge base, SLA, patch status, new workflow) | 12 at the sides and 8 above: an oval | 8 or 12 on all sides |
+| 15 chips with a fill of their own (documents, time sheets, webhooks, extensions, RMM status) | A gray border in some of their states | No border in any state |
+| Due date in the portal, state of a project | Plain text became a filled chip | Plain text; only an overdue or due-soon date is a chip |
+| Seven folder and field trees, hidden columns of a list view | The space that stands in for a toggle or handle kept its old width, so names did not line up | `w-control-xs`, as wide as the button |
+| Document preview of a portal task | Two round buttons touched | 8 apart |
+| Survey answer, maintenance calendar | Stars and dots spread out, the stars over three rows | 2 apart |
+| Quote approvals | The settings above the list stood on the edge of the card: a class of the page replaced the padding of `ListToolbarSurface` | The card's padding; the shared part keeps its own |
+| First steps on the dashboard | The state of a step stood in the middle | At the right |
+| Portal billing at 390 px | A long quote title made the tiles wider than the window | Cut off |
+
+Left, and listed by the tool under "Kept on purpose":
+
+| Page | What | Why |
+|---|---|---|
+| `/msp/schedule` | Buttons 4 apart in the list of people | [Visible mismatches left](#visible-mismatches-left) |
+| `/msp/technician-dispatch` | Day buttons touch; the sort button is 2 px higher than the search | The same |
+| `/msp/test/ui-kit` | Different heights beside each other | It shows every size |
+
+**Browser pass.** Pictures of every route at 1440 px in the dark, at 1024 px and at 390 px in light, and of
+most at 1440 px in light; about 90 were looked at, with at least one of every area. The public quote page is
+light in both themes. At 390 px the MSP app has room for a page only when the side menu is closed, as before this card.
 
 ### Settings screens and tabs
 

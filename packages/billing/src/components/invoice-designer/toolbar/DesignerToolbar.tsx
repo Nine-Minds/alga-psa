@@ -56,7 +56,7 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
 }) => {
   const { t } = useTranslation('msp/invoicing');
   return (
-    <div className="flex items-center justify-between border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-2">
+    <div className="flex items-center justify-between border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-list-row">
       <div className="flex items-center gap-field">
         <Button id="designer-toolbar-undo" variant="outline" size="sm" onClick={onUndo}>
           {t('designer.toolbar.undo', { defaultValue: 'Undo' })}
@@ -89,13 +89,12 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
         </div>
       </div>
       <div className="flex items-center gap-toolbar">
-        <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 min-w-[160px]">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400 min-w-[160px]">
           <span>{t('designer.toolbar.zoom', { defaultValue: 'Zoom' })}</span>
           <Button
             id="designer-zoom-out"
             variant="outline"
-            size="sm"
-            className="h-7 w-7 p-0"
+            size="icon-xs"
             onClick={() => onZoomChange(stepZoom(canvasScale, -1))}
             disabled={canvasScale <= ZOOM_MIN}
             aria-label={t('designer.toolbar.zoomOut', { defaultValue: 'Zoom out' })}
@@ -115,8 +114,7 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
           <Button
             id="designer-zoom-in"
             variant="outline"
-            size="sm"
-            className="h-7 w-7 p-0"
+            size="icon-xs"
             onClick={() => onZoomChange(stepZoom(canvasScale, 1))}
             disabled={canvasScale >= ZOOM_MAX}
             aria-label={t('designer.toolbar.zoomIn', { defaultValue: 'Zoom in' })}
@@ -124,7 +122,7 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
             +
           </Button>
           <span className="min-w-12 whitespace-nowrap text-right tabular-nums">{Math.round(canvasScale * 100)}%</span>
-          <Button id="designer-zoom-fit" variant="outline" size="sm" className="h-7 px-2" onClick={onZoomToFit}>
+          <Button id="designer-zoom-fit" variant="outline" size="xs" onClick={onZoomToFit}>
             {t('designer.toolbar.zoomFit', { defaultValue: 'Fit' })}
           </Button>
         </div>

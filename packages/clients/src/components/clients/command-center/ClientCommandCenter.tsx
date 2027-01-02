@@ -84,7 +84,7 @@ const SPAN_HERO = '@[400px]:col-span-2 @[520px]:col-span-4 @[720px]:col-span-4';
 const SPAN_HALF = '@[520px]:col-span-2 @[720px]:col-span-3';
 const SPAN_THIRD = '@[520px]:col-span-2 @[720px]:col-span-2';
 
-const IDENTITY_ICON_CLASS = 'inline w-3.5 h-3.5 -mt-0.5 mr-1 text-[rgb(var(--color-text-500))]';
+const IDENTITY_ICON_CLASS = 'inline w-3.5 h-3.5 -mt-title mr-fact text-[rgb(var(--color-text-500))]';
 
 export default function ClientCommandCenter({
   idPrefix,

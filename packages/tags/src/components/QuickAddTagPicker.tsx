@@ -4,10 +4,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { X } from 'lucide-react';
 import type { TaggedEntityType, ITag, PendingTag } from '@alga-psa/types';
 import { generateEntityColor } from '@alga-psa/ui/lib/colorUtils';
-import { getAllTags, isTagActionError } from '../actions';
+import { findAllTagsByType, getAllTags, isTagActionError } from '../actions';
 import { useTags } from '../context/TagContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -15,6 +16,7 @@ interface QuickAddTagPickerProps {
   id?: string;
   entityType: TaggedEntityType;
   pendingTags: PendingTag[];
+  useDefinitionIds?: boolean;
   onPendingTagsChange: (tags: PendingTag[]) => void;
   placeholder?: string;
   className?: string;
@@ -36,6 +38,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   entityType,
   pendingTags,
   onPendingTagsChange,
+  useDefinitionIds = false,
   placeholder,
   className = '',
   disabled = false,
@@ -51,20 +54,20 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Use context if available, otherwise fetch locally (unless seeded or deferred).
-  const tagContext = useTags(!skipAutoLoad && initialTags === undefined);
+  const tagContext = useTags(!useDefinitionIds && !skipAutoLoad && initialTags === undefined);
   const [localTags, setLocalTags] = useState<ITag[]>([]);
-  const existingTags = initialTags ?? (tagContext?.tagsLoaded ? tagContext.tags : localTags);
+  const existingTags = initialTags ?? (!useDefinitionIds && tagContext?.tagsLoaded ? tagContext.tags : localTags);
 
   // Fetch existing tags for this entity type when component mounts
   useEffect(() => {
     // Skip local fetch while parent bootstrap is loading, when seeded, or when TagContext manages tags.
-    if (skipAutoLoad || initialTags !== undefined || tagContext) return;
+    if (skipAutoLoad || initialTags !== undefined || (!useDefinitionIds && tagContext)) return;
 
     const fetchTags = async () => {
       if (isLoadingTags) return;
       setIsLoadingTags(true);
       try {
-        const tags = await getAllTags();
+        const tags = await (useDefinitionIds ? findAllTagsByType(entityType) : getAllTags());
         if (isTagActionError(tags)) {
           console.error('Failed to load existing tags:', tags);
           return;
@@ -77,7 +80,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       }
     };
     fetchTags();
-  }, [entityType, skipAutoLoad, initialTags, tagContext]);
+  }, [entityType, skipAutoLoad, initialTags, tagContext, useDefinitionIds]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -193,9 +196,9 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
             : generateEntityColor(tag.tag_text);
 
           return (
-            <span
+            <Badge
               key={`${tag.tag_text}-${index}`}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold"
+              className="border-transparent"
               style={{
                 backgroundColor: colors.background,
                 color: colors.text
@@ -212,7 +215,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                   <X size={12} />
                 </button>
               )}
-            </span>
+            </Badge>
           );
         })}
 
@@ -224,13 +227,13 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
             onClick={() => !disabled && setIsEditing(true)}
             className="text-gray-500 hover:text-gray-700"
             variant="icon"
-            size="icon"
+            size="icon-bare"
             disabled={disabled}
             label={t('tags.actions.addTag', { defaultValue: 'Add tag' })}
           />
         ) : (
           <div className="inline-flex flex-col">
-            <div className="flex shadow-sm rounded-md bg-white border border-gray-200">
+            <div className="flex items-center gap-toolbar">
               <Input
                 ref={inputRef}
                 id={`${id}-input`}
@@ -239,7 +242,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyPress}
                 onBlur={handleBlur}
-                className="rounded-l-md px-2 py-1 text-sm w-32 border-0"
+                className="w-32"
                 placeholder={placeholder === undefined ? t('tags.fields.tags.placeholder') : placeholder}
                 autoComplete="off"
                 containerClassName="m-0"
@@ -250,9 +253,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                 type="button"
                 onClick={() => handleAddTag()}
                 disabled={disabled || !inputValue.trim()}
-                className="rounded-r-md px-3 py-1 text-sm font-medium border-0"
                 variant={!inputValue.trim() ? "outline" : "default"}
-                size="sm"
               >
                 {t('actions.add')}
               </Button>
@@ -260,7 +261,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
 
             {/* Inline suggestions dropdown */}
             {suggestions.length > 0 && inputValue.trim() && (
-              <div className="mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-40 overflow-y-auto z-10">
+              <div className="mt-fact bg-white border border-gray-200 rounded-md shadow-lg max-h-40 overflow-y-auto z-10">
                 {suggestions.map((suggestion, index) => {
                   const colors = suggestion.background_color && suggestion.text_color
                     ? { background: suggestion.background_color, text: suggestion.text_color }
@@ -269,21 +270,21 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                     <button
                       key={index}
                       type="button"
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center"
+                      className="w-full text-left px-inset-x py-list-row text-sm hover:bg-gray-50 flex items-center"
                       onMouseDown={(e) => {
                         e.preventDefault();
                         handleAddTag(suggestion.tag_text);
                       }}
                     >
-                      <span
-                        className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold"
+                      <Badge
+                        className="border-transparent"
                         style={{
                           backgroundColor: colors.background,
                           color: colors.text
                         }}
                       >
                         {suggestion.tag_text}
-                      </span>
+                      </Badge>
                     </button>
                   );
                 })}

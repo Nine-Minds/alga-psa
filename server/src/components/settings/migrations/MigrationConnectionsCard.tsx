@@ -121,7 +121,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
   if (connections === null) {
     return (
       <Card>
-        <CardContent className="flex h-24 items-center justify-center">
+        <CardContent className="flex items-center justify-center">
           <Spinner size="sm" />
         </CardContent>
       </Card>

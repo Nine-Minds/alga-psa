@@ -176,7 +176,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
           {cogs && cogs.cogs_total != null ? (
             <span>
               {formatCurrency(cogs.cogs_total / 100, tenantCurrency)}
-              {marginPct ? <span className="ml-1 text-muted-foreground">· {marginPct}</span> : null}
+              {marginPct ? <span className="ml-toolbar text-muted-foreground">· {marginPct}</span> : null}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -218,7 +218,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
           profileName={profileNamesById.get(item.billing_profile_id ?? '') ?? null}
           contractName={item.contract_name ?? null}
           isSegmented={isSegmented}
-          className="mt-1"
+          className="mt-fact"
         />
       </td>
       <td className="text-right">{item.quantity}</td>
@@ -274,7 +274,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
                   <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {tLocation('invoices.locations.groupHeading', { defaultValue: 'Location' })}
                   </div>
-                  <div className="mt-1">
+                  <div className="mt-title">
                     <LocationAddress
                       location={group.location}
                       showName

@@ -14,9 +14,9 @@ const EntraIntegrationPage: React.FC<EntraIntegrationPageProps> = ({ back }) => 
 
   return (
     <SettingsPageFrame back={back} title={t('integrations.entra.summary.title')}>
-      <div className="text-center py-8 text-muted-foreground">
+      <div className="text-center py-empty text-muted-foreground">
         <p className="text-lg font-medium">{t('integrations.proFeature.title', { defaultValue: 'Pro feature' })}</p>
-        <p className="mt-2 text-sm">
+        <p className="mt-head text-sm">
           {t('integrations.entra.proFeature.description', { defaultValue: 'Microsoft Entra integration is available in AlgaPSA Pro.' })}
         </p>
       </div>

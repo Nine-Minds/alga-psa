@@ -1,8 +1,4 @@
-// cron-parser@4 is CJS with no statically-detectable named exports; a named ESM
-// import fails when this is consumed as a built ESM bundle (the Temporal worker).
-// Default-import and destructure for CJS-interop safety.
-import cronParser from 'cron-parser';
-const { parseExpression } = cronParser;
+import { parseCronExpression } from './parseCronExpression';
 
 /**
  * Compute the next fire time for a recurring cron schedule.
@@ -18,7 +14,7 @@ export function computeNextFireAt(
   after?: Date
 ): string | null {
   try {
-    const expression = parseExpression(cron, {
+    const expression = parseCronExpression(cron, {
       currentDate: after ?? new Date(),
       tz: timezone || 'UTC'
     });

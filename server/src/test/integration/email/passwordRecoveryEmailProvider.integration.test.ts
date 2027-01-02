@@ -54,13 +54,12 @@ import type { Knex } from 'knex';
 import { tenantDb, resetTenantConnectionPool } from '@alga-psa/db';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import smtpSink, { CapturedEmail } from '@alga-psa/emulator-smtp-sink';
-import { getSystemEmailService, isSystemEmailConfigured, sendPasswordResetEmail, TenantEmailService } from '@alga-psa/email';
+import { sendPasswordResetEmail, TenantEmailService } from '@alga-psa/email';
 import { recoverPassword } from '@alga-psa/auth/actions';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
-import { createToken } from '../../../../../packages/auth/src/lib/tokenizer';
 import { setNewPassword, getAccountInfoFromToken } from '../../../../../packages/auth/src/actions/useRegister';
 import { completePasswordReset } from '../../../../../packages/auth/src/actions/auth-actions/passwordResetActions';
 import { invalidateTenantAuthPolicyCache } from '../../../../../packages/auth/src/lib/authPolicyStore';
@@ -108,6 +107,21 @@ function normalizeAddressList(row: any): string[] {
     }
   }
   return [];
+}
+
+function signLegacyJwt(
+  claims: {
+    username: string;
+    email: string;
+    password: string;
+    clientName: string;
+    user_type: string;
+    tenant?: string;
+    user_id?: string;
+  },
+  secret: string = process.env.SECRET_KEY || 'default',
+): string {
+  return jwt.sign(claims, secret, { expiresIn: '1h' });
 }
 
 function tokenOf(email: CapturedEmail): string {
@@ -224,8 +238,6 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     // Wire the real email implementations exactly as initializeApp does.
     registerAuthEmailProvider({
       sendPasswordResetEmail,
-      isSystemEmailConfigured,
-      getSystemEmailService: async () => getSystemEmailService(),
       getTenantEmailService: async (tenant) => TenantEmailService.getInstance(tenant),
     });
 
@@ -844,7 +856,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
 
       // T013
       it('a legacy JWT link naming an email held in two tenants is refused', async () => {
-        const legacy = await createToken({ username: '', email: sharedEmail, password: '', clientName: '', user_type: 'client' });
+        const legacy = signLegacyJwt({ username: '', email: sharedEmail, password: '', clientName: '', user_type: 'client' });
         const aBefore = await hashOf(orgA);
         const bBefore = await hashOf(orgB);
         expect(await getAccountInfoFromToken(legacy, 'client')).toBeNull();
@@ -874,15 +886,15 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
         const claims = { username: '', email: soloEmail, password: '', clientName: '', user_type: 'client' as const };
 
         const jwts: Record<string, string> = {
-          'unbound, configured secret': await createToken(claims),
-          'bound, configured secret': await createToken({ ...claims, tenant: soloTenant, user_id: soloUserId }),
+          'unbound, configured secret': signLegacyJwt(claims),
+          'bound, configured secret': signLegacyJwt({ ...claims, tenant: soloTenant, user_id: soloUserId }),
           'unbound, default key': jwt.sign(claims, 'default', { expiresIn: '1h' }),
           'bound, default key': jwt.sign({ ...claims, tenant: soloTenant, user_id: soloUserId }, 'default', { expiresIn: '1h' }),
         };
         const savedKey = process.env.SECRET_KEY;
         delete process.env.SECRET_KEY;
         try {
-          jwts['createToken with SECRET_KEY unset'] = await createToken({ ...claims, tenant: soloTenant, user_id: soloUserId });
+          jwts['legacy JWT with SECRET_KEY unset'] = signLegacyJwt({ ...claims, tenant: soloTenant, user_id: soloUserId });
         } finally {
           if (savedKey !== undefined) process.env.SECRET_KEY = savedKey;
         }

@@ -144,38 +144,38 @@ const TicketNumberingSettings = () => {
   const previewNumber = `${prefix}${paddedNumber}`;
 
   const InfoTooltip: React.FC<{ text: string }> = ({ text }) => (
-    <div className="group relative inline-block ml-1">
+    <div className="group relative inline-block ml-toolbar">
       <Info className="h-4 w-4 text-gray-400 cursor-help" />
-      <div className="hidden group-hover:block absolute z-10 w-64 p-2 mt-1 text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
+      <div className="hidden group-hover:block absolute z-10 w-64 p-inset mt-fact text-sm text-white bg-gray-900 rounded-lg shadow-lg -left-28">
         {text}
       </div>
     </div>
   );
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
+    <div className="bg-white p-card rounded-lg shadow-sm">
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {/* Section Header */}
-      <div className="mb-6">
+      <div className="mb-block">
         <h3 className="text-base font-semibold text-gray-900">{t('ticketing.numbering.title')}</h3>
-        <p className="text-sm text-gray-500 mt-1">{t('ticketing.numbering.description')}</p>
+        <p className="text-sm text-gray-500 mt-title">{t('ticketing.numbering.description')}</p>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-field">
         {/* Prefix Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-head">
             <Label htmlFor="ticket-prefix-input" className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.prefix.label')}
             </Label>
             <InfoTooltip text={t('ticketing.numbering.fields.prefix.help')} />
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Input
               id="ticket-prefix-input"
               value={isEditing ? (formState.prefix ?? '') : (settings.prefix ?? '')}
@@ -188,7 +188,7 @@ const TicketNumberingSettings = () => {
               <Button
                 id="edit-ticket-settings-button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setIsEditing(true)}
               >
                 <Edit2 className="h-4 w-4" />
@@ -199,13 +199,13 @@ const TicketNumberingSettings = () => {
 
         {/* Minimum Digits Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-head">
             <Label htmlFor="ticket-padding-length-input" className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.minimumDigits.label')}
             </Label>
             <InfoTooltip text={t('ticketing.numbering.fields.minimumDigits.help')} />
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <NumericInput
               id="ticket-padding-length-input"
               disabled={!isEditing}
@@ -222,13 +222,13 @@ const TicketNumberingSettings = () => {
         {/* Initial Value Field (only if not yet set) */}
         {settings.initial_value === null && (
           <div>
-            <div className="flex items-center mb-2">
+            <div className="flex items-center mb-head">
               <Label htmlFor="ticket-initial-value-input" className="text-sm font-medium text-gray-700">
                 {t('ticketing.numbering.fields.initialValue.label')}
               </Label>
               <InfoTooltip text={t('ticketing.numbering.fields.initialValue.help')} />
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <NumericInput
                 id="ticket-initial-value-input"
                 disabled={!isEditing}
@@ -244,13 +244,13 @@ const TicketNumberingSettings = () => {
 
         {/* Last Used Number Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-head">
             <Label htmlFor="ticket-last-number-input" className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.lastUsedNumber.label')}
             </Label>
             <InfoTooltip text={t('ticketing.numbering.fields.lastUsedNumber.help')} />
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <NumericInput
               id="ticket-last-number-input"
               disabled={!isEditing}
@@ -264,14 +264,14 @@ const TicketNumberingSettings = () => {
         </div>
 
         {/* Preview Section */}
-        <div className="pt-4 border-t">
-          <div className="mb-2">
+        <div className="pt-block border-t">
+          <div className="mb-head">
             <Label className="text-sm font-medium text-gray-700">
               {t('ticketing.numbering.fields.nextPreview.label')}
             </Label>
-            <p className="text-xs text-gray-500 mt-1">{t('ticketing.numbering.fields.nextPreview.help')}</p>
+            <p className="text-xs text-gray-500 mt-title">{t('ticketing.numbering.fields.nextPreview.help')}</p>
           </div>
-          <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
+          <div className="inline-block p-tile bg-gray-50 border border-gray-200 rounded-lg">
             <span className="text-2xl font-identifier font-semibold text-gray-900">{previewNumber}</span>
           </div>
         </div>
@@ -286,7 +286,7 @@ const TicketNumberingSettings = () => {
             saveDisabled={!isAdmin}
             onCancel={handleCancel}
             onSave={() => setShowConfirmation(true)}
-            className="justify-start pt-4"
+            className="justify-start pt-block"
           />
         )}
       </div>

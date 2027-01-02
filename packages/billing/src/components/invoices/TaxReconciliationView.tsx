@@ -71,7 +71,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   if (isLoading) {
     return (
       <Card id="tax-reconciliation-view-loading">
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="text-center text-muted-foreground">
             {t('externalTax.reconciliationView.states.loading', {
               defaultValue: 'Loading reconciliation data...',
@@ -85,7 +85,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   if (!data) {
     return (
       <Card id="tax-reconciliation-view-no-data">
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="text-center text-muted-foreground">
             {t('externalTax.reconciliationView.states.noData', {
               defaultValue: 'No reconciliation data available.',
@@ -141,7 +141,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
           <div className="flex items-center justify-center">
             <div className="flex flex-col items-center">
               <ArrowRight className="h-6 w-6 text-muted-foreground" />
-              <span className={`text-sm font-medium mt-1 ${
+              <span className={`text-sm font-medium mt-fact ${
                 data.hasSignificantDifference ? 'text-warning' : 'text-success'
               }`}>
                 {formatCurrency(data.difference / 100, data.currencyCode ?? tenantCurrency)}
@@ -270,7 +270,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
         </div>
 
         {/* Help Text */}
-        <div className="text-xs text-muted-foreground flex items-center gap-1 pt-block border-t">
+        <div className="text-xs text-muted-foreground flex items-center gap-toolbar pt-block border-t">
           <Info className="h-3 w-3" />
           <span>
             {t('externalTax.reconciliationView.helpText', {

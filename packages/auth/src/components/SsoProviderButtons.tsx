@@ -351,7 +351,7 @@ export default function SsoProviderButtons({
             autoFocus={Boolean(preferredProvider && preferredProvider === provider.id && isAllowed)}
             data-preferred={preferredProvider === provider.id && isAllowed ? 'true' : 'false'}
             className={clsx(
-              'flex w-full items-center justify-center gap-toolbar whitespace-nowrap',
+              'flex w-full items-center justify-center whitespace-nowrap',
               provider.id === 'google' && 'border-[#34A853] hover:bg-[#34A853]/5',
               provider.id === 'azure-ad' && 'border-[#0078D4] hover:bg-[#0078D4]/5',
               provider.id === 'keycloak' && 'border-[#4D4D4D] hover:bg-[#4D4D4D]/5'

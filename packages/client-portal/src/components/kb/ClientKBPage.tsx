@@ -61,29 +61,30 @@ function CategoryTreeNode({
   return (
     <div>
       <div
-        className={`flex items-center gap-1 py-1.5 px-2 cursor-pointer rounded transition-colors ${
+        className={`flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer rounded transition-colors ${
           isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-muted'
         }`}
         style={{ paddingLeft: `${level * 12 + 8}px` }}
         onClick={() => onSelect(category.id)}
       >
         {hasChildren && (
-          <button
+          <Button
             id={`kb-category-toggle-${category.id}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-0.5 hover:bg-muted rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3" />
             ) : (
               <ChevronRight className="w-3 h-3" />
             )}
-          </button>
+          </Button>
         )}
-        {!hasChildren && <span className="w-4" />}
+        {!hasChildren && <span className="w-control-xs shrink-0" />}
         {isExpanded && hasChildren ? (
           <FolderOpen className="w-4 h-4 text-amber-500" />
         ) : hasChildren ? (
@@ -123,24 +124,24 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
       className="hover:shadow-md transition-shadow cursor-pointer"
       onClick={onClick}
     >
-      <CardContent className="pt-card-y !pt-card-y">
+      <CardContent>
         <div className="flex items-start gap-block">
-          <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
+          <div className="flex-shrink-0 p-toolbar bg-muted rounded-lg">
             {TYPE_ICONS[article.article_type] || <FileText className="w-5 h-5" />}
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="text-sm font-medium line-clamp-2 break-words">
               {article.document_name || article.slug}
             </h4>
-            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1 mt-fact text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-fact mt-fact text-xs text-muted-foreground">
               <Badge variant="secondary" className="text-xs">
                 {formatArticleType(article.article_type)}
               </Badge>
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-toolbar">
                 <Eye className="w-3 h-3" />
                 {article.view_count}
               </span>
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-toolbar">
                 <ThumbsUp className="w-3 h-3" />
                 {article.helpful_count}
               </span>
@@ -274,11 +275,11 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
         {/* Category Sidebar */}
         {categories.length > 0 && (
           <div
-            className={`flex-shrink-0 transition-all ${
+            className={`flex flex-shrink-0 transition-all ${
               isCategorySidebarCollapsed ? 'w-10' : 'w-64'
             }`}
           >
-            <Card className="h-full">
+            <Card className="w-full">
               <div className="p-tile h-full overflow-auto">
                 {isCategorySidebarCollapsed ? (
                   <CollapseToggleButton
@@ -292,7 +293,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-label">
+                    <div className="flex items-center justify-between px-inset-x py-fact mb-label">
                       <span className="text-sm font-medium">
                         {t('kb.categories', 'Categories')}
                       </span>
@@ -306,7 +307,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                       />
                     </div>
                     <div
-                      className={`py-1.5 px-2 cursor-pointer rounded transition-colors ${
+                      className={`py-list-row px-inset-x cursor-pointer rounded transition-colors ${
                         selectedCategory === null
                           ? 'bg-primary/10 text-primary'
                           : 'hover:bg-muted'

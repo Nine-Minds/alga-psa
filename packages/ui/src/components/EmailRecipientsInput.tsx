@@ -31,6 +31,8 @@ export interface EmailRecipientsInputProps {
   disabled?: boolean;
   /** Ticket-client contacts first, then internal users. */
   searchSuggestions?: (query: string) => Promise<EmailRecipientSuggestion[]>;
+  /** A word shown on a chip to set it apart, such as "New". */
+  chipNote?: (email: string) => string | undefined;
 }
 
 const SUGGESTION_DEBOUNCE_MS = 200;
@@ -51,6 +53,7 @@ export function EmailRecipientsInput({
   placeholder,
   disabled,
   searchSuggestions,
+  chipNote,
 }: EmailRecipientsInputProps): React.ReactElement {
   const { t } = useTranslation('common');
   const [draft, setDraft] = useState('');
@@ -139,6 +142,9 @@ export function EmailRecipientsInput({
             title={recipient.email}
           >
             {recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}
+            {chipNote?.(recipient.email) && (
+              <span className="rounded-full border border-current px-1 font-semibold">{chipNote(recipient.email)}</span>
+            )}
             <button
               id={`${id}-remove-${recipient.email}`}
               type="button"
@@ -164,6 +170,7 @@ export function EmailRecipientsInput({
       </div>
       <Input
         id={`${id}-input`}
+        aria-label={label}
         value={draft}
         placeholder={placeholder ?? t('emailRecipients.placeholder', {
           defaultValue: 'Type an address and press Enter',

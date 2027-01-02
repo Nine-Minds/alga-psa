@@ -37,6 +37,7 @@ import {
   ServiceRequestPermissionError,
 } from '../../service-requests/servicePermission';
 import {
+  completeMspSubmission,
   listDefinitionsForRequester,
   MspSubmissionError,
   resolveRequesterForMspSubmission,
@@ -142,14 +143,13 @@ export class ApiServiceRequestController extends ApiBaseController {
             deferExecution: true,
           });
         });
-        const result = recorded.runDeferredExecution
-          ? await recorded.runDeferredExecution(knex)
-          : recorded;
+        const result = await completeMspSubmission(knex, tenant, recorded);
         return createSuccessResponse(
           {
             submissionId: result.submissionId,
             executionStatus: result.executionStatus,
             ticketId: result.createdTicketId ?? null,
+            paymentLink: result.paymentLink,
           },
           result.replayed ? 200 : 201,
           undefined,

@@ -148,7 +148,7 @@ export function NotificationCard({ activity, onViewDetails, onActionComplete }: 
 
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-toolbar">
-          <span className="inline-flex items-center gap-1 text-gray-600" title={t('sections.notifications.priority.label', { defaultValue: 'Priority' })}>
+          <span className="inline-flex items-center gap-toolbar text-gray-600" title={t('sections.notifications.priority.label', { defaultValue: 'Priority' })}>
             <span
               className="w-2 h-2 rounded-full flex-shrink-0"
               style={{ backgroundColor: PRIORITY_DOT_COLOR[priority ?? ActivityPriority.MEDIUM] }}

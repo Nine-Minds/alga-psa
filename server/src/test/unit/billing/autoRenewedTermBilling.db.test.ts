@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
@@ -147,7 +147,14 @@ async function setup(options: { endDate?: string } = {}): Promise<World> {
   };
 }
 
+// Pin today inside the fixture's 2026 term so renewal drafts open on 2027-01-01
+// rather than clamping to wall-clock today once 2026-12-31 has lapsed.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+});
+
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
     'audit_logs', 'recurring_service_periods', 'contract_line_service_fixed_config', 'contract_line_service_configuration',

@@ -424,7 +424,12 @@
       "answersTitle": "Przesłane odpowiedzi",
       "noResponse": "Brak odpowiedzi",
       "unnamedAttachment": "Załącznik",
-      "lookupUnavailable": "(już niedostępne)"
+      "lookupUnavailable": "(już niedostępne)",
+      "paymentLink": "Link do płatności",
+      "getPaymentLink": "Pobierz link do płatności",
+      "loadingPaymentLink": "Ładowanie linku do płatności…",
+      "retryPaymentLink": "Spróbuj ponownie",
+      "paymentLinkUnavailable": "Link do płatności jest niedostępny. Sesja płatności mogła wygasnąć lub zostać opłacona, albo nie udało się połączyć ze Stripe."
     },
     "answerMapping": {
       "title": "Mapowanie odpowiedzi",
@@ -1035,6 +1040,16 @@
     "awaitingPaymentBody": "Zamówienie zostanie ukończone dopiero po opłaceniu przez klienta i wydaniu licencji.",
     "unpaidTitle": "Zgłoszenie zapisane, nieopłacone",
     "unpaidBody": "Proces płatności zakończył się bez zapłaty. Zgłoszenie można wysłać ponownie.",
-    "cancelledTitle": "To zgłoszenie zostało anulowane"
+    "cancelledTitle": "To zgłoszenie zostało anulowane",
+    "paymentLinkUnavailable": "Nie udało się załadować linku do płatności. Otwórz zgłoszenie wniosku, aby spróbować ponownie."
+  },
+  "paymentLink": {
+    "instructionsWithExpiry": "Wyślij ten link do klienta. Można z niego skorzystać do {{date}}.",
+    "instructions": "Wyślij ten link do klienta.",
+    "urlLabel": "Link do płatności",
+    "copy": "Kopiuj link do płatności",
+    "open": "Otwórz stronę płatności",
+    "copied": "Skopiowano link do płatności.",
+    "copyFailed": "Nie udało się skopiować linku do płatności. Zaznacz link powyżej i skopiuj go ręcznie."
   }
 }

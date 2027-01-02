@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { ColumnDefinition } from '@alga-psa/types';
 import JobDetailsDrawer from './JobDetailsDrawer';
 import { getJobDetailsWithHistory, type JobRecord } from '@alga-psa/jobs/actions';
@@ -40,10 +41,10 @@ const StatusBadge: React.FC<{ status: string; label: string }> = ({ status, labe
   const Icon = config.icon;
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${config.className}`}>
+    <Badge className={`border-transparent ${config.className}`}>
       <Icon className="h-3.5 w-3.5" />
       {label}
-    </span>
+    </Badge>
   );
 };
 
@@ -141,7 +142,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
         <div className="flex flex-col">
           <span className="font-medium text-[rgb(var(--color-text-900))]">{displayJobType(type)}</span>
           {record.job_id && (
-            <span className="text-xs text-[rgb(var(--color-text-400))] font-identifier mt-0.5">
+            <span className="text-xs text-[rgb(var(--color-text-400))] font-identifier mt-title">
               {record.job_id.slice(0, 8)}
             </span>
           )}
@@ -300,7 +301,6 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
         <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{title}</h2>
         <ShareActionsMenu
           id="recent-jobs-share-actions"
-          triggerSize="sm"
           tooltip={t('actions.print', { defaultValue: 'Print' })}
           actions={[
             {

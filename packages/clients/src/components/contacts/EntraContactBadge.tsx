@@ -3,6 +3,7 @@
 import React from 'react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { readEntraContactLinkage, readEntraInactiveReason } from './entraContactLinkage';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface EntraContactBadgeProps {
   contact: Record<string, unknown> | null | undefined;
@@ -37,8 +38,8 @@ export function EntraContactBadge({
 
   if (variant === 'chip') {
     return (
-      <span
-        className="inline-flex flex-shrink-0 items-center rounded-full bg-[rgb(var(--color-border-100))] px-2 py-0.5 text-[10px] font-semibold text-[rgb(var(--color-text-500))]"
+      <Badge variant="default-muted" size="sm"
+        className="flex-shrink-0"
         id="entra-contact-chip"
         title={
           lastSynced
@@ -47,7 +48,7 @@ export function EntraContactBadge({
         }
       >
         Entra
-      </span>
+      </Badge>
     );
   }
 
@@ -59,7 +60,7 @@ export function EntraContactBadge({
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))]">
         Microsoft Entra
       </p>
-      <div className="mt-fact space-y-0.5 text-sm text-[rgb(var(--color-text-600))]">
+      <div className="mt-fact space-y-title text-sm text-[rgb(var(--color-text-600))]">
         <p>{t('entraContactBadge.description')}</p>
         {linkage.userPrincipalName ? (
           <p className="min-w-0 truncate" id="entra-contact-upn">
