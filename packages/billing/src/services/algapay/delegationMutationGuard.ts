@@ -1454,8 +1454,10 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   }
 
   // Allow finance to apply partial or full credit while an outside-refund hold is
-  // open (provided no active attempt reservation or pending payment blocks it), so
-  // releasing the hold resumes collection for the net balance or queues nothing at zero.
+  // open (provided no active attempt reservation or pending payment blocks it) without
+  // queueing remote mutations during the hold; releasing the hold resumes collection
+  // for the net balance, withdraws a still-live remote request at zero, or queues
+  // nothing when the remote request is already terminal.
   if (mutationKind === 'credit_apply' && await hasAlgaPayExternalRefundHold(trx, tenant, invoiceId)) {
     await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
       hosted_url: null,

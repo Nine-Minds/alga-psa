@@ -13,7 +13,11 @@ import {
 } from '@alga-psa/db';
 import { hasDirectCheckoutExposure, hasUnresolvedDirectCollection } from '../directCollectionState';
 import {
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+  buildAlgaPayWithdrawIdempotencyKey,
+  deriveAlgaPayInitiatorRef,
   hasUnresolvedOutsideSettlementMismatch,
   normalizeCoordinationState,
 } from './delegationMutationGuard';
@@ -30,6 +34,7 @@ import {
   deriveAlgaPayCustomerRef,
   deriveAlgaPayInvoiceExternalRef,
   isAlgaPayCollectibleInvoice,
+  isAlgaPaySettlementEligibleInvoice,
   isValidAlgaPayHostedUrl,
 } from './publishPolicy';
 import { hasUnresolvedRepaymentRefund, readRepaymentReleaseBlock } from './repaymentRefundState';
@@ -302,12 +307,129 @@ export interface QueueExternalRefundResumeResult {
   reason?: string;
 }
 
+function isLiveNonTerminalDelegation(
+  delegation: Pick<AlgapayInvoiceDelegationRow, 'remote_request_id' | 'state'>,
+): boolean {
+  if (!delegation.remote_request_id) return false;
+  const normalizedState = String(delegation.state ?? '').trim().toLowerCase();
+  return normalizedState !== 'paid' && normalizedState !== 'withdrawn';
+}
+
+async function enqueueZeroBalanceWithdrawInTx(
+  trx: Knex.Transaction,
+  tx: AlgaPaySyncTx,
+  tenant: string,
+  invoiceId: string,
+  delegation: AlgapayInvoiceDelegationRow,
+  actorId: string,
+  now: Date,
+  reason = 'external_refund_credited_to_zero',
+): Promise<QueueExternalRefundResumeResult> {
+  const openCommands = await algapayTables(trx, tenant)
+    .commandOutbox()
+    .where({
+      connection_id: delegation.connection_id,
+      delegation_id: delegation.delegation_id,
+    })
+    .whereIn('status', ['pending', 'in_flight'])
+    .orderBy('created_at', 'asc');
+
+  const existingWithdraw = openCommands.find(
+    cmd => cmd.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+  );
+  if (existingWithdraw) {
+    return {
+      queued: true,
+      commandId: existingWithdraw.command_id,
+      connectionId: delegation.connection_id,
+    };
+  }
+
+  await tx.invalidateInvoiceCapApprovals?.(
+    tenant,
+    delegation.connection_id,
+    delegation.delegation_id,
+    'invoice_external_refund_zero_balance',
+  );
+
+  const unsentSupersededIds = openCommands
+    .filter(
+      cmd =>
+        (cmd.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND ||
+          cmd.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW) &&
+        cmd.status === 'pending' &&
+        cmd.attempt_count === 0,
+    )
+    .map(cmd => cmd.command_id);
+  if (unsentSupersededIds.length > 0) {
+    await algapayTables(trx, tenant)
+      .commandOutbox()
+      .where({ connection_id: delegation.connection_id })
+      .whereIn('command_id', unsentSupersededIds)
+      .update({
+        status: 'cancelled',
+        last_error_code: 'superseded_by_withdrawal',
+        completed_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const nextChangeVersion = (Number(prevCoord.pending_local_change_version ?? 0) || 0) + 1;
+  const revision = Number(delegation.revision ?? 0);
+  const initiatorRef = deriveAlgaPayInitiatorRef(actorId);
+  const idempotencyKey = buildAlgaPayWithdrawIdempotencyKey(
+    delegation.delegation_id,
+    revision,
+    nextChangeVersion,
+  );
+
+  const { command } = await tx.insertCommand(tenant, {
+    connectionId: delegation.connection_id,
+    delegationId: delegation.delegation_id,
+    operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+    idempotencyKey,
+    payload: {
+      version: 1,
+      invoice_id: invoiceId,
+      if_match_revision: revision,
+      local_change_version: nextChangeVersion,
+      requires_zero_balance: true,
+      reason: sanitizeSyncDetail(reason, 500) || 'external_refund_credited_to_zero',
+      ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
+    },
+    nextAttemptAt: now,
+  });
+
+  const queued = command.status === 'pending' || command.status === 'in_flight';
+  if (queued) {
+    await tx.updateDelegationReconciliation(tenant, delegation.connection_id, delegation.delegation_id, {
+      pending_amount_minor: 0,
+      hosted_url: null,
+      coordination_state: {
+        ...prevCoord,
+        pending_action: 'withdraw_pending',
+        pending_local_change_version: nextChangeVersion,
+        blocked_reason: null,
+      },
+    });
+  }
+
+  return {
+    queued,
+    commandId: command.command_id,
+    connectionId: delegation.connection_id,
+  };
+}
+
 /**
  * Durably queues `payment_request.resume_after_external_refund` inside the
  * caller's transaction when the last open `external_refund:*` hold has been
- * released and the invoice still has a collectible balance due.
+ * released and the invoice still has a collectible balance due, or queues
+ * `payment_request.withdraw` when the invoice was credited to zero while a
+ * live (non-terminal) remote payment request remains open.
  *
- * Never freezes the balance at enqueue time; the handler reads live
+ * Never freezes a positive balance at enqueue time; the handler reads live
  * `balance_due` under lock and freezes it only when persisting `body`.
  */
 export async function queueExternalRefundResumeInTx(
@@ -321,17 +443,25 @@ export async function queueExternalRefundResumeInTx(
   const tx = createKnexAlgaPaySyncTx(trx, () => now);
   const invoice = await tx.getLiveInvoiceState(tenant, invoiceId);
   if (!invoice) return { queued: false, reason: 'invoice_not_found' };
-  if (!isAlgaPayCollectibleInvoice(invoice)) return { queued: false, reason: 'invoice_not_collectible' };
-  if (!Number.isSafeInteger(invoice.balance_due) || invoice.balance_due <= 0) {
+  if (!isAlgaPaySettlementEligibleInvoice(invoice)) {
+    return { queued: false, reason: 'invoice_not_collectible' };
+  }
+  if (!Number.isSafeInteger(invoice.balance_due)) {
     return { queued: false, reason: 'nothing_due' };
+  }
+  const zeroBalance = invoice.balance_due <= 0;
+  if (!zeroBalance && !isAlgaPayCollectibleInvoice(invoice)) {
+    return { queued: false, reason: 'invoice_not_collectible' };
   }
   if (invoice.external_refund_hold || await hasAlgaPayExternalRefundHold(trx, tenant, invoiceId)) {
     return { queued: false, reason: 'external_refund_hold_open' };
   }
 
   const delegation = await tx.findDelegationByInvoiceId(tenant, invoiceId);
-  if (!delegation) return { queued: false, reason: 'no_delegation' };
-  if (!delegation.remote_request_id) return { queued: false, reason: 'no_remote_request' };
+  if (!delegation) return { queued: false, reason: zeroBalance ? 'nothing_due' : 'no_delegation' };
+  if (!delegation.remote_request_id) {
+    return { queued: false, reason: zeroBalance ? 'nothing_due' : 'no_remote_request' };
+  }
 
   const coord = normalizeCoordinationState(delegation.coordination_state);
   if (coord.repayment_hold_adjustment_id) {
@@ -349,6 +479,32 @@ export async function queueExternalRefundResumeInTx(
 
   if (discrepancies.some(row => row.status !== 'resolved')) {
     return { queued: false, reason: 'external_refund_hold_open' };
+  }
+
+  if (zeroBalance) {
+    if (!isLiveNonTerminalDelegation(delegation)) {
+      return { queued: false, reason: 'nothing_due' };
+    }
+    const resumedIds = collectResumedDiscrepancyIds(existingCommands, delegation);
+    const staffResolved = discrepancies.filter(isStaffResolvedExternalRefund);
+    const uncovered = staffResolved.filter(row => !resumedIds.has(row.discrepancy_id));
+    const coveredIds = options.coveredDiscrepancyIds?.length
+      ? [...new Set(options.coveredDiscrepancyIds)]
+      : uncovered.map(row => row.discrepancy_id);
+    const lastResolvedDiscrepancyId = options.lastResolvedDiscrepancyId ??
+      (uncovered.length > 0 ? uncovered[uncovered.length - 1].discrepancy_id : undefined);
+    if (!lastResolvedDiscrepancyId || coveredIds.length === 0) {
+      return { queued: false, reason: 'no_unresumed_external_refund' };
+    }
+    return enqueueZeroBalanceWithdrawInTx(
+      trx,
+      tx,
+      tenant,
+      invoiceId,
+      delegation,
+      actorId,
+      now,
+    );
   }
 
   const activeCommand = existingCommands.find(cmd =>
@@ -526,7 +682,11 @@ export function createAlgaPayExternalRefundResumeHandler(): AlgaPayCommandHandle
           return { status: 'park', errorCode: EXTERNAL_REFUND_RESUME_RECONCILIATION_REQUIRED };
         }
 
-        if (!isAlgaPayCollectibleInvoice(invoice) || !Number.isSafeInteger(invoice.balance_due) || invoice.balance_due <= 0) {
+        if (!isAlgaPaySettlementEligibleInvoice(invoice) || !Number.isSafeInteger(invoice.balance_due)) {
+          return { status: 'cancel', errorCode: 'nothing_due' };
+        }
+        const zeroBalance = invoice.balance_due <= 0;
+        if (!zeroBalance && !isAlgaPayCollectibleInvoice(invoice)) {
           return { status: 'cancel', errorCode: 'nothing_due' };
         }
 
@@ -545,6 +705,21 @@ export function createAlgaPayExternalRefundResumeHandler(): AlgaPayCommandHandle
         // Another outside-refund hold opened after queueing defers until finance releases it.
         if (invoice.external_refund_hold || await hasAlgaPayExternalRefundHold(trx, ctx.tenant, invoice.invoice_id)) {
           return { status: 'defer', errorCode: 'external_refund_held', delayMs: DEFER_DELAY_MS };
+        }
+
+        if (zeroBalance) {
+          if (isLiveNonTerminalDelegation(delegation)) {
+            await enqueueZeroBalanceWithdrawInTx(
+              trx,
+              tx,
+              ctx.tenant,
+              invoice.invoice_id,
+              delegation,
+              payload.actor_user_id,
+              ctx.clock(),
+            );
+          }
+          return { status: 'cancel', errorCode: 'nothing_due' };
         }
 
         const tables = algapayTables(trx, ctx.tenant);

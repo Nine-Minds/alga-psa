@@ -2139,7 +2139,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await lookupAlgaPayInvoiceHostedLink(credited.tenant, credited.invoiceId, db, { now: host.clock.now() }))
         .toMatchObject({ status: 'ready', remoteRequestId: creditedDelegation.remote_request_id });
 
-      // Full credit to zero while held -> nothing queued on release.
+      // Full credit to zero while held on an already-paid delegation -> nothing queued on release.
       const zeroed = await resumeScenario(50000);
       const rZero = await dashboardRefund(zeroed, 10000);
       await zeroed.engine.pollEvents(zeroed.tenant, zeroed.connectionId);
@@ -2147,6 +2147,89 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await grantAndApplyCredit(zeroed, 10000);
       await resolve(zeroed, rZero.transaction_id);
       expect(await resumeCommands(zeroed)).toEqual([]);
+      expect(await db('algapay_command_outbox').where({
+        tenant: zeroed.tenant,
+        connection_id: zeroed.connectionId,
+        operation: 'payment_request.withdraw',
+      })).toEqual([]);
+
+      // Partially paid delegation credited to $0 while held -> zero remote mutations during hold,
+      // then releasing the hold withdraws the live remote payment request with zero replacement POST.
+      const partialZero = await resumeScenario(20000, { requestAmount: 50000 });
+      expect(await providerClient(partialZero).getPaymentRequest(partialZero.requestId)).toMatchObject({
+        state: 'partially_paid',
+        amount_remaining: 30000,
+      });
+      const rPartialZero = await dashboardRefund(partialZero, 5000);
+      await partialZero.engine.pollEvents(partialZero.tenant, partialZero.connectionId);
+      await syncRemote(partialZero);
+      expect((await syncStore.getLiveInvoiceState(partialZero.tenant, partialZero.invoiceId))?.balance_due).toBe(35000);
+      expect(await holds(partialZero)).toEqual([rPartialZero.transaction_id]);
+
+      const partialZeroCreateSpy = vi.spyOn(AlgaPayClient.prototype, 'createPaymentRequest');
+      const partialZeroWithdrawSpy = vi.spyOn(AlgaPayClient.prototype, 'withdrawPaymentRequest');
+      try {
+        // Apply $350 credit while the external_refund:* hold is open -> balance_due = 0, status = 'paid'.
+        await grantAndApplyCredit(partialZero, 35000);
+        const invWhileHeld = await syncStore.getLiveInvoiceState(partialZero.tenant, partialZero.invoiceId);
+        expect(invWhileHeld).toMatchObject({ status: 'paid', balance_due: 0 });
+
+        // Zero withdrawal or mutation commands may be queued or sent while the hold is open.
+        const outboxWhileHeld = await db('algapay_command_outbox')
+          .where({ tenant: partialZero.tenant, connection_id: partialZero.connectionId })
+          .whereIn('operation', [
+            'payment_request.withdraw',
+            'payment_request.amend',
+            'payment_request.renew',
+            ALGAPAY_EXTERNAL_REFUND_RESUME,
+          ]);
+        expect(outboxWhileHeld).toEqual([]);
+        expect(partialZeroWithdrawSpy).not.toHaveBeenCalled();
+        expect(partialZeroCreateSpy).not.toHaveBeenCalled();
+        expect(await providerClient(partialZero).getPaymentRequest(partialZero.requestId)).toMatchObject({
+          state: 'partially_paid',
+          amount_remaining: 30000,
+        });
+
+        // Finance resolves the external_refund:* review item -> queues and executes withdrawal.
+        await resolve(partialZero, rPartialZero.transaction_id);
+        const withdrawCmds = await db('algapay_command_outbox').where({
+          tenant: partialZero.tenant,
+          connection_id: partialZero.connectionId,
+          operation: 'payment_request.withdraw',
+        });
+        expect(withdrawCmds).toHaveLength(1);
+        expect(withdrawCmds[0].payload).toMatchObject({
+          invoice_id: partialZero.invoiceId,
+          requires_zero_balance: true,
+        });
+        expect(await resumeCommands(partialZero)).toEqual([]);
+
+        await dispatchResume(partialZero);
+        expect(partialZeroWithdrawSpy).toHaveBeenCalledTimes(1);
+        expect(partialZeroCreateSpy).not.toHaveBeenCalled();
+      } finally {
+        partialZeroCreateSpy.mockRestore();
+        partialZeroWithdrawSpy.mockRestore();
+      }
+
+      const withdrawnRemote = await providerClient(partialZero).getPaymentRequest(partialZero.requestId);
+      expect(withdrawnRemote).toMatchObject({ state: 'withdrawn', amount_remaining: 0 });
+      const partialZeroDelegation = await delegationRow(partialZero);
+      expect(partialZeroDelegation).toMatchObject({
+        remote_request_id: partialZero.requestId,
+        state: 'withdrawn',
+        hosted_url: null,
+      });
+      expect(Number(partialZeroDelegation.effective_amount_minor)).toBe(0);
+      expect(await lookupAlgaPayInvoiceHostedLink(partialZero.tenant, partialZero.invoiceId, db, { now: host.clock.now() }))
+        .not.toMatchObject({ status: 'ready' });
+      await expect(control('algapay/actions/start-guest-checkout', {
+        connectionId: partialZero.remoteConnectionId,
+        requestId: partialZero.requestId,
+        method: 'card',
+        amount: 30000,
+      })).rejects.toThrow(/state "withdrawn"/);
 
       // Adoption (Step 3): when AlgaPay already reports the request live, unexpired, idle, and
       // matching the live balance, adopt it with zero POSTs.
@@ -2345,7 +2428,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
 
     it('enforces every park, cancel, defer, and system-release edge case', async () => {
-      // 1. Balance drops to zero after queueing -> cancelled as nothing_due.
+      // 1. Balance drops to zero after queueing: terminal delegation cancels as nothing_due;
+      // live partially_paid delegation queues withdrawal and cancels resume with zero replacement POST.
       const zeroAfter = await resumeScenario(50000);
       const rZero = await dashboardRefund(zeroAfter, 10000);
       await zeroAfter.engine.pollEvents(zeroAfter.tenant, zeroAfter.connectionId);
@@ -2354,6 +2438,27 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await db('invoices').where({ tenant: zeroAfter.tenant, invoice_id: zeroAfter.invoiceId }).update({ credit_applied: 10000 });
       await dispatchResume(zeroAfter);
       expect((await resumeCommands(zeroAfter))[0]).toMatchObject({ status: 'cancelled', last_error_code: 'nothing_due' });
+
+      const liveZeroAfter = await resumeScenario(20000, { requestAmount: 50000 });
+      const rLiveZeroAfter = await dashboardRefund(liveZeroAfter, 5000);
+      await liveZeroAfter.engine.pollEvents(liveZeroAfter.tenant, liveZeroAfter.connectionId);
+      await syncRemote(liveZeroAfter);
+      await resolve(liveZeroAfter, rLiveZeroAfter.transaction_id);
+      expect(await resumeCommands(liveZeroAfter)).toHaveLength(1);
+      await db('invoices').where({ tenant: liveZeroAfter.tenant, invoice_id: liveZeroAfter.invoiceId })
+        .update({ credit_applied: 35000, status: 'paid' });
+      const liveZeroAfterCreateSpy = vi.spyOn(AlgaPayClient.prototype, 'createPaymentRequest');
+      try {
+        await dispatchResume(liveZeroAfter);
+        expect((await resumeCommands(liveZeroAfter))[0]).toMatchObject({ status: 'cancelled', last_error_code: 'nothing_due' });
+        await dispatchResume(liveZeroAfter);
+        expect(liveZeroAfterCreateSpy).not.toHaveBeenCalled();
+      } finally {
+        liveZeroAfterCreateSpy.mockRestore();
+      }
+      expect(await providerClient(liveZeroAfter).getPaymentRequest(liveZeroAfter.requestId))
+        .toMatchObject({ state: 'withdrawn', amount_remaining: 0 });
+      expect(await delegationRow(liveZeroAfter)).toMatchObject({ state: 'withdrawn', hosted_url: null });
 
       // 2. New outside-refund hold opens after queueing (before body saved) -> defer 60s.
       const newHold = await resumeScenario(50000);

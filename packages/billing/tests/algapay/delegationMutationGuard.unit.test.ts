@@ -1139,4 +1139,60 @@ describe('guardAlgaPayDelegatedInvoiceMutationInTx decision matrix', () => {
       code: 'remote_already_settled',
     });
   });
+
+  it('keeps credit_apply to zero as a local noop with zero outbox commands while an outside-refund hold is open on a partially_paid delegation', async () => {
+    const heldPartiallyPaid: FakeDbState = {
+      delegations: [
+        makeDelegation({
+          state: 'partially_paid',
+          effective_amount_minor: 30000,
+          pending_amount_minor: 35000,
+          hosted_url: 'https://sandbox.pay.algapay.com/r/prtok_partial',
+          coordination_state: {
+            remote_amount_paid_minor: 20000,
+            remote_amount_remaining_minor: 30000,
+          },
+        }),
+      ],
+      reservations: [],
+      outbox: [],
+      connections: [makeConnection()],
+      discrepancies: [
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          invoice_id: INVOICE_ID,
+          discrepancy_id: '77777777-7777-4777-8777-777777777778',
+          conflict_kind: 'other',
+          dedupe_key: 'external_refund:txn_partial_1',
+          status: 'open',
+        },
+      ],
+    };
+
+    const fullCreditToZero = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(heldPartiallyPaid),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'credit_apply',
+      currentBalanceDue: 35000,
+      totalAmount: 50000,
+      creditApplied: 35000,
+      totalPaid: 15000,
+      now: NOW,
+    });
+
+    expect(fullCreditToZero).toMatchObject({
+      delegated: true,
+      allowed: true,
+      action: 'noop',
+      pendingAmountMinor: 0,
+      effectiveAmountMinor: 30000,
+    });
+    expect(heldPartiallyPaid.outbox).toEqual([]);
+    expect(heldPartiallyPaid.delegations[0].hosted_url).toBeNull();
+    expect(heldPartiallyPaid.delegations[0].pending_amount_minor).toBe(0);
+    expect(heldPartiallyPaid.delegations[0].state).toBe('partially_paid');
+  });
 });

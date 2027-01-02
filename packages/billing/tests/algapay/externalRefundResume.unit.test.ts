@@ -1,12 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import {
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+  buildAlgaPayWithdrawIdempotencyKey,
+  deriveAlgaPayInitiatorRef,
+} from '../../src/services/algapay/delegationMutationGuard';
+import {
   ALGAPAY_EXTERNAL_REFUND_RESUME,
+  createAlgaPayExternalRefundResumeHandler,
   externalRefundResumeKey,
   isStaffResolvedExternalRefund,
   matchesPostedRequestAmountPaid,
   queueExternalRefundResumeInTx,
 } from '../../src/services/algapay/externalRefundResume';
+import { createKnexAlgaPaySyncTx } from '../../src/services/algapay/syncStore';
 import { createMemoryStore } from './memoryStore';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -523,5 +532,354 @@ describe('externalRefundResume unit checks', () => {
     });
     expect(await queueExternalRefundResumeInTx(createFakeTrx(systemOnly), TENANT, INVOICE_ID, ACTOR_ID, NOW))
       .toEqual({ queued: false, reason: 'no_unresumed_external_refund' });
+  });
+
+  it('queues payment_request.withdraw idempotently at $0 on a live non-terminal delegation once the last hold resolves, and respects all guards', async () => {
+    const liveZeroState = (overrides: Partial<FakeState> = {}): FakeState => {
+      const state = baseState({
+        invoices: [
+          {
+            tenant: TENANT,
+            invoice_id: INVOICE_ID,
+            client_id: '99999999-9999-4999-8999-999999999999',
+            billing_profile_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            status: 'paid',
+            finalized_at: NOW,
+            invoice_type: 'standard',
+            payment_method: 'card',
+            currency_code: 'USD',
+            total_amount: 50000,
+            credit_applied: 35000,
+          },
+        ],
+        payments: [
+          { tenant: TENANT, invoice_id: INVOICE_ID, amount: 20000 },
+          { tenant: TENANT, invoice_id: INVOICE_ID, amount: -5000 },
+        ],
+        delegations: [
+          {
+            tenant: TENANT,
+            connection_id: CONNECTION_ID,
+            delegation_id: DELEGATION_ID,
+            invoice_id: INVOICE_ID,
+            remote_request_id: 'pr_partial_1',
+            revision: 2,
+            state: 'partially_paid',
+            hosted_url: 'https://sandbox.pay.algapay.com/r/prtok_live',
+            effective_amount_minor: 30000,
+            pending_amount_minor: 0,
+            coordination_state: {
+              pending_local_change_version: 4,
+              remote_amount_paid_minor: 20000,
+              remote_amount_remaining_minor: 30000,
+            },
+          },
+        ],
+        ...overrides,
+      });
+      return state;
+    };
+
+    // 1. Live partially_paid delegation at $0 (status: 'paid') queues withdrawal, cancels unsent amend/renew, and deduplicates.
+    const state = liveZeroState({
+      outbox: [
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          command_id: '99999999-9999-4999-8999-000000000001',
+          operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+          idempotency_key: 'amend:old',
+          status: 'pending',
+          attempt_count: 0,
+          payload: {},
+        },
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          command_id: '99999999-9999-4999-8999-000000000002',
+          operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
+          idempotency_key: 'renew:old',
+          status: 'pending',
+          attempt_count: 0,
+          payload: {},
+        },
+      ],
+    });
+    const trx = createFakeTrx(state);
+    const first = await queueExternalRefundResumeInTx(trx, TENANT, INVOICE_ID, ACTOR_ID, NOW, {
+      lastResolvedDiscrepancyId: DISC_1,
+    });
+    expect(first).toMatchObject({ queued: true, connectionId: CONNECTION_ID });
+
+    const withdraws = state.outbox.filter(cmd => cmd.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW);
+    expect(withdraws).toHaveLength(1);
+    expect(withdraws[0]).toMatchObject({
+      command_id: first.commandId,
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+      idempotency_key: buildAlgaPayWithdrawIdempotencyKey(DELEGATION_ID, 2, 5),
+      payload: {
+        version: 1,
+        invoice_id: INVOICE_ID,
+        if_match_revision: 2,
+        local_change_version: 5,
+        requires_zero_balance: true,
+        initiator_reference: deriveAlgaPayInitiatorRef(ACTOR_ID),
+      },
+    });
+    expect(state.outbox.filter(cmd => cmd.operation !== ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW).every(
+      cmd => cmd.status === 'cancelled' && cmd.last_error_code === 'superseded_by_withdrawal',
+    )).toBe(true);
+    expect(state.delegations[0]).toMatchObject({
+      hosted_url: null,
+      pending_amount_minor: 0,
+      coordination_state: {
+        pending_action: 'withdraw_pending',
+        pending_local_change_version: 5,
+        blocked_reason: null,
+      },
+    });
+
+    // Re-calling while withdraw is pending reuses the open withdraw idempotently without bumping change version.
+    const second = await queueExternalRefundResumeInTx(trx, TENANT, INVOICE_ID, ACTOR_ID, NOW, {
+      lastResolvedDiscrepancyId: DISC_1,
+    });
+    expect(second).toEqual(first);
+    expect(state.outbox.filter(cmd => cmd.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW)).toHaveLength(1);
+    expect(state.delegations[0].coordination_state.pending_local_change_version).toBe(5);
+
+    // 2. Another open external_refund:* hold still blocks withdrawal.
+    const anotherHold = liveZeroState();
+    anotherHold.discrepancies.push({
+      tenant: TENANT,
+      connection_id: CONNECTION_ID,
+      delegation_id: DELEGATION_ID,
+      invoice_id: INVOICE_ID,
+      discrepancy_id: DISC_2,
+      conflict_kind: 'other',
+      dedupe_key: 'external_refund:txn_ref_2',
+      status: 'open',
+      resolved_by: null,
+      history: [],
+    });
+    expect(await queueExternalRefundResumeInTx(createFakeTrx(anotherHold), TENANT, INVOICE_ID, ACTOR_ID, NOW))
+      .toEqual({ queued: false, reason: 'external_refund_hold_open' });
+    expect(anotherHold.outbox).toEqual([]);
+
+    // 3. Terminal delegations ('paid' or 'withdrawn') at $0 queue nothing and return nothing_due.
+    for (const terminalState of ['paid', 'withdrawn'] as const) {
+      const terminal = liveZeroState();
+      terminal.delegations[0].state = terminalState;
+      expect(await queueExternalRefundResumeInTx(createFakeTrx(terminal), TENANT, INVOICE_ID, ACTOR_ID, NOW))
+        .toEqual({ queued: false, reason: 'nothing_due' });
+      expect(terminal.outbox).toEqual([]);
+    }
+
+    // 4. Repayment hold active at $0 queues nothing.
+    const repHeld = liveZeroState();
+    repHeld.delegations[0].coordination_state.repayment_hold_adjustment_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    expect(await queueExternalRefundResumeInTx(createFakeTrx(repHeld), TENANT, INVOICE_ID, ACTOR_ID, NOW))
+      .toEqual({ queued: false, reason: 'repayment_hold_active' });
+    expect(repHeld.outbox).toEqual([]);
+
+    // 5. System-only release (matched_refund_command) at $0 queues nothing.
+    const sysOnly = liveZeroState({
+      discrepancies: [
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          invoice_id: INVOICE_ID,
+          discrepancy_id: DISC_1,
+          conflict_kind: 'other',
+          dedupe_key: 'external_refund:txn_ref_1',
+          status: 'resolved',
+          resolved_by: null,
+          resolved_at: NOW,
+          history: [{ action: 'matched_refund_command', at: NOW.toISOString(), actor_id: null, note: 'system' }],
+        },
+      ],
+    });
+    expect(await queueExternalRefundResumeInTx(createFakeTrx(sysOnly), TENANT, INVOICE_ID, ACTOR_ID, NOW))
+      .toEqual({ queued: false, reason: 'no_unresumed_external_refund' });
+    expect(sysOnly.outbox).toEqual([]);
+  });
+
+  it('enqueues payment_request.withdraw and never POSTs when resume_after_external_refund executes at $0 on a live delegation', async () => {
+    const handler = createAlgaPayExternalRefundResumeHandler();
+
+    const runHandler = async (state: FakeState) => {
+      const trx = createFakeTrx(state);
+      const createPaymentRequest = vi.fn();
+      const getPaymentRequest = vi.fn();
+      const withdrawPaymentRequest = vi.fn();
+      const ctx = {
+        tenant: TENANT,
+        connectionId: CONNECTION_ID,
+        command: {
+          command_id: CMD_1,
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          operation: ALGAPAY_EXTERNAL_REFUND_RESUME,
+          idempotency_key: externalRefundResumeKey(DELEGATION_ID, DISC_1),
+          status: 'in_flight',
+          attempt_count: 1,
+          payload: {
+            invoice_id: INVOICE_ID,
+            actor_user_id: ACTOR_ID,
+            last_resolved_discrepancy_id: DISC_1,
+            covered_discrepancy_ids: [DISC_1],
+          },
+        },
+        collectionEnabled: true,
+        referenceConfig: { installationId: 'inst-test', environment: 'sandbox' },
+        clock: () => NOW,
+        route: { writerGeneration: 1 },
+        client: { createPaymentRequest, getPaymentRequest, withdrawPaymentRequest },
+        store: {
+          findDelegationById: async () => state.delegations[0] ?? null,
+          connectionTransaction: async (_t: string, _c: string, fn: (tx: any) => Promise<any>) =>
+            fn(createKnexAlgaPaySyncTx(trx, () => NOW)),
+        },
+      } as any;
+
+      const result = await handler.execute(ctx);
+      return { result, createPaymentRequest, getPaymentRequest, withdrawPaymentRequest };
+    };
+
+    // Live partially_paid delegation credited to $0 (status: 'paid'): queues withdrawal, cancels resume as nothing_due, zero POSTs.
+    const liveState = baseState({
+      invoices: [
+        {
+          tenant: TENANT,
+          invoice_id: INVOICE_ID,
+          client_id: '99999999-9999-4999-8999-999999999999',
+          billing_profile_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          status: 'paid',
+          finalized_at: NOW,
+          invoice_type: 'standard',
+          payment_method: 'card',
+          currency_code: 'USD',
+          total_amount: 50000,
+          credit_applied: 35000,
+        },
+      ],
+      payments: [
+        { tenant: TENANT, invoice_id: INVOICE_ID, amount: 20000 },
+        { tenant: TENANT, invoice_id: INVOICE_ID, amount: -5000 },
+      ],
+      delegations: [
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          invoice_id: INVOICE_ID,
+          remote_request_id: 'pr_partial_1',
+          revision: 3,
+          state: 'partially_paid',
+          hosted_url: 'https://sandbox.pay.algapay.com/r/prtok_live',
+          effective_amount_minor: 30000,
+          pending_amount_minor: 0,
+          coordination_state: { pending_local_change_version: 2 },
+        },
+      ],
+    });
+    const liveRun = await runHandler(liveState);
+    expect(liveRun.result).toEqual({ outcome: 'cancelled', errorCode: 'nothing_due' });
+    expect(liveRun.createPaymentRequest).not.toHaveBeenCalled();
+    expect(liveRun.getPaymentRequest).not.toHaveBeenCalled();
+    expect(liveState.outbox).toHaveLength(1);
+    expect(liveState.outbox[0]).toMatchObject({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
+      payload: {
+        invoice_id: INVOICE_ID,
+        if_match_revision: 3,
+        local_change_version: 3,
+        requires_zero_balance: true,
+      },
+    });
+    expect(liveState.delegations[0]).toMatchObject({
+      hosted_url: null,
+      pending_amount_minor: 0,
+      coordination_state: { pending_action: 'withdraw_pending', pending_local_change_version: 3 },
+    });
+
+    // If a new external_refund:* hold is open at $0, handler defers instead of queueing a withdrawal.
+    const heldState = baseState({
+      invoices: [
+        {
+          tenant: TENANT,
+          invoice_id: INVOICE_ID,
+          client_id: '99999999-9999-4999-8999-999999999999',
+          billing_profile_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          status: 'paid',
+          finalized_at: NOW,
+          invoice_type: 'standard',
+          payment_method: 'card',
+          currency_code: 'USD',
+          total_amount: 50000,
+          credit_applied: 35000,
+        },
+      ],
+      payments: [
+        { tenant: TENANT, invoice_id: INVOICE_ID, amount: 20000 },
+        { tenant: TENANT, invoice_id: INVOICE_ID, amount: -5000 },
+      ],
+      delegations: [
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          invoice_id: INVOICE_ID,
+          remote_request_id: 'pr_partial_1',
+          revision: 3,
+          state: 'partially_paid',
+          coordination_state: {},
+        },
+      ],
+      discrepancies: [
+        {
+          tenant: TENANT,
+          connection_id: CONNECTION_ID,
+          delegation_id: DELEGATION_ID,
+          invoice_id: INVOICE_ID,
+          discrepancy_id: DISC_2,
+          conflict_kind: 'other',
+          dedupe_key: 'external_refund:txn_ref_2',
+          status: 'open',
+          resolved_by: null,
+          history: [],
+        },
+      ],
+    });
+    const heldRun = await runHandler(heldState);
+    expect(heldRun.result).toEqual({ outcome: 'defer', errorCode: 'external_refund_held', delayMs: 60_000 });
+    expect(heldState.outbox).toEqual([]);
+    expect(heldRun.createPaymentRequest).not.toHaveBeenCalled();
+
+    // Terminal delegation ('paid') at $0 cancels with nothing_due and queues no withdrawal.
+    const paidState = baseState({
+      invoices: [
+        {
+          tenant: TENANT,
+          invoice_id: INVOICE_ID,
+          client_id: '99999999-9999-4999-8999-999999999999',
+          billing_profile_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          status: 'paid',
+          finalized_at: NOW,
+          invoice_type: 'standard',
+          payment_method: 'card',
+          currency_code: 'USD',
+          total_amount: 50000,
+          credit_applied: 10000,
+        },
+      ],
+    });
+    const paidRun = await runHandler(paidState);
+    expect(paidRun.result).toEqual({ outcome: 'cancelled', errorCode: 'nothing_due' });
+    expect(paidState.outbox).toEqual([]);
+    expect(paidRun.createPaymentRequest).not.toHaveBeenCalled();
   });
 });
