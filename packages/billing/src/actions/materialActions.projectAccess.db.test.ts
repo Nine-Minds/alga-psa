@@ -24,7 +24,7 @@ vi.mock('@alga-psa/db', async () => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({
+vi.mock('@alga-psa/authorization/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
