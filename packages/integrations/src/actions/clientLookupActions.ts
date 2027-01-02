@@ -1,6 +1,6 @@
 'use server';
 
-import { canWriteClientBilling, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
@@ -238,22 +238,17 @@ export const createIntegrationClient = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
-  // Client creation with an invoice layout requires an MSP user with billing:update. Checked before the layout lookup.
-  // The parameter type omits the field, but a server action receives whatever object is sent.
-  if (
-    (client as CreateClientWithDefaultsData).invoice_template_id
-    && !(user.user_type === 'internal' && await canWriteClientBilling(user, knex))
-  ) {
-    return { success: false, error: 'Permission denied: Cannot set a client invoice layout without billing:update' };
-  }
-
   try {
     // The shared creation seam owns the website/url sync and every default a
     // client needs — default billing profile, default contract, tax settings
     // and the tenant's currency. This path previously created clients with
     // none of them, which prod migration 20261023002700 had to repair.
+    // Only the declared fields are written: a server action's runtime payload is not bound by its type.
+    const { client_name, url, properties, is_inactive, client_type, account_manager_id } = client;
     const createdClient = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      createClientWithDefaults(trx, tenant, client as CreateClientWithDefaultsData)
+      createClientWithDefaults(trx, tenant, {
+        client_name, url, properties, is_inactive, client_type, account_manager_id,
+      } as CreateClientWithDefaultsData)
     );
 
     if (!createdClient) {

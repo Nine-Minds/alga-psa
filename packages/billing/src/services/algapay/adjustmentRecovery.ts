@@ -8,6 +8,7 @@ import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAut
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { adjustmentReleaseInput, type AdjustmentReleaseInput, type AdjustmentRetryInput } from './adjustmentActionInput';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import {
   authorizeAlgaPayAdjustmentOperation, hasAlgaPayAdjustmentScope, isAlgaPayAdjustmentAdmissionEnabled,
   isAlgaPayAdjustmentStaff, readAlgaPayAdjustmentInvoice, readCurrentAlgaPayAdjustmentStaff,
@@ -421,6 +422,12 @@ async function recoverAlgaPayAdjustmentLeg(
         command_id: commandId, state: 'reserved',
       });
       await ledger.legs().update(ids, { state: 'reserved', updated_at: new Date(), resolved_at: null });
+      // A credit retry issues within a minute, so only its result is announced.
+      if (leg.kind === 'cash') {
+        await recordAdjustmentNotices(trx, tenant, [{
+          adjustmentId, kind: 'refund_pending', subjectId: attemptId, legId, attemptId, amountMinor: amount,
+        }]);
+      }
       if (!await authorized()) throw new RecoveryRejected('permission_denied');
       return receipt(attemptId, attemptNumber);
     }, { isolationLevel: 'read committed', readOnly: false });

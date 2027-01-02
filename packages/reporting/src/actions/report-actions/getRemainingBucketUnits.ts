@@ -65,7 +65,7 @@ export const getRemainingBucketUnits = withAuth(async (
   const { knex } = await createTenantKnex();
 
   // A client-restricted user gets no report about a client outside their scope.
-  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);
+  const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId, { resources: ['client', 'billing'] });
   if (outOfScope) return outOfScope;
 
   console.log(`Fetching remaining bucket units for client ${clientId} in tenant ${tenant} as of ${currentDate}`);

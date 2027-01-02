@@ -37,7 +37,7 @@ export function HeroField({ label, children, className, note, noteId }: {
 
   return (
     <div className={`relative min-w-0 ${className ?? ''}`}>
-      <div ref={labelRowRef} className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-0.5">
+      <div ref={labelRowRef} className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-title">
         <span ref={labelRef} className="inline-block">{label}</span>
       </div>
       {children}
@@ -45,7 +45,7 @@ export function HeroField({ label, children, className, note, noteId }: {
         <p
           ref={noteRef}
           id={noteId}
-          className="mt-1 break-words text-xs text-[rgb(var(--color-text-500))] data-[beside=true]:absolute data-[beside=true]:right-0 data-[beside=true]:top-0 data-[beside=true]:mt-0 data-[beside=true]:whitespace-nowrap data-[beside=true]:text-[11px] data-[beside=true]:leading-[15px]"
+          className="mt-title break-words text-xs text-[rgb(var(--color-text-500))] data-[beside=true]:absolute data-[beside=true]:right-0 data-[beside=true]:top-0 data-[beside=true]:mt-0 data-[beside=true]:whitespace-nowrap data-[beside=true]:text-[11px] data-[beside=true]:leading-[15px]"
         >
           {note}
         </p>

@@ -331,7 +331,7 @@ export function GoogleCalendarProviderForm({
             {!googleConfigReady && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.google.configAlert.title', { defaultValue: 'Google is not configured for this tenant.' })}</div>
                     <div
                       className="text-sm"
@@ -367,7 +367,7 @@ export function GoogleCalendarProviderForm({
                     <Badge
                       id="google-oauth-status-badge"
                       variant={getOAuthBadgeVariant()}
-                      className="flex items-center gap-1"
+                      className="flex items-center"
                     >
                       {oauthStatus === 'success' && <CheckCircle className="h-3 w-3" />}
                       {oauthStatus === 'authorizing' && <Clock className="h-3 w-3" />}
@@ -385,19 +385,19 @@ export function GoogleCalendarProviderForm({
                 >
                   {oauthStatus === 'authorizing' && (
                     <>
-                      <Clock className="h-4 w-4 mr-toolbar animate-spin" />
+                      <Clock className="h-4 w-4 animate-spin" />
                       {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
                     </>
                   )}
                   {oauthStatus === 'success' && (
                     <>
-                      <CheckCircle className="h-4 w-4 mr-toolbar" />
+                      <CheckCircle className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
                     </>
                   )}
                   {(oauthStatus === 'idle' || oauthStatus === 'error') && (
                     <>
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
                     </>
                   )}

@@ -55,7 +55,7 @@ export function CardShell({ id, title, action, footerLinks, className = '', chil
           id={`${id}-open`}
           type="button"
           onClick={action.onClick}
-          className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary-600 hover:text-primary-800 whitespace-nowrap"
+          className="inline-flex items-center gap-toolbar text-xs font-semibold text-primary-600 hover:text-primary-800 whitespace-nowrap"
         >
           {action.label}
           {action.icon ?? <ArrowUpRight className="w-3 h-3" aria-hidden="true" />}
@@ -68,7 +68,7 @@ export function CardShell({ id, title, action, footerLinks, className = '', chil
   );
 }
 
-const CONTACT_ICON_CLASS = 'inline w-3 h-3 -mt-0.5 mr-1';
+const CONTACT_ICON_CLASS = 'inline w-3 h-3 -mt-title mr-fact';
 
 const timeAgoDays = (iso: string): number =>
   Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
@@ -200,7 +200,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
               </div>
               {/* Ownership + SLA (W1/W3) — rendered only when the pulse carries them. */}
               {(ticket.assigned_to_name !== undefined || ticket.sla) && (
-                <div className="mt-0.5 flex items-center gap-toolbar text-xs">
+                <div className="mt-title flex items-center gap-toolbar text-xs">
                   {ticket.assigned_to_name !== undefined && (
                     ticket.assigned_to_name ? (
                       <span className="text-[rgb(var(--color-text-500))] truncate">{ticket.assigned_to_name}</span>
@@ -251,7 +251,7 @@ function CurrencyAging({ data, formatMoney, t }: {
             className="flex-1 flex flex-col justify-end items-stretch"
             title={`${bucket.label}: ${formatMoney(bucket.cents)}`}
           >
-            <div className="text-center text-[10px] text-[rgb(var(--color-text-500))] mb-0.5">
+            <div className="text-center text-[10px] text-[rgb(var(--color-text-500))] mb-title">
               {bucket.cents > 0 ? formatMoney(bucket.cents) : ''}
             </div>
             {/* A bucket with $0 renders no bar at all — a visibility floor on
@@ -285,7 +285,7 @@ function CurrencyAging({ data, formatMoney, t }: {
             .filter((profile) => profile.outstandingTotalCents > 0)
             .map((profile) => (
               <div key={profile.billingProfileId} className="flex justify-between text-[11px] text-[rgb(var(--color-text-500))]">
-                <span className="truncate pr-2">{profile.name}</span>
+                <span className="truncate pr-toolbar">{profile.name}</span>
                 <span className="tabular-nums">{formatMoney(profile.outstandingTotalCents)}</span>
               </div>
             ))}
@@ -528,7 +528,7 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAudit
                 <button
                   type="button"
                   onClick={() => onOpenAsset(unit.asset_id!)}
-                  className="inline-flex items-center gap-0.5 text-primary-700 text-xs font-semibold hover:underline whitespace-nowrap"
+                  className="inline-flex items-center gap-toolbar text-primary-700 text-xs font-semibold hover:underline whitespace-nowrap"
                 >
                   {t('clientCommandCenter.installBase.viewAsset', { defaultValue: 'asset' })}
                   <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
@@ -568,7 +568,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
       ) : (
         <BentoRowList>
           {data.top.map((contact) => (
-            <BentoRow key={contact.contact_name_id} align="center" className="gap-2.5 py-list-row">
+            <BentoRow key={contact.contact_name_id} align="center" className="gap-toolbar py-list-row">
               <ContactAvatar
                 contactId={contact.contact_name_id}
                 contactName={contact.full_name}
@@ -582,7 +582,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
                     <>
                       {contact.full_name}
                       {(contact.is_default || contact.role) && (
-                        <span className="ml-1.5 font-normal text-xs text-[rgb(var(--color-text-400))]">
+                        <span className="ml-toolbar font-normal text-xs text-[rgb(var(--color-text-400))]">
                           {[contact.is_default ? t('clientCommandCenter.people.primary', { defaultValue: 'Primary' }) : null, contact.role]
                             .filter(Boolean).join(' · ')}
                         </span>
@@ -665,7 +665,7 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
         <BentoRowList>
           {locations.slice(0, 3).map((location) => (
             <BentoRow key={location.location_id} stacked className="py-list-row">
-              <div className="font-semibold text-[rgb(var(--color-text-900))] flex items-center gap-1.5">
+              <div className="font-semibold text-[rgb(var(--color-text-900))] flex items-center gap-toolbar">
                 <MapPin className="w-3.5 h-3.5 text-[rgb(var(--color-text-500))] shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {location.location_name || location.address_line1}
@@ -688,7 +688,7 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
                   )}
                 </div>
               )}
-              <div className="mt-fact flex gap-1">
+              <div className="mt-fact flex gap-toolbar">
                 {location.contact_count > 0 && (
                   <BentoChip id={`${id}-contact-count-${location.location_id}`}>
                     {t('clientCommandCenter.locations.contactCount', {
@@ -803,7 +803,7 @@ export function NotesCard({ id, data, onOpen, className, t }: {
         </BentoTileEmpty>
       ) : (
         <>
-          <div className="rounded-lg border border-amber-100 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-900/20 px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="rounded-lg border border-amber-100 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-900/20 p-inset text-sm text-[rgb(var(--color-text-700))]">
             {data.previewLines.map((line, index) => (
               <p key={index} className={`truncate ${index > 0 ? 'mt-fact' : ''}`}>{line}</p>
             ))}

@@ -257,7 +257,7 @@ export function ClientNotificationsList() {
   return (
     <SettingsSection
       title={(
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {tProfile('notifications.title')}
           {unreadCount > 0 && (
             <Badge variant="default" className="bg-blue-500">

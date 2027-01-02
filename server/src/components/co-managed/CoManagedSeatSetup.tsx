@@ -274,7 +274,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
           <p className="text-sm text-muted-foreground">{t('coManaged.seat.setup.boardsHint', { defaultValue: 'Technicians see tickets of their company on these boards only.' })}</p>
           <CoManagedSeatBoardPicker idPrefix={idPrefix} boards={boards} value={scope} onChange={setScope} />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Label>{t('coManaged.seat.setup.technician', { defaultValue: 'First technician' })}</Label>
           <p className="text-sm text-muted-foreground">{t('coManaged.seat.setup.technicianHint', { defaultValue: 'Choose one of this client\'s contacts. They are invited by email.' })}</p>
           <CoManagedSeatContactField clientId={clientId} idPrefix={idPrefix} value={contactId} onChange={setContactId} disabled={busy} />

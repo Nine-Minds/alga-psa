@@ -311,7 +311,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 id={`tax-holiday-actions-menu-${holiday.tax_holiday_id}`}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 disabled={isSubmitting}

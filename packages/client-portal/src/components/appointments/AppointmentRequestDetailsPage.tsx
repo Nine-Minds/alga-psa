@@ -170,9 +170,9 @@ export function AppointmentRequestDetailsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-toolbar" />
+                  <FileText className="h-4 w-4" />
                 ) : (
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                 )}
                 {label}
               </a>
@@ -201,7 +201,7 @@ export function AppointmentRequestDetailsPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[400px]">
+      <div className="flex justify-center items-center min-h-96">
         <Spinner size="sm" />
         <span className="ml-block text-gray-600">{tCommon('common.loading', 'Loading...')}</span>
       </div>
@@ -212,7 +212,7 @@ export function AppointmentRequestDetailsPage() {
     return (
       <div className="w-full">
         <Card>
-          <CardContent className="pt-card-y">
+          <CardContent>
             <div className="flex items-center gap-toolbar text-red-600">
               <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
               <AlertCircle className="h-6 w-6" />
@@ -249,7 +249,7 @@ export function AppointmentRequestDetailsPage() {
         )}
       />
       <Card>
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="space-y-block">
             {/* Status Banner */}
             <div className={`p-tile rounded-lg ${
@@ -276,7 +276,7 @@ export function AppointmentRequestDetailsPage() {
             {/* Appointment Details */}
             <div className="space-y-block">
               <div className="flex items-start gap-toolbar">
-                <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                <FileText className="h-5 w-5 text-gray-500 mt-title" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
                     {t('details.reference', 'Reference')}
@@ -288,7 +288,7 @@ export function AppointmentRequestDetailsPage() {
               </div>
 
               <div className="flex items-start gap-toolbar">
-                <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
+                <Calendar className="h-5 w-5 text-gray-500 mt-title" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
                     {t('details.dateTime', 'Date & time')}
@@ -296,7 +296,7 @@ export function AppointmentRequestDetailsPage() {
                   <div className="text-sm text-gray-900">
                     {formatRequestedDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
                   </div>
-                  <div className="text-sm text-gray-600 mt-fact flex items-center gap-1">
+                  <div className="text-sm text-gray-600 mt-fact flex items-center gap-toolbar">
                     <Clock className="h-4 w-4" />
                     {appointment.requested_duration} {t('table.minutes', 'min')}
                   </div>
@@ -305,7 +305,7 @@ export function AppointmentRequestDetailsPage() {
 
               {appointment.online_meeting_url && (
                 <div className="flex items-start gap-toolbar">
-                  <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <ExternalLink className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.teamsMeeting', 'Teams meeting')}
@@ -316,7 +316,7 @@ export function AppointmentRequestDetailsPage() {
                       onClick={() => window.open(appointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                       className="mt-head"
                     >
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                     </Button>
                     {renderOnlineMeetingArtifacts()}
@@ -326,7 +326,7 @@ export function AppointmentRequestDetailsPage() {
 
               {preferredTechnicianName && (
                 <div className="flex items-start gap-toolbar">
-                  <User className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <User className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.technician', 'Assigned technician')}
@@ -340,7 +340,7 @@ export function AppointmentRequestDetailsPage() {
 
               {appointment.ticket_title && (
                 <div className="flex items-start gap-toolbar">
-                  <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <FileText className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.linkedTicket', 'Linked ticket')}
@@ -352,7 +352,7 @@ export function AppointmentRequestDetailsPage() {
 
               {appointment.description && (
                 <div className="flex items-start gap-toolbar">
-                  <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
+                  <FileText className="h-5 w-5 text-gray-500 mt-title" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
                       {t('details.description', 'Description')}
@@ -384,7 +384,7 @@ export function AppointmentRequestDetailsPage() {
                     const date = new Date(appointment.approved_at);
                     if (!isNaN(date.getTime())) {
                       return (
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className="text-xs text-gray-500 mt-fact">
                           {t('details.approvedBy', {
                             date: formatDate(date, { dateStyle: 'medium', timeStyle: 'short' }),
                             name: approverName,

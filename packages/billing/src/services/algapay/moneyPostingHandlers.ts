@@ -49,7 +49,8 @@ import {
   parseMinorAmount,
 } from './delegationMutationGuard';
 import { EXTERNAL_REFUND_CONFLICT_KIND, externalRefundDedupeKey } from './externalRefundHold';
-import { isAlgaPayFlagEnabled } from './hostedLinkResolver';
+import { resolveAlgaPayFlag } from './hostedLinkResolver';
+import { recordAdjustmentNotices } from './adjustmentNoticeIntents';
 import { buildReconciledRefundIndex, isRefundCommandAwaitingIngestion } from './refundHandlers';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
@@ -60,7 +61,7 @@ import type {
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
-import type { AlgaPaySyncTx } from './syncStore';
+import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 import {
   CONTRADICTORY_REFUND, DEFERRED_REFUND_KIND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID,
@@ -146,6 +147,7 @@ interface RefundSnapshotObservation extends RefundSnapshotPosition {
 interface MoneyExecutionContext {
   accountingConnections?: AdjustmentAccountingConnections;
   collectionEnabled?: boolean;
+  collectionUnknown?: boolean;
   tenant: string;
   connectionId: string;
   tx: AlgaPaySyncTx;
@@ -648,7 +650,8 @@ async function resolveVerifiedRefundIdentity(
   const pendingDeferred = () => algapayTables(ctx.trx, ctx.tenant).transactionIdentities().where({
     connection_id: ctx.connectionId, original_transaction_id: settlementId,
     delegation_id: delegation.delegation_id, transaction_kind: DEFERRED_REFUND_KIND,
-  }).whereRaw("metadata->'deferred_refund' IS NOT NULL");
+  }).whereRaw("metadata->'deferred_refund' IS NOT NULL")
+    .whereRaw("coalesce(metadata->'deferred_refund'->>'awaiting', 'identity') <> 'flag'");
   // A held delivery newer than this proof keeps its review open, which also
   // keeps it (and its older duplicates) from being superseded below.
   const coveredThrough = Date.parse(snapshot ? snapshotCut(snapshot) : ctx.occurredAt.toISOString());
@@ -2451,6 +2454,7 @@ async function applyReversalCorrection(
       .transactionIdentities()
       .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
       .update({
+        delegation_id: existingTxn.delegation_id ?? delegation.delegation_id,
         ...(resolvingDeferred && {
           delegation_id: delegation.delegation_id,
           original_transaction_id: input.originalTransactionId,
@@ -2792,6 +2796,10 @@ async function applyRefundFailed(
   return { status: 'applied' };
 }
 
+const QUARANTINED_REFUND_KIND = 'refund_quarantined';
+const FLAG_DEFERRED_REFUND_WARN_AFTER_MS = 60 * 60 * 1000;
+const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
+
 interface DeferredRefundResolution {
   conflicting_success: DeferredRefundSuccessEvidence;
   snapshot_reversal_id: string;
@@ -2810,6 +2818,8 @@ interface DeferredRefundEvidence {
   opposite?: DeferredRefundSuccessObservation;
   oppositeObservations?: DeferredRefundSuccessObservation[];
   primaryObservations?: DeferredRefundSuccessObservation[];
+  awaiting?: 'identity' | 'flag';
+  flagDeferredAt?: string;
 }
 
 interface DeferredRefundSuccessObservation {
@@ -2823,6 +2833,31 @@ interface DeferredRefundSuccessObservation {
 
 interface DeferredRefundSuccessEvidence extends DeferredRefundSuccessObservation {
   earlierObservations?: DeferredRefundSuccessObservation[];
+}
+
+function sanitizeDeferredRefundEvidence(evidence: RefundEvidence): RefundEvidence {
+  return {
+    ...evidence,
+    reason: sanitizeSyncDetail(evidence.reason, 300),
+    failureReason: evidence.failureReason ? sanitizeSyncDetail(evidence.failureReason, 300) : null,
+  };
+}
+
+function mergeRefundEvidence(prior: RefundEvidence, incoming: RefundEvidence): RefundEvidence | null {
+  if (prior.status !== incoming.status || prior.paymentId !== incoming.paymentId ||
+    prior.transactionId !== incoming.transactionId || prior.allocationId !== incoming.allocationId ||
+    prior.originalTransactionId !== incoming.originalTransactionId || prior.amount !== incoming.amount ||
+    prior.currency !== incoming.currency ||
+    OPTIONAL_REFUND_IDENTITIES.some(key => prior[key] !== null && incoming[key] !== null && prior[key] !== incoming[key])) {
+    return null;
+  }
+  return {
+    ...prior,
+    requestId: prior.requestId ?? incoming.requestId,
+    externalReference: prior.externalReference ?? incoming.externalReference,
+    refundId: prior.refundId ?? incoming.refundId,
+    snapshotReversalId: prior.snapshotReversalId ?? incoming.snapshotReversalId,
+  };
 }
 
 function deferredSuccessObservations(pending: DeferredRefundSuccessEvidence): DeferredRefundSuccessObservation[] {
@@ -3154,7 +3189,10 @@ async function recordRefundConflict(
 }
 
 function deferredRefundObservations(deferred: DeferredRefundEvidence): DeferredRefundSuccessObservation[] {
-  const { primaryObservations, oppositeObservations, opposite, ...primary } = deferred;
+  const {
+    primaryObservations, oppositeObservations, opposite,
+    awaiting: _awaiting, flagDeferredAt: _flagDeferredAt, ...primary
+  } = deferred;
   return [primary, ...(primaryObservations ?? []), ...(oppositeObservations ?? (opposite ? [opposite] : []))];
 }
 
@@ -3162,6 +3200,7 @@ function deferredRefundFromObservations(observations: DeferredRefundSuccessObser
   const [first, ...rest] = observations;
   return {
     ...first,
+    awaiting: 'identity',
     primaryObservations: rest.filter(observation => observation.evidence.status === first.evidence.status),
     oppositeObservations: rest.filter(observation => observation.evidence.status !== first.evidence.status),
   };
@@ -3249,6 +3288,7 @@ async function hasSnapshotRefundObservation(ctx: MoneyExecutionContext, evidence
   if (reviews) return true;
   return Boolean(await algapayTables(trx, tenant).transactionIdentities()
     .where({ connection_id: connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+    .whereRaw("coalesce(metadata->'deferred_refund'->>'awaiting', 'identity') <> 'flag'")
     .whereRaw("jsonb_path_exists(metadata, ?::jsonpath, jsonb_build_object('reversal', ?::text))",
       ['$.deferred_refund.**.evidence.snapshotReversalId ? (@ == $reversal)', reversalId])
     .first('transaction_id'));
@@ -3393,9 +3433,11 @@ async function findRefundHold(
     if (detections.length) held.push({ review, detections });
   }
   const pending = existing?.transaction_kind === DEFERRED_REFUND_KIND ? existing.metadata : undefined;
-  const active = pending?.deferred_refund
-    ? deferredRefundObservations(pending.deferred_refund as DeferredRefundEvidence) : [];
-  const observations = [
+  const activeDeferred = pending?.deferred_refund as DeferredRefundEvidence | undefined;
+  const isFlagDeferred = activeDeferred?.awaiting === 'flag';
+  const active = activeDeferred && !isFlagDeferred
+    ? deferredRefundObservations(activeDeferred) : [];
+  const observations = isFlagDeferred ? [] : [
     ...(Array.isArray(pending?.archived_deferred_refunds)
       ? pending.archived_deferred_refunds as DeferredRefundSuccessObservation[] : []),
     ...active,
@@ -3488,18 +3530,20 @@ async function prepareRefundHoldRelease(
     if (!snapshotCoversDeferredSuccess(snapshot, observation, sequence)) return;
   }
   const defer = snapshot.deferVerification;
-  return async () => {
+  return async ({ markInboxApplied = true }: { markInboxApplied?: boolean } = {}) => {
     // Keep the deferred evidence, out of reach of everything that reads it as pending.
     if (hold.active.length) {
       const row = await findTransactionIdentityInTx(trx, tenant, connectionId, evidence.transactionId);
       await archiveRefundObservations(ctx, row!, [], hold.active);
     }
-    const eventIds = new Set([
-      ...hold.observations.map(observation => observation.eventId),
-      ...hold.reviews.flatMap(item => item.detections.map(({ entry }) => entry.metadata?.event_id)),
-    ].filter((id): id is string => typeof id === 'string'));
-    for (const eventId of eventIds) {
-      await ctx.tx.updateEventInboxStatus(tenant, connectionId, eventId, 'applied', ctx.clock());
+    if (markInboxApplied) {
+      const eventIds = new Set([
+        ...hold.observations.map(observation => observation.eventId),
+        ...hold.reviews.flatMap(item => item.detections.map(({ entry }) => entry.metadata?.event_id)),
+      ].filter((id): id is string => typeof id === 'string'));
+      for (const eventId of eventIds) {
+        await ctx.tx.updateEventInboxStatus(tenant, connectionId, eventId, 'applied', ctx.clock());
+      }
     }
     // Resolve after every row, so a later detection on the shared review is not mistaken for history.
     defer(async () => {
@@ -3566,10 +3610,24 @@ async function applyRefundEvidence(
   const incomingContext = ctx;
   const { tenant, connectionId, trx, eventId: incomingEventId } = ctx;
   const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
+  if (existing?.transaction_kind === QUARANTINED_REFUND_KIND) {
+    const discrepancyCode =
+      typeof existing.metadata?.discrepancy_code === 'string' &&
+      existing.metadata.discrepancy_code.trim().length > 0
+        ? existing.metadata.discrepancy_code
+        : QUARANTINED_REFUND_KIND;
+    return {
+      status: 'quarantined',
+      discrepancyCode,
+      detail: `Refund "${incoming.transactionId}" was previously quarantined (${discrepancyCode}).`,
+    };
+  }
   const pendingSuccess = existing?.transaction_kind === 'refund_failed'
     ? existing.metadata?.[DEFERRED_REFUND_SUCCESS] as DeferredRefundSuccessEvidence | undefined : undefined;
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
+  const flagDeferred = deferred?.awaiting === 'flag' ? deferred : undefined;
+  const identityDeferred = deferred && deferred.awaiting !== 'flag' ? deferred : undefined;
   const snapshotReversal = ctx.refundSnapshot && refundSnapshotReversalIdentity(incoming);
   const archived = existing?.metadata?.archived_deferred_refunds as DeferredRefundSuccessObservation[] | undefined;
   const revisitsArchivedSnapshot = Boolean(snapshotReversal && Array.isArray(archived) && archived.some(item =>
@@ -3594,12 +3652,14 @@ async function applyRefundEvidence(
       deferredRefund: revisitsArchivedSnapshot,
       reconcileBySnapshotReversal: revisitsArchivedSnapshot || undefined,
     });
-  const persisted = deferred ? deferredRefundObservations(deferred) : [];
+  const effectiveIncoming = flagDeferred ? mergeRefundEvidence(flagDeferred.evidence, incoming) : incoming;
+  if (!effectiveIncoming) return conflict();
+  const persisted = identityDeferred ? deferredRefundObservations(identityDeferred) : [];
   const incomingObservation: DeferredRefundSuccessObservation = {
     evidence: {
-      ...incoming,
-      reason: sanitizeSyncDetail(incoming.reason, 300),
-      failureReason: incoming.failureReason && sanitizeSyncDetail(incoming.failureReason, 300),
+      ...effectiveIncoming,
+      reason: sanitizeSyncDetail(effectiveIncoming.reason, 300),
+      failureReason: effectiveIncoming.failureReason && sanitizeSyncDetail(effectiveIncoming.failureReason, 300),
     },
     eventId: ctx.eventId,
     eventSequence: ctx.eventSequence,
@@ -3624,14 +3684,14 @@ async function applyRefundEvidence(
     // A snapshot need not carry a refund ID. Check that the active evidence
     // is compatible with the canonical ID before using the snapshot. Replay
     // archives contradictory evidence under the acknowledged command lock.
-    const identity = { ...incoming, refundId: current.correlation.match.refundId, snapshotReversalId: null };
+    const identity = { ...effectiveIncoming, refundId: current.correlation.match.refundId, snapshotReversalId: null };
     if (stored.some(prior => !compatibleRefundIdentity({ ...prior.evidence, snapshotReversalId: null }, identity))) {
       return conflict();
     }
   }
   let selected = current;
   let verifiedDeferredPair = false;
-  if (deferred) {
+  if (identityDeferred) {
     const candidates: Array<Awaited<ReturnType<typeof correlate>>> = [];
     for (const observation of observations) {
       const result = sameDeferredSuccessObservation(observation, incomingObservation)
@@ -3649,9 +3709,10 @@ async function applyRefundEvidence(
   }
   const { observation, route, correlation } = selected;
   const { evidence } = observation;
-  const others = deferred && correlation.kind === 'matched' ? observations.filter(item => item !== observation) : [];
-  const pending = existing?.transaction_kind === DEFERRED_REFUND_KIND ||
-    (incoming.status === 'succeeded' && pendingSuccess);
+  const others = identityDeferred && correlation.kind === 'matched' ? observations.filter(item => item !== observation) : [];
+  const pending = Boolean(identityDeferred) ||
+    (existing?.transaction_kind === DEFERRED_REFUND_KIND && !flagDeferred) ||
+    (incoming.status === 'succeeded' && Boolean(pendingSuccess));
   // Only a complete snapshot can release a held row.
   const inSnapshot = Boolean(ctx.refundSnapshot?.reversals) && incoming.status === 'succeeded';
   // An unmatched refund is held by the same identity checks as a legacy one before it posts.
@@ -3660,7 +3721,7 @@ async function applyRefundEvidence(
     return conflict();
   }
   const reused = Boolean(ctx.refundSnapshot?.reversals && reusesReversalId(ctx.refundSnapshot.reversals, incoming));
-  let releaseHold: (() => Promise<void>) | undefined;
+  let releaseHold: ((options?: { markInboxApplied?: boolean }) => Promise<void>) | undefined;
   if (correlation.kind === 'legacy' || correlation.kind === 'unmatched') {
     const verifiedCommand = correlation.kind === 'legacy' && correlation.verifiedCommand;
     const scopes = incoming.status === 'succeeded'
@@ -3717,15 +3778,12 @@ async function applyRefundEvidence(
         first_event_id: ctx.eventId,
         applied_at: null,
         metadata: JSON.stringify({ deferred_refund: {
-          evidence: {
-            ...evidence,
-            reason: sanitizeSyncDetail(evidence.reason, 300),
-            failureReason: evidence.failureReason ? sanitizeSyncDetail(evidence.failureReason, 300) : null,
-          },
+          evidence: sanitizeDeferredRefundEvidence(evidence),
           eventId: ctx.eventId,
           eventSequence: ctx.eventSequence,
           snapshotPosition: ctx.refundSnapshot && snapshotPosition(ctx.refundSnapshot),
           occurredAt: ctx.occurredAt.toISOString(),
+          awaiting: 'identity',
         } satisfies DeferredRefundEvidence }),
         created_at: now,
         updated_at: now,
@@ -3808,6 +3866,20 @@ async function applyRefundEvidence(
       if (existing.transaction_kind === 'refund' && evidence.status === 'failed') return { status: 'ignored' };
       // A replay of an already-recorded outcome requires no second posting.
       return existing.applied_at ? { status: 'applied' } : conflict();
+    } else if (flagDeferred) {
+      await algapayTables(trx, tenant).transactionIdentities()
+        .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+        .update({
+          first_event_id: deferred.eventId ?? ctx.eventId,
+          updated_at: ctx.clock(),
+          metadata: JSON.stringify({
+            ...existing.metadata,
+            deferred_refund: deferredRefundFromObservations([{
+              ...incomingObservation,
+              eventId: deferred.eventId ?? ctx.eventId,
+            }]),
+          }),
+        } as never);
     } else if (newObservation) {
       const previousConflict = stored.some(prior => prior.evidence.status !== deferred.evidence.status ||
         !compatibleRefundIdentity(prior.evidence, deferred.evidence));
@@ -3838,12 +3910,128 @@ async function applyRefundEvidence(
           updated_at: ctx.clock(),
           metadata: JSON.stringify({ ...existing.metadata, deferred_refund: deferredRefundFromObservations(stored) }),
         } as never);
+    } else if (deferred.awaiting !== 'identity' || deferred.flagDeferredAt !== undefined) {
+      await algapayTables(trx, tenant).transactionIdentities()
+        .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+        .update({
+          first_event_id: deferred.eventId ?? ctx.eventId,
+          updated_at: ctx.clock(),
+          metadata: JSON.stringify({ ...existing.metadata, deferred_refund: deferredRefundFromObservations(stored) }),
+        } as never);
     }
     return { status: 'ignored' };
   }
 
   if (observation !== incomingObservation) ctx = refundObservationContext(ctx, observation);
   if (verifiedDeferredPair) ctx = { ...ctx, verifiedDeferredPair };
+
+  const needsFlagDeferral =
+    ctx.collectionUnknown === true &&
+    evidence.status === 'succeeded' &&
+    (correlation.kind === 'unmatched' ||
+      (correlation.kind === 'legacy' && Boolean(correlation.claimedCommandId)));
+  if (needsFlagDeferral) {
+    if (existing?.applied_at) {
+      const existingAmt = parseMinorAmount(existing.amount_minor);
+      const existingCurr = String(existing.currency_code ?? '').trim().toUpperCase();
+      const incomingCurr = evidence.currency.trim().toUpperCase();
+      if (
+        existing.transaction_kind === 'refund' &&
+        existingAmt === evidence.amount &&
+        existingCurr === incomingCurr &&
+        existing.original_transaction_id === evidence.originalTransactionId
+      ) {
+        return { status: 'applied' };
+      }
+      return conflict();
+    }
+    if (existing && !deferred && !releaseHold) return conflict();
+
+    const originalTxn = !existing
+      ? await findTransactionIdentityInTx(trx, tenant, connectionId, evidence.originalTransactionId)
+      : null;
+    // Missing original transactions fail the self-FK and are quarantined without posting AR regardless of flag.
+    if (existing || originalTxn) {
+      const now = ctx.clock();
+      const sanitizedEvidence = sanitizeDeferredRefundEvidence(evidence);
+      if (!existing) {
+        const delegationId = route.ok
+          ? route.delegation.delegation_id
+          : originalTxn?.delegation_id ?? null;
+        await algapayTables(trx, tenant).transactionIdentities().insert({
+          tenant,
+          connection_id: connectionId,
+          delegation_id: delegationId,
+          transaction_id: evidence.transactionId,
+          original_transaction_id: evidence.originalTransactionId,
+          transaction_kind: DEFERRED_REFUND_KIND,
+          amount_minor: evidence.amount,
+          currency_code: evidence.currency.trim().toUpperCase(),
+          first_event_id: ctx.eventId,
+          applied_at: null,
+          metadata: JSON.stringify({ deferred_refund: {
+            evidence: sanitizedEvidence,
+            eventId: ctx.eventId,
+            occurredAt: ctx.occurredAt.toISOString(),
+            awaiting: 'flag',
+            flagDeferredAt: now.toISOString(),
+          } satisfies DeferredRefundEvidence }),
+          created_at: now,
+          updated_at: now,
+        } as never);
+      } else if (releaseHold) {
+        await releaseHold({ markInboxApplied: false });
+        const latestRow = await findTransactionIdentityInTx(trx, tenant, connectionId, evidence.transactionId);
+        await algapayTables(trx, tenant).transactionIdentities()
+          .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+          .update({
+            first_event_id: deferred?.eventId ?? ctx.eventId,
+            applied_at: null,
+            updated_at: now,
+            metadata: JSON.stringify({
+              ...(latestRow?.metadata ?? existing.metadata),
+              deferred_refund: {
+                evidence: sanitizedEvidence,
+                eventId: deferred?.eventId ?? ctx.eventId,
+                occurredAt: deferred?.occurredAt ?? ctx.occurredAt.toISOString(),
+                awaiting: 'flag',
+                flagDeferredAt: now.toISOString(),
+              } satisfies DeferredRefundEvidence,
+            }),
+          } as never);
+      } else if (deferred) {
+        const flagDeferredAt =
+          deferred.awaiting === 'flag' && deferred.flagDeferredAt
+            ? deferred.flagDeferredAt
+            : now.toISOString();
+        const needsUpdate =
+          deferred.awaiting !== 'flag' ||
+          deferred.flagDeferredAt !== flagDeferredAt ||
+          (!deferred.eventId && Boolean(ctx.eventId)) ||
+          OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key]);
+        if (needsUpdate) {
+          await algapayTables(trx, tenant).transactionIdentities()
+            .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+            .update({
+              first_event_id: deferred.eventId ?? ctx.eventId,
+              applied_at: null,
+              updated_at: now,
+              metadata: JSON.stringify({
+                ...existing.metadata,
+                deferred_refund: {
+                  ...deferred,
+                  eventId: deferred.eventId ?? ctx.eventId,
+                  evidence: sanitizedEvidence,
+                  awaiting: 'flag',
+                  flagDeferredAt,
+                } satisfies DeferredRefundEvidence,
+              }),
+            } as never);
+        }
+      }
+      return { status: 'ignored' };
+    }
+  }
   const match = correlation.kind === 'matched' ? correlation.match : undefined;
   const verifiedEvidence = evidence;
   const refundId = match?.refundId ?? evidence.refundId ?? evidence.snapshotReversalId!;
@@ -4054,6 +4242,15 @@ async function applyRefundEvidence(
       },
     });
     await ledger.legs().update({ leg_id: match.attempt.leg_id }, resolved);
+    await recordAdjustmentNotices(trx, tenant, [{
+      adjustmentId: match.adjustment.adjustment_id,
+      kind: evidence.status === 'failed' ? 'refund_failed'
+        : match.adjustment.mode === 'repayment' ? 'repayment_due' : 'funds_returned',
+      subjectId: match.attempt.attempt_id,
+      legId: match.attempt.leg_id,
+      attemptId: match.attempt.attempt_id,
+      amountMinor: evidence.amount,
+    }]);
     await verifiedOutcome(outcome);
     if (others.length && ctx.eventId) {
       await ctx.tx.updateEventInboxStatus(tenant, connectionId, ctx.eventId, 'applied', now);
@@ -4076,12 +4273,55 @@ async function applyRefundEvidence(
   return outcome;
 }
 
+async function markDeferredRefundQuarantinedInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  row: Pick<AlgapayTransactionIdentityRow, 'transaction_id' | 'metadata'>,
+  discrepancyCode: string,
+  now: Date,
+): Promise<void> {
+  const { deferred_refund: _removedDeferred, ...restMeta } =
+    row.metadata && typeof row.metadata === 'object'
+      ? (row.metadata as Record<string, unknown>)
+      : {};
+  await algapayTables(trx, tenant)
+    .transactionIdentities()
+    .where({ connection_id: connectionId, transaction_id: row.transaction_id })
+    .update({
+      transaction_kind: QUARANTINED_REFUND_KIND,
+      applied_at: null,
+      updated_at: now,
+      metadata: JSON.stringify({
+        ...restMeta,
+        discrepancy_code: sanitizeSyncErrorCode(discrepancyCode),
+        quarantined_at: now.toISOString(),
+      }),
+    } as never);
+}
+
 /** Replay independently committed authoritative evidence after the original command is acknowledged. */
 export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
   const callbacks: Array<() => Promise<void>> = [];
   // Resolve the flag before opening the transaction: replayed evidence can turn out to be external.
-  const collectionEnabled = ctx.collectionEnabled ??
-    await isAlgaPayFlagEnabled({ tenantId: ctx.tenant }).catch(() => false);
+  let collectionEnabled: boolean;
+  let collectionUnknown: boolean;
+  if (ctx.collectionUnknown) {
+    collectionEnabled = false;
+    collectionUnknown = true;
+  } else if (ctx.collectionEnabled !== undefined) {
+    collectionEnabled = ctx.collectionEnabled;
+    collectionUnknown = false;
+  } else {
+    const resolved = await resolveAlgaPayFlag({ tenantId: ctx.tenant });
+    if (resolved === 'unknown') {
+      collectionEnabled = false;
+      collectionUnknown = true;
+    } else {
+      collectionEnabled = resolved;
+      collectionUnknown = false;
+    }
+  }
   const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
   await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
     if (!tx.knexTx) return;
@@ -4102,7 +4342,9 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
       tenant: ctx.tenant,
       connectionId: ctx.connectionId,
       tx, trx,
+      rootKnex: ctx.store.rootKnex,
       collectionEnabled,
+      collectionUnknown,
       clock: ctx.clock,
       externalReferenceResolver: ctx.externalReferenceResolver,
       onAfterCommit: callback => { callbacks.push(callback); },
@@ -4113,7 +4355,9 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
     };
     const pending = await pay.transactionIdentities()
       .where({ connection_id: ctx.connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+      .whereNull('applied_at')
       .whereRaw("metadata->'deferred_refund' IS NOT NULL")
+      .whereRaw("coalesce(metadata->'deferred_refund'->>'awaiting', 'identity') <> 'flag'")
       .andWhere(query => query.where({ transaction_id: transactionId })
         .orWhere({ original_transaction_id: originalTransactionId }))
       .orderBy(['created_at', 'transaction_id']);
@@ -4195,6 +4439,164 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
       logger.error('[AlgaPayMoneyPosting] Deferred refund post-commit callback failed', { error });
     }
   }
+}
+
+export interface ReplayRefundsAwaitingFlagOptions {
+  tenant: string;
+  connectionId: string;
+  store: AlgaPaySyncStore;
+  clock: () => Date;
+  resolveCollectionFlag?: (
+    tenant: string,
+  ) => Promise<{ collectionEnabled: boolean | undefined; collectionUnknown: boolean }>;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+}
+
+/**
+ * Replays succeeded refunds that were deferred while `alga-pay` flag evaluation failed.
+ * Waits without a time limit while lookup failures persist, logging a warning once any
+ * refund has waited at least 1 hour, and posts each refund once when the flag recovers.
+ */
+export async function replayRefundsAwaitingFlag(
+  options: ReplayRefundsAwaitingFlagOptions,
+): Promise<{ replayed: number; waiting: number }> {
+  const { tenant, connectionId, store, clock, resolveCollectionFlag, externalReferenceResolver } = options;
+  if (!store.rootKnex) {
+    return { replayed: 0, waiting: 0 };
+  }
+
+  const pendingPreview = await algapayTables(store.rootKnex, tenant)
+    .transactionIdentities()
+    .where({ connection_id: connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+    .whereNull('applied_at')
+    .whereRaw("metadata->'deferred_refund'->>'awaiting' = 'flag'")
+    .orderBy(['created_at', 'transaction_id'])
+    .select('transaction_id', 'created_at', 'metadata');
+
+  if (pendingPreview.length === 0) {
+    return { replayed: 0, waiting: 0 };
+  }
+
+  let collectionEnabled: boolean | undefined;
+  let collectionUnknown: boolean;
+  try {
+    if (resolveCollectionFlag) {
+      const resolved = await resolveCollectionFlag(tenant);
+      collectionEnabled = resolved.collectionEnabled;
+      collectionUnknown = resolved.collectionUnknown;
+    } else {
+      const resolved = await resolveAlgaPayFlag({ tenantId: tenant });
+      if (resolved === 'unknown') {
+        collectionEnabled = false;
+        collectionUnknown = true;
+      } else {
+        collectionEnabled = resolved;
+        collectionUnknown = false;
+      }
+    }
+  } catch {
+    collectionEnabled = false;
+    collectionUnknown = true;
+  }
+
+  if (collectionUnknown) {
+    const nowMs = clock().getTime();
+    let oldestWaitingMs = 0;
+    const overdueTransactionIds: string[] = [];
+    for (const row of pendingPreview) {
+      const deferred = row.metadata?.deferred_refund as DeferredRefundEvidence | undefined;
+      const startedAt = deferred?.flagDeferredAt
+        ? new Date(deferred.flagDeferredAt).getTime()
+        : new Date(row.created_at).getTime();
+      const waitMs = Number.isFinite(startedAt) ? Math.max(0, nowMs - startedAt) : 0;
+      if (waitMs > oldestWaitingMs) oldestWaitingMs = waitMs;
+      if (waitMs >= FLAG_DEFERRED_REFUND_WARN_AFTER_MS) {
+        overdueTransactionIds.push(row.transaction_id);
+      }
+    }
+    if (overdueTransactionIds.length > 0) {
+      logger.warn('[AlgaPayMoneyPosting] Deferred refunds still waiting on alga-pay feature flag lookup', {
+        tenant,
+        connectionId,
+        count: overdueTransactionIds.length,
+        oldestWaitingMs,
+        transactionIds: overdueTransactionIds,
+      });
+    }
+    return { replayed: 0, waiting: pendingPreview.length };
+  }
+
+  const accountingConnections = await prepareAdjustmentAccounting(tenant);
+  const callbacks: Array<() => Promise<void>> = [];
+  let replayed = 0;
+
+  await store.connectionTransaction(tenant, connectionId, async (tx) => {
+    if (!tx.knexTx) return;
+    const pending = await algapayTables(tx.knexTx, tenant)
+      .transactionIdentities()
+      .where({ connection_id: connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+      .whereNull('applied_at')
+      .whereRaw("metadata->'deferred_refund'->>'awaiting' = 'flag'")
+      .orderBy(['created_at', 'transaction_id'])
+      .forUpdate();
+
+    for (const row of pending) {
+      const deferred = row.metadata?.deferred_refund as DeferredRefundEvidence | undefined;
+      if (!deferred) throw new Error('Missing deferred AlgaPay refund evidence');
+      const outcome = await applyRefundEvidence(
+        {
+          tenant,
+          connectionId,
+          collectionEnabled,
+          collectionUnknown: false,
+          tx,
+          trx: tx.knexTx,
+          rootKnex: store.rootKnex,
+          clock,
+          externalReferenceResolver,
+          onAfterCommit: (callback) => {
+            callbacks.push(callback);
+          },
+          accountingConnections,
+          eventId: deferred.eventId,
+          occurredAt: new Date(deferred.occurredAt),
+        },
+        deferred.evidence,
+      );
+      if (outcome.status === 'quarantined') {
+        await markDeferredRefundQuarantinedInTx(
+          tx.knexTx,
+          tenant,
+          connectionId,
+          row,
+          outcome.discrepancyCode,
+          clock(),
+        );
+      }
+      if (deferred.eventId && outcome.status !== 'ignored') {
+        await tx.updateEventInboxStatus(
+          tenant,
+          connectionId,
+          deferred.eventId,
+          outcome.status,
+          outcome.status === 'applied' ? clock() : null,
+        );
+      }
+      if (outcome.status !== 'ignored') {
+        replayed += 1;
+      }
+    }
+  });
+
+  for (const callback of callbacks) {
+    try {
+      await callback();
+    } catch (error) {
+      logger.error('[AlgaPayMoneyPosting] Deferred refund post-commit callback failed', { error });
+    }
+  }
+
+  return { replayed, waiting: 0 };
 }
 
 // ── 5. dispute.opened & dispute.resolved ─────────────────────────────────────
@@ -4796,6 +5198,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    collectionUnknown: ctx.collectionUnknown,
     accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
@@ -4984,6 +5387,7 @@ export async function reconcileMoneyFromSnapshot(
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    collectionUnknown: ctx.collectionUnknown,
     accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,

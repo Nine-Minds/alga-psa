@@ -144,11 +144,11 @@ function EffectiveAccessDialog({ user, onClose }: { user: IUser; onClose: () => 
               </AlertDescription></Alert>
             )}
             {!checking && outcome && 'allowed' in outcome && !outcome.allowed && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Alert variant="destructive"><AlertDescription id="seat-technician-effective-access-denied">
                   {t('users.seatTechnicians.dialog.denied', { defaultValue: '{{name}} cannot read this ticket.', name })}
                 </AlertDescription></Alert>
-                <ul id="seat-technician-effective-access-reasons" className="list-disc space-y-fact pl-5 text-sm">
+                <ul id="seat-technician-effective-access-reasons" className="list-disc space-y-fact pl-indent text-sm">
                   {outcome.explanations.map((explanation) => (
                     <li key={explanation.code} id={`seat-technician-effective-access-reason-${explanation.kind}`}>
                       {sentence(tAdmin(explanation.messageKey, {

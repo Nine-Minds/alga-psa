@@ -16,7 +16,7 @@
     "@radix-ui/react-tabs": "^1.0.4",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "react-router": "^7.18.2"
+    "react-router": "^7.18.5"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",
@@ -29,7 +29,7 @@
     "eslint-plugin-react": "^7.33.2",
     "eslint-plugin-react-hooks": "^4.6.0",
     "typescript": "^5.3.0",
-    "vite": "^6.4.4",
+    "vite": "^6.4.6",
     "vitest": "^4.1.12"
   },
   "overrides": {
@@ -39,9 +39,13 @@
     "react-router": "$react-router",
     "baseline-browser-mapping": ">=2.11.0",
     "browserslist": ">=4.28.7",
-    "js-yaml": ">=4.3.2",
+    "js-yaml": ">=4.3.3",
     "vitest": "$vitest",
     "@vitest/mocker": ">=4.1.12 <5",
-    "nanoid@3": ">=3.3.18"
+    "nanoid@3": ">=3.3.18",
+    "cross-spawn": ">=7.1.1 <8",
+    "minimatch@>=7": ">=11.0.8",
+    "semver@6": ">=6.3.2 <7",
+    "semver@7": ">=7.8.6 <8"
   }
 }

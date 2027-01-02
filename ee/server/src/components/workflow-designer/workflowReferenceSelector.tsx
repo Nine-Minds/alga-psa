@@ -523,7 +523,7 @@ export const ReferenceScopeSelector: React.FC<{
   const selectClassName = 'min-w-0 w-full overflow-hidden whitespace-nowrap';
 
   return (
-    <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))]">
+    <div className="grid gap-toolbar [grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))]">
       <CustomSelect
         id={`${idPrefix}-reference-scope`}
         options={scopeOptions}

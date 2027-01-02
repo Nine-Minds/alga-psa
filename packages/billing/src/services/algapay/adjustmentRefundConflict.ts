@@ -70,10 +70,12 @@ export async function hasUnresolvedRefundIdentity(
     if (await unresolved.first('discrepancy_id')) return true;
     // Early success can survive without a review, including observations
     // written before route-less snapshots were journaled on ingestion.
+    // Flag-deferred outside refunds already have settled identity and wait only on feature flag recovery.
     return Boolean(await algapayTables(trx, tenant).transactionIdentities().where({
       connection_id: connectionId, original_transaction_id: sourceTransactionId, transaction_kind: DEFERRED_REFUND_KIND,
-    }).whereRaw("jsonb_path_exists(metadata->'deferred_refund', ?::jsonpath)",
-      ['$.** ? (@.evidence.status == "succeeded")'])
+    }).whereRaw("coalesce(metadata->'deferred_refund'->>'awaiting', 'identity') <> 'flag'")
+      .whereRaw("jsonb_path_exists(metadata->'deferred_refund', ?::jsonpath)",
+        ['$.** ? (@.evidence.status == "succeeded")'])
       .first('transaction_id'));
   }
 

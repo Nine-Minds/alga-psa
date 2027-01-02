@@ -89,7 +89,7 @@ export default function MasterTerms() {
             <p>
               <strong>g. Mobile Application.</strong> The following additional terms apply to Your use of Our Mobile App:
             </p>
-            <ul className="list-disc list-inside ml-4 space-y-fact">
+            <ul className="list-disc list-inside ml-indent space-y-fact">
               <li><strong>License.</strong> Subject to Your compliance with the Agreement, We grant You a limited, non-exclusive, non-transferable, non-sublicensable, revocable license to download, install, and use the Mobile App on mobile devices that You own or control, solely for Your Permitted Use. This license does not allow You to distribute, make available, or use the Mobile App on any device that You do not own or control, and You may not distribute or make the Mobile App available over a network where it could be used by multiple devices at the same time.</li>
               <li><strong>Updates.</strong> We may from time to time issue updates to the Mobile App. Depending on the update, You may not be able to use the Mobile App until You have installed the latest version and accepted any new terms. The Mobile App and any updates thereto are deemed part of the Platform and Services for purposes of the Agreement.</li>
               <li><strong>Device Permissions.</strong> The Mobile App may request access to certain features or data on Your device, such as Your device&apos;s camera, photo library, file storage, and push notification services. You may grant or deny these permissions through Your device&apos;s settings. Denying certain permissions may limit the functionality of the Mobile App.</li>
@@ -105,7 +105,7 @@ export default function MasterTerms() {
             <p>
               <strong>h. Apple-Specific Terms.</strong> The following terms apply if You download or use the Mobile App from the Apple App Store:
             </p>
-            <ul className="list-disc list-inside ml-4 space-y-fact">
+            <ul className="list-disc list-inside ml-indent space-y-fact">
               <li>You acknowledge that these Terms are between You and Nine Minds LLC only, and not with Apple Inc. (&ldquo;Apple&rdquo;). Nine Minds LLC, not Apple, is solely responsible for the Mobile App and the content thereof.</li>
               <li>Your use of the Mobile App must comply with the Apple App Store Terms of Service.</li>
               <li>Nine Minds LLC is solely responsible for providing any maintenance and support services with respect to the Mobile App. Apple has no obligation whatsoever to furnish any maintenance and support services with respect to the Mobile App.</li>
@@ -159,10 +159,10 @@ export default function MasterTerms() {
 
           <div>
             <p><strong>c. Termination of Subscription Term</strong></p>
-            <p className="ml-4">
+            <p className="ml-indent">
               <strong>i.</strong> You may terminate the Subscription Term at any time by following the instructions on Your account setting page. If You cancel a paid subscription, You typically will be permitted to use Your subscription until the end of your then-current subscription term. Your paid subscription will not be renewed after Your then-current term expires, but Your payment method will be charged, and You will be required to pay, any cancellation or other fees associated with your early termination and disclosed to You at the time you signed up for the subscription plan.
             </p>
-            <p className="ml-4">
+            <p className="ml-indent">
               <strong>ii.</strong> We may terminate the Subscription Term: (i) by providing You with notice of Our intention to not renew at least 30 days&apos; prior to the end of the then-current Term; (ii) immediately, by providing You with written notice, if You are in material breach of the Agreement that is not capable of cure (as determined by Us in Our sole discretion) or (if capable of cure) is not cured within fifteen (15) days of receipt of written notice of such breach; (iii) upon written notice, if You become the subject of a petition in bankruptcy or any other proceeding relating to insolvency, receivership, liquidation or assignment for the benefit of creditors; (iv) immediately, by providing You with written notice, if We believe Your use of all or any portion of the Platform will reflect poorly on Us, the Platform, Our other service offerings, or our goodwill, or if we otherwise deem your use of the Platform to be illegal or otherwise inappropriate, in each case, in our sole and absolute discretion; and (v) as otherwise expressly set forth in the Agreement.
             </p>
           </div>
@@ -211,11 +211,11 @@ export default function MasterTerms() {
 
           <p><strong>a. Ownership.</strong></p>
 
-          <p className="ml-4">
+          <p className="ml-indent">
             <strong>i.</strong> You (or Your licensors, as applicable) will own all right, title and interest in and to Your Materials (including Your Marks, as defined below), as well as in and to any output generated by the Platform and provided to Your Authorized Users in response to Your submission Your Materials (&ldquo;Outputs&rdquo;). Subject to Your compliance with the Agreement, We hereby assign to You all of the rights We may have in any Outputs. For the avoidance of doubt, You are solely and absolutely responsible for all Outputs, including for verifying the accuracy, completeness or appropriateness of the same. See Section 2 and Section 10(b) for further information.
           </p>
 
-          <p className="ml-4">
+          <p className="ml-indent">
             <strong>ii.</strong> We or Our licensors will own and retain all right, title and interest in and to the following (collectively, &ldquo;Our Property&rdquo;): (i) the Services (including, without limitation, the Platform), the Technology, and all improvements, enhancements or modifications to any of the foregoing; (b) any work product, including any software, applications, inventions or other technology or intellectual property developed, authored and/or reduced to practice in connection with Our making the Services (including, without limitation, the Platform) available to You, including as the result of any support provided to You (&ldquo;Results&rdquo;) (excluding, for the avoidance of doubt, any Outputs); (c) the &ldquo;Managed Minds&rdquo; name, brand, marks and other similar intellectual property; (d) any suggestion, enhancement request, recommendation, correction or other feedback provided by You or Your Representatives relating to the subject matter of the Agreement (collectively, &ldquo;Feedback&rdquo;), as well as any improvements, enhancements or other modifications created, prepared, produced, authored, edited, amended, conceived or reduced to practice by Us (whether alone or together with You or any other third party or parties) arising out of or relating to such Feedback; (e) any and all performance data, test or evaluation results, or other metrics derived from the Services (including, without limitation, the Platform), including Aggregated Data (as defined below); and (f) all intellectual property rights related to any of the foregoing. We expressly reserve all other rights in and to the foregoing. During and after the term of the Agreement (including any Subscription Term), each party will cooperate with the other to do any and all things which reasonably necessary or desirable to establish, maintain, protect and enforce a party&apos;s exclusive ownership of the property identified in this Section.
           </p>
 
@@ -253,16 +253,16 @@ export default function MasterTerms() {
             <p className="font-bold text-sm">
               <strong>b. Disclaimer.</strong> EXCEPT AS EXPRESSLY SET FORTH IN SECTION 10(a), THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM, THE TECHNOLOGY AND ALL TOOLS, CONTENT AND OTHER MATERIALS AVAILABLE VIA THE SERVICES, INCLUDING ANY OUTPUT RESULTING FROM YOUR USE THEREOF) ARE PROVIDED ON AN &ldquo;AS IS&rdquo; BASIS AND WE EXPRESSLY DISCLAIM ALL WARRANTIES, EXPRESS, IMPLIED, STATUTORY OR OTHER, INCLUDING, BUT NOT LIMITED TO, IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT, AND ANY AND ALL WARRANTIES ARISING FROM COURSE OF DEALING, USAGE OR TRADE PRACTICE WITH RESPECT TO THE SAME. Without limiting the generality of the foregoing:
             </p>
-            <p className="ml-4 font-bold text-sm">
+            <p className="ml-indent font-bold text-sm">
               <strong>i.</strong> WE DO NOT WARRANT THE ACCURACY, ADEQUACY OR COMPLETENESS OF ANY CONTENT AVAILABLE ON, THROUGH OR AS A RESULT OF THE SERVICES (INCLUDING THE PLATFORM AND ANY OUTPUTS THEREFROM) AND HEREBY EXPRESSLY DISCLAIM ANY LIABILITY FOR ERRORS OR OMISSIONS IN SUCH CONTENT. ALL TOOLS, CONTENT AND OTHER MATERIALS AVAILABLE VIA THE SERVICES, INCLUDING THE PLATFORM AND ANY OUTPUT RESULTING FROM YOUR USE THEREOF, ARE FOR ILLUSTRATIVE AND INFORMATIONAL PURPOSES ONLY, AND NONE OF THEM ARE INTENDED TO, NOR SHOULD YOU DEEM THEM TO BE, RECOMMENDATIONS OR ADVICE. WHILE WE HAVE SAFEGUARDS IN PLACE, THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM AND ANY OUTPUTS, MAY OCCASIONALLY GENERATE INCORRECT, INCOMPLETE AND/OR MISLEADING INFORMATION. WE DO NOT RECOMMEND, GUARANTEE, OR REPRESENT THAT THE SERVICES (INCLUDING, WITHOUT LIMITATION, THE PLATFORM) OR ANY INFORMATION OR CONTENT MADE AVAILABLE BY THE SERVICES (INCLUDING THE PLATFORM AND ANY OUTPUTS THEREFROM) WILL BE ACCURATE, COMPLETE AND NOT MISLEADING. MOREOVER, WE DO NOT WARRANT THE PERFORMANCE OR RESULTS THAT MAY BE OBTAINED BY THE USE OF ANY OF THE FOREGOING. YOUR USE OF THE SERVICES, INCLUDING THE PLATFORM AND ALL TOOLS, INFORMATION, CONTENT AND MATERIALS MADE AVAILABLE TO YOU BY THE SERVICES (INCLUDING THE PLATFORM AND ANY OUTPUTS) IS AT YOUR SOLE AND EXCLUSIVE RISK.
             </p>
-            <p className="ml-4 font-bold text-sm">
+            <p className="ml-indent font-bold text-sm">
               <strong>ii.</strong> WE DO NOT MAKE ANY WARRANTY THAT THE SERVICES, INCLUDING PLATFORM, OR ANY RELATED SERVICES OR ANY CONTENT MADE AVAILABLE TO YOU AS THE RESULT OF ANY THEREOF (INCLUDING ANY OUTPUTS) WILL MEET YOUR OR ANY OTHER PERSON&apos;S REQUIREMENTS, INCLUDING THOSE OF YOUR CLIENTS, ACHIEVE ANY PARTICULAR RESULT, INCLUDING ANY BUG FIX, TECHNICAL WORKAROUND OR ANY OTHER PROCESS OR RESULT, BE COMPATIBLE OR WORK WITH ANY SOFTWARE, SYSTEM OR OTHER SERVICES, OR BE SECURE, ACCURATE, COMPLETE, FREE OF HARMFUL CODE OR ERROR FREE.
             </p>
-            <p className="ml-4">
+            <p className="ml-indent">
               <strong>iii.</strong> You acknowledge that the Services may in whole or in part be temporarily unavailable for scheduled maintenance or for unscheduled emergency maintenance, either by Us or by third-party providers, or because of other causes beyond Our reasonable control. If you have an active subscription to the Platform, We will use commercially reasonable efforts to provide advance notice by e-mail of any scheduled service disruption to the Platform and to reinstate the Platform. HOWEVER, WE DO NOT WARRANT THAT ACCESS TO THE SERVICES, INCLUDING, WITHOUT LIMITATION, THE PLATFORM, WILL BE UNINTERRUPTED OR ERROR FREE.
             </p>
-            <p className="ml-4 font-bold text-sm">
+            <p className="ml-indent font-bold text-sm">
               <strong>iv.</strong> ALL THIRD-PARTY SERVICES INCLUDED IN THE SERVICES (INCLUDING THE PLATFORM AND ANY RELATED SERVICES) ARE PROVIDED &ldquo;AS IS&rdquo; AND SUBJECT TO ANY APPLICABLE THIRD-PARTY SERVICE PROVIDER TERMS AND CONDITIONS. ANY REPRESENTATION OR WARRANTY OF OR CONCERNING ANY THIRD-PARTY SERVICES IS STRICTLY BETWEEN YOU AND THE THIRD-PARTY SERVICE PROVIDER.
             </p>
           </div>

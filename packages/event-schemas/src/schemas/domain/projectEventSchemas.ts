@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BaseDomainEventPayloadSchema, changesSchema, updatedFieldsSchema, uuidSchema, entityIdSchema, writeOriginField } from './commonEventPayloadSchemas';
+import { BaseDomainEventPayloadSchema, changesSchema, updatedFieldsSchema, uuidSchema, entityIdSchema, externalLinkEventFields, writeOriginField } from './commonEventPayloadSchemas';
 
 const TaskDomainEventPayloadSchema = BaseDomainEventPayloadSchema.extend(writeOriginField);
 
@@ -297,3 +297,22 @@ export const projectBillingPaymentStatusEventPayloadSchema = BaseDomainEventPayl
   requiresPaymentBeforeWork: z.literal(true),
   userId: userIdSchema.optional(),
 }).describe('Payload for PROJECT_BILLING_PAYMENT_STATUS_CHANGED');
+
+export const projectExternalLinkEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  projectId: projectIdSchema,
+  entityType: z.literal('project'),
+  ...externalLinkEventFields,
+  userId: userIdSchema.optional(),
+}).describe('Payload for project external link events (ADDED/UPDATED/REMOVED)');
+
+export type ProjectExternalLinkEventPayload = z.infer<typeof projectExternalLinkEventPayloadSchema>;
+
+export const projectTaskExternalLinkEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
+  taskId: taskIdSchema,
+  projectId: projectIdSchema,
+  entityType: z.enum(['project_task', 'project_task_comment']),
+  ...externalLinkEventFields,
+  userId: userIdSchema.optional(),
+}).describe('Payload for project task external link events (ADDED/UPDATED/REMOVED)');
+
+export type ProjectTaskExternalLinkEventPayload = z.infer<typeof projectTaskExternalLinkEventPayloadSchema>;

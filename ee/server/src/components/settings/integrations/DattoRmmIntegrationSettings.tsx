@@ -607,7 +607,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
           </div>
           {/* Device sync skips both; say so instead of letting the row look normal. */}
           {(siteFlags(m).missing || siteFlags(m).onDemand) && (
-            <div className="mt-1 flex flex-wrap gap-1">
+            <div className="mt-fact flex flex-wrap gap-toolbar">
               {siteFlags(m).missing && (
                 <Badge variant="warning" size="sm">
                   {t('integrations.rmm.datto.mappings.missingBadge', { defaultValue: 'Not in Datto' })}
@@ -630,7 +630,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
       keep: 1,
       sortable: false,
       render: (_v, m) => (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <ClientPicker
             id={`datto-rmm-site-client-picker-${m.mapping_id}`}
             searchClients={searchClientsForPicker}
@@ -648,40 +648,42 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             className="w-full"
           />
           {/* A suggestion is never applied on its own; the admin confirms it. */}
-          {!m.client_id && m.suggested_client_id && (
-            <Button
-              id={`datto-rmm-site-suggestion-${m.mapping_id}`}
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
-            >
-              <Lightbulb className="h-3 w-3 mr-1" />
-              {t('integrations.rmm.datto.client.suggested', {
-                defaultValue: 'Suggested: {{client}}',
-                client: m.suggested_client_name || m.suggested_client_id,
-              })}
-            </Button>
-          )}
-          {/* Or make one named after the site (links instead if that name exists). */}
-          {!m.client_id && (
-            <Button
-              id={`datto-rmm-site-create-client-${m.mapping_id}`}
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={creatingClientsFor !== null || busy}
-              onClick={() => void handleCreateClients([m.mapping_id])}
-            >
-              <Plus className="h-3 w-3 mr-1" />
-              {creatingClientsFor === m.mapping_id
-                ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
-                : t('integrations.rmm.datto.client.create', {
-                    defaultValue: 'Create client "{{name}}"',
-                    name: m.external_organization_name || m.external_organization_id,
-                  })}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-toolbar">
+            {!m.client_id && m.suggested_client_id && (
+              <Button
+                id={`datto-rmm-site-suggestion-${m.mapping_id}`}
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
+              >
+                <Lightbulb className="h-3 w-3" />
+                {t('integrations.rmm.datto.client.suggested', {
+                  defaultValue: 'Suggested: {{client}}',
+                  client: m.suggested_client_name || m.suggested_client_id,
+                })}
+              </Button>
+            )}
+            {/* Or make one named after the site (links instead if that name exists). */}
+            {!m.client_id && (
+              <Button
+                id={`datto-rmm-site-create-client-${m.mapping_id}`}
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={creatingClientsFor !== null || busy}
+                onClick={() => void handleCreateClients([m.mapping_id])}
+              >
+                <Plus className="h-3 w-3" />
+                {creatingClientsFor === m.mapping_id
+                  ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
+                  : t('integrations.rmm.datto.client.create', {
+                      defaultValue: 'Create client "{{name}}"',
+                      name: m.external_organization_name || m.external_organization_id,
+                    })}
+              </Button>
+            )}
+          </div>
         </div>
       ),
     },
@@ -852,7 +854,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             }}
             disabled={busy}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}
@@ -921,7 +923,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
           label={t('integrations.rmm.datto.auth.apiKey', { defaultValue: 'API key' })}
           htmlFor="datto-rmm-api-key"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Input
               id="datto-rmm-api-key"
               type={showApiKey ? 'text' : 'password'}
@@ -934,7 +936,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             <Button
               id="datto-rmm-toggle-api-key-visibility"
               type="button"
-              variant="outline"
+              variant="outline" size="icon"
               onClick={() => setShowApiKey((s) => !s)}
               disabled={busy}
             >
@@ -952,7 +954,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
           label={t('integrations.rmm.datto.auth.apiSecret', { defaultValue: 'API secret' })}
           htmlFor="datto-rmm-api-secret"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Input
               id="datto-rmm-api-secret"
               type={showApiSecret ? 'text' : 'password'}
@@ -967,7 +969,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             <Button
               id="datto-rmm-toggle-api-secret-visibility"
               type="button"
-              variant="outline"
+              variant="outline" size="icon"
               onClick={() => setShowApiSecret((s) => !s)}
               disabled={busy}
             >
@@ -988,7 +990,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleSave}
             disabled={!canSave || busy}
           >
-            <Save className="h-4 w-4 mr-2" />
+            <Save className="h-4 w-4" />
             {saving
               ? t('common:actions.saving')
               : t('common:actions.saveChanges')}
@@ -1001,7 +1003,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleTestConnection}
             disabled={busy || !hasStoredCredentials}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${testing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${testing ? 'animate-spin' : ''}`} />
             {testing
               ? t('integrations.rmm.datto.actions.testing', { defaultValue: 'Testing...' })
               : t('integrations.rmm.datto.actions.testConnection', { defaultValue: 'Test connection' })}
@@ -1014,7 +1016,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={() => setConfirmDisconnectOpen(true)}
             disabled={disconnecting || loading}
           >
-            <Unlink className="h-4 w-4 mr-2" />
+            <Unlink className="h-4 w-4" />
             {disconnecting
               ? t('integrations.rmm.datto.actions.disconnecting', { defaultValue: 'Disconnecting...' })
               : t('integrations.rmm.datto.actions.disconnect', { defaultValue: 'Disconnect' })}
@@ -1022,7 +1024,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
         </SettingsRow>
 
         {loading && (
-          <div className="text-sm text-muted-foreground flex items-center gap-2">
+          <div className="text-sm text-muted-foreground flex items-center gap-toolbar">
             <RefreshCw className="h-4 w-4 animate-spin" />
             {t('integrations.rmm.datto.loadingSettings', { defaultValue: 'Loading Datto RMM settings...' })}
           </div>
@@ -1040,7 +1042,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleSyncSites}
             disabled={syncingSites || busy || syncingDevices}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${syncingSites ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${syncingSites ? 'animate-spin' : ''}`} />
             {syncingSites
               ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.datto.actions.syncSites', { defaultValue: 'Sync sites' })}
@@ -1079,7 +1081,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={() => setConfirmCreateAllOpen(true)}
               disabled={!provisionableSites.length || creatingClientsFor !== null || busy || syncingSites || syncingDevices}
             >
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.createClientsForUnmapped', {
                 defaultValue: 'Create clients for unmapped ({{count}})',
                 count: provisionableSites.length,
@@ -1093,7 +1095,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={loadSiteMappings}
               disabled={busy || syncingSites || syncingDevices}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </>
@@ -1154,7 +1156,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleSyncDevices}
             disabled={syncingDevices || busy || backfillingAlerts || ingestingSoftware}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${syncingDevices ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${syncingDevices ? 'animate-spin' : ''}`} />
             {syncingDevices
               ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.datto.actions.syncDevices', { defaultValue: 'Sync devices' })}
@@ -1166,7 +1168,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleIngestSoftware}
             disabled={ingestingSoftware || busy || syncingSites || syncingDevices || backfillingAlerts}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${ingestingSoftware ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${ingestingSoftware ? 'animate-spin' : ''}`} />
             {ingestingSoftware
               ? t('integrations.rmm.datto.actions.ingesting', { defaultValue: 'Ingesting...' })
               : t('integrations.rmm.datto.actions.ingestSoftware', { defaultValue: 'Ingest software' })}
@@ -1203,7 +1205,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleBackfillAlerts}
             disabled={backfillingAlerts || busy || syncingSites || syncingDevices || ingestingSoftware}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${backfillingAlerts ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${backfillingAlerts ? 'animate-spin' : ''}`} />
             {backfillingAlerts
               ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.datto.actions.syncAlerts', { defaultValue: 'Sync alerts' })}
@@ -1240,7 +1242,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={() => setConfirmRegenerateSecretOpen(true)}
               disabled={busy || regeneratingSecret || !webhookInfo}
             >
-              <KeyRound className="h-4 w-4 mr-2" />
+              <KeyRound className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.regenerateSecret', { defaultValue: 'Regenerate secret' })}
             </Button>
             <Button
@@ -1251,7 +1253,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={loadWebhookInfo}
               disabled={busy}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </SettingsRow>
@@ -1262,7 +1264,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.url', { defaultValue: 'Webhook URL' })}
                 htmlFor="datto-rmm-webhook-url"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Input id="datto-rmm-webhook-url" value={webhookInfo.url} readOnly />
                   <Button
                     id="datto-rmm-copy-webhook-url"
@@ -1279,7 +1281,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.headerName', { defaultValue: 'Custom header name' })}
                 htmlFor="datto-rmm-webhook-header-name"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Input id="datto-rmm-webhook-header-name" value={webhookInfo.headerName} readOnly />
                   <Button
                     id="datto-rmm-copy-webhook-header-name"
@@ -1296,7 +1298,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.secret', { defaultValue: 'Header secret' })}
                 htmlFor="datto-rmm-webhook-secret"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Input
                     id="datto-rmm-webhook-secret"
                     type={showWebhookSecret ? 'text' : 'password'}
@@ -1306,7 +1308,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                   <Button
                     id="datto-rmm-toggle-webhook-secret"
                     type="button"
-                    variant="outline"
+                    variant="outline" size="icon"
                     onClick={() => setShowWebhookSecret((s) => !s)}
                   >
                     {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -1326,7 +1328,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.bodyTemplate', { defaultValue: 'Body template (alert triggered)' })}
                 htmlFor="datto-rmm-webhook-body-template"
               >
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-toolbar">
                   <TextArea id="datto-rmm-webhook-body-template" value={webhookInfo.bodyTemplate} readOnly rows={10} />
                   <Button
                     id="datto-rmm-copy-webhook-body-template"
@@ -1343,7 +1345,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.resolveBodyTemplate', { defaultValue: 'Body template (alert resolved)' })}
                 htmlFor="datto-rmm-webhook-resolve-body-template"
               >
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-toolbar">
                   <TextArea id="datto-rmm-webhook-resolve-body-template" value={webhookInfo.resolveBodyTemplate} readOnly rows={10} />
                   <Button
                     id="datto-rmm-copy-webhook-resolve-body-template"
@@ -1413,7 +1415,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               )}
               disabled={optionsLocked || savingOptions || busy || rebootComponentUid.trim() === savedRebootComponentUid}
             >
-              <Save className="h-4 w-4 mr-2" />
+              <Save className="h-4 w-4" />
               {t('common:actions.save')}
             </Button>
           </SettingsRow>

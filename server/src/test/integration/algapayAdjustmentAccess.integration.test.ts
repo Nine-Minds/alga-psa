@@ -1061,6 +1061,10 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
       const remoteRequest = await client.createPaymentRequest({
         ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
         external_reference: invoiceId, amount: 50000,
+        collection: {
+          ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest.collection,
+          authority_until: new Date(host.clock.now().getTime() + 24 * 60 * 60 * 1000).toISOString(),
+        },
       }, { idempotencyKey: invoiceId });
       async function control<Result>(action: string, input: Record<string, unknown>): Promise<Result> {
         const response = await fetch(`http://127.0.0.1:${started.controlPort}/control/algapay/actions/${action}`, {

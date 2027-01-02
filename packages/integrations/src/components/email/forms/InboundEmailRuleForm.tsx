@@ -499,7 +499,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                 id={`rule-condition-remove-${index}`}
                 type="button"
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon"
                 disabled={conditions.length === 1}
                 onClick={() => setConditions((prev) => prev.filter((_, i) => i !== index))}
               >

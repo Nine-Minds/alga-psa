@@ -131,9 +131,9 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
               onClick={handleToggleSortDirection}
             >
               {sortDirection === 'asc' ? (
-                <SortAsc className="h-4 w-4 mr-toolbar" />
+                <SortAsc className="h-4 w-4" />
               ) : (
-                <SortDesc className="h-4 w-4 mr-toolbar" />
+                <SortDesc className="h-4 w-4" />
               )}
               {sortDirection === 'asc'
                 ? t('sections.workflowTasks.listDrawer.ascending', { defaultValue: 'Ascending' })
