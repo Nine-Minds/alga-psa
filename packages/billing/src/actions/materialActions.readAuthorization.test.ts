@@ -13,6 +13,9 @@ const fixture = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: unknown[]) => action(fixture.user, { tenant: 'tenant-1' }, ...args),
 }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async () => false),
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: { name: 'root' } }),
   withTransaction: async (_db: unknown, work: (trx: unknown) => unknown) => work(fixture.trx),
@@ -25,7 +28,11 @@ vi.mock('@alga-psa/inventory/lib', () => ({
   hasMspMaterialPermission: fixture.hasMspMaterialPermission,
   listMaterials: fixture.listMaterials,
 }));
-vi.mock('@alga-psa/inventory/lib/consume', () => ({ stockConflictResultFrom: () => null }));
+vi.mock('@alga-psa/inventory/lib/consume', () => ({
+  InsufficientStockError: class InsufficientStockError extends Error {},
+  insufficientStockMessageFrom: (err: Error) => err.message,
+  stockConflictResultFrom: () => null,
+}));
 
 import { listProjectMaterials, listTicketMaterials } from './materialActions';
 

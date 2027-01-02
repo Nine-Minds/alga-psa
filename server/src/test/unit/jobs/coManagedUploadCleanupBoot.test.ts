@@ -27,6 +27,7 @@ vi.mock('../../../lib/jobs/handlers/cleanupAiSessionKeysHandler', stub('cleanupA
 vi.mock('../../../lib/jobs/handlers/taxProviderOperationsHandler', stub('taxProviderOperationsHandler'));
 vi.mock('@alga-psa/billing/lib/tax-provider/registerCalculateHandler', stub('registerTaxProviderCalculateHandler'));
 vi.mock('@alga-psa/billing/lib/tax-provider/registerCommitHandler', stub('registerTaxProviderCommitHandler'));
+vi.mock('@alga-psa/billing/lib/tax-provider/registerVoidHandler', stub('registerTaxProviderVoidHandler'));
 vi.mock('@alga-psa/billing/lib/tax-provider/operationWorker', stub('tenantsWithDueTaxProviderOperations'));
 vi.mock('../../../lib/jobs/handlers/serviceRequestRecoveryHandler', stub('serviceRequestRecoveryHandler'));
 vi.mock('../../../lib/service-requests/submissionRecovery', stub('tenantsWithRecoverableServiceRequests'));

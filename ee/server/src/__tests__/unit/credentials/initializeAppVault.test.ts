@@ -31,13 +31,19 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 vi.mock('server/src/lib/jobs/handlers/invoiceZipHandler', () => ({}));
-vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: async () => ({ getRunnerType: () => 'test' }) }));
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
+  initializeJobRunner: async () => ({ getRunnerType: () => 'test' }),
+  stopJobRunner: vi.fn(),
+}));
 vi.mock('server/src/lib/jobs/scheduleContractCadenceReplenishment', () => ({ registerContractCadenceReplenishmentSchedule: vi.fn() }));
 vi.mock('server/src/lib/db/db', () => ({}));
 vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', () => ({}));
 vi.mock('server/src/lib/jobs', () => ({}));
 vi.mock('@main-server/lib/validation/emailConfigValidation', () => ({ validateEmailConfiguration: () => ({ warnings: [] }) }));
-vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({ initializeNotificationAccumulator: vi.fn() }));
+vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({
+  initializeNotificationAccumulator: vi.fn(),
+  shutdownNotificationAccumulator: vi.fn(),
+}));
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: { resolveOutboundSenderForTenant: vi.fn() },
   sendPasswordResetEmail: vi.fn(), StaticTemplateProcessor: {}, EmailProviderManager: {},
@@ -56,7 +62,10 @@ vi.mock('@alga-psa/workflows/runtime', () => ({
   registerWorkflowDocumentPreviewGenerator: vi.fn(), registerWorkflowEmailProvider: vi.fn(),
 }));
 vi.mock('@alga-psa/workflows/lib/jobRunnerProvider', () => ({ registerWorkflowScheduleJobRunner: vi.fn() }));
-vi.mock('@main-server/config/redisConfig', () => ({}));
+vi.mock('@alga-psa/core/redis', () => ({
+  closeAllRedisClients: vi.fn(),
+  getSharedRedisClient: vi.fn(),
+}));
 vi.mock('@main-server/lib/storage/registerEnterpriseStorageProviders', () => ({ registerEnterpriseStorageProviders: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: () => ({ getAppSecret: vi.fn() }) }));
 vi.mock('@main-server/lib/api/rateLimit/apiRateLimitConfigGetter', () => ({}));

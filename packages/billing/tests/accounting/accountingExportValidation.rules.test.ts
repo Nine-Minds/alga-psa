@@ -48,6 +48,7 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 import { AccountingExportValidation } from '../../src/services/accountingExportValidation';
+import { PROVIDER_TAX_MAPPING_ENTITY_TYPE, PROVIDER_TAX_MAPPING_ID } from '@alga-psa/types';
 
 const TENANT = 'tenant-1';
 const P1_START = '2025-01-01T00:00:00.000Z';
@@ -125,6 +126,7 @@ function createFakeResolver(overrides: Partial<Record<string, any>> = {}) {
   return {
     resolveServiceMapping: vi.fn(async () => ({ external_entity_id: 'item-1', source: 'service' })),
     resolveTaxCodeMapping: vi.fn(async () => ({ external_entity_id: 'tax-1', source: 'tax_code' })),
+    resolveProviderTaxCodeMapping: vi.fn(async () => ({ external_entity_id: 'TAX', source: 'tax_code' })),
     resolvePaymentTermMapping: vi.fn(async () => ({ external_entity_id: 'term-1', source: 'payment_term' })),
     resolveDiscountMapping: vi.fn(async () => ({ external_entity_id: 'discount-item', source: 'discount' })),
     ...overrides,
@@ -802,6 +804,200 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
         ])
       );
       expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'needs_attention' });
+    });
+  });
+
+  describe('Tax provider invoices on QuickBooks adapters', () => {
+    it.each([
+      ['quickbooks_online', 'realm-1'],
+      ['quickbooks_csv', null],
+      ['quickbooks_desktop', null],
+    ] as const)(
+      'passes %s with multiple regions and null tax_region when a single provider tax mapping exists, without calling resolveTaxCodeMapping',
+      async (adapterType, targetRealm) => {
+        const resolver = createFakeResolver({
+          resolveClientMapping: vi.fn(async () => ({ external_entity_id: 'Acme Corp', source: 'company' })),
+          resolveServiceMapping: vi.fn(async () => ({
+            external_entity_id: 'Sales',
+            metadata: { qbdItem: 'Managed Backup' },
+            source: 'service',
+          })),
+          resolveTaxCodeMapping: vi.fn(async () => null),
+          resolveProviderTaxCodeMapping: vi.fn(async () => ({ external_entity_id: 'TAX', source: 'tax_code' })),
+        });
+        const state = baseState({
+          batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: adapterType, target_realm: targetRealm },
+          invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', tax_source: 'internal', tax_provider: 'fake' }],
+          lines: [
+            makeCanonicalLine({ line_id: 'line-1', document_line_id: 'charge-1' }),
+            makeCanonicalLine({ line_id: 'line-2', document_line_id: 'charge-2' }),
+            makeCanonicalLine({ line_id: 'line-3', document_line_id: 'charge-3' }),
+          ],
+          charges: [
+            { item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: 'US-NY', is_taxable: true, tax_amount: 873 },
+            { item_id: 'charge-2', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: 'US-CA', is_taxable: true, tax_amount: 510 },
+            { item_id: 'charge-3', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: null, is_taxable: true, tax_amount: 400 },
+          ],
+          chargeDetails: [
+            { item_id: 'charge-1', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+            { item_id: 'charge-2', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+            { item_id: 'charge-3', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+          ],
+        });
+
+        const { repo } = await run(state, resolver);
+
+        expect(repo.errors).toEqual([]);
+        expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'ready' });
+        expect(resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+        expect(resolver.resolveProviderTaxCodeMapping).toHaveBeenCalledTimes(1);
+        expect(resolver.resolveProviderTaxCodeMapping).toHaveBeenCalledWith({
+          tenantId: TENANT,
+          adapterType,
+          targetRealm,
+        });
+      }
+    );
+
+    it('reports missing_tax_mapping once per batch when provider tax mapping is absent on taxable or taxed lines', async () => {
+      const resolver = createFakeResolver({
+        resolveProviderTaxCodeMapping: vi.fn(async () => null),
+      });
+      const state = baseState({
+        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'quickbooks_online', target_realm: 'realm-1' },
+        invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', tax_source: 'internal', tax_provider: 'fake' }],
+        lines: [
+          makeCanonicalLine({ line_id: 'line-1', document_line_id: 'charge-1' }),
+          makeCanonicalLine({ line_id: 'line-2', document_line_id: 'charge-2' }),
+        ],
+        charges: [
+          { item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: null, is_taxable: true, tax_amount: 873 },
+          { item_id: 'charge-2', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: 'US-NY', is_taxable: false, tax_amount: 125 },
+        ],
+        chargeDetails: [
+          { item_id: 'charge-1', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+          { item_id: 'charge-2', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+        ],
+      });
+
+      const { repo } = await run(state, resolver);
+
+      expect(repo.errors).toEqual([
+        expect.objectContaining({
+          code: 'missing_tax_mapping',
+          line_id: 'line-1',
+          metadata: expect.objectContaining({
+            alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+            alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+            tax_provider: 'fake',
+          }),
+        }),
+      ]);
+      expect(resolver.resolveProviderTaxCodeMapping).toHaveBeenCalledTimes(1);
+      expect(resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+      expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'needs_attention' });
+    });
+
+    it('passes without a provider tax mapping when all provider invoice lines are non-taxable with zero tax', async () => {
+      const resolver = createFakeResolver({
+        resolveProviderTaxCodeMapping: vi.fn(async () => null),
+      });
+      const state = baseState({
+        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'quickbooks_online', target_realm: 'realm-1' },
+        invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', tax_source: 'internal', tax_provider: 'fake' }],
+        lines: [
+          makeCanonicalLine({ line_id: 'line-1', document_line_id: 'charge-1' }),
+          makeCanonicalLine({ line_id: 'line-2', document_line_id: 'charge-2' }),
+        ],
+        charges: [
+          { item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: 'US-NY', is_taxable: false, tax_amount: 0 },
+          { item_id: 'charge-2', invoice_id: 'inv-1', service_id: null, is_discount: true, is_taxable: false, tax_amount: 0 },
+        ],
+        chargeDetails: [
+          { item_id: 'charge-1', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+          { item_id: 'charge-2', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+        ],
+      });
+
+      const { repo } = await run(state, resolver);
+
+      expect(repo.errors).toEqual([]);
+      expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'ready' });
+      expect(resolver.resolveProviderTaxCodeMapping).not.toHaveBeenCalled();
+      expect(resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+    });
+
+    it('enforces US AST allowed line tax codes on the provider tax mapping and accepts TAX/NON', async () => {
+      allowedLineTaxCodesMock.mockResolvedValue(PSEUDO_CODES);
+      const state = baseState({
+        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'quickbooks_online', target_realm: 'realm-1' },
+        invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', tax_source: 'internal', tax_provider: 'fake' }],
+        lines: [
+          makeCanonicalLine({ line_id: 'line-1', document_line_id: 'charge-1' }),
+          makeCanonicalLine({ line_id: 'line-2', document_line_id: 'charge-2' }),
+        ],
+        charges: [
+          { item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: null, is_taxable: true, tax_amount: 873 },
+          { item_id: 'charge-2', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: null, is_taxable: true, tax_amount: 400 },
+        ],
+        chargeDetails: [
+          { item_id: 'charge-1', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+          { item_id: 'charge-2', service_period_start: P1_START, service_period_end: P1_END, billing_timing: 'advance' },
+        ],
+      });
+
+      const invalidResolver = createFakeResolver({
+        resolveProviderTaxCodeMapping: vi.fn(async () => ({
+          external_entity_id: '2',
+          metadata: { externalDisplayName: 'California Sales Tax' },
+          source: 'tax_code',
+        })),
+      });
+      const invalidRun = await run(state, invalidResolver);
+      expect(invalidRun.repo.errors).toEqual([
+        expect.objectContaining({
+          code: 'invalid_tax_mapping',
+          line_id: 'line-1',
+          metadata: expect.objectContaining({
+            alga_entity_type: PROVIDER_TAX_MAPPING_ENTITY_TYPE,
+            alga_entity_id: PROVIDER_TAX_MAPPING_ID,
+            tax_provider: 'fake',
+            external_entity_id: '2',
+            external_display_name: 'California Sales Tax',
+          }),
+        }),
+      ]);
+
+      for (const allowedCode of ['TAX', 'NON']) {
+        const validResolver = createFakeResolver({
+          resolveProviderTaxCodeMapping: vi.fn(async () => ({ external_entity_id: allowedCode, source: 'tax_code' })),
+        });
+        const validRun = await run(state, validResolver);
+        expect(validRun.repo.errors).toEqual([]);
+        expect(validRun.repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'ready' });
+      }
+    });
+
+    it('keeps non-provider invoices on per-region tax mapping without calling resolveProviderTaxCodeMapping', async () => {
+      const resolver = createFakeResolver({
+        resolveTaxCodeMapping: vi.fn(async () => ({ external_entity_id: 'TAX', source: 'tax_code' })),
+        resolveProviderTaxCodeMapping: vi.fn(async () => null),
+      });
+      const state = baseState({
+        batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'quickbooks_online', target_realm: 'realm-1' },
+        invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', tax_source: 'internal', tax_provider: null }],
+        charges: [
+          { item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1', tax_region: 'US-NY', is_taxable: true, tax_amount: 800 },
+        ],
+      });
+
+      const { repo } = await run(state, resolver);
+
+      expect(repo.errors).toEqual([]);
+      expect(resolver.resolveTaxCodeMapping).toHaveBeenCalledWith(
+        expect.objectContaining({ adapterType: 'quickbooks_online', taxRegionId: 'US-NY' })
+      );
+      expect(resolver.resolveProviderTaxCodeMapping).not.toHaveBeenCalled();
     });
   });
 });

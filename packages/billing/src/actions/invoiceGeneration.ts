@@ -85,6 +85,7 @@ import {
 
 // TODO: Import these from billingAndTax.ts once created
 import { getNextBillingDate } from './billingAndTax';
+import { requireProjectRecordAccess, requireReadableProject } from './projectBillingAuthorization';
 import { calculatePreviewTaxAfterDiscounts } from '../lib/billing/taxAfterDiscounts';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
 import {
@@ -2928,19 +2929,22 @@ export const generateProjectInvoice = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const db = tenantDb(knex, tenant);
-  const projectQuery = db.table('projects as project');
-  db.tenantJoin(projectQuery, 'project_billing_configs as config', 'project.project_id', 'config.project_id');
-  const project = await projectQuery
-    .where('project.project_id', projectId)
-    .select(
-      'project.project_id',
-      'project.client_id',
-      'project.start_date',
-      'project.created_at',
-      'config.invoice_mode',
-    )
-    .first();
+  const project = await withTransaction(knex, async (trx) => {
+    await requireReadableProject(trx, tenant, user, projectId, 'Project billing configuration not found');
+    const db = tenantDb(trx, tenant);
+    const projectQuery = db.table('projects as project');
+    db.tenantJoin(projectQuery, 'project_billing_configs as config', 'project.project_id', 'config.project_id');
+    return projectQuery
+      .where('project.project_id', projectId)
+      .select(
+        'project.project_id',
+        'project.client_id',
+        'project.start_date',
+        'project.created_at',
+        'config.invoice_mode',
+      )
+      .first();
+  });
 
   if (!project) {
     throw new Error('Project billing configuration not found');
@@ -3056,7 +3060,10 @@ export const getSeparateProjectProductInvoiceReview = withAuth(async (
       throw new Error('Permission denied: Cannot generate invoices');
     }
     const { knex } = await createTenantKnex();
-    const result = await loadSeparateProjectProductRows(knex, tenant, projectId);
+    const result = await withTransaction(knex, async (trx) => {
+      await requireReadableProject(trx, tenant, user, projectId, 'Project not found');
+      return loadSeparateProjectProductRows(trx, tenant, projectId);
+    });
     return { project_id: projectId, client_id: result.client_id, rows: result.rows };
   });
 });
@@ -3078,7 +3085,10 @@ export const createSeparateProjectProductInvoices = withAuth(async (
     if (uniqueIds.length === 0) throw new Error('Select at least one product to invoice');
 
     const { knex } = await createTenantKnex();
-    const selection = await loadSeparateProjectProductRows(knex, tenant, projectId, uniqueIds);
+    const selection = await withTransaction(knex, async (trx) => {
+      await requireProjectRecordAccess(trx, tenant, user, projectId, 'update', 'Project not found');
+      return loadSeparateProjectProductRows(trx, tenant, projectId, uniqueIds);
+    });
     if (selection.rows.length !== uniqueIds.length) {
       throw new Error('One or more selected products are no longer eligible for a separate invoice. Refresh and review the batch.');
     }
