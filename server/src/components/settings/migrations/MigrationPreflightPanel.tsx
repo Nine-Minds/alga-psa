@@ -206,7 +206,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
         >
           {isPreflightRunning ? (
             <span className="flex items-center gap-toolbar">
-              <Spinner size="sm" />
+              <Spinner size="button" />
               {t('importExport.migration.preflight.running', { defaultValue: 'Preflight running…' })}
             </span>
           ) : report ? (
@@ -378,7 +378,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
         <Button id="amp-run-migration-button" onClick={() => void handleRunMigration()} disabled={!canRunMigration}>
           {isExecuting ? (
             <span className="flex items-center gap-toolbar">
-              <Spinner size="sm" />
+              <Spinner size="button" variant="inverted" />
               {t('importExport.migration.preflight.starting', { defaultValue: 'Starting…' })}
             </span>
           ) : (

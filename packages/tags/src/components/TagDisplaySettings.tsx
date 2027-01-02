@@ -128,7 +128,7 @@ export function TagDisplaySettings(): React.JSX.Element {
                         <Button
                           id={`tag-display-${type}-${audience}-up-${index}`}
                           variant="ghost"
-                          className="w-control p-0"
+                          size="icon"
                           aria-label={t('tagDisplay.moveUp', 'Move up')}
                           disabled={index === 0 || saving === key}
                           onClick={() => void save(type, audience, move(selected, index, -1))}
@@ -138,7 +138,7 @@ export function TagDisplaySettings(): React.JSX.Element {
                         <Button
                           id={`tag-display-${type}-${audience}-down-${index}`}
                           variant="ghost"
-                          className="w-control p-0"
+                          size="icon"
                           aria-label={t('tagDisplay.moveDown', 'Move down')}
                           disabled={index === selected.length - 1 || saving === key}
                           onClick={() => void save(type, audience, move(selected, index, 1))}
@@ -148,7 +148,7 @@ export function TagDisplaySettings(): React.JSX.Element {
                         <Button
                           id={`tag-display-${type}-${audience}-remove-${index}`}
                           variant="ghost"
-                          className="w-control p-0"
+                          size="icon"
                           aria-label={t('tagDisplay.remove', 'Remove')}
                           disabled={saving === key}
                           onClick={() => void save(type, audience, selected.filter((id) => id !== tagId))}

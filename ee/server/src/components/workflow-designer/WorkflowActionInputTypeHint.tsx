@@ -58,7 +58,7 @@ export const WorkflowActionInputTypeHint: React.FC<{
   if (!hint) return null;
 
   return (
-    <div className={`flex items-center gap-1 text-xs ${hint.type === 'error' ? 'text-destructive' : 'text-warning'}`}>
+    <div className={`flex items-center gap-toolbar text-xs ${hint.type === 'error' ? 'text-destructive' : 'text-warning'}`}>
       <AlertTriangle className="h-3 w-3" />
       {t(hint.messageKey, {
         sourceType: hint.sourceType,

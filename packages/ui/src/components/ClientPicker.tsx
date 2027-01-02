@@ -638,7 +638,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
             type="button"
             variant={triggerVariant}
             size={triggerSize}
-            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between py-0.5 align-middle ${triggerButtonClassName}`}
+            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between align-middle ${triggerButtonClassName}`}
             onClick={() => { if (!disabled) setIsOpen((prev) => !prev); }}
             onKeyDown={(event) => {
               if (disabled) return;

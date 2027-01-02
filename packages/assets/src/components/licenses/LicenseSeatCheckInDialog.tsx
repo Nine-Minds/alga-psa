@@ -107,7 +107,7 @@ export function LicenseSeatCheckInDialog({
             <div
               id={`${id}-error`}
               role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
+              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]"
             >
               {error}
             </div>

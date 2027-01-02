@@ -203,7 +203,7 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('timeEntry.timePeriods.loading')}
@@ -218,9 +218,9 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
       <Alert variant="info">
         <AlertTitle>{t('timeEntry.timePeriods.help.title')}</AlertTitle>
         <AlertDescription>
-          <p className="text-xs mb-1">{t('timeEntry.timePeriods.help.intro')}</p>
-          <p className="text-xs mb-1">{t('timeEntry.timePeriods.help.exampleIntro')}</p>
-          <ul className="list-disc list-inside text-xs mt-1 space-y-1">
+          <p className="text-xs mb-fact">{t('timeEntry.timePeriods.help.intro')}</p>
+          <p className="text-xs mb-fact">{t('timeEntry.timePeriods.help.exampleIntro')}</p>
+          <ul className="list-disc list-inside text-xs mt-fact space-y-fact">
             <li>
               <strong>{t('timeEntry.timePeriods.help.firstSettingLabel')}</strong>{' '}
               {t('timeEntry.timePeriods.help.firstSetting')}
@@ -230,7 +230,7 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
               {t('timeEntry.timePeriods.help.secondSetting')}
             </li>
           </ul>
-          <p className="text-xs mt-1">{t('timeEntry.timePeriods.help.outro')}</p>
+          <p className="text-xs mt-fact">{t('timeEntry.timePeriods.help.outro')}</p>
         </AlertDescription>
       </Alert>
 
@@ -324,8 +324,8 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
       {hasAttemptedSubmit && validationErrors.length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('timeEntry.timePeriods.form.requiredFields')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('timeEntry.timePeriods.form.requiredFields')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {validationErrors.map((err, index) => (
                 <li key={index}>{err}</li>
               ))}
@@ -387,7 +387,7 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
           </div>
 
           <div className="space-y-label">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Checkbox
                 id="use_end_of_period"
                 checked={useEndOfPeriod}
@@ -463,7 +463,7 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
           </div>
 
           <div className="space-y-label">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Checkbox
                 id="use_end_of_month_for_year"
                 checked={useEndOfMonthForYear}
@@ -611,8 +611,8 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">{t('timeEntry.timePeriods.form.requiredFields')}</p>
-                <ul className="list-disc list-inside space-y-1">
+                <p className="font-medium mb-head">{t('timeEntry.timePeriods.form.requiredFields')}</p>
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -675,7 +675,7 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                 </div>
 
                 <div className="space-y-label">
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-toolbar">
                     <Checkbox
                       id="use_end_of_period_edit"
                       checked={useEndOfPeriod}
@@ -751,7 +751,7 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                 </div>
 
                 <div className="space-y-label">
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-toolbar">
                     <Checkbox
                       id="use_end_of_month_for_year_edit"
                       checked={useEndOfMonthForYear}

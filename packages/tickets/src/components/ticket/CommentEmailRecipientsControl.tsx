@@ -191,12 +191,12 @@ export function CommentEmailRecipientsControl({
         disabled={disabled}
         onClick={() => onExpandedChange(!expanded)}
       >
-        <Mail className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
         {t('conversation.ccBcc', 'Cc/Bcc')}
         {!expanded && count > 0 && (
           <span
             id={`${idPrefix}-${COMMENT_EMAIL_RECIPIENTS_TOGGLE_ID}-count`}
-            className="ml-1 rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs text-[rgb(var(--color-text-700))]"
+            className="rounded-full bg-[rgb(var(--color-border-100))] px-fact text-xs text-[rgb(var(--color-text-700))]"
           >
             {count}
           </span>

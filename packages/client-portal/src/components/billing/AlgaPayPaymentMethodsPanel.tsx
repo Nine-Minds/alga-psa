@@ -514,7 +514,7 @@ export default function AlgaPayPaymentMethodsPanel({
                       )
                     }
                   >
-                    <ExternalLink className="mr-toolbar h-4 w-4" />
+                    <ExternalLink className="h-4 w-4" />
                     {profile.consentStatus === 'active'
                       ? t('account.billing.algapay.actions.manageHosted', {
                           defaultValue: 'Manage saved method on AlgaPay',
@@ -531,7 +531,7 @@ export default function AlgaPayPaymentMethodsPanel({
                   disabled={isBusy}
                   onClick={() => void handleSavePolicy(profile)}
                 >
-                  <Save className="mr-toolbar h-4 w-4" />
+                  <Save className="h-4 w-4" />
                   {t('account.billing.algapay.actions.savePolicy', {
                     defaultValue: 'Save auto-pay settings',
                   })}
@@ -544,7 +544,7 @@ export default function AlgaPayPaymentMethodsPanel({
                     disabled={isBusy}
                     onClick={() => setRevokeTarget(profile)}
                   >
-                    <Ban className="mr-toolbar h-4 w-4" />
+                    <Ban className="h-4 w-4" />
                     {t('account.billing.algapay.actions.revokeConsent', {
                       defaultValue: 'Revoke consent',
                     })}
@@ -635,7 +635,7 @@ export default function AlgaPayPaymentMethodsPanel({
                 window.open(hostedSessionDialog.hostedUrl, '_blank', 'noopener,noreferrer');
               }}
             >
-              <ExternalLink className="mr-toolbar h-4 w-4" />
+              <ExternalLink className="h-4 w-4" />
               {t('account.billing.algapay.hostedDialog.open', {
                 defaultValue: 'Open hosted page',
               })}

@@ -85,7 +85,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
                 {member.full_name}
                 {member.email && <span className="text-muted-foreground"> · {member.email}</span>}
                 {member.is_inactive && (
-                  <Badge variant="default-muted" size="sm" className="ml-2">{t('clientDetails.contactGroups.inactive')}</Badge>
+                  <Badge variant="default-muted" size="sm" className="ml-toolbar">{t('clientDetails.contactGroups.inactive')}</Badge>
                 )}
               </span>
               {canManage && (

@@ -825,7 +825,7 @@ const UserManagement = (): React.JSX.Element => {
               className={fieldErrors.first_name.length > 0 ? 'border-destructive' : ''}
             />
             {fieldErrors.first_name.length > 0 && (
-              <div className="text-sm text-destructive mt-1">
+              <div className="text-sm text-destructive mt-help">
                 {fieldErrors.first_name.map((error, idx) => (
                   <p key={idx}>{error}</p>
                 ))}
@@ -846,7 +846,7 @@ const UserManagement = (): React.JSX.Element => {
               className={fieldErrors.last_name.length > 0 ? 'border-destructive' : ''}
             />
             {fieldErrors.last_name.length > 0 && (
-              <div className="text-sm text-destructive mt-1">
+              <div className="text-sm text-destructive mt-help">
                 {fieldErrors.last_name.map((error, idx) => (
                   <p key={idx}>{error}</p>
                 ))}
@@ -869,7 +869,7 @@ const UserManagement = (): React.JSX.Element => {
             />
             <FieldWarnings warnings={fieldWarnings.email ?? []} />
             {fieldErrors.email.length > 0 && (
-              <div className="text-sm text-destructive mt-1">
+              <div className="text-sm text-destructive mt-fact">
                 {fieldErrors.email.map((error, idx) => (
                   <p key={idx}>{error}</p>
                 ))}
@@ -878,7 +878,7 @@ const UserManagement = (): React.JSX.Element => {
           </div>
           {portalType === 'client' && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('users.form.fields.client')}
+              <label className="block text-sm font-medium text-gray-700 mb-label">{t('users.form.fields.client')}
                 <span className="text-sm text-gray-500"> {t('users.form.fields.clientOptional')}</span>
               </label>
               <ClientPicker
@@ -927,7 +927,7 @@ const UserManagement = (): React.JSX.Element => {
         <div className="space-y-field">
           {portalType === 'client' && (
             <div>
-              <Label className="block text-sm font-medium text-gray-700 mb-1">{t('users.form.fields.existingContact')}
+              <Label className="block text-sm font-medium text-gray-700 mb-label">{t('users.form.fields.existingContact')}
                 <span className="text-sm text-gray-500"> {t('users.form.fields.existingContactOptional')}</span> </Label>
               <ContactPicker
                 id="new-user-contact-picker"
@@ -999,36 +999,34 @@ const UserManagement = (): React.JSX.Element => {
             <Label htmlFor="password">
               {t('users.form.fields.password')} <span className="text-sm text-gray-500">{t('users.form.fields.passwordOptional')}</span>
             </Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={newUser.password}
-                onChange={(e) => {
-                  setNewUser({ ...newUser, password: e.target.value });
-                  // Clear validation error when password is entered
-                  if (e.target.value && contactValidationError) {
-                    setContactValidationError(null);
-                  }
-                }}
-                className="pr-10"
-                placeholder={t('users.form.fields.passwordPlaceholder.client')}
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                id={showPassword ? 'hide-password-button' : 'show-password-button'}
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
-            <Alert variant={newUser.password ? 'info' : 'warning'} className="mt-2">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              value={newUser.password}
+              onChange={(e) => {
+                setNewUser({ ...newUser, password: e.target.value });
+                // Clear validation error when password is entered
+                if (e.target.value && contactValidationError) {
+                  setContactValidationError(null);
+                }
+              }}
+              trailingAdornment={
+                <button
+                  type="button"
+                  id={showPassword ? 'hide-password-button' : 'show-password-button'}
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+              placeholder={t('users.form.fields.passwordPlaceholder.client')}
+              autoComplete="new-password"
+            />
+            <Alert variant={newUser.password ? 'info' : 'warning'} className="mt-head">
               <AlertDescription>
                 {newUser.password
                   ? t('users.form.passwordAlert.withPassword')
@@ -1184,7 +1182,7 @@ const UserManagement = (): React.JSX.Element => {
                     <>
                       <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.listDescription')}</p>
                       {loading || seatsPending ? (
-                        <div className="flex items-center justify-center py-8">
+                        <div className="flex items-center justify-center py-empty">
                           <LoadingIndicator
                             layout="stacked"
                             text={t('users.loading')}
@@ -1214,7 +1212,7 @@ const UserManagement = (): React.JSX.Element => {
                     <>
                       <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.structureDescription')}</p>
                       {loading ? (
-                        <div className="flex items-center justify-center py-8">
+                        <div className="flex items-center justify-center py-empty">
                           <LoadingIndicator
                             layout="stacked"
                             text={t('users.loading')}
@@ -1248,7 +1246,7 @@ const UserManagement = (): React.JSX.Element => {
                       <div className="min-w-0 space-y-title">
                         <div className="text-sm font-medium">
                           {invitation.first_name} {invitation.last_name}
-                          <span className="ml-2 font-normal text-muted-foreground">{invitation.email}</span>
+                          <span className="ml-toolbar font-normal text-muted-foreground">{invitation.email}</span>
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {t('users.invitations.expiresPrefix', { defaultValue: 'Expires:' })} {formatInvitationExpiry(invitation.expires_at)}
@@ -1275,7 +1273,7 @@ const UserManagement = (): React.JSX.Element => {
         ) : (
           <>
             {loading ? (
-              <div className="flex items-center justify-center py-8">
+              <div className="flex items-center justify-center py-empty">
                 <LoadingIndicator
                   layout="stacked"
                   text={t('users.loading')}

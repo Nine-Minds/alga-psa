@@ -38,9 +38,6 @@ export interface TicketStopwatchControlsProps {
   onTimeEntryLogged?: () => void;
 }
 
-// Buttons stand inside the chip's own frame.
-const CHIP_BUTTON = 'h-[calc(var(--ui-control-height)-4px)] px-2';
-
 /**
  * The stopwatch on a ticket: presentational, driven by the server session in StopwatchContext
  * (plan D9). Used by BOTH the Grid layout time tile and the classic Time Entry card.
@@ -182,7 +179,7 @@ export function TicketStopwatchControls({
       return (
         <div
           id={`${id}-stopwatch-elsewhere`}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-0.5 h-control text-xs text-[rgb(var(--color-text-600))] max-w-[16rem]"
+          className="inline-flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-inset-x pr-fact h-control text-xs text-[rgb(var(--color-text-600))] max-w-[16rem]"
           title={elsewhereLabel}
         >
           {/* Short form in the header; the full sentence is the tooltip. */}
@@ -194,8 +191,8 @@ export function TicketStopwatchControls({
           <Button
             {...withDataAutomationId({ id: `${id}-stopwatch-switch` })}
             variant="soft"
-            size="sm"
-            className={`${CHIP_BUTTON} flex-shrink-0`}
+            size="xs"
+            className="flex-shrink-0"
             disabled={busy}
             onClick={handleStart}
           >
@@ -207,7 +204,7 @@ export function TicketStopwatchControls({
     return (
       <div
         id={`${id}-stopwatch`}
-        className={`inline-flex items-center gap-1 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-0.5 h-control tabular-nums text-sm text-[rgb(var(--color-text-800))] ${isPaused ? 'opacity-70' : ''}`}
+        className={`inline-flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-inset-x pr-fact h-control tabular-nums text-sm text-[rgb(var(--color-text-800))] ${isPaused ? 'opacity-70' : ''}`}
         title={t('stopwatch.title', 'Stopwatch')}
       >
         {/* The clock opens the work description: one control for the whole
@@ -236,13 +233,12 @@ export function TicketStopwatchControls({
             />
           </PopoverContent>
         </Popover>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-toolbar">
           {!onThisTicket ? (
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-start` })}
               variant="ghost"
-              size="sm"
-              className={CHIP_BUTTON}
+              size="icon-xs"
               disabled={busy}
               onClick={handleStart}
               aria-label={t('stopwatch.start', 'Start stopwatch')}
@@ -254,8 +250,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-resume` })}
               variant="ghost"
-              size="sm"
-              className={CHIP_BUTTON}
+              size="icon-xs"
               disabled={busy}
               onClick={() => run(() => stopwatch.resume())}
               aria-label={t('stopwatch.resume', 'Resume stopwatch')}
@@ -267,8 +262,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-pause` })}
               variant="ghost"
-              size="sm"
-              className={CHIP_BUTTON}
+              size="icon-xs"
               disabled={busy}
               onClick={() => run(() => stopwatch.pause())}
               aria-label={t('stopwatch.pause', 'Pause stopwatch')}
@@ -282,8 +276,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-stop` })}
                 variant="ghost"
-                size="sm"
-                className={CHIP_BUTTON}
+                size="icon-xs"
                 disabled={busy}
                 onClick={handleStop}
                 aria-label={t('stopwatch.stop', 'Stop and log time')}
@@ -294,8 +287,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-discard` })}
                 variant="ghost"
-                size="sm"
-                className={CHIP_BUTTON}
+                size="icon-xs"
                 disabled={busy}
                 onClick={() => run(() => stopwatch.requestDiscard())}
                 aria-label={t('stopwatch.discard', 'Discard stopwatch')}
@@ -312,12 +304,12 @@ export function TicketStopwatchControls({
 
 
   return (
-    <div id={`${id}-stopwatch`} className={isCard ? 'space-y-field' : 'mb-field space-y-2'}>
+    <div id={`${id}-stopwatch`} className={isCard ? 'space-y-field' : 'mb-field space-y-field'}>
       {/* Notes body: the hero chip owns the clock, but "running elsewhere" still shows here. */}
       {variant === 'notes' && !elsewhere ? null : elsewhere && session ? (
         <div
           id={`${id}-stopwatch-elsewhere`}
-          className="flex items-center justify-between gap-toolbar rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-sm"
+          className="flex items-center justify-between gap-toolbar rounded-md bg-[rgb(var(--color-border-100))] p-inset text-sm"
         >
           <span className="min-w-0 truncate" title={sessionLabel}>
             {session.work_item_type === 'ticket'
@@ -340,17 +332,17 @@ export function TicketStopwatchControls({
         </div>
       ) : (
         <div
-          className={`flex items-center justify-between rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 tabular-nums text-[rgb(var(--color-text-900))] ${isCard ? 'text-2xl' : 'text-xl'} ${isPaused ? 'opacity-70' : ''}`}
+          className={`flex items-center justify-between rounded-md bg-[rgb(var(--color-border-100))] p-inset tabular-nums text-[rgb(var(--color-text-900))] ${isCard ? 'text-2xl' : 'text-xl'} ${isPaused ? 'opacity-70' : ''}`}
         >
           <span id={`${id}-stopwatch-clock`} aria-live="off">
             {formatStopwatchClock(onThisTicket ? elapsedMs : 0)}
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-toolbar">
             {!onThisTicket ? (
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-start` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 disabled={busy}
                 onClick={handleStart}
                 aria-label={t('stopwatch.start', 'Start stopwatch')}
@@ -362,7 +354,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-resume` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 disabled={busy}
                 onClick={() => run(() => stopwatch.resume())}
                 aria-label={t('stopwatch.resume', 'Resume stopwatch')}
@@ -374,7 +366,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-pause` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 disabled={busy}
                 onClick={() => run(() => stopwatch.pause())}
                 aria-label={t('stopwatch.pause', 'Pause stopwatch')}
@@ -388,7 +380,7 @@ export function TicketStopwatchControls({
                 <Button
                   {...withDataAutomationId({ id: `${id}-stopwatch-stop` })}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   disabled={busy}
                   onClick={handleStop}
                   aria-label={t('stopwatch.stop', 'Stop and log time')}
@@ -399,7 +391,7 @@ export function TicketStopwatchControls({
                 <Button
                   {...withDataAutomationId({ id: `${id}-stopwatch-discard` })}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   disabled={busy}
                   onClick={() => run(() => stopwatch.requestDiscard())}
                   aria-label={t('stopwatch.discard', 'Discard stopwatch')}

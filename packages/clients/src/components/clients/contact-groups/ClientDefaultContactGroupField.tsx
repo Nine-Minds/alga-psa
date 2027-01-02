@@ -122,7 +122,7 @@ export default function ClientDefaultContactGroupField({
             </div>
           )}
         >
-          <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('clientDetails.defaultContactGroup.help')}</p>
+          <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{t('clientDetails.defaultContactGroup.help')}</p>
         </ContactGroupSelect>
       )}
     </div>

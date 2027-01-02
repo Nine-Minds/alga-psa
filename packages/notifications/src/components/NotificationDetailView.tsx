@@ -71,7 +71,7 @@ const getNotificationStyle = (type: string) => {
 // Render priority with color indicator
 const renderPriority = (name: string, color?: string) => {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-toolbar">
       <div
         className="w-3 h-3 rounded-full border border-gray-300 flex-shrink-0"
         style={{ backgroundColor: color || '#6B7280' }}
@@ -267,7 +267,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
               {/* Performed by info */}
               {data.performedByName && (
-                <div className="pt-2 mt-head border-t border-gray-300">
+                <div className="pt-line mt-head border-t border-gray-300">
                   <p className="text-sm text-gray-600">
                     {t('notifications.detail.changedBy')} <span className="font-medium text-gray-900">{data.performedByName}</span>
                   </p>
@@ -340,13 +340,13 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
       {/* Metadata row */}
       <div className="flex flex-wrap items-center gap-toolbar text-sm text-gray-600">
         {notification.category && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <Tag className="h-4 w-4" />
             <Badge variant="outline">{notification.category}</Badge>
           </div>
         )}
         {notification.createdAt && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <Calendar className="h-4 w-4" />
             <span>
               {formatDate(notification.createdAt, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
@@ -424,7 +424,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
           <Button
             id="view-related-entity-button"
             onClick={handleNavigateToEntity}
-            className="gap-toolbar bg-primary-600 hover:bg-primary-700 text-white"
+            className="bg-primary-600 hover:bg-primary-700 text-white"
           >
             {notification.link.includes('/msp/documents') ? t('notifications.detail.actions.openDocument') :
              notification.link.includes('/msp/tickets/') || notification.link.includes('/client-portal/tickets/') ? t('notifications.detail.actions.viewTicket') :

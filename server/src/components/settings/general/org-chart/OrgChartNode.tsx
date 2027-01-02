@@ -19,9 +19,9 @@ const OrgChartNode = ({ data }: NodeProps<OrgChartNodeData>) => {
   const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
 
   return (
-    <div className={`rounded-lg border px-4 py-3 shadow-sm min-w-[220px] ${isHighlighted ? 'border-primary-500 ring-2 ring-primary-500 bg-primary-50' : 'border-border-200 bg-white'}`}>
+    <div className={`rounded-lg border p-tile shadow-sm min-w-[220px] ${isHighlighted ? 'border-primary-500 ring-2 ring-primary-500 bg-primary-50' : 'border-border-200 bg-white'}`}>
       <Handle type="target" position={Position.Top} className="!bg-border-300" />
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-toolbar">
         <UserAvatar
           userId={user.user_id}
           userName={displayName}
@@ -29,7 +29,7 @@ const OrgChartNode = ({ data }: NodeProps<OrgChartNodeData>) => {
           size="sm"
         />
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <div className="truncate text-sm font-semibold text-text-800">{displayName}</div>
             {user.is_inactive && (
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('orgChart.badge.inactive')}</span>
