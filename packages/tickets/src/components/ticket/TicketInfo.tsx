@@ -1291,7 +1291,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     onBlur={() => onLiveEditingFieldChange?.(null)}
                     autoFocus
                     disabled={isFieldFrozen('title')}
-                    className="text-2xl font-bold flex-1 px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                    className="text-2xl font-bold flex-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                     containerClassName="mb-0 flex-1"
                     style={{ minWidth: '300px', width: '100%' }}
                   />
@@ -1299,7 +1299,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     id={`${id}-save-title-btn`}
                     type="button"
                     variant="default"
-                    size="sm"
+                    size="icon"
                     onClick={handleTitleSubmit}
                     className="flex-shrink-0"
                     title={t('info.saveTitle', 'Save title')}
@@ -1310,7 +1310,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   <Button
                     id={`${id}-cancel-title-btn`}
                     type="button"
-                    size="sm"
+                    size="icon"
                     variant="outline"
                     onClick={handleTitleCancel}
                     className="flex-shrink-0"
@@ -1328,20 +1328,22 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   >
                     {ticket.title}
                   </h1>
-                  <button
+                  <Button
+                    id="ticket-info-edit-title"
                     onClick={() => setIsEditingTitle(true)}
-                    className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200 flex-shrink-0"
+                    variant="ghost"
+                    size="icon-xs"
                     title={t('info.editTitle', 'Edit title')}
                     disabled={isFieldFrozen('title')}
                   >
                     <Pencil className="w-4 h-4 text-gray-500" />
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
             {getEditingCaption('title') ? (
               <div
-                className="mt-2 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"
+                className="mt-head inline-flex items-center rounded-full bg-slate-100 px-inset-x py-fact text-xs font-medium text-slate-600"
                 data-live-editing="true"
                 data-testid={`${id}-title-editing-pill`}
               >
@@ -1411,7 +1413,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 />
               </div>
               {getEditingCaption('status_id') ? (
-                <p className="mt-2 text-xs text-slate-500" data-testid={`${id}-status-editing-indicator`}>
+                <p className="mt-head text-xs text-slate-500" data-testid={`${id}-status-editing-indicator`}>
                   {getEditingCaption('status_id')}
                 </p>
               ) : null}
@@ -1439,7 +1441,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
               {...createEditingFieldHandlers('assigned_to')}
             >
               <h5 className="font-bold mb-head">{t('fields.assignedTo', 'Assigned to')}</h5>
-              <div className={`flex items-center gap-1.5 transition-opacity ${isFieldRemotelyEdited('assigned_to') ? 'opacity-60' : ''}`}>
+              <div className={`flex items-center gap-toolbar transition-opacity ${isFieldRemotelyEdited('assigned_to') ? 'opacity-60' : ''}`}>
                 <UserAndTeamPicker
                   value={pendingAssigneeValue ?? ''}
                   onValueChange={(value) => {
@@ -1489,7 +1491,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   const assignedTeam = teams.find(t => t.team_id === effectiveTeamId);
                   return assignedTeam ? (
                     <Tooltip content={assignedTeam.team_name}>
-                      <Badge variant="info" size="sm" className="gap-1 cursor-help">
+                      <Badge variant="info" size="sm" className="cursor-help">
                         <TeamAvatar
                           teamId={assignedTeam.team_id}
                           teamName={assignedTeam.team_name}
@@ -1567,7 +1569,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 />
               </div>
               {getEditingCaption('board_id') ? (
-                <p className="mt-2 text-xs text-slate-500">{getEditingCaption('board_id')}</p>
+                <p className="mt-head text-xs text-slate-500">{getEditingCaption('board_id')}</p>
               ) : null}
               {liveFieldConflicts.board_id ? (
                 <FieldConflictBanner
@@ -1613,7 +1615,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   )}
                 </div>
                 {getEditingCaption('category_id') ? (
-                  <p className="mt-2 text-xs text-slate-500">{getEditingCaption('category_id')}</p>
+                  <p className="mt-head text-xs text-slate-500">{getEditingCaption('category_id')}</p>
                 ) : null}
                 {liveFieldConflicts.category_id ? (
                   <FieldConflictBanner
@@ -1691,7 +1693,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       />
                     </div>
                     {getEditingCaption('itil_impact') ? (
-                      <p className="mt-2 text-xs text-slate-500">{getEditingCaption('itil_impact')}</p>
+                      <p className="mt-head text-xs text-slate-500">{getEditingCaption('itil_impact')}</p>
                     ) : null}
                     {liveFieldConflicts.itil_impact ? (
                       <FieldConflictBanner
@@ -1728,7 +1730,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       />
                     </div>
                     {getEditingCaption('itil_urgency') ? (
-                      <p className="mt-2 text-xs text-slate-500">{getEditingCaption('itil_urgency')}</p>
+                      <p className="mt-head text-xs text-slate-500">{getEditingCaption('itil_urgency')}</p>
                     ) : null}
                     {liveFieldConflicts.itil_urgency ? (
                       <FieldConflictBanner
@@ -1744,7 +1746,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       change clears Impact and Urgency — so the stored priority is shown with
                       "Not assessed" rather than nothing at all. */}
                   {!calculatedItilPriority && (
-                    <div className="col-span-2 flex items-center gap-toolbar mt-1" id="ticket-itil-not-assessed">
+                    <div className="col-span-2 flex items-center gap-toolbar mt-fact" id="ticket-itil-not-assessed">
                       <span className="text-sm text-muted-foreground">{t('itil.priorityLabel', 'Priority:')}</span>
                       <span className="text-sm font-medium">{storedPriorityOption?.label ?? t('properties.notAvailable', 'N/A')}</span>
                       <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
@@ -1752,7 +1754,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   )}
                   {/* Calculated ITIL Priority Badge */}
                   {calculatedItilPriority && (
-                    <div className="col-span-2 flex items-center gap-toolbar mt-1">
+                    <div className="col-span-2 flex items-center gap-toolbar mt-fact">
                       <span className="text-sm text-gray-500">{t('info.calculatedPriority', 'Calculated priority:')}</span>
                       <div
                         className="w-3 h-3 rounded-full border border-gray-300"
@@ -1785,59 +1787,59 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                         <table className="min-w-full text-xs">
                           <thead>
                             <tr>
-                              <th className="px-2 py-1 text-left text-gray-600 border-b"></th>
-                              <th className="px-2 py-1 text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.1', 'High\nUrgency (1)')}</th>
-                              <th className="px-2 py-1 text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)')}</th>
-                              <th className="px-2 py-1 text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)')}</th>
-                              <th className="px-2 py-1 text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)')}</th>
-                              <th className="px-2 py-1 text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)')}</th>
+                              <th className="px-cell-x py-list-row text-left text-gray-600 border-b"></th>
+                              <th className="px-cell-x py-list-row text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.1', 'High\nUrgency (1)')}</th>
+                              <th className="px-cell-x py-list-row text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)')}</th>
+                              <th className="px-cell-x py-list-row text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)')}</th>
+                              <th className="px-cell-x py-list-row text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)')}</th>
+                              <th className="px-cell-x py-list-row text-center text-gray-600 border-b whitespace-pre-line">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)')}</th>
                             </tr>
                           </thead>
                           <tbody>
                             <tr>
-                              <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
-                              <td className="px-2 py-1 text-center bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
-                              <td className="px-2 py-1 text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                              <td className="px-2 py-1 text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                             </tr>
                             <tr>
-                              <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
-                              <td className="px-2 py-1 text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                              <td className="px-2 py-1 text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                             </tr>
                             <tr>
-                              <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                             </tr>
                             <tr>
-                              <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                              <td className="px-2 py-1 text-center bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                              <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
                             </tr>
                             <tr>
-                              <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
-                              <td className="px-2 py-1 text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                              <td className="px-2 py-1 text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                              <td className="px-2 py-1 text-center bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
-                              <td className="px-2 py-1 text-center bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                              <td className="px-cell-x py-list-row text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                              <td className="px-cell-x py-list-row text-center bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
                             </tr>
                           </tbody>
                         </table>
                       </div>
-                      <div className="mt-2 text-xs text-gray-600">
+                      <div className="mt-head text-xs text-gray-600">
                         <p><strong>{t('itil.impact', 'Impact')}:</strong> {t('itil.impactHelp', 'How many users/business functions are affected?')}</p>
                         <p><strong>{t('itil.urgency', 'Urgency')}:</strong> {t('itil.urgencyHelp', 'How quickly does this need to be resolved?')}</p>
                       </div>
@@ -1865,7 +1867,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     />
                   </div>
                   {getEditingCaption('priority_id') ? (
-                    <p className="mt-2 text-xs text-slate-500" data-testid={`${id}-priority-editing-indicator`}>
+                    <p className="mt-head text-xs text-slate-500" data-testid={`${id}-priority-editing-indicator`}>
                       {getEditingCaption('priority_id')}
                     </p>
                   ) : null}
@@ -1952,10 +1954,10 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       />
                     </div>
                     {isDueDatePaused && (
-                      <span className="inline-flex items-center gap-1 text-xs text-gray-500 bg-gray-100 dark:bg-gray-800 dark:text-gray-400 px-2 py-1 rounded-full">
+                      <Badge variant="default-muted">
                         <PauseCircle className="w-3 h-3" />
                         {t('info.paused', 'Paused')}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 );
@@ -1985,14 +1987,14 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     showIcon={true}
                   />
                   {ticket.sla_response_met === false && (
-                    <span className="text-xs text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border border-[rgb(var(--badge-error-border))] px-2 py-1 rounded-full">
+                    <Badge className="text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border-[rgb(var(--badge-error-border))]">
                       {t('info.responseSlaBreached', 'Response SLA breached')}
-                    </span>
+                    </Badge>
                   )}
                   {ticket.sla_resolution_met === false && (
-                    <span className="text-xs text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border border-[rgb(var(--badge-error-border))] px-2 py-1 rounded-full">
+                    <Badge className="text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border-[rgb(var(--badge-error-border))]">
                       {t('info.resolutionSlaBreached', 'Resolution SLA breached')}
-                    </span>
+                    </Badge>
                   )}
                 </div>
               </div>
@@ -2022,18 +2024,20 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             <div className="flex items-center gap-toolbar mb-head">
               <h2 className="text-lg font-semibold">{t('fields.description', 'Description')}</h2>
               {!isEditingDescription && !isFieldFrozen('description') && (
-                <button
+                <Button
+                  id="ticket-info-edit-description"
                   onClick={() => {
                     // Store original content before entering edit mode
                     originalDescriptionRef.current = descriptionContent;
                     setHasDescriptionContentChanged(false);
                     setIsEditingDescription(true);
                   }}
-                  className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('info.editDescription', 'Edit description')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
-                </button>
+                </Button>
               )}
               {emailView.switcher}
             </div>
@@ -2057,7 +2061,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     }}
                   />
                 </div>
-                <div className="flex justify-end space-x-toolbar mt-2">
+                <div className="flex justify-end space-x-toolbar mt-head">
                   <Button
                     id={`${id}-cancel-description-btn`}
                     disabled={isSubmitting}
@@ -2117,7 +2121,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 disabled={workflowLocked || isFieldFrozen('status_id') || resolveAndCloseDisabled}
                 className="flex items-center"
               >
-                <CheckCircle className="mr-1 h-4 w-4" />
+                <CheckCircle className="h-4 w-4" />
                 {t('info.resolveAndClose', 'Resolve and close')}
               </Button>
             ) : null}
@@ -2130,7 +2134,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenEmailNotificationLogs}
                   aria-label={t('info.openEmailNotificationLogs', 'View email notification logs')}
-                  className="h-control w-control"
                 >
                   <Mail className="w-4 h-4" />
                 </Button>
@@ -2145,7 +2148,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenActivityLog}
                   aria-label={t('info.openActivityLog', 'View activity log')}
-                  className="h-control w-control"
                 >
                   <History className="w-4 h-4" />
                 </Button>
@@ -2184,12 +2186,12 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
+              {!isSaving && <Save className="h-4 w-4" />}
             </Button>
             </>)}
           </div>
           {hasActiveLiveConflict ? (
-            <p className="mt-2 text-sm text-amber-700">
+            <p className="mt-head text-sm text-amber-700">
               {t('info.resolveLiveConflict', 'Resolve live update conflicts before saving your changes.')}
             </p>
           ) : null}

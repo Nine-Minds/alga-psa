@@ -1,6 +1,7 @@
 'use client'
 
 import { getInvoiceAdjustmentExportWarnings } from '../../actions/invoiceExportWarnings';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
 import {
@@ -1625,7 +1626,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       <div className="p-card">
         {loading && !isDraftAdjustments ? (
           <div className="flex items-center justify-center py-empty">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[rgb(var(--color-border-900))]"></div>
+            <Spinner size="sm" />
           </div>
         ) : (
           <>
@@ -1679,7 +1680,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   value={currentInvoiceData.invoice_number}
                   // Use index -1 to signify changing the invoice number itself
                   onChange={(e) => handleItemChange(-1, 'invoice_number', e.target.value)}
-                  className="border rounded-md px-3 h-control w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                  className="border rounded-md px-control-x h-control w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
             )}
@@ -1702,7 +1703,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   <Button
                     id="manual-invoice-retry-save-button"
                     type="button"
-                    className="ml-3"
+                    className="ml-toolbar"
                     onClick={() => {
                       reauthenticationRetryRequestedRef.current = true;
                       invoiceFormRef.current?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -1725,7 +1726,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
               <Alert variant="warning" className="mb-block">
                 <AlertDescription>
                   {t('draftInvoiceAdjustments.sessionExpired', { defaultValue: 'Your session expired while loading invoice adjustments. Sign in again, then retry loading this invoice.' })}
-                  <span className="ml-3 inline-flex gap-toolbar">
+                  <span className="ml-toolbar inline-flex gap-toolbar">
                     <a id="manual-invoice-read-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                     <Button id="manual-invoice-read-retry" type="button" variant="secondary" onClick={() => setReadRetry((value) => value + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>
                   </span>
@@ -1787,8 +1788,8 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         id="manual-invoice-clear-sales-order-source"
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className="mt-head px-0"
+                        size="inline"
+                        className="mt-head"
                         onClick={() => setSelectedSalesOrderId('')}
                       >
                         {t('manualInvoices.actions.clearSalesOrderSource', { defaultValue: 'Clear sales order source' })}
@@ -1806,7 +1807,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   {selectedSalesOrder ? (
                     <div
                       id="manual-invoice-sales-order-client"
-                      className="rounded-md border border-[rgb(var(--color-border-300))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))]"
+                      className="rounded-md border border-[rgb(var(--color-border-300))] p-inset text-sm text-[rgb(var(--color-text-900))]"
                     >
                       {selectedSalesOrder.client_name ?? selectedSalesOrder.client_id}
                     </div>
@@ -1908,7 +1909,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                     placeholder={t('manualInvoices.placeholders.invoiceNumberOptional', {
                       defaultValue: 'Leave blank to auto-generate',
                     })}
-                    className="border rounded-md px-3 h-control w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                    className="border rounded-md px-control-x h-control w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
               )}
@@ -1973,7 +1974,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                           value={dateFromString(expirationDate)}
                           onChange={(date) => setExpirationDate(dateToString(date))}
                         />
-                        <div className="ml-2 text-sm text-muted-foreground">
+                        <div className="ml-toolbar text-sm text-muted-foreground">
                           {t('manualInvoices.creditExpiration.helpText', {
                             defaultValue: 'Leave blank for no expiration or to use default expiration period',
                           })}
@@ -1991,7 +1992,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                     ? t('manualInvoices.lineItems.manual', { defaultValue: 'Manual line items' })
                     : t('manualInvoices.lineItems.all', { defaultValue: 'Line items' })}
                 </h3>
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {items.map((item, index) => (
                     <LineItem
                       key={item.item_id || index}
@@ -2129,7 +2130,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         onClick={handleAddPartialPeriodCharge}
                         disabled={isGenerating || partialPeriodPreview === null}
                       >
-                        <PlusIcon className="w-4 h-4 mr-toolbar" />
+                        <PlusIcon className="w-4 h-4" />
                         {t('manualInvoices.partialPeriod.addCharge', { defaultValue: 'Add charge' })}
                       </Button>
                     </div>

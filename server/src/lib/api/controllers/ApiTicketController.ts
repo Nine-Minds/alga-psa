@@ -1,3 +1,4 @@
+import { isMspPrincipalUserType } from '@alga-psa/types';
 /**
  * API Ticket Controller V2
  * Simplified version with proper API key authentication
@@ -60,7 +61,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { resolveAssetAuthorizationRecords } from '@alga-psa/assets/lib/assetReadAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { createTicketRelationshipSqlAdapter } from '@alga-psa/tickets/lib/ticketAuthorizationSql';
-import { type TenantScopedQuery, tenantDb } from '@alga-psa/db';
+import { type TenantScopedQuery, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { fetchTimeEntriesForTicketCore } from '@alga-psa/scheduling/actions/timeEntryTicketActions';
 import { ApiRequest, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createServerActionErrorResponse, createSuccessResponse, handleApiError, isServerActionErrorResult } from '../middleware/apiMiddleware';
@@ -186,7 +187,7 @@ export class ApiTicketController extends ApiBaseController {
     knex?: Awaited<ReturnType<typeof getConnection>>
   ): Promise<AuthorizedProjection<Record<string, any>>> {
     const resolvedKnex = knex ?? await getConnection(apiRequest.context.tenant);
-    const ticket = await this.ticketService.getById(ticketId, apiRequest.context);
+    const ticket = await this.ticketService.getById(ticketId, { ...apiRequest.context, db: resolvedKnex });
     if (!ticket) {
       throw new NotFoundError('ticket not found');
     }
@@ -1777,13 +1778,16 @@ export class ApiTicketController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
 
         return await runWithApiContext(apiRequest.context!, async () => {
+          if (!isMspPrincipalUserType(apiRequest.context.user.user_type)) throw new ForbiddenError('MSP material access required');
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context!.tenant);
-          const ticketGate = await this.assertTicketReadAllowed(apiRequest, ticketId, knex);
-          const materials = await this.ticketService.getTicketMaterials(ticketId, apiRequest.context!);
-          const projectedMaterials = reprojectUnderDecision(ticketGate, materials, TICKET_MATERIAL_SOURCE);
+          const projectedMaterials = await withTransaction(knex, async (trx) => {
+            const ticketGate = await this.assertTicketReadAllowed(apiRequest, ticketId, trx);
+            const materials = await this.ticketService.getTicketMaterials(ticketId, { ...apiRequest.context, db: trx });
+            return reprojectUnderDecision(ticketGate, materials, TICKET_MATERIAL_SOURCE);
+          });
 
           return createSuccessResponse(projectedMaterials, 200, undefined, apiRequest);
         });
@@ -1805,12 +1809,17 @@ export class ApiTicketController extends ApiBaseController {
         // runWithApiKeyContext (not bare runWithTenant): the delivered asset for a serialized product is
         // created after commit by the createAsset server action, which resolves its caller via getCurrentUser().
         return await this.runWithApiKeyContext(apiRequest, async () => {
+          if (!isMspPrincipalUserType(apiRequest.context.user.user_type)) throw new ForbiddenError('MSP material access required');
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context!.tenant);
-          const ticketGate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
-          const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context!);
+          let ticketGate!: AuthorizedProjection<Record<string, any>>;
+          const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context, async (trx) => {
+            const ticket = await tenantDb(trx, apiRequest.context.tenant).table('tickets')
+              .where({ ticket_id: ticketId }).forUpdate().first();
+            if (!ticket) throw new NotFoundError('ticket not found');
+            ticketGate = await this.assertTicketMutationRecordAllowed(apiRequest, ticket, 'update', trx);
+          });
           const { warnings, ...record } = material;
 
           const projection = reprojectUnderDecision(ticketGate, record, TICKET_MATERIAL_SOURCE);

@@ -9,6 +9,7 @@ import type { TenantDb } from '@alga-psa/db';
 import type { IEventPublisher } from '@alga-psa/types';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
+import { INBOUND_REPLY_ACK_TIMEOUT_MS } from './inboundReplyAcknowledgementLimit';
 import { checkInboundReopenRateLimit, type InboundReopenRateLimitResult } from './inboundReopenRateLimiter';
 import {
   resolveInboundReplyAcknowledgementDecider,
@@ -195,6 +196,18 @@ export function screenInboundReplyReopen(facts: InboundReplyReopenFacts): Inboun
   return 'eligible';
 }
 
+const UNDECIDED_REASONS: ReadonlySet<InboundReplyAckDeciderResult['reason']> = new Set([
+  'ai_failed',
+  'ai_timed_out',
+  'ai_invalid_output',
+  'addon_lookup_failed',
+  'ee_module_unavailable',
+]);
+
+/**
+ * Always answers, within the time limit. When the check cannot decide, the answer is
+ * NOT_ACK, so the reply reopens the ticket as it would without the check.
+ */
 export async function classifyInboundReplyAcknowledgement(input: {
   tenantId: string;
   boardId: string;
@@ -202,8 +215,62 @@ export async function classifyInboundReplyAcknowledgement(input: {
   subject?: string;
   text: string;
 }): Promise<InboundReplyAckDeciderResult> {
-  const decider = await resolveInboundReplyAcknowledgementDecider();
-  return decider.decide(input);
+  const undecided = (reason: 'ai_failed' | 'ai_timed_out', error: unknown): InboundReplyAckDeciderResult => ({
+    decision: 'NOT_ACK',
+    source: 'ee_ai',
+    attempted: true,
+    reason,
+    model: null,
+    rawOutput: null,
+    error: error instanceof Error ? error.message : String(error),
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<InboundReplyAckDeciderResult>((resolve) => {
+    timer = setTimeout(
+      () => resolve(undecided('ai_timed_out', 'Acknowledgment check timed out')),
+      INBOUND_REPLY_ACK_TIMEOUT_MS,
+    );
+  });
+  const answer = (async () => {
+    const decider = await resolveInboundReplyAcknowledgementDecider();
+    return decider.decide(input);
+  })().catch((error) => undecided('ai_failed', error));
+
+  const result = await Promise.race([answer, timedOut]);
+  clearTimeout(timer);
+
+  if (UNDECIDED_REASONS.has(result.reason)) {
+    // Identifiers and the reason only: never the message, an address or the provider's error.
+    console.warn('inbound reply acknowledgment check could not decide; treating the reply as NOT_ACK', {
+      tenantId: input.tenantId,
+      ticketId: input.ticketId,
+      boardId: input.boardId,
+      reason: result.reason,
+    });
+  }
+  return result;
+}
+
+/**
+ * Whether the board's acknowledgment check applies to a reply that would reopen a bundle
+ * master. `facts` describe the ticket that was replied to, which may itself be open.
+ */
+export function bundleMasterAcknowledgementApplies(
+  facts: Pick<InboundReplyReopenFacts, 'policy' | 'automaticMail' | 'automated' | 'senderIsInternal'>,
+): boolean {
+  return screenInboundReplyReopen({
+    ...facts,
+    policy: { ...facts.policy, ticketIsClosed: true },
+    sideEnabled: true,
+  }) === 'needs_acknowledgement_check';
+}
+
+/** What a reopen activity records about the check: no message text and no provider error. */
+export function acknowledgementActivityDetails(result: InboundReplyAckDeciderResult | undefined) {
+  return result
+    ? { acknowledgement_check: { decision: result.decision, reason: result.reason, attempted: result.attempted } }
+    : {};
 }
 
 /** Null when the board has neither a usable explicit status nor a default one. */
@@ -294,6 +361,8 @@ export async function applyInboundReplyReopenTransition(params: {
   ticketId: string;
   statusId: string;
   updatedByUserId?: string;
+  /** The check that let this reply reopen, recorded on the reopen activity. */
+  acknowledgement?: InboundReplyAckDeciderResult;
   existingConnection?: any;
   /** Durable-path outbox publisher; the status event is enqueued in the same transaction. */
   eventPublisher?: IEventPublisher;
@@ -350,6 +419,7 @@ export async function applyInboundReplyReopenTransition(params: {
       },
       details: {
         reopen_trigger: 'inbound_email_reply',
+        ...acknowledgementActivityDetails(params.acknowledgement),
       },
     });
 

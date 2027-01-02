@@ -1,0 +1,344 @@
+[
+  {
+    "id": "F001",
+    "description": "Ticket material actions (list/add/delete) authorize the owning ticket record with the ticket kernel in the same transaction as the material operation, and material-ID deletion resolves its owning ticket first",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Ticket materials (tickets package)",
+      "Shared mechanism > Material authorization boundary"
+    ],
+    "fingerprint": "packages/tickets/src/actions/materialCatalogActions.ts#listTicketMaterials",
+    "sourceCardId": "dca6a08a-c7d1-52a0-a583-edd64f6cee76",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/materialCatalogActions.ts:115-115 (listTicketMaterials); add at :146-155, delete at :189-193; shared list query packages/inventory/src/lib/materials.ts:146-175",
+    "suggestedFix": "Add an authorization-aware ticket-material transaction boundary: resolve the owning ticket, authorize read or update with the ticket kernel, then perform the material operation in that same transaction. Material-ID deletion must resolve its owning ticket before authorization. (Original finding: coarse ticket:read / ticket:update only, so a user could list, add or delete materials, including catalog unit cost and currency, on a policy-hidden ticket using its UUID or a material ID.) On main the three tickets-package actions appear to already call authorizeTicketRecordAccess inside withTransaction; the implementer re-confirms, and closes this feature with a regression test (hidden ticket denied for list, add and delete-by-material-id; allowed ticket still works) rather than new code if so. Also verify the REST path (ApiTicketController.addMaterial/TicketService.addTicketMaterial) keeps its assertTicketAccess call and that listAvailableStockUnitsForMaterial has the same MSP principal gate.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F002",
+    "description": "addMaterial derives client_id exclusively from the locked parent ticket/project and rejects any caller-supplied client_id that differs; client_id is removed from public ticket/project material inputs",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client attribution in addMaterial",
+      "Shared mechanism > Material authorization boundary"
+    ],
+    "fingerprint": "packages/inventory/src/lib/materials.ts#addMaterial",
+    "sourceCardId": "a59e20af-0260-5d49-959e-e8e04f23061a",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/inventory/src/lib/materials.ts:210-210 (addMaterial: `input.client_id ?? parent.client_id`); callers packages/tickets/src/actions/materialCatalogActions.ts:129-155, packages/billing/src/actions/materialActions.ts, packages/projects/src/actions/materialCatalogActions.ts; billing consumer packages/billing/src/lib/billing/billingEngine.ts:7405-7434 (tm.client_id)",
+    "suggestedFix": "Remove client_id from the public ticket-material input. Derive it exclusively from the locked parent ticket inside addMaterial, and reject any internal caller-supplied client value that differs from the parent. Add a behavioral test proving a material cannot be attributed to a client other than its ticket's client. (Original finding: addMaterial prefers input.client_id over the ticket's client, persists it on ticket_materials.client_id and on the inventory consumption, and automatic billing selects unbilled materials by tm.client_id, so a user who may add material to one ticket could route the charge to another client's invoice; there is no DB constraint tying ticket_materials.client_id to the ticket's client.) Apply the same derivation to project materials. On main the code still reads `const clientId = input.client_id ?? parent.client_id ?? null` and the parent row is not read with forUpdate; confirm and fix both.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "Billing-module ticket material add action requires an internal MSP principal with MSP-audience billing:create, so a portal Client Admin cannot create billable materials or consume inventory on arbitrary tickets",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing material wrappers (portal principals)",
+      "Shared mechanism > Material authorization boundary"
+    ],
+    "fingerprint": "packages/billing/src/actions/materialActions.ts#addTicketMaterial",
+    "sourceCardId": "2055bd85-cc58-580e-b3ec-7238d5797470",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/materialActions.ts:91-91 (addTicketMaterial); permission catalog server/migrations/utils/permissions/catalog.cjs:96-97 (client:Admin has billing:create); packages/inventory/src/lib/materials.ts:201-220,284-349",
+    "suggestedFix": "Make the MSP material action require an internal principal with MSP-audience billing:create. If client-created materials are a supported feature, expose a separate portal action that derives the client from the authenticated contact, verifies ticket visibility, rejects a caller-supplied client override, and limits products and inventory operations appropriately. (Original finding: client Admin holds billing:create, addTicketMaterial treats it as sufficient and accepts caller-controlled ticket, client, product, quantity, rate and inventory unit, so a portal Client Admin can target another customer's ticket, create a future charge and reduce MSP stock, including serialized units.) Decision recorded in the PRD: no client-created-materials feature is known to exist, so the MSP actions are locked to MSP principals and no portal action is added unless the implementer finds a live caller.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "Project material actions (add, list, billing options, update, delete) authorize the owning project record with the kernel in the same transaction, resolving the project from the material ID for update/delete, through a shared project-record authorization façade",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Project materials (projects package)",
+      "Shared mechanism > Project record authorization façade"
+    ],
+    "fingerprint": "packages/projects/src/actions/materialCatalogActions.ts#addProjectMaterial",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/materialCatalogActions.ts:185-185 (addProjectMaterial); list :91-120/:146-156 (getProjectMaterialBillingOptions, listProjectMaterials); update/delete :209-255; helper packages/projects/src/lib/projectReadAuthorization.ts:1-10,153-160; UI packages/projects/src/components/ProjectMaterialsDrawer.tsx:21-30",
+    "suggestedFix": "Create a shared project-record authorization façade analogous to authorizeTicketRecordAccess. Within the same transaction, resolve the project and run the kernel with read or update before material work; for update/delete by material ID, tenant-scope the material lookup, resolve its actual project_id, authorize that project, and only then mutate. Route billing-option reads and all project material commands through the same façade. (Original finding: a bundle-restricted MSP user with coarse project:update but denied a given project could, with a hidden project or material UUID, list its financial material data, add charges and consume stock, edit billing routing, or delete a material and restore stock; update/delete did not even resolve the owning project.) This feature covers addProjectMaterial; the sibling commands are tracked as F012 and F013 so each is individually verified.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Project material picker (searchServiceCatalogForPicker in the projects package) requires an MSP principal plus service:read; stock totals and reorder point are returned only with inventory:read, and cost and cost currency only with service:update",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/projects/src/actions/materialCatalogActions.ts#searchServiceCatalogForPicker",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/projects/src/actions/materialCatalogActions.ts:123-143 (searchServiceCatalogForPicker, ignores _user); packages/inventory/src/lib/materials.ts:590-669 (queryCatalogPickerItems); packages/auth/src/lib/withAuth.ts:151-177",
+    "suggestedFix": "Replace the duplicate catalog readers with one shared authorized catalog query. Material pickers must require an MSP principal plus service:read and inventory:read, matching the fixed ticket action. Generic service selectors must require service:read and use an explicit non-cost projection; expose cost or inventory fields only through a stronger permission-checked projection. (Original finding: withAuth supplies only authentication and tenant; the project material picker ignores the user and returns internal cost, cost currency, reorder point and stock totals to any authenticated tenant user, including a client principal.) The tickets-package picker is the reference implementation (MSP principal, service:read, inventory:read). (Decision, 2027-01: the project picker gate is service:read so that a default Project Manager can pick products. The ticket picker keeps service:read plus inventory:read.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "Billing catalog picker (searchServiceCatalogForPicker in the billing package) selects and returns cost and cost_currency only when the caller holds service:update; the columns are omitted entirely for other callers and quote cost snapshots are resolved in the trusted model rather than sent to the browser",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/billing/src/actions/serviceActions.ts#searchServiceCatalogForPicker",
+    "sourceCardId": "1f73536c-23a0-5b00-8849-4e17f59973c5",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/serviceActions.ts:218-223 and :267-309 (searchServiceCatalogForPicker); policy reference :349-400 (getServiceCatalogCostInfo nulls cost without service:update); consumers packages/billing/src/components/billing-dashboard/contracts/ServiceCatalogPicker.tsx, quotes/QuoteLineItemsEditor.tsx, quotes/quoteLineItemDraft.ts, quotes/QuoteForm.tsx:728-729",
+    "suggestedFix": "Use a permission-aware catalog projection shared by picker actions. Check service:update before selecting or returning cost and cost_currency, and omit those columns entirely for unauthorized callers; resolve any cost snapshot needed for quote persistence within the trusted model instead of sending it to the browser. (Original finding: guarded only by withAuth, the picker unconditionally returns sc.cost and sc.cost_currency, so any authenticated internal user without service:update can read every product's acquisition cost, directly or via a ticket/project material picker; the companion getServiceCatalogCostInfo documents cost as visible only to service:update holders.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "Project getServices requires service:read and returns an explicit non-cost operational-choice projection (no sc.* , no default_rate, cost or cost_currency) so project task forms do not leak commercial rates and costs",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/projects/src/actions/serviceCatalogActions.ts#getServices",
+    "sourceCardId": "24604260-1a09-56d8-9cc3-a53d52075223",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/serviceCatalogActions.ts:23-42 (getServices, `select('sc.*')`); consumer packages/projects/src/components/TaskForm.tsx:13,459-461; type packages/types/src/interfaces/billing.interfaces.ts:629-650",
+    "suggestedFix": "Route all catalog reads through one authorization-aware catalog service. Enforce service:read for full records and expose a separate operational-choice projection containing only the fields needed by project and time-entry pickers; cost and pricing fields must remain server-side unless the caller has their dedicated permission. (Original finding: getServices ignores its authenticated user, performs no service:read check and returns sc.* including default_rate, cost and cost_currency; the client-side TaskForm calls it on load, so a project technician without service-catalog authority receives commercial rates and costs.) Decide, by reading TaskForm, whether a technician without service:read must still be able to pick a task service; if so use a separate narrowly scoped permission or a name-only projection that does not require service:read, and record the decision in SCRATCHPAD.md.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "Duplicate getServices in the integrations package requires service:read and returns the non-cost projection instead of sc.*",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/integrations/src/actions/serviceCatalogActions.ts#getServices",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/integrations/src/actions/serviceCatalogActions.ts:25-55 (getServices, `select('sc.*')`, ignores _user)",
+    "suggestedFix": "Replace the duplicate catalog readers with one shared authorized catalog query; generic service selectors must require service:read and use an explicit non-cost projection (source card 7ae60af7 evidence: three additional client-reachable getServices actions ignore the user and select sc.*; this is the integrations one). Verify the accounting-mapping modules that consume it only need id/name/kind fields.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "Duplicate getServices in the scheduling package requires service:read (or the narrow operational-choice rule decided for time entry) and returns the non-cost projection instead of sc.*",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/serviceCatalogActions.ts#getServices",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/serviceCatalogActions.ts:15-35 (getServices, `select('sc.*')`, ignores _user)",
+    "suggestedFix": "Replace the duplicate catalog readers with one shared authorized catalog query; generic service selectors must require service:read and use an explicit non-cost projection (source card 7ae60af7 evidence). Scheduling/availability and default-time-entry pickers are the consumers: confirm which roles legitimately use it and do not break technician time entry (use the operational-choice projection and the rule recorded for F007).",
+    "verifyFirst": true
+  },
+  {
+    "id": "F010",
+    "description": "Billing-module getServices (settings/contract pickers) withholds cost and cost_currency from callers without service:update, using the shared projection",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/billing/src/actions/serviceActions.ts#getServices",
+    "sourceCardId": "1f73536c-23a0-5b00-8849-4e17f59973c5",
+    "category": "secrets",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/serviceActions.ts:~409-570 (getServices selects CAST(sc.cost AS FLOAT) as cost and sc.cost_currency with no permission check)",
+    "suggestedFix": "Use the same permission-aware catalog projection as the billing picker: check service:update before selecting or returning cost and cost_currency, and omit those columns for unauthorized callers (follow-on from source card 1f73536c's required repair: the companion catalog readers in the same file must not return cost either). Confirm whether getServices carries a service:read gate; add one if not.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Shared authorized catalog projection module: one catalog query used by every picker/selector with named projections (operational choice, picker, cost-bearing) each tied to a required permission set",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/inventory/src/lib/materials.ts#queryCatalogPickerItems",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/inventory/src/lib/materials.ts:590-669 (queryCatalogPickerItems selects sc.cost, sc.cost_currency, stock totals unconditionally); LEVERAGE marker catalog-search-predicate in packages/billing/src/actions/serviceActions.ts",
+    "suggestedFix": "Replace the duplicate catalog readers with one shared authorized catalog query (source card 7ae60af7). Build it in a layer that tickets, projects, billing, integrations and scheduling can all import (inventory/lib or authorization, whichever respects package layering), taking the caller and a projection name, enforcing the permission set for that projection, and omitting (not nulling) cost, cost_currency, reorder_point and stock fields unless the projection and permissions allow them. Fold the duplicated search predicate (service_name/description/sku/product_category) into it.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Project material update and delete commands authorize the owning project: update/delete resolve project_id from the material row (tenant-scoped) and run the kernel with update before mutating",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Project materials (projects package)",
+      "Shared mechanism > Project record authorization façade"
+    ],
+    "fingerprint": "packages/projects/src/actions/materialCatalogActions.ts#updateProjectMaterial",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/materialCatalogActions.ts:209-255 (updateProjectMaterial, deleteProjectMaterial: coarse project:update only, no owning project resolved)",
+    "suggestedFix": "For update/delete by material ID, tenant-scope the material lookup, resolve its actual project_id, authorize that project with the kernel (update), and only then mutate, in one transaction (source card 7ae60af7 suggested fix). Covers updateProjectMaterial and deleteProjectMaterial, plus the staging install/undo paths that call removeMaterialInTransaction if they lack project authorization (verify in packages/projects/src/actions/stagingActions.ts).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Project material read commands authorize the owning project: listProjectMaterials and getProjectMaterialBillingOptions run the kernel with read for the requested project and return the same denial/not-found shape for hidden and missing projects",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Project materials (projects package)",
+      "Shared mechanism > Project record authorization façade"
+    ],
+    "fingerprint": "packages/projects/src/actions/materialCatalogActions.ts#listProjectMaterials",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/actions/materialCatalogActions.ts:91-120 (getProjectMaterialBillingOptions), :146-156 (listProjectMaterials)",
+    "suggestedFix": "Route billing-option reads and all project material commands through the same project-record authorization façade (source card 7ae60af7 suggested fix); within the same transaction resolve the project and run the kernel with read before returning financial material data or billing schedule options.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Project record authorization façade lives in a layer inventory can import (alongside authorizeTicketRecordAccess in @alga-psa/authorization) and exposes authorizeProjectRecordAccess(trx, tenant, user, projectId, action) that loads the project, runs the kernel and throws on deny/not-found",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Project record authorization façade"
+    ],
+    "fingerprint": "packages/projects/src/lib/projectReadAuthorization.ts#assertProjectReadAllowed",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/projects/src/lib/projectReadAuthorization.ts:153-185 (assertProjectReadAllowed only supports action 'read' and imports ProjectModel from the projects package); packages/authorization/src/ticketRecordAuthorization.ts:178 (authorizeTicketRecordAccess, the model)",
+    "suggestedFix": "Create a shared project-record authorization façade analogous to authorizeTicketRecordAccess (source card 7ae60af7). Move/extend createProjectReadDecider so it supports update, resolves the project inside the caller's transaction, and keep @alga-psa/projects/lib/projectReadAuthorization as a re-export so existing importers keep working.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Billing-module list/delete ticket and project material actions and add/list/delete project material actions require an MSP principal with the matching MSP billing permission and perform the same ticket/project record authorization as the primary actions",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing material wrappers (portal principals)",
+      "Shared mechanism > Material authorization boundary"
+    ],
+    "fingerprint": "packages/billing/src/actions/materialActions.ts#listTicketMaterials",
+    "sourceCardId": "2055bd85-cc58-580e-b3ec-7238d5797470",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/materialActions.ts:68-171 (listTicketMaterials, deleteTicketMaterial, listProjectMaterials, addProjectMaterial, deleteProjectMaterial: coarse billing:read/create/delete only, no principal check, no record authorization, no transaction)",
+    "suggestedFix": "Make every MSP material action in this file require an internal principal with MSP-audience billing permission (source card 2055bd85 required repair applies to the whole wrapper family, not only addTicketMaterial), and route them through the shared material authorization boundary so ticket/project record policy is enforced. If these wrappers duplicate the tickets/projects actions with no live caller, prefer deleting the duplicates (check packages/billing/src/actions/index.ts:67 re-export and component imports) and keep the contract tests in sync.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F016",
+    "description": "Ticket and project material add forms no longer send client_id; UI callers and action input types drop the field and the server derives it",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client attribution in addMaterial"
+    ],
+    "fingerprint": "packages/tickets/src/components/ticket/TicketMaterialsCard.tsx#client_id",
+    "sourceCardId": "a59e20af-0260-5d49-959e-e8e04f23061a",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/tickets/src/components/ticket/TicketMaterialsCard.tsx:282; packages/projects/src/components/ProjectMaterialsDrawer.tsx:321; input types in packages/tickets/src/actions/materialCatalogActions.ts, packages/projects/src/actions/materialCatalogActions.ts, packages/billing/src/actions/materialActions.ts",
+    "suggestedFix": "Remove client_id from the public ticket-material input (source card a59e20af) and from the project and billing wrappers' input types; update the UI callers so they stop passing it. Keep the server-internal AddMaterialInput.client_id only if a trusted internal caller needs it, and then reject a value that differs from the parent.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Material list rows expose catalog unit cost and cost currency only to callers holding service:update (listMaterials projection split), so ticket:read / project:read holders do not read acquisition cost through the materials list",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection",
+      "Shared mechanism > Authorized catalog projection"
+    ],
+    "fingerprint": "packages/inventory/src/lib/materials.ts#listMaterials",
+    "sourceCardId": "dca6a08a-c7d1-52a0-a583-edd64f6cee76",
+    "category": "secrets",
+    "severity": "medium",
+    "location": "packages/inventory/src/lib/materials.ts:146-175 (listMaterials selects sc.cost as catalog_unit_cost, sc.cost_currency as catalog_cost_currency); consumer packages/projects/src/components/ProjectMaterialsDrawer.tsx:877",
+    "suggestedFix": "Source card dca6a08a evidence notes the shared list query returns every material plus catalog unit cost and currency. After record authorization, project cost columns only for callers who pass the cost-bearing projection check (service:update, matching getServiceCatalogCostInfo); omit them otherwise.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F018",
+    "description": "Catalog price lookups and stock-unit choices require an MSP principal: project getServicePrices needs service:read; ticket getServicePrices and both listAvailableStockUnitsForMaterial need service:read plus inventory:read; other callers get empty results",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection"
+    ],
+    "fingerprint": "packages/projects/src/actions/materialCatalogActions.ts#getServicePrices",
+    "sourceCardId": "7ae60af7-80db-5e3e-b2e4-d9da264dcd8c",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/projects/src/actions/materialCatalogActions.ts:145-152 (getServicePrices ignores _user), :235-243 (listAvailableStockUnitsForMaterial checks inventory:read only); packages/tickets/src/actions/materialCatalogActions.ts:140-152",
+    "suggestedFix": "Parallel catalog server actions must not expose internal catalog data to any authenticated tenant user (source card 7ae60af7): match the fixed ticket getServicePrices (MSP principal, service:read, inventory:read) and add the MSP principal check to the stock-unit pickers.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Quote line cost snapshots are resolved server-side from the catalog at persistence time instead of trusted from the browser, and the markup display is shown only to callers who may see cost",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Catalog cost projection"
+    ],
+    "fingerprint": "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx#cost",
+    "sourceCardId": "1f73536c-23a0-5b00-8849-4e17f59973c5",
+    "category": "secrets",
+    "severity": "medium",
+    "location": "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx:728-729; quoteLineItemDraft.ts:26-28,81-82,120-121; QuoteLineItemsEditor.tsx:240-246,668-690; packages/billing/src/actions/quoteActions.ts:~1288",
+    "suggestedFix": "Resolve any cost snapshot needed for quote persistence within the trusted model instead of sending it to the browser (source card 1f73536c). Once the picker omits cost for callers without service:update, quote line items must not rely on client-supplied cost; the model looks it up by service_id, and the editor hides markup when cost is absent.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F020",
+    "description": "Contract tests that pin the material wrappers' permission gates are updated to the new boundaries (record authorization, MSP principal, no client_id input) so they keep failing when a gate is dropped",
+    "implemented": true,
+    "prdRefs": [
+      "Acceptance Criteria"
+    ],
+    "fingerprint": "packages/inventory/src/lib/materialAuthorizationParity.contract.test.ts#wrappers",
+    "sourceCardId": "dca6a08a-c7d1-52a0-a583-edd64f6cee76",
+    "category": "authz",
+    "severity": "low",
+    "location": "packages/inventory/src/lib/materialAuthorizationParity.contract.test.ts:20-45; packages/billing/src/actions/billingSmallTenantScoped.contract.test.ts:35",
+    "suggestedFix": "Update source-contract tests to pin the shared boundary calls; do not let them count as the only coverage of authorization behavior (behavioral DB-backed tests are required).",
+    "verifyFirst": false
+  },
+  {
+    "id": "F021",
+    "description": "QBO item import requires MSP accounting permissions and both catalog create and update permissions for the mixed import. Read-only import preview excludes stored catalog cost and purchase cost values.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > QBO item import"
+    ],
+    "fingerprint": "packages/billing/src/actions/qboItemImportActions.ts#executeQboItemImport",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/qboItemImportActions.ts; packages/billing/src/services/accountingSync/qboItemImportService.ts",
+    "suggestedFix": "Check service:update before invoking the mixed write path and exclude cost from read-only preview selection and serialization.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "getProjectBillingOverview checks the project record read (billing:read remains the permission) and refuses a hidden project exactly like a missing one",
+    "implemented": true,
+    "prdRefs": [
+      "Project billing overview"
+    ],
+    "fingerprint": "packages/billing/src/actions/projectBillingConfigActions.ts#getProjectBillingOverview",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/projectBillingConfigActions.ts",
+    "suggestedFix": "Run the project record check before loading anything and map its refusal to 'Project not found'.",
+    "verifyFirst": false
+  }
+]

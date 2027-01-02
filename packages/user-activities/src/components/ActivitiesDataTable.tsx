@@ -18,6 +18,7 @@ import { ActivityActionMenu } from './ActivityActionMenu';
 import { InlinePriorityPicker } from './InlinePriorityPicker';
 import { InlineStatusPicker } from './InlineStatusPicker';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { normalizeListColumns, type ListColumnState } from '@alga-psa/list-views';
 import { Calendar, Layers, Ticket, Clock, GitBranch, Repeat, Bell } from 'lucide-react';
@@ -177,9 +178,9 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       render: (value, record) => (
         <div className="flex items-center gap-toolbar">
           {record.type === ActivityType.SCHEDULE && (record as ScheduleActivity).workItemType === 'ad_hoc' && (
-            <span className="px-1.5 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 dark:text-gray-400 rounded flex-shrink-0">
+            <Badge className="bg-gray-500/15 text-gray-600 dark:text-gray-400 flex-shrink-0 border-transparent">
               {t('table.values.adHocBadge', { defaultValue: 'Ad hoc' })}
-            </span>
+            </Badge>
           )}
           <span className="font-medium text-gray-900 break-words">{value as string}</span>
           {record.type === ActivityType.SCHEDULE && (record as ScheduleActivity).isRecurring && (

@@ -24,8 +24,23 @@ function loadBaseline(file) {
  * `visitors(context, add)` returns AST visitors that call `add(node)` for each
  * occurrence; adding the same node twice counts once. `section` is the heading anchor in
  * docs/ui/design_guidelines.md that the message points to.
+ *
+ * `plain` is for a rule whose last ceiling is gone: every occurrence is an error. `closed` is for a
+ * rule whose ceilings only fall (UI_CLOSED_RATCHETS), so its message offers no way to raise one.
  */
-export function createRatchetRule({ name, description, pattern, sharedControl, section = "page-chrome", visitors }) {
+export function createRatchetRule({ name, description, pattern, sharedControl, section = "page-chrome", plain = false, closed = false, visitors }) {
+  if (plain) {
+    return {
+      meta: {
+        type: "problem",
+        docs: { description, recommended: true },
+        schema: [],
+        messages: { found: `${pattern}. Use ${sharedControl} instead. See docs/ui/design_guidelines.md#${section}.` },
+      },
+      create: (context) => visitors(context, (node) => context.report({ ...(node.type ? { node } : { loc: node.loc }), messageId: "found" })),
+    };
+  }
+
   return {
     meta: {
       type: "problem",
@@ -46,8 +61,8 @@ export function createRatchetRule({ name, description, pattern, sharedControl, s
         found: `${pattern} found.`,
         overCeiling:
           `${pattern}: {{count}} found, baseline allows {{ceiling}}. Use ${sharedControl} instead. ` +
-          `See docs/ui/design_guidelines.md#${section}. If you moved or renamed this file, ` +
-          "run `npm run lint:ui-chrome:baseline -- --allow-raise`.",
+          `See docs/ui/design_guidelines.md#${section}.` +
+          (closed ? "" : " If you moved or renamed this file, run `npm run lint:ui-chrome:baseline -- --allow-raise`."),
         staleBaseline:
           `${pattern}: baseline says {{ceiling}}, file now has {{count}}. ` +
           "Lower the baseline: `npm run lint:ui-chrome:baseline`.",

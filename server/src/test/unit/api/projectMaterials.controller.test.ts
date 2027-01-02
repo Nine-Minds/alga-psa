@@ -12,9 +12,12 @@ const SERVICE = '66666666-6666-6666-6666-666666666666';
 const state = vi.hoisted(() => ({
   permitted: new Set<string>(),
   projectAllowed: true,
+  updateAllowed: true,
   projectExists: true,
+  materialExists: true,
   materialsClosed: false,
   checked: [] as string[],
+  create: vi.fn(),
 }));
 
 vi.mock('@alga-psa/authorization/subject', async (original) => ({
@@ -46,14 +49,34 @@ vi.mock('@/lib/auth/rbac', () => ({
 }));
 vi.mock('@alga-psa/db', async (original) => ({
   ...(await original<typeof import('@alga-psa/db')>()),
+  withTransaction: async (conn: unknown, work: (trx: unknown) => unknown) => work(conn),
   tenantDb: vi.fn(() => ({
     tenantJoin: vi.fn(),
-    table: () => ({ where: () => ({ first: async () => ({ project_id: PROJECT }) }) }),
+    table: (name: string) => {
+      let filter: { project_id?: string; project_material_id?: string } = {};
+      const query = {
+        where: (criteria: typeof filter) => {
+          filter = criteria;
+          return query;
+        },
+        forUpdate: () => query,
+        first: async () => {
+          if (name === 'project_materials') {
+            return state.materialExists && filter.project_id === PROJECT && filter.project_material_id === MATERIAL
+              ? { project_id: PROJECT }
+              : undefined;
+          }
+          return state.projectExists ? { project_id: PROJECT } : undefined;
+        },
+      };
+      return query;
+    },
   })),
 }));
 vi.mock('server/src/lib/authorization/kernel', () => ({
   getAuthorizationKernel: vi.fn(async () => ({
     authorizeResource: vi.fn(async () => ({ allowed: state.projectAllowed, redactedFields: [] })),
+    authorizeMutation: vi.fn(async () => ({ allowed: state.updateAllowed, redactedFields: [] })),
   })),
 }));
 vi.mock('@/lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: vi.fn(async () => undefined) }));
@@ -94,14 +117,19 @@ const item = `${collection}/${MATERIAL}`;
 beforeEach(() => {
   state.permitted = new Set(['project:read', 'project:update']);
   state.projectAllowed = true;
+  state.updateAllowed = true;
   state.materialsClosed = false;
   state.checked = [];
   vi.clearAllMocks();
   service.getById.mockImplementation(async () => (state.projectExists ? { project_id: PROJECT, project_name: 'Migration' } : null));
   service.getProjectMaterials.mockResolvedValue([material]);
-  service.addProjectMaterial.mockResolvedValue(material);
+  service.addProjectMaterial.mockImplementation(async (id, authorizeAndValidate, context) => {
+    state.create(id, await authorizeAndValidate({}), context);
+    return material;
+  });
   service.deleteProjectMaterial.mockResolvedValue(undefined);
   state.projectExists = true;
+  state.materialExists = true;
 });
 
 describe('project materials controller', () => {
@@ -117,7 +145,7 @@ describe('project materials controller', () => {
     const res = await makeController().addMaterial()(send('POST', collection, { ...validBody, description: 'Replacement' }));
     expect(res.status).toBe(201);
     expect((await res.json()).data.project_material_id).toBe(MATERIAL);
-    expect(service.addProjectMaterial).toHaveBeenCalledWith(
+    expect(state.create).toHaveBeenCalledWith(
       PROJECT,
       { service_id: SERVICE, quantity: 2, rate: 7500, currency_code: 'EUR', description: 'Replacement' },
       expect.objectContaining({ tenant: TENANT }),
@@ -145,7 +173,7 @@ describe('project materials controller', () => {
       const res = await makeController().addMaterial()(send('POST', collection, body));
       expect(res.status).toBe(400);
       expect(JSON.stringify((await res.json()).error.details)).toContain(field);
-      expect(service.addProjectMaterial).not.toHaveBeenCalled();
+      expect(state.create).not.toHaveBeenCalled();
     });
 
     it('returns 404 for an unknown project on every route, before touching materials', async () => {
@@ -155,7 +183,6 @@ describe('project materials controller', () => {
       expect((await c.addMaterial()(send('POST', collection, validBody))).status).toBe(404);
       expect((await c.deleteMaterial()(send('DELETE', item))).status).toBe(404);
       expect(service.getProjectMaterials).not.toHaveBeenCalled();
-      expect(service.addProjectMaterial).not.toHaveBeenCalled();
       expect(service.deleteProjectMaterial).not.toHaveBeenCalled();
     });
 
@@ -175,7 +202,7 @@ describe('project materials controller', () => {
       expect((await c.addMaterial()(send('POST', collection, validBody))).status).toBe(403);
       expect((await c.deleteMaterial()(send('DELETE', item))).status).toBe(403);
       expect(service.getProjectMaterials).not.toHaveBeenCalled();
-      expect(service.addProjectMaterial).not.toHaveBeenCalled();
+      expect(state.create).not.toHaveBeenCalled();
       expect(service.deleteProjectMaterial).not.toHaveBeenCalled();
     });
 
@@ -186,7 +213,34 @@ describe('project materials controller', () => {
       expect((await c.addMaterial()(send('POST', collection, validBody))).status).toBe(404);
       expect((await c.deleteMaterial()(send('DELETE', item))).status).toBe(404);
       expect(service.getProjectMaterials).not.toHaveBeenCalled();
-      expect(service.addProjectMaterial).not.toHaveBeenCalled();
+      expect(service.deleteProjectMaterial).not.toHaveBeenCalled();
+    });
+
+    it('returns the same public DELETE response for missing, mismatched and hidden materials', async () => {
+      const remove = makeController().deleteMaterial();
+      state.materialExists = false;
+      const missing = await remove(send('DELETE', item));
+      state.materialExists = true;
+      const wrongProject = '77777777-7777-4777-8777-777777777777';
+      const mismatched = await remove(send('DELETE', `/api/v1/projects/${wrongProject}/materials/${MATERIAL}`));
+      state.projectAllowed = false;
+      const hidden = await remove(send('DELETE', item));
+
+      for (const response of [missing, mismatched, hidden]) {
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({
+          error: { code: 'NOT_FOUND', message: 'Project material not found' },
+        });
+      }
+      expect(service.deleteProjectMaterial).not.toHaveBeenCalled();
+    });
+
+    it('refuses project writes when the project is readable but update scope is denied', async () => {
+      state.updateAllowed = false;
+      const c = makeController();
+      expect((await c.getMaterials()(get(collection))).status).toBe(200);
+      expect((await c.addMaterial()(send('POST', collection, validBody))).status).toBe(403);
+      expect((await c.deleteMaterial()(send('DELETE', item))).status).toBe(403);
       expect(service.deleteProjectMaterial).not.toHaveBeenCalled();
     });
 

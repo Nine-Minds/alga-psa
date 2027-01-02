@@ -255,9 +255,9 @@ function renderOwnershipConflictItem(
   return (
     <li
       key={`${keyPrefix}-${sample.entraObjectId}`}
-      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-2.5 text-sm"
+      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-inset text-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
         <span className="font-medium">
           {label}
           {sample.email && sample.email !== label ? (
@@ -269,20 +269,20 @@ function renderOwnershipConflictItem(
         </Badge>
       </div>
       {sample.priorOwnerClientId ? (
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-fact text-xs text-muted-foreground">
           {t('integrations.entra.preflight.outcomes.priorOwnerHeld', {
             client: readableClientName(sample.priorOwnerClientName, clientFallback),
           })}
         </p>
       ) : null}
       {sample.competingOwners && sample.competingOwners.length > 0 ? (
-        <ul className="mt-1.5 space-y-1">
+        <ul className="mt-fact space-y-fact">
           {sample.competingOwners.map((owner, index) => {
             const criteriaTags = formatCriteriaTags(owner.matchedCriteria, t);
             return (
               <li
                 key={`${keyPrefix}-${sample.entraObjectId}-owner-${index}`}
-                className="flex flex-wrap items-center gap-1.5 text-xs"
+                className="flex flex-wrap items-center gap-toolbar text-xs"
               >
                 <span className="font-medium">
                   {readableClientName(owner.clientName, clientFallback)}
@@ -336,22 +336,22 @@ function renderTransferItem(
   return (
     <li
       key={`${keyPrefix}-${sample.entraObjectId}-${sample.direction}`}
-      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-2.5 text-sm"
+      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-inset text-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
         <span className="font-medium">
           {label}
           {sample.email && sample.email !== label ? (
             <span className="font-normal text-muted-foreground"> · {sample.email}</span>
           ) : null}
         </span>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+        <span className="inline-flex items-center gap-toolbar text-xs font-medium">
           <span>{fromClient}</span>
           <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           <span>{toClient}</span>
         </span>
       </div>
-      <div className="mt-1.5 space-y-1 text-xs text-muted-foreground">
+      <div className="mt-fact space-y-fact text-xs text-muted-foreground">
         <p>{sourceOutcomeLabel}</p>
         <p>{destOutcomeLabel}</p>
         {sample.blockedMessage ? (
@@ -359,7 +359,7 @@ function renderTransferItem(
         ) : null}
       </div>
       {portalLabels.length > 0 || seatLabels.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-head flex flex-wrap gap-toolbar">
           {portalLabels.map((text, idx) => (
             <Badge key={`portal-${idx}`} variant="default-muted" size="sm">
               {text}
@@ -393,16 +393,16 @@ function renderExclusionItem(
   return (
     <li
       key={`${keyPrefix}-${sample.entraObjectId}`}
-      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-2 text-sm"
+      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-inset text-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
         <span className="font-medium">
           {label}
           {sample.email && sample.email !== label ? (
             <span className="font-normal text-muted-foreground"> · {sample.email}</span>
           ) : null}
         </span>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <Badge variant={sample.outcome === 'deactivate' ? 'error' : 'warning'} size="sm">
             {sample.outcome === 'deactivate'
               ? t('integrations.entra.preflight.exclusions.deactivatedBadge')
@@ -414,7 +414,7 @@ function renderExclusionItem(
         </div>
       </div>
       {portalLabels.length > 0 || seatLabels.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-fact flex flex-wrap gap-toolbar">
           {portalLabels.map((text, idx) => (
             <Badge key={`portal-${idx}`} variant="default-muted" size="sm">
               {text}
@@ -448,9 +448,9 @@ function renderDepartureItem(
   return (
     <li
       key={`${keyPrefix}-${sample.entraObjectId}`}
-      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-2 text-sm"
+      className="rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-inset text-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
         <span className="font-medium">
           {label}
           {sample.email && sample.email !== label ? (
@@ -464,7 +464,7 @@ function renderDepartureItem(
         </Badge>
       </div>
       {portalLabels.length > 0 || seatLabels.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-fact flex flex-wrap gap-toolbar">
           {portalLabels.map((text, idx) => (
             <Badge key={`portal-${idx}`} variant="default-muted" size="sm">
               {text}
@@ -563,10 +563,10 @@ export function ContactPreflightReport({
       description: string,
       category: { count: number; samples: EntraPreflightIdentitySample[] }
     ) => (
-      <div className="space-y-2">
+      <div className="space-y-head">
         <p className="text-sm text-muted-foreground">{description}</p>
         <ul
-          className="flex flex-wrap gap-x-4 gap-y-1"
+          className="flex flex-wrap gap-x-block gap-y-fact"
           id={`entra-preflight-samples-${client.clientId}-${outcome}`}
         >
           {category.samples.map((sample) => {
@@ -625,12 +625,12 @@ export function ContactPreflightReport({
                 .join(' · ')
             : undefined,
         renderDetails: () => (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.preflight.outcomes.joins.description')}
             </p>
             <ul
-              className="space-y-1.5"
+              className="space-y-fact"
               id={`entra-preflight-samples-${client.clientId}-joins`}
             >
               {client.joins.samples.map((sample) => {
@@ -638,7 +638,7 @@ export function ContactPreflightReport({
                 return (
                   <li
                     key={`${client.clientId}-join-${sample.entraObjectId}`}
-                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-toolbar text-sm"
                   >
                     <span className="min-w-0 truncate">
                       {label}
@@ -680,12 +680,12 @@ export function ContactPreflightReport({
         count: client.updates.count,
         show: true,
         renderDetails: () => (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.preflight.outcomes.updates.description')}
             </p>
             <ul
-              className="flex flex-wrap gap-x-4 gap-y-1"
+              className="flex flex-wrap gap-x-block gap-y-fact"
               id={`entra-preflight-samples-${client.clientId}-updates`}
             >
               {client.updates.samples.map((sample) => {
@@ -731,12 +731,12 @@ export function ContactPreflightReport({
                 .join(' · ')
             : undefined,
         renderDetails: () => (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.preflight.outcomes.transfers.description')}
             </p>
             <ul
-              className="space-y-2"
+              className="space-y-head"
               id={`entra-preflight-samples-${client.clientId}-transfers`}
             >
               {client.transfers.samples.map((sample) =>
@@ -776,12 +776,12 @@ export function ContactPreflightReport({
                 .join(' · ')
             : undefined,
         renderDetails: () => (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.preflight.outcomes.exclusions.description')}
             </p>
             <ul
-              className="space-y-1.5"
+              className="space-y-fact"
               id={`entra-preflight-samples-${client.clientId}-exclusions`}
             >
               {client.exclusions.samples.map((sample) =>
@@ -804,12 +804,12 @@ export function ContactPreflightReport({
         count: client.departures.count,
         show: true,
         renderDetails: () => (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.preflight.outcomes.departures.description')}
             </p>
             <ul
-              className="space-y-1.5"
+              className="space-y-fact"
               id={`entra-preflight-samples-${client.clientId}-departures`}
             >
               {client.departures.samples.map((sample) =>
@@ -832,12 +832,12 @@ export function ContactPreflightReport({
         count: client.ambiguous.count,
         show: isSharedDirectory || client.ambiguous.count > 0,
         renderDetails: () => (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.preflight.outcomes.ambiguous.description')}
             </p>
             <ul
-              className="space-y-2"
+              className="space-y-head"
               id={`entra-preflight-samples-${client.clientId}-ambiguous`}
             >
               {client.ambiguous.samples.map((sample) => {
@@ -852,7 +852,7 @@ export function ContactPreflightReport({
                 return (
                   <li
                     key={`${client.clientId}-amb-${sample.entraObjectId}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-2 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-border/50 bg-[rgb(var(--color-card))] p-inset text-sm"
                   >
                     <span>
                       {label}
@@ -906,10 +906,10 @@ export function ContactPreflightReport({
       <div
         key={client.mappingId || client.clientId}
         id={`entra-preflight-client-${client.clientId}`}
-        className="border-t border-border/60 pt-4"
+        className="border-t border-border/60 pt-block"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar border-b border-border/50 pb-line">
+          <div className="flex min-w-0 items-center gap-toolbar">
             <Building2 className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{clientName}</p>
@@ -927,7 +927,7 @@ export function ContactPreflightReport({
           </Badge>
         </div>
 
-        <div className="mt-3 space-y-2">
+        <div className="mt-block space-y-board-card">
           {rows
             .filter((row) => row.show)
             .map((row) => {
@@ -940,9 +940,9 @@ export function ContactPreflightReport({
                   key={row.key}
                   id={`entra-preflight-client-${client.clientId}-${row.key}`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-toolbar">
                     <span className="flex w-52 min-w-0 flex-shrink-0 flex-col text-sm">
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-toolbar">
                         <span
                           className={`h-2.5 w-2.5 flex-shrink-0 rounded-sm ${OUTCOME_BAR_CLASSES[row.key]}`}
                           aria-hidden="true"
@@ -950,7 +950,7 @@ export function ContactPreflightReport({
                         <span className="truncate">{row.label}</span>
                       </span>
                       {row.summaryDetail ? (
-                        <span className="pl-4 text-xs text-muted-foreground">
+                        <span className="pl-indent text-xs text-muted-foreground">
                           {row.summaryDetail}
                         </span>
                       ) : null}
@@ -986,7 +986,7 @@ export function ContactPreflightReport({
                   </div>
 
                   {isExpanded ? (
-                    <div className="mt-1.5 rounded-md border border-border/50 bg-muted/30 p-3">
+                    <div className="mt-fact rounded-md border border-border/50 bg-muted/30 p-inset">
                       {row.renderDetails()}
                     </div>
                   ) : null}
@@ -1004,16 +1004,16 @@ export function ContactPreflightReport({
       icon={Eye}
       title={t('integrations.entra.preflight.title')}
       description={
-        <span className="flex flex-wrap items-center gap-x-1.5">
+        <span className="flex flex-wrap items-center gap-x-toolbar">
           {t('integrations.entra.preflight.summaryNoTime', { count: totalChecked })}
-          <span id="entra-preflight-age" className="inline-flex items-center gap-1">
+          <span id="entra-preflight-age" className="inline-flex items-center gap-toolbar">
             {t('integrations.entra.preflight.checkedLabel')}
             <RelativeTime value={report.checkedAt} fallback={null} />
           </span>
         </span>
       }
       action={
-        <div className="flex flex-shrink-0 items-center gap-2">
+        <div className="flex flex-shrink-0 items-center gap-toolbar">
           {directoryPreview?.isSharedDirectory ? (
             <Badge variant="default-muted" id="entra-preflight-shared-directory">
               {t('integrations.entra.preflight.sharedDirectoryBadge', {
@@ -1041,15 +1041,15 @@ export function ContactPreflightReport({
         </div>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-block">
         {!hasGroupedPreview &&
         Object.entries(report.excludedByReason ?? {}).filter(([, count]) => count > 0).length > 0 ? (
           <div
-            className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+            className="rounded-md border border-warning/40 bg-warning/10 p-inset text-sm"
             id="entra-preflight-filter-exclusions"
           >
             <p className="font-medium">{t('integrations.entra.userImportFilter.exclusions')}</p>
-            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <ul className="mt-fact flex flex-wrap gap-x-block gap-y-fact">
               {Object.entries(report.excludedByReason ?? {})
                 .filter(([, count]) => count > 0)
                 .map(([reason, count]) => (
@@ -1088,13 +1088,13 @@ export function ContactPreflightReport({
         ))}
 
         {hasGroupedPreview && directoryPreview ? (
-          <div className="space-y-3" id="entra-preflight-directory-groups">
+          <div className="space-y-block" id="entra-preflight-directory-groups">
             {!directoryPreview.snapshotComplete ? (
               <div
-                className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+                className="flex items-start gap-toolbar rounded-md border border-warning/40 bg-warning/10 p-inset text-sm"
                 id="entra-preflight-incomplete-snapshot"
               >
-                <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-warning" aria-hidden="true" />
+                <AlertTriangle className="mt-title h-4 w-4 flex-shrink-0 text-warning" aria-hidden="true" />
                 <p>{t('integrations.entra.preflight.incompleteSnapshotNotice')}</p>
               </div>
             ) : null}
@@ -1105,11 +1105,11 @@ export function ContactPreflightReport({
 
             {directoryPreview.ownershipConflicts.count > 0 ? (
               <div
-                className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+                className="rounded-md border border-warning/40 bg-warning/10 p-inset text-sm"
                 id="entra-preflight-ownership-conflicts"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
                     <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
                     <span className="font-medium">
                       {t('integrations.entra.preflight.directorySections.conflictsTitle', {
@@ -1129,11 +1129,11 @@ export function ContactPreflightReport({
                       : t('integrations.entra.preflight.showDetails')}
                   </Button>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-fact text-xs text-muted-foreground">
                   {t('integrations.entra.preflight.directorySections.conflictsDescription')}
                 </p>
                 {expandedKeys['dir:conflicts'] ? (
-                  <ul className="mt-2 space-y-2" id="entra-preflight-ownership-conflicts-list">
+                  <ul className="mt-head space-y-head" id="entra-preflight-ownership-conflicts-list">
                     {directoryPreview.ownershipConflicts.samples.map((sample) =>
                       renderOwnershipConflictItem(sample, t, 'dir-conflict')
                     )}
@@ -1154,10 +1154,10 @@ export function ContactPreflightReport({
 
             {directoryPreview.unassigned.count > 0 ? (
               <div
-                className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm"
+                className="rounded-md border border-border/60 bg-muted/20 p-inset text-sm"
                 id="entra-preflight-unassigned"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <span className="font-medium">
                     {t('integrations.entra.preflight.directorySections.unassignedTitle', {
                       count: directoryPreview.unassigned.count,
@@ -1175,7 +1175,7 @@ export function ContactPreflightReport({
                       : t('integrations.entra.preflight.showDetails')}
                   </Button>
                 </div>
-                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <ul className="mt-fact flex flex-wrap gap-x-block gap-y-fact text-xs text-muted-foreground">
                   {Object.entries(directoryPreview.unassigned.byReason)
                     .filter(([, count]) => count > 0)
                     .map(([reason, count]) => (
@@ -1187,7 +1187,7 @@ export function ContactPreflightReport({
                 </ul>
                 {expandedKeys['dir:unassigned'] ? (
                   <ul
-                    className="mt-2 space-y-1.5"
+                    className="mt-head space-y-fact"
                     id="entra-preflight-unassigned-list"
                   >
                     {directoryPreview.unassigned.samples.map((sample) => {
@@ -1195,7 +1195,7 @@ export function ContactPreflightReport({
                       return (
                         <li
                           key={`unassigned-${sample.entraObjectId}`}
-                          className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-toolbar text-xs"
                         >
                           <span>
                             {label}
@@ -1224,10 +1224,10 @@ export function ContactPreflightReport({
 
             {directoryPreview.deferred.count > 0 ? (
               <div
-                className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+                className="rounded-md border border-warning/40 bg-warning/10 p-inset text-sm"
                 id="entra-preflight-deferred"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <span className="font-medium">
                     {t('integrations.entra.preflight.directorySections.deferredTitle', {
                       count: directoryPreview.deferred.count,
@@ -1245,17 +1245,17 @@ export function ContactPreflightReport({
                       : t('integrations.entra.preflight.showDetails')}
                   </Button>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-fact text-xs text-muted-foreground">
                   {t('integrations.entra.preflight.directorySections.deferredDescription')}
                 </p>
                 {expandedKeys['dir:deferred'] ? (
-                  <ul className="mt-2 space-y-1.5" id="entra-preflight-deferred-list">
+                  <ul className="mt-head space-y-fact" id="entra-preflight-deferred-list">
                     {directoryPreview.deferred.samples.map((sample) => {
                       const label = readableIdentityLabel(sample, personFallback);
                       return (
                         <li
                           key={`deferred-${sample.entraObjectId}`}
-                          className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-toolbar text-xs"
                         >
                           <span>
                             {label}
@@ -1276,14 +1276,14 @@ export function ContactPreflightReport({
 
             {hasAccessConsequences ? (
               <div
-                className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+                className="rounded-md border border-warning/40 bg-warning/10 p-inset text-sm"
                 id="entra-preflight-access-consequences"
               >
-                <div className="flex items-center gap-2 font-medium">
+                <div className="flex items-center gap-toolbar font-medium">
                   <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
                   <span>{t('integrations.entra.preflight.accessConsequences.title')}</span>
                 </div>
-                <ul className="mt-2 space-y-1 text-xs">
+                <ul className="mt-head space-y-fact text-xs">
                   {(seatSummary?.withdrawInvitationCount ?? 0) > 0 ? (
                     <li>
                       {t('integrations.entra.preflight.accessConsequences.withdrawInvitations', {
@@ -1308,13 +1308,13 @@ export function ContactPreflightReport({
                 </ul>
                 {legacyReviewSummary && legacyReviewSummary.items.length > 0 ? (
                   <ul
-                    className="mt-2 space-y-1 border-t border-border/40 pt-2 text-xs text-muted-foreground"
+                    className="mt-head space-y-fact border-t border-border/40 pt-line text-xs text-muted-foreground"
                     id="entra-preflight-legacy-seat-reviews"
                   >
                     {legacyReviewSummary.items.slice(0, 10).map((item, idx) => {
                       const label = readableIdentityLabel(item, item.matchedEmail || personFallback);
                       return (
-                        <li key={`legacy-${idx}`} className="flex flex-wrap items-center gap-1.5">
+                        <li key={`legacy-${idx}`} className="flex flex-wrap items-center gap-toolbar">
                           <span className="font-medium text-foreground">{label}</span>
                           <span>·</span>
                           <span>{readableClientName(item.clientName, clientFallback)}</span>
@@ -1332,7 +1332,7 @@ export function ContactPreflightReport({
             ) : null}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {BUCKET_ORDER.map((bucketId) => {
               const bucket = (report.buckets ?? []).find((entry) => entry.bucket === bucketId);
               const count = bucket?.count ?? 0;
@@ -1342,8 +1342,8 @@ export function ContactPreflightReport({
 
               return (
                 <div key={bucketId} id={`entra-preflight-bucket-${bucketId}`}>
-                  <div className="flex items-center gap-3">
-                    <span className="flex w-52 min-w-0 flex-shrink-0 items-center gap-2 text-sm">
+                  <div className="flex items-center gap-toolbar">
+                    <span className="flex w-52 min-w-0 flex-shrink-0 items-center gap-toolbar text-sm">
                       <span
                         className={`h-2.5 w-2.5 flex-shrink-0 rounded-sm ${BUCKET_BAR_CLASSES[bucketId]}`}
                         aria-hidden="true"
@@ -1381,7 +1381,7 @@ export function ContactPreflightReport({
                   </div>
 
                   {isExpanded ? (
-                    <div className="mt-1 rounded-md border border-border/50 bg-muted/30 p-3">
+                    <div className="mt-fact rounded-md border border-border/50 bg-muted/30 p-inset">
                       {bucketId === 'mark_inactive' &&
                       samples.some((identity) => identity.reason === 'excluded_by_filter') ? (
                         <>
@@ -1401,7 +1401,7 @@ export function ContactPreflightReport({
                       )}
                       {samples.length > 0 ? (
                         <ul
-                          className="mt-2 flex flex-wrap gap-x-4 gap-y-1"
+                          className="mt-head flex flex-wrap gap-x-block gap-y-fact"
                           id={`entra-preflight-samples-${bucketId}`}
                         >
                           {samples.map((identity: EntraPreflightIdentity) => {

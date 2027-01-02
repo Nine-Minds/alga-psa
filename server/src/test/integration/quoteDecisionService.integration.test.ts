@@ -1006,7 +1006,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         applies_to_item_id: row.applies_to_item_id ?? null, applies_to_service_id: null,
         is_taxable: row.is_taxable ?? true, tax_region: row.tax_region ?? null,
         tax_rate: row.tax_rate == null ? null : Number(row.tax_rate), location_id: row.location_id ?? null,
-        cost: row.cost == null ? null : Number(row.cost), cost_currency: row.cost_currency ?? null, image_choice: undefined,
+        image_choice: undefined, // QuoteForm's payload carries no cost: the server resolves it.
         ...overrides,
       } as any;
     }
@@ -1216,7 +1216,10 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
 
       async function addCosts(tenantId: string, lineIds: string[]) {
         const { QuoteItem } = await import('@alga-psa/billing/models');
-        for (const id of lineIds) await QuoteItem.update(db, tenantId, id, { cost: 300, cost_currency: 'USD' });
+        // The update recalculates the quote totals; the cost itself is written directly, since the
+        // model takes a line's cost from the catalog and never from its caller.
+        for (const id of lineIds) await QuoteItem.update(db, tenantId, id, {});
+        await tt(tenantId, 'quote_items').whereIn('quote_item_id', lineIds).update({ cost: 300, cost_currency: 'USD' });
       }
 
       // What QuoteForm would submit for the quote exactly as this user receives it.
@@ -1423,21 +1426,54 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         expect(after.terms_and_conditions_block).toEqual(before.terms_and_conditions_block);
       });
 
-      it('lets an unrestricted user change a price and clear a cost', async () => {
+      it('lets an unrestricted user change a price, and ignores a submitted cost', async () => {
         const tenantId = await createTenantFixture();
         const { quoteId, required, optional } = await addQuote(tenantId, await addClient(tenantId), 'draft');
         await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ quote_date: '2026-12-01', valid_until: '2027-01-31' });
         await addCosts(tenantId, [required, optional]);
-        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update'], ['service', 'update']] });
 
         const input = await loadInEditor(quoteId);
         await save(quoteId, { ...input, items: input.items.map((item: any) => item.quote_item_id === required
           ? { ...item, unit_price: 12345, cost: null, cost_currency: null } : item) });
 
         expect(money(await lineRows(tenantId, quoteId))).toEqual([
-          expect.objectContaining({ quote_item_id: required, unit_price: '12345', cost: null, cost_currency: null }),
+          expect.objectContaining({ quote_item_id: required, unit_price: '12345', cost: '300', cost_currency: 'USD' }),
           expect.objectContaining({ quote_item_id: optional, unit_price: '5000', cost: '300', cost_currency: 'USD' }),
         ]);
+      });
+
+      it('saves for a user without service:update, keeping stored costs and serving no cost keys', async () => {
+        const tenantId = await createTenantFixture();
+        const clientId = await addClient(tenantId);
+        const { quoteId, required, optional } = await addQuote(tenantId, clientId, 'draft');
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ quote_date: '2026-12-01', valid_until: '2027-01-31' });
+        await addCosts(tenantId, [required, optional]);
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+
+        const input = await loadInEditor(quoteId);
+        for (const item of input.items) {
+          expect(item).toHaveProperty('unit_price');
+          expect(item).not.toHaveProperty('cost');
+          expect(item).not.toHaveProperty('cost_currency');
+        }
+        const result: any = await save(quoteId, {
+          ...input,
+          quote: { ...input.quote, title: 'Retitled' },
+          items: input.items.map((item: any) => (item.quote_item_id === required ? { ...item, unit_price: 12345 } : item)),
+        });
+
+        expect(result.actionError).toBeUndefined();
+        expect(money(await lineRows(tenantId, quoteId))).toEqual([
+          expect.objectContaining({ quote_item_id: required, unit_price: '12345', cost: '300', cost_currency: 'USD' }),
+          expect.objectContaining({ quote_item_id: optional, unit_price: '5000', cost: '300', cost_currency: 'USD' }),
+        ]);
+        expect(result.quote_items).toHaveLength(2);
+        for (const item of result.quote_items) {
+          expect(item).toHaveProperty('unit_price');
+          expect(item).not.toHaveProperty('cost');
+          expect(item).not.toHaveProperty('cost_currency');
+        }
       });
 
       describe('creating from a template', () => {
@@ -1466,14 +1502,18 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
             quote_id: templateId, quantity: 1, is_optional: false, is_selected: true, is_recurring: false, ...line,
           } as any);
           const product = await add({ service_id: productId, description: 'Switch', unit_price: 12000 });
-          await add({ description: 'Install', unit_price: 8000, cost: 3000, cost_currency: 'USD' });
-          await add({ description: 'Training', unit_price: 700, cost: 200, cost_currency: 'USD' });
+          const install = await add({ description: 'Install', unit_price: 8000 });
+          const training = await add({ description: 'Training', unit_price: 700 });
+          // Custom-line costs already on a template; the model no longer accepts them from a caller.
+          for (const [line, cost] of [[install, 3000], [training, 200]] as const) {
+            await tt(tenantId, 'quote_items').where({ quote_item_id: line.quote_item_id }).update({ cost, cost_currency: 'USD' });
+          }
           await add({
             description: 'Discount', unit_price: 1000, is_discount: true, discount_type: 'fixed',
             applies_to_item_id: product.quote_item_id, is_taxable: false,
           });
           const restricted = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create']] });
-          const unrestricted = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create']] });
+          const unrestricted = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create'], ['service', 'update']] });
           mockCurrentUser = restricted;
           const counts = async () => ({
             quotes: (await tt(tenantId, 'quotes')).length,
@@ -1664,14 +1704,36 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
           expect(await counts()).toEqual(before);
         });
 
-        it('leaves an unrestricted create as it was, including a changed price and a deliberate 0', async () => {
+        it.each([
+          { submitted: 'the editor rows' },
+          { submitted: 'no rows' },
+        ])('keeps the template costs for a user without service:update who submits $submitted', async ({ submitted }) => {
+          const { tenantId, clientId, productId, templateId } = await templateFixture();
+          await tt(tenantId, 'service_catalog').where({ service_id: productId }).update({ cost: 6500 });
+          const input = await formInput(templateId, clientId);
+          for (const item of input.items) expect(item).not.toHaveProperty('cost');
+
+          const result = await create(templateId, submitted === 'no rows' ? { ...input, items: undefined } : input);
+
+          expect(result.actionError).toBeUndefined();
+          expect(result.quote_items).toHaveLength(4);
+          for (const item of result.quote_items) {
+            expect(item).toHaveProperty('unit_price');
+            expect(item).not.toHaveProperty('cost');
+            expect(item).not.toHaveProperty('cost_currency');
+          }
+          expect(lineValues(await lineRows(tenantId, result.quote_id)))
+            .toEqual(lineValues(await lineRows(tenantId, templateId)));
+        });
+
+        it('ignores submitted costs from an unrestricted user and keeps a deliberate 0 price', async () => {
           const { tenantId, clientId, templateId, unrestricted } = await templateFixture();
           mockCurrentUser = unrestricted;
           const edit = (drafts: any[]) => drafts.map((draft) =>
             draft.description === 'Install' ? { ...draft, unit_price: 0 }
               : draft.description === 'Training' ? { ...draft, unit_price: 950, cost: null, cost_currency: null } : draft);
           const input = await formInput(templateId, clientId, edit);
-          const expected = [['Switch', 12000, 4000], ['Install', 0, 3000], ['Training', 950, null], ['Discount', 1000, null]];
+          const expected = [['Switch', 12000, 4000], ['Install', 0, 3000], ['Training', 950, 200], ['Discount', 1000, null]];
           const values = async (quoteId: string) => (await lineRows(tenantId, quoteId))
             .map((line) => [line.description, Number(line.unit_price), line.cost == null ? null : Number(line.cost)]);
 
@@ -1682,7 +1744,9 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
           const legacy = await create(templateId, {
             ...input, currency_code: 'EUR', items: input.items.map(({ template_item_id: _id, ...item }: any) => item),
           });
-          expect(await values(legacy.quote_id)).toEqual(expected);
+          // Without that id a custom line has no stored cost to carry over.
+          expect(await values(legacy.quote_id)).toEqual(expected.map(([description, price, cost]) =>
+            [description, price, description === 'Switch' ? cost : null]));
         });
       });
     });

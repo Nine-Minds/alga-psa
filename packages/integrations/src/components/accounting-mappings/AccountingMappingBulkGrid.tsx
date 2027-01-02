@@ -410,7 +410,7 @@ export function AccountingMappingBulkGrid({
               // The cell clips its content to truncate text, and the field fills
               // it edge to edge, so the focus ring is drawn outside the clip and
               // sliced off. The 2px inset is exactly the ring's width.
-              <div className="p-0.5">
+              <div className="p-title">
                 <Input
                   id={`${idPrefix}-external-${row.id}`}
                   value={row.externalId}

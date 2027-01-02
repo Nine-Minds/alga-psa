@@ -80,6 +80,7 @@ const ViewSwitcher = <T extends string>({
         'group/switcher relative flex w-fit min-w-min max-w-full flex-wrap items-stretch border border-[rgb(var(--color-border-200))] rounded-md overflow-hidden',
         // A minimum: the group is taller when its options stand under each other.
         isCompact ? 'min-h-control-xs' : 'min-h-control',
+        '[&>button]:h-auto [&>button]:min-h-0',
         className
       )}
       role="group"
@@ -96,12 +97,12 @@ const ViewSwitcher = <T extends string>({
             variant={isActive ? 'soft' : 'ghost'}
             size={isCompact ? 'xs' : 'sm'}
             onClick={() => onChange(option.value)}
-            className={cn('rounded-none border-0 h-auto grow whitespace-nowrap group-data-[layout=stack]/switcher:basis-full', isActive && ACTIVE_CLASS)}
+            className={cn('rounded-none border-0 grow whitespace-nowrap group-data-[layout=stack]/switcher:basis-full', isActive && ACTIVE_CLASS)}
             aria-pressed={isActive}
             disabled={option.disabled}
           >
             {IconComponent && (
-              <IconComponent className={isCompact ? 'h-3.5 w-3.5 mr-1' : 'h-4 w-4 mr-2'} />
+              <IconComponent className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
             )}
             {option.label}
           </Button>

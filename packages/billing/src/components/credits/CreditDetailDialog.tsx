@@ -141,17 +141,17 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                      <th className="px-2 py-1">{t('viewDialog.transactionType', { defaultValue: 'Type' })}</th>
-                      <th className="px-2 py-1">{t('viewDialog.date', { defaultValue: 'Date' })}</th>
-                      <th className="px-2 py-1 text-right">{t('viewDialog.amount', { defaultValue: 'Amount' })}</th>
+                      <th className="px-cell-x py-list-row">{t('viewDialog.transactionType', { defaultValue: 'Type' })}</th>
+                      <th className="px-cell-x py-list-row">{t('viewDialog.date', { defaultValue: 'Date' })}</th>
+                      <th className="px-cell-x py-list-row text-right">{t('viewDialog.amount', { defaultValue: 'Amount' })}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detail.transactions.map((tx) => (
                       <tr key={tx.transaction_id} className="border-b border-[rgb(var(--color-border-200))]">
-                        <td className="px-2 py-1">{tx.description || tx.type}</td>
-                        <td className="px-2 py-1">{formatDateOnly(new Date(tx.created_at))}</td>
-                        <td className="px-2 py-1 text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
+                        <td className="px-cell-x py-list-row">{tx.description || tx.type}</td>
+                        <td className="px-cell-x py-list-row">{formatDateOnly(new Date(tx.created_at))}</td>
+                        <td className="px-cell-x py-list-row text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
                       </tr>
                     ))}
                   </tbody>

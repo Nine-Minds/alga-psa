@@ -9580,7 +9580,7 @@
         "properties": {
           "provider": {
             "type": "string",
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
           }
         },
         "required": [
@@ -9614,7 +9614,7 @@
               "string",
               "null"
             ],
-            "description": "Failure detail from the last run, when it failed."
+            "description": "Failure or warning detail from the last run."
           },
           "connectedAt": {
             "type": [
@@ -9637,7 +9637,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "Only the recurring device sync writes this. Use it, not lastSyncAt, to answer whether the schedule is actually running: an integration can show a recent lastSyncAt from one manual sync while nothing recurring has ever run."
+            "description": "Last successful device sync recorded by the shared sync strategy, whether scheduled or triggered through this API. UniFi still runs a full scan."
           },
           "deviceCount": {
             "type": "integer",
@@ -9677,7 +9677,7 @@
             "type": "integer",
             "minimum": 15,
             "maximum": 1440,
-            "description": "Cadence in minutes. Defaults to 60. Values outside 15 to 1440 are rejected rather than clamped, so the stored cadence is always the one requested. Every run spends provider API quota, and on some providers an incremental run still reads the whole device list."
+            "description": "Cadence in minutes. If omitted, the saved cadence is set to 60 minutes."
           }
         },
         "required": [
@@ -9693,7 +9693,8 @@
               "full",
               "incremental"
             ],
-            "description": "Defaults to incremental, which resumes from the same cursor the schedule uses. 'full' re-reads every device regardless of when it was last seen."
+            "default": "incremental",
+            "description": "Defaults to incremental. For providers with a cursor, full reads the entire inventory. UniFi scans every mapped site for either value."
           }
         }
       },
@@ -9708,7 +9709,8 @@
             "enum": [
               "full",
               "incremental"
-            ]
+            ],
+            "description": "Requested sync type. UniFi scans every mapped site for either value."
           },
           "devicesProcessed": {
             "type": "integer"
@@ -62135,10 +62137,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RmmIntegrationStatus"
-                  }
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RmmIntegrationStatus"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62180,10 +62190,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+              "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
             },
             "required": true,
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
             "name": "provider",
             "in": "path"
           }
@@ -62194,7 +62204,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RmmIntegrationStatus"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RmmIntegrationStatus"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62236,10 +62254,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+              "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
             },
             "required": true,
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
             "name": "provider",
             "in": "path"
           }
@@ -62260,7 +62278,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RmmIntegrationStatus"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RmmIntegrationStatus"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62283,7 +62309,7 @@
     "/api/v1/integrations/rmm/{provider}/sync": {
       "post": {
         "summary": "Run a device sync now",
-        "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the sync cursor untouched, so the unread window is retried rather than skipped.",
+        "description": "Runs a device sync immediately, through the same code path as the scheduled job. Synchronous: the response is sent when the sync finishes, which on a large estate can take minutes. A provider failure returns an error and leaves the shared sync cursor untouched. UniFi always scans every mapped site, including when syncType is omitted or set to incremental.",
         "tags": [
           "RMM Integrations"
         ],
@@ -62302,16 +62328,16 @@
           {
             "schema": {
               "type": "string",
-              "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing."
+              "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider."
             },
             "required": true,
-            "description": "RMM provider slug: ninjaone, levelio, tacticalrmm, tanium, datto, unifi, or huntress. Scheduled device sync is available for all but huntress, which exposes no device listing.",
+            "description": "Configured RMM provider slug, for example tacticalrmm or unifi. UniFi is available in Enterprise. Device sync requires a registered strategy for the provider.",
             "name": "provider",
             "in": "path"
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -62326,7 +62352,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RmmSyncTriggerResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RmmSyncTriggerResponse"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -62335,13 +62369,103 @@
             "description": "Invalid request body, provider without a device sync, or an inactive integration."
           },
           "401": {
-            "description": "Missing or invalid API key."
+            "description": "The PSA API key is missing or invalid, or UniFi rejected the credentials configured for the integration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "UNAUTHORIZED for PSA API key authentication. UNKNOWN_ERROR when UniFi rejects its configured credentials."
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           },
           "403": {
-            "description": "API key lacks the system_settings permission."
+            "description": "The PSA caller is forbidden from triggering sync, or the UniFi Cloud Connector denied access to every mapped site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "FORBIDDEN for missing PSA permissions. UNKNOWN_ERROR when the UniFi Cloud Connector denies every mapped site. Other PSA access policies may supply their own codes."
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           },
           "404": {
             "description": "No integration configured for this provider."
+          },
+          "500": {
+            "description": "An unexpected error, an incomplete device scan, or a missing stored UniFi API key for every mapped site. A partial UniFi scan can reconcile accessible sites and still return an error. The shared sync cursor advances only after a successful scan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "INTERNAL_ERROR when the sync strategy reports a partial scan as a failure. UNKNOWN_ERROR when the stored UniFi API key is missing for every mapped site and must be replaced."
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -82597,7 +82721,7 @@
     "/api/v1/invoices/{id}/history": {
       "get": {
         "summary": "Get invoice lifecycle history",
-        "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
+        "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external, invoice_auto_finalize_refused) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source); an invoice_auto_finalize_refused entry also has reason (why the invoice was not finalized automatically and stayed a draft).",
         "tags": [
           "Invoices"
         ],
@@ -110935,7 +111059,7 @@
       },
       "get": {
         "summary": "List workflow tasks",
-        "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+        "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
         "tags": [
           "Workflow Tasks v1"
         ],
@@ -111171,7 +111295,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111589,7 +111713,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111675,7 +111799,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111685,7 +111809,7 @@
             }
           },
           "409": {
-            "description": "Task is not claimed by the caller.",
+            "description": "Task is not claimed, or is claimed by another user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -111781,7 +111905,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111791,7 +111915,7 @@
             }
           },
           "409": {
-            "description": "Task is not in a completable state for the caller.",
+            "description": "Task is already completed or otherwise closed.",
             "content": {
               "application/json": {
                 "schema": {

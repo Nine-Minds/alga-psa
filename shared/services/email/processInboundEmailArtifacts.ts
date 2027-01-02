@@ -17,6 +17,7 @@ import {
   maybeExtractRawMimeFromEmailData,
   sanitizeGeneratedFileName,
 } from './inboundEmailArtifactHelpers';
+import { conversationFileRefusal, type InboundFileRefusal } from './inboundFileRefusal';
 
 const STALE_PROCESSING_MS = 30 * 60 * 1000; // 30 minutes
 
@@ -106,8 +107,10 @@ export interface InboundArtifactDestination {
   maxBytes: number;
   /** `skipped` is final. A thrown error leaves the attachment retryable. */
   write(file: { fileName: string; mimeType: string; content: Buffer }): Promise<{ fileId: string } | { skipped: string }>;
-  /** These attachments are stored or refused: nothing is left to say about them. */
+  /** These attachments need no notice. */
   settle(attachmentIds: string[]): Promise<unknown>;
+  /** These attachments were refused on purpose: tell readers which, and why. */
+  refuse(files: Array<{ id: string; reason: InboundFileRefusal }>): Promise<unknown>;
   /** No retry is left: tell readers these attachments are missing. */
   abandon(attachmentIds: string[]): Promise<unknown>;
   /** The attachment ids still neither stored nor refused. */
@@ -1296,6 +1299,28 @@ async function persistToDestination(
   return { success: true, fileId: written.fileId };
 }
 
+/**
+ * Tells the message what became of a file with a final outcome. A skip is read back from the
+ * ledger, not from the result, so a redelivery repairs a notice lost after the ledger write.
+ */
+async function recordConversationFileOutcome(
+  destination: InboundArtifactDestination,
+  key: { tenantId: string; providerId: string; emailId: string; attachmentId: string },
+  persistResult: Record<string, any>
+): Promise<void> {
+  if (persistResult.skipped || persistResult.processing_status === 'skipped') {
+    const row = await tenantDb(await getAdminKnex(), key.tenantId).table('email_processed_attachments')
+      .where({ provider_id: key.providerId, email_id: key.emailId, attachment_id: key.attachmentId })
+      .first('error_message');
+    const reason = conversationFileRefusal(row?.error_message);
+    if (reason) {
+      await destination.refuse([{ id: key.attachmentId, reason }]);
+      return;
+    }
+  }
+  await destination.settle([key.attachmentId]);
+}
+
 async function persistInboundEmailAttachment(input: PersistAttachmentInput): Promise<Record<string, any>> {
   const attachment = input.attachmentData;
   const requestedFileName = String(attachment.name || '');
@@ -1849,7 +1874,8 @@ export async function processInboundEmailArtifactsBestEffort(
         attachmentId: String(attachment.id),
         attachmentData: {
           id: String(attachment.id),
-          name: String(attachment.name),
+          // A conversation refuses an unnamed file; ticket imports keep their own handling.
+          name: String(input.destination ? attachment.name ?? '' : attachment.name),
           contentType: String(attachment.contentType || 'application/octet-stream'),
           size: Number(attachment.size || 0),
           contentId: (attachment as any).contentId ? String((attachment as any).contentId) : undefined,
@@ -1874,7 +1900,12 @@ export async function processInboundEmailArtifactsBestEffort(
       // A duplicate still `processing` or `failed` belongs to a claim that may not finish.
       if (input.destination && persistResult.success
         && (!persistResult.duplicate || ['success', 'skipped'].includes(persistResult.processing_status))) {
-        await input.destination.settle([String(attachment.id)]);
+        await recordConversationFileOutcome(input.destination, {
+          tenantId: input.tenantId,
+          providerId: input.providerId,
+          emailId: input.emailData.id,
+          attachmentId: String(attachment.id),
+        }, persistResult);
       }
 
       const trailOutcome = buildAttachmentTrailOutcome(attachment, persistResult);

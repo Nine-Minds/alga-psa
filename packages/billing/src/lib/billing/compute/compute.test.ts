@@ -666,6 +666,23 @@ describe("computeTimeBasedCharges", () => {
       netAmount: 30000,
     });
   });
+
+  it.each([
+    { name: "a 24×7 schedule with only disabled rows", is_24x7: true, end_time: "17:00", is_enabled: false, error: null },
+    { name: "a malformed working time", is_24x7: false, end_time: "5pm", is_enabled: true, error: /Correct the client timezone or the business-hours schedule/ },
+  ])("applies the after-hours schedule guard to $name", ({ is_24x7, end_time, is_enabled, error }) => {
+    const config = { ...HOURLY_CONFIG, config: { ...HOURLY_CONFIG.config, enable_after_hours_rate: true, after_hours_multiplier: 2 } };
+    const compute = () => computeTimeBasedCharges(
+      {
+        ...timeInputs({ serviceConfigMap: new Map([["svc-h", config]]), timeEntries: [entry()] }),
+        afterHoursSchedule: { timezone: "UTC", is_24x7, entries: [{ day_of_week: 3, start_time: "09:00", end_time, is_enabled }] },
+      },
+      NO_TAX_PORTS,
+    );
+
+    if (error) expect(compute).toThrow(error);
+    else expect(compute().charges[0].total).toBe(30000);
+  });
 });
 
 describe("computeUsageBasedCharges", () => {

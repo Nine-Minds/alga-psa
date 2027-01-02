@@ -55,7 +55,7 @@ export default function LicensePurchaseSuccessPage() {
     <div className="max-w-2xl pb-page-edge">
       <SeatTrialReturn afterPurchase />
       <Card className="mt-block">
-        <CardContent className="pt-card-y space-y-block">
+        <CardContent className="space-y-block">
           {/* Success Icon and Title */}
           <div className="text-center space-y-block">
             <div className="flex justify-center">
@@ -108,7 +108,7 @@ export default function LicensePurchaseSuccessPage() {
                   {t('purchaseSuccess.licenseInformation', { defaultValue: 'License information' })}
                 </h2>
               </div>
-              <div className="text-center space-y-2">
+              <div className="text-center space-y-head">
                 {licenseCount !== undefined && (
                   <div>
                     <p className="text-sm text-muted-foreground mb-label">
@@ -148,7 +148,7 @@ export default function LicensePurchaseSuccessPage() {
             {isScheduled ? (
               <ul className="space-y-block">
                 <li className="flex items-start gap-toolbar">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-5 w-5 text-green-600 mt-title flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.scheduledSteps.currentLicenses', {
                       defaultValue: 'Your current licenses remain active until the end of the billing period',
@@ -156,7 +156,7 @@ export default function LicensePurchaseSuccessPage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-toolbar">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-5 w-5 text-green-600 mt-title flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.scheduledSteps.autoUpdate', {
                       defaultValue: 'The license count will automatically update on the scheduled date',
@@ -164,7 +164,7 @@ export default function LicensePurchaseSuccessPage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-toolbar">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-5 w-5 text-green-600 mt-title flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.scheduledSteps.emailConfirmation', {
                       defaultValue: "You'll receive an email confirmation when the change takes effect",
@@ -175,7 +175,7 @@ export default function LicensePurchaseSuccessPage() {
             ) : (
               <ul className="space-y-block">
                 <li className="flex items-start gap-toolbar">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-5 w-5 text-green-600 mt-title flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.activeReady', {
                       defaultValue: 'Your licenses are now active and ready to use',
@@ -183,7 +183,7 @@ export default function LicensePurchaseSuccessPage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-toolbar">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-5 w-5 text-green-600 mt-title flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.createUsers', {
                       defaultValue: 'You can create new users immediately from User management',
@@ -191,7 +191,7 @@ export default function LicensePurchaseSuccessPage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-toolbar">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-5 w-5 text-green-600 mt-title flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.invoiceProrated', {
                       defaultValue: 'Your next invoice will include the prorated charges',
@@ -212,7 +212,7 @@ export default function LicensePurchaseSuccessPage() {
                 <p className="text-xs text-muted-foreground mb-label">
                   {t('purchaseSuccess.sessionId', { defaultValue: 'Session ID:' })}
                 </p>
-                <p className="text-xs font-identifier bg-muted p-2 rounded break-all">
+                <p className="text-xs font-identifier bg-muted p-inset rounded break-all">
                   {sessionId}
                 </p>
               </div>
@@ -220,15 +220,15 @@ export default function LicensePurchaseSuccessPage() {
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-toolbar pt-2">
+          <div className="flex flex-col sm:flex-row gap-toolbar pt-head">
             <Link href="/msp/settings/users" className="flex-1">
-              <Button id="go-to-users-btn" variant="default" className="w-full gap-toolbar">
+              <Button id="go-to-users-btn" variant="default" className="w-full">
                 {t('purchaseSuccess.backToUsers', { defaultValue: 'Back to Users' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
             <Link href="/msp/account" className="flex-1">
-              <Button id="go-to-account-btn" variant="outline" className="w-full gap-toolbar">
+              <Button id="go-to-account-btn" variant="outline" className="w-full">
                 {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account management' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>

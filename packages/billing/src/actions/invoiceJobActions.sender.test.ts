@@ -80,6 +80,10 @@ vi.mock('./invoiceQueries', () => ({
     invoice_number_source: mocks.invoiceNumberSource,
   })),
 }));
+vi.mock('../services/algapay', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/algapay')>(),
+  resolveInitialInvoiceEmailBalance: vi.fn(async () => ({ held: false })),
+}));
 vi.mock('../services/algapay/hostedLinkResolver', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/algapay/hostedLinkResolver')>(),
   isAlgaPayFlagEnabled: mocks.flag,

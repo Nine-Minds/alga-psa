@@ -35,7 +35,7 @@ import { getAssetCheckouts } from '../actions/assetCheckoutActions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { AssetHolderField } from './checkouts/AssetHolderField';
 import { applyAssetHolder, type AssetHolderSelection, type AssetOpenHolder } from './checkouts/applyAssetHolder';
-import { previewAssetNumber } from '../actions/assetNumberingActions';
+import { assetTagPreviewMessage, useAssetTagPreview } from './shared/useAssetTagPreview';
 import {
   assetActionErrorFrom,
   assetActionErrorMessage,
@@ -198,7 +198,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   // Purchase cost is stored in minor units but typed as a decimal amount.
   const [purchaseCostInput, setPurchaseCostInput] = useState<number | undefined>();
   const [automaticTag, setAutomaticTag] = useState(createMode);
-  const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [addAnother, setAddAnother] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
   const [tenantOwnClient, setTenantOwnClient] = useState<{ client_id: string; client_name: string } | null>(null);
@@ -500,14 +499,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     };
   }, [isMspOwned, t, correctFormData]);
 
-  useEffect(() => {
-    if (!createMode || !automaticTag || !formData.client_id) { setTagPreview(null); return; }
-    let active = true;
-    void previewAssetNumber(formData.client_id).then((preview) => {
-      if (active) setTagPreview(preview.tag);
-    }).catch(() => { if (active) setTagPreview(null); });
-    return () => { active = false; };
-  }, [createMode, automaticTag, formData.client_id, previewRevision]);
+  const tagPreview = useAssetTagPreview(formData.client_id, createMode && automaticTag, previewRevision);
 
   useEffect(() => {
     let isMounted = true;
@@ -664,7 +656,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   }, [formData.client_id, savedContactId, t]);
 
   const getAssetTypeIcon = () => {
-    const iconClass = "h-16 w-16 text-primary-500 mb-4";
+    const iconClass = "h-16 w-16 text-primary-500 mb-block";
     
     if (asset?.workstation) return <Monitor className={iconClass} />;
     if (asset?.network_device) {
@@ -917,7 +909,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     const message = fieldErrors[path];
     if (!message) return null;
     return (
-      <p id={`field-error-${path.replace(/[^a-zA-Z0-9]+/g, '-')}`} role="alert" className="mt-1 text-sm text-red-600">
+      <p id={`field-error-${path.replace(/[^a-zA-Z0-9]+/g, '-')}`} role="alert" className="mt-fact text-sm text-red-600">
         {message}
       </p>
     );
@@ -1638,8 +1630,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   if (loading) {
     return (
-        <div id="asset-form-loading" className="flex min-h-[400px] items-center justify-center">
-          <div className="flex items-center gap-toolbar rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-tile-x py-2 text-sm text-[rgb(var(--color-text-500))]">
+        <div id="asset-form-loading" className="flex min-h-96 items-center justify-center">
+          <div className="flex items-center gap-toolbar rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-sm text-[rgb(var(--color-text-500))]">
             <Spinner size="sm" className="text-primary-500" />
             {t('assetForm.loading.assetDetails', { defaultValue: 'Loading asset details...' })}
           </div>
@@ -1649,7 +1641,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   if (loadError || !asset) {
     return (
-      <div id="asset-form-error" className="flex items-center justify-center min-h-[400px]">
+      <div id="asset-form-error" className="flex items-center justify-center min-h-96">
         <div className="text-red-500">
           {loadError || t('assetForm.errors.assetNotFound', { defaultValue: 'Asset not found' })}
         </div>
@@ -1694,7 +1686,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               </span>
               <div className="mt-field grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
                 <div>
-                  <label htmlFor="asset-client-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  <label htmlFor="asset-client-select" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.client', { defaultValue: 'Client' })}
                   </label>
                   <ClientPicker
@@ -1720,15 +1712,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
                     }
                     disabled={saving || isMspOwned}
-                    className="mt-label"
                   />
                   {isMspOwned && tenantOwnClientError && (
-                    <Alert id="asset-msp-client-error" variant="destructive" className="mt-2" role="alert">
+                    <Alert id="asset-msp-client-error" variant="destructive" className="mt-head" role="alert">
                       <AlertDescription>{tenantOwnClientError}</AlertDescription>
                     </Alert>
                   )}
                   {isMspOwned && !tenantOwnClientError && (
-                    <p id="asset-msp-client-hint" className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                    <p id="asset-msp-client-hint" className="mt-head text-sm text-[rgb(var(--color-text-600))]">
                       {tenantOwnClientLoading
                         ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
                         : t('assetForm.help.mspOwnedClient', {
@@ -1745,7 +1736,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       <button
                         type="button"
                         onClick={() => void handleOpenClientDrawer()}
-                        className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-500"
+                        className="inline-flex items-center gap-toolbar text-primary-600 hover:text-primary-500"
                       >
                         {t('assetForm.actions.viewClient', { defaultValue: 'View client' })}
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -1755,7 +1746,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 </div>
 
                 <div>
-                  <label htmlFor="asset-location-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  <label htmlFor="asset-location-select" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.primaryLocation', { defaultValue: 'Primary location' })}
                   </label>
                   <CustomSelect
@@ -1771,7 +1762,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         defaultValue: 'Select a client first'
                       })}
                     disabled={!formData.client_id || locationsLoading}
-                    className="mt-label"
                   />
                   {locationsLoading && (
                     <p className="mt-help text-sm text-[rgb(var(--color-text-600))]">
@@ -1812,7 +1802,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         type="button"
                         id="asset-form-edit-locations"
                         onClick={() => handleOpenClientDrawer('locations')}
-                        className="mt-2 inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-500"
+                        className="mt-head inline-flex items-center gap-toolbar text-sm text-primary-600 hover:text-primary-500"
                       >
                         <MapPin className="h-3.5 w-3.5" />
                         {t('assetForm.actions.manageClientLocations', {
@@ -1823,7 +1813,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       <Link
                         id="asset-form-edit-locations"
                         href={`/msp/clients/${formData.client_id}?panel=locations`}
-                        className="mt-2 inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-500"
+                        className="mt-head inline-flex items-center gap-toolbar text-sm text-primary-600 hover:text-primary-500"
                       >
                         {t('assetForm.actions.manageClientLocations', {
                           defaultValue: 'Manage client locations'
@@ -1848,7 +1838,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   />
                 ) : (
                   <div>
-                    <label htmlFor="asset-contact-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                    <label htmlFor="asset-contact-select" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                       {t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
                     </label>
                     <ContactPicker
@@ -1905,7 +1895,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   </label>
                   {createMode && <div className="mb-field"><Checkbox id="asset-auto-number" label={t('assetForm.create.autoTag', { defaultValue: 'Assign next automatic tag' })} checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} /></div>}
                   {createMode && automaticTag
-                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview ?? t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })}</p>
+                    ? <p id="asset-number-preview" className="mb-head text-sm text-[rgb(var(--color-text-600))]">{tagPreview.status === 'ready' || tagPreview.status === 'no-client'
+                        ? t('assetForm.create.preview', { defaultValue: 'Next tag preview: {{tag}} (preview does not reserve a number)', tag: tagPreview.status === 'ready' ? tagPreview.tag : t('assetForm.create.selectClient', { defaultValue: 'Select a client to preview' }) })
+                        : assetTagPreviewMessage(tagPreview.status, t)}</p>
                     : <Input
                       id="asset_tag"
                       name="asset_tag"
@@ -1976,7 +1968,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   />
                 </div>
                 {assetCheckoutFlag && !isMspOwned ? (
-                  <div className="flex items-end pb-1">
+                  <div className="flex items-end pb-fact">
                     {/* S41 / F064: formData.requestable is only ever set here, so with the flag off it is never sent. */}
                     <Checkbox
                       id="asset-requestable"
@@ -2209,10 +2201,10 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         )}
 
         {saveError && (
-          <div ref={saveErrorRef} id="form-error" className="mt-2 rounded-md border border-red-200 bg-red-50 p-tile text-sm text-red-700">
+          <div ref={saveErrorRef} id="form-error" className="mt-head rounded-md border border-red-200 bg-red-50 p-tile text-sm text-red-700">
             <div className="font-medium">{saveError}</div>
             {Object.keys(fieldErrors).length > 0 && (
-              <ul id="form-field-errors" className="mt-fact list-disc pl-5">
+              <ul id="form-field-errors" className="mt-fact list-disc pl-indent">
                 {Object.entries(fieldErrors).map(([path, message]) => (
                   <li key={path}>
                     <span className="font-code">{path}</span>: {message}

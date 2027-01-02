@@ -129,6 +129,12 @@ export async function reopenBundleMasterOnly(
   return { reopened: true, previousStatusId, newStatusId: openStatusId, reopenedAt };
 }
 
+/**
+ * A last say over a master that is otherwise about to reopen, e.g. an inbound email
+ * reply that only says thanks. `details` are added to the reopen activity.
+ */
+export type BundleMasterReopenGate = () => Promise<{ reopen: boolean; details?: Record<string, unknown> }>;
+
 export async function maybeReopenBundleMasterFromChildReply(
   trx: Knex.Transaction,
   tenant: string,
@@ -137,7 +143,8 @@ export async function maybeReopenBundleMasterFromChildReply(
   notificationSuppression?: {
     suppressContactNotifications?: boolean;
     suppressInternalNotifications?: boolean;
-  }
+  },
+  gate?: BundleMasterReopenGate
 ): Promise<{ reopened: boolean; masterTicketId: string | null }> {
   const child = await tenantScopedTable(trx, 'tickets', tenant)
     .select('ticket_id', 'master_ticket_id')
@@ -174,6 +181,11 @@ export async function maybeReopenBundleMasterFromChildReply(
     return { reopened: false, masterTicketId };
   }
 
+  const gated = gate ? await gate() : null;
+  if (gated && !gated.reopen) {
+    return { reopened: false, masterTicketId };
+  }
+
   const masterBefore = await captureTicketTransitionSnapshot(trx, tenant, masterTicketId);
 
   const result = await reopenBundleMasterOnly(trx, tenant, masterTicketId, {
@@ -184,7 +196,7 @@ export async function maybeReopenBundleMasterFromChildReply(
     source: TICKET_ACTIVITY_SOURCE.SYSTEM,
     trigger: 'child_reply',
     eventType: TICKET_ACTIVITY_EVENT.BUNDLE_REOPENED,
-    details: { child_ticket_id: childTicketId },
+    details: { child_ticket_id: childTicketId, ...(gated?.details ?? {}) },
   });
 
   if (result.reopened && masterBefore) {

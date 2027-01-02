@@ -12,8 +12,8 @@ export default function Extensions() {
   const { t } = useTranslation('msp/extensions');
 
   return (
-    <div className="text-center py-8">
-      <h3 className="text-lg font-medium text-gray-900 mb-2">{t('list.unavailable.title')}</h3>
+    <div className="text-center py-empty">
+      <h3 className="text-lg font-medium text-gray-900 mb-head">{t('list.unavailable.title')}</h3>
       <p className="text-gray-600">
         {t('list.unavailable.description')}
       </p>
