@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { IProjectTask } from '@alga-psa/types';
 
 vi.mock('react-i18next', () => ({
@@ -43,7 +43,7 @@ import TaskCard from '../TaskCard';
 afterEach(cleanup);
 
 const noop = () => undefined;
-function renderCard(fields: Partial<IProjectTask>, zoomLevel = 50, redactions: string[] = []) {
+function renderCard(fields: Partial<IProjectTask>, zoomLevel = 50, redactions: string[] = [], props: Partial<React.ComponentProps<typeof TaskCard>> = {}) {
   const task = {
     tenant: 't',
     task_id: 'task-1',
@@ -73,6 +73,7 @@ function renderCard(fields: Partial<IProjectTask>, zoomLevel = 50, redactions: s
       onDuplicateTaskClick={noop}
       onEditTaskClick={noop}
       onDeleteTaskClick={noop}
+      {...props}
     />,
   ).container.textContent ?? '';
 }
@@ -122,4 +123,25 @@ it('renders rich task descriptions for unrestricted readers and omits both forma
   expect(projected).toContain('Rack the switch');
   expect(projected).not.toContain('Protected rollout');
   expect(projected).not.toContain('Plain fallback');
+});
+
+it('shows the outside key and status of the task, and opens the record without opening the task', () => {
+  const link = {
+    link_id: 'l1', system: 'jira', external_id: 'OPS-42', realm: 'acme.atlassian.net', title: null, external_status: 'To Do',
+    display: { label: 'Jira', icon: 'Kanban', href: 'https://acme.atlassian.net/browse/OPS-42' },
+  };
+  const onTaskSelected = vi.fn();
+  const text = renderCard({}, 50, [], { externalLinks: [link, { ...link, link_id: 'l2' }], onTaskSelected });
+  // The site would push the key out of sight on a card; the hover title names it.
+  expect(text).toContain('Jira · OPS-42');
+  expect(text).not.toContain('acme.atlassian.net');
+  expect(text).toContain('To Do');
+  expect(text).toContain('+1');
+  const chip = document.getElementById('task-card-task-1-external-link-l1') as HTMLAnchorElement;
+  expect(chip.href).toBe(link.display.href);
+  expect(chip.title).toBe('Jira · acme.atlassian.net/OPS-42 · To Do');
+  expect([chip.target, chip.rel]).toEqual(['_blank', 'noopener noreferrer']);
+  chip.addEventListener('click', (event) => event.preventDefault());
+  fireEvent.click(chip);
+  expect(onTaskSelected).not.toHaveBeenCalled();
 });

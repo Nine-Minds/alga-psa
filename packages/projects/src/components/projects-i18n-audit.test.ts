@@ -87,6 +87,8 @@ describe('T002: static i18n wiring audit', () => {
     'TaskCommentThread.tsx',
     'TaskCommentForm.tsx',
     'ProjectActiveToggle.tsx',
+    'TaskExternalLinksSection.tsx',
+    'ProjectExternalLinks.tsx',
   ];
 
   it('all target components import useTranslation', () => {

@@ -29,6 +29,7 @@ export default defineConfig({
     'lib/tax-provider/listOperationsNeedingAttention': 'src/lib/tax-provider/listOperationsNeedingAttention.ts',
     'lib/tax-provider/registerCalculateHandler': 'src/lib/tax-provider/registerCalculateHandler.ts',
     'lib/tax-provider/registerCommitHandler': 'src/lib/tax-provider/registerCommitHandler.ts',
+    'lib/tax-provider/registerVoidHandler': 'src/lib/tax-provider/registerVoidHandler.ts',
     'lib/tax-provider/registerReopenHandler': 'src/lib/tax-provider/registerReopenHandler.ts',
     'lib/tax-provider/recordAutoFinalizeRefusal': 'src/lib/tax-provider/recordAutoFinalizeRefusal.ts',
     'lib/tax-provider/calculateAfterCommit': 'src/lib/tax-provider/calculateAfterCommit.ts',

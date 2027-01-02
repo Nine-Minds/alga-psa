@@ -87,3 +87,20 @@ export const changesSchema = z
   .optional();
 
 export const currencySchema = z.string().min(1).describe('Currency code (e.g., USD)');
+
+/** The external record a link points at, the same for every kind of link owner. */
+export const externalLinkEventFields = {
+  linkId: uuidSchema('Link ID'),
+  entityId: z.string().min(1).describe('ID of the ticket, project, task or comment the link is on'),
+  system: z.string().min(1).describe('External system key, for example github or custom:<slug>'),
+  externalId: z.string().min(1).describe('ID of the record in the external system'),
+  externalParentId: z.string().nullable().optional(),
+  realm: z.string().nullable().optional()
+    .describe('Site the external record belongs to (for example a repository); part of its identity'),
+  url: z.string().nullable().optional().describe('Address of the external record, when known'),
+  title: z.string().nullable().optional().describe('Title given to the link'),
+  relationship: z.enum(['origin', 'mirror', 'reference']),
+  externalStatus: z.string().nullable().optional().describe('Status last reported by the external system'),
+  externalUpdatedAt: z.string().nullable().optional()
+    .describe('When the external record last changed in its own system (ISO 8601)'),
+};

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import logger from '@alga-psa/core/logger';
-import { getRedisClient } from '@/config/redisConfig';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
 
 // One run per maintenance job at a time, cluster-wide. Temporal re-emits on
 // schedule whether or not the previous run finished, and the event bus reclaims
@@ -19,18 +19,6 @@ export interface MaintenanceJobLock {
   release(): Promise<void>;
 }
 
-let clientPromise: Promise<MaintenanceLockClient> | null = null;
-
-async function defaultClient(): Promise<MaintenanceLockClient> {
-  if (!clientPromise) {
-    clientPromise = (getRedisClient() as Promise<MaintenanceLockClient>).catch((error) => {
-      clientPromise = null;
-      throw error;
-    });
-  }
-  return clientPromise;
-}
-
 const noopLock: MaintenanceJobLock = { release: async () => undefined };
 
 // Returns null when another run of this job currently holds the lock. Redis
@@ -44,7 +32,7 @@ export async function acquireMaintenanceJobLock(
   const owner = `${hostname()}:${process.pid}:${randomUUID()}`;
   let client: MaintenanceLockClient;
   try {
-    client = options.client ?? (await defaultClient());
+    client = options.client ?? ((await getSharedRedisClient()) as MaintenanceLockClient);
     const result = await client.set(key, owner, { NX: true, PX: options.ttlMs ?? DEFAULT_TTL_MS });
     if (result !== 'OK') {
       return null;
@@ -59,7 +47,9 @@ export async function acquireMaintenanceJobLock(
   return {
     release: async () => {
       try {
-        await client.eval(RELEASE_IF_OWNER, { keys: [key], arguments: [owner] });
+        // The job may have outlasted a reconnect, so fetch the client again.
+        const releaser = options.client ?? ((await getSharedRedisClient()) as MaintenanceLockClient);
+        await releaser.eval(RELEASE_IF_OWNER, { keys: [key], arguments: [owner] });
       } catch (error) {
         logger.warn('[MaintenanceJobLock] Release failed; the lock expires on its own', {
           jobName,

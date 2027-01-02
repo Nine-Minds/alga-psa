@@ -18,10 +18,8 @@ vi.mock('server/src/lib/db/db', async (importOriginal) => ({
 
 import { runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { createTestDbConnection, wireLocalTestDbEnv } from '@alga-psa/billing/actions/_dbTestUtils';
-import {
-  enqueueTaxProviderOperation,
-  listTaxProviderOperationsForInvoice,
-} from '@alga-psa/billing/repositories/taxProviderOperationRepository';
+import { listTaxProviderOperationsForInvoice, enqueueTaxProviderOperation } from '@alga-psa/billing/repositories/taxProviderOperationRepository';
+import { getTaxProviderDocument } from '@alga-psa/billing/repositories/taxProviderDocumentRepository';
 import {
   calculateAndDistributeTax,
   getClientDetails,
@@ -147,6 +145,41 @@ describe('the tax provider operations job', () => {
     expect(fake.documents(tenant).get(invoiceId)?.status).toBe('calculated');
     expect((await listTaxProviderOperationsForInvoice(db, tenant, invoiceId)).map((op) => [op.operation, op.status]))
       .toEqual([['calculate', 'succeeded'], ['commit', 'succeeded'], ['reopen', 'succeeded']]);
+    expect(await job()).toMatchObject({ total: 0 });
+  });
+
+  it('drains queued void operations end to end through the registered void handler', async () => {
+    const invoiceId = uuidv4();
+    await db('invoices').insert({
+      tenant, invoice_id: invoiceId, client_id: clientId, invoice_number: 'JOB-VOID-1', invoice_date: '2026-03-01',
+      due_date: '2026-03-31', total_amount: 0, status: 'draft', is_manual: true, currency_code: 'USD',
+      tax_provider: 'fake',
+    });
+    await db.transaction(async (trx) => {
+      const client = await getClientDetails(trx, tenant, clientId);
+      await persistManualInvoiceCharges(
+        trx, invoiceId, [{ service_id: serviceId, rate: 10000, quantity: 1, description: 'Line' }] as any,
+        client, { user: { id: userId } } as any, tenant,
+      );
+      await calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+      await updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, 'JOB-VOID-1');
+    });
+    await job();
+
+    await db.transaction(async (trx) => {
+      await enqueueTaxProviderOperation(trx, tenant, {
+        invoiceId, provider: 'fake', documentCode: invoiceId, operation: 'commit', payload: { inputVersion: 1 },
+      });
+      await enqueueTaxProviderOperation(trx, tenant, {
+        invoiceId, provider: 'fake', documentCode: invoiceId, operation: 'void', payload: { reason: 'voided' },
+      });
+    });
+
+    expect(await job()).toMatchObject({ total: 1, succeeded: 1 });
+    expect((await listTaxProviderOperationsForInvoice(db, tenant, invoiceId)).map((op) => [op.operation, op.status]))
+      .toEqual([['calculate', 'succeeded'], ['commit', 'succeeded'], ['void', 'succeeded']]);
+    expect(fake.documents(tenant).get(invoiceId)?.status).toBe('voided');
+    expect(await getTaxProviderDocument(db, tenant, invoiceId)).toMatchObject({ status: 'voided', lastError: null });
     expect(await job()).toMatchObject({ total: 0 });
   });
 });

@@ -1,4 +1,5 @@
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Accounting export adapter - intentionally bridges billing and Xero integration APIs */
 import logger from '@alga-psa/core/logger';
 import { Knex } from 'knex';
@@ -103,6 +104,7 @@ type DbInvoice = {
   /** Drafts exported ahead of finalize (delegated tax) have no finalized_at yet. */
   finalized_at?: string | Date | null;
   tax_source?: string | null;
+  tax_provider?: string | null;
   invoice_type?: string | null;
   is_prepayment?: boolean | null;
   total_amount?: number | string | null;
@@ -439,6 +441,19 @@ export class XeroAdapter implements AccountingExportAdapter {
 
     const linesByInvoice = groupBy(context.lines, (line) => line.document_id);
     const documents: AccountingExportDocument[] = [];
+    let providerTaxMappingResolved = false;
+    let providerTaxMapping: MappingResolution | null = null;
+    const resolveProviderTaxMapping = async (): Promise<MappingResolution | null> => {
+      if (!providerTaxMappingResolved) {
+        providerTaxMapping = await resolver.resolveProviderTaxCodeMapping({
+          tenantId: context.batch.tenant,
+          adapterType: this.type,
+          targetRealm: context.batch.target_realm
+        });
+        providerTaxMappingResolved = true;
+      }
+      return providerTaxMapping;
+    };
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {
       let invoice = invoicesById.get(invoiceId);
@@ -552,6 +567,7 @@ export class XeroAdapter implements AccountingExportAdapter {
       const chargeLineage: XeroDocumentPayload['chargeLineage'] = [];
       let invoiceTotal = 0;
       let detectedLineAmountType: LineAmountType | undefined;
+      const isProviderInvoice = isTaxProviderInvoice(invoice);
 
       for (const line of exportLines) {
         if (!line.document_line_id) {
@@ -593,6 +609,16 @@ export class XeroAdapter implements AccountingExportAdapter {
         const shouldExcludeTax = context.excludeTaxFromExport || context.taxDelegationMode === 'delegate';
         const xeroComputesTax = shouldExcludeTax;
 
+        const explicitNonTaxable = charge.tax_treatment === 'non_taxable';
+        const explicitTaxable = charge.tax_treatment === 'taxable';
+
+        // A legacy line (no persisted intent) recorded as non-taxable keeps its
+        // historical exemption on ordinary export, even when the client region
+        // now maps to a tax type. It becomes taxable only through the explicit
+        // per-invoice remediation action that persists tax_treatment='taxable'.
+        const legacyExempt =
+          !explicitTaxable && !explicitNonTaxable && !charge.is_discount && charge.is_taxable === false;
+
         // Resolve the tax region from the line. Only a delegated export falls
         // back to the client's configured region: a delegated line with no
         // internal rate still has a client region whose realm-scoped mapping
@@ -602,14 +628,20 @@ export class XeroAdapter implements AccountingExportAdapter {
           ? (charge.tax_region ?? clientRow.region_code ?? null)
           : (charge.tax_region ?? null);
 
-        const taxMapping = chargeTaxRegion
-          ? await resolver.resolveTaxCodeMapping({
-              tenantId: context.batch.tenant,
-              adapterType: this.type,
-              taxRegionId: chargeTaxRegion,
-              targetRealm: context.batch.target_realm
-            })
-          : null;
+        const chargeHasTax = (coerceChargeCents(charge.tax_amount) ?? 0) !== 0;
+        const lineNeedsProviderTaxMapping =
+          chargeHasTax || (!charge.is_discount && !explicitNonTaxable && !legacyExempt);
+
+        const taxMapping = isProviderInvoice && !xeroComputesTax
+          ? (lineNeedsProviderTaxMapping ? await resolveProviderTaxMapping() : null)
+          : chargeTaxRegion
+            ? await resolver.resolveTaxCodeMapping({
+                tenantId: context.batch.tenant,
+                adapterType: this.type,
+                taxRegionId: chargeTaxRegion,
+                targetRealm: context.batch.target_realm
+              })
+            : null;
 
         let taxType: string | undefined = undefined;
         let taxComponents: XeroTaxComponentPayload[] | undefined = undefined;
@@ -633,16 +665,6 @@ export class XeroAdapter implements AccountingExportAdapter {
           safeString(lineResolution.taxType) ??
           safeString(taxMapping?.external_entity_id) ??
           safeString(serviceMetadata.taxType);
-
-        const explicitNonTaxable = charge.tax_treatment === 'non_taxable';
-        const explicitTaxable = charge.tax_treatment === 'taxable';
-
-        // A legacy line (no persisted intent) recorded as non-taxable keeps its
-        // historical exemption on ordinary export, even when the client region
-        // now maps to a tax type. It becomes taxable only through the explicit
-        // per-invoice remediation action that persists tax_treatment='taxable'.
-        const legacyExempt =
-          !explicitTaxable && !explicitNonTaxable && !charge.is_discount && charge.is_taxable === false;
 
         if (xeroComputesTax) {
           if (explicitNonTaxable || legacyExempt) {
@@ -1557,6 +1579,7 @@ export class XeroAdapter implements AccountingExportAdapter {
         'invoice_number_source',
         'finalized_at',
         'tax_source',
+        'tax_provider',
         'invoice_type',
         'is_prepayment',
         'total_amount',

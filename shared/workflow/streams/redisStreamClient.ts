@@ -1,8 +1,11 @@
-import { createClient } from 'redis';
-import type { RedisClientType, RedisClientOptions } from 'redis';
+import {
+  getSharedRedisClient,
+  openDedicatedRedisClient,
+  type DedicatedRedisClient,
+  type SharedRedisClient,
+} from '@alga-psa/core/redis';
 import { v4 as uuidv4 } from 'uuid';
 import logger from '@alga-psa/core/logger';
-import { getSecret } from '../../core/getSecret';
 import { 
   WorkflowEventBase, 
   RedisStreamMessage,
@@ -13,8 +16,6 @@ import {
  * Configuration options for the Redis Stream client
  */
 export interface RedisStreamConfig {
-  url: string;
-  password?: string;
   streamPrefix: string;
   consumerGroup: string;
   maxStreamLength: number;
@@ -23,18 +24,12 @@ export interface RedisStreamConfig {
   batchSize: number;
   maxRetries: number;
   deadLetterQueueSuffix: string;
-  reconnectStrategy: {
-    retries: number;
-    initialDelay: number;
-    maxDelay: number;
-  };
 }
 
 /**
  * Default configuration for Redis Stream client
  */
 const DEFAULT_CONFIG: RedisStreamConfig = {
-  url: `redis://${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || '6379'}`,
   streamPrefix: 'workflow:events:',
   consumerGroup: 'workflow-processors',
   maxStreamLength: 1000,
@@ -43,11 +38,6 @@ const DEFAULT_CONFIG: RedisStreamConfig = {
   batchSize: 10,
   maxRetries: 3, // Maximum number of retries before moving to DLQ
   deadLetterQueueSuffix: 'dlq', // Suffix for dead letter queue streams
-  reconnectStrategy: {
-    retries: 10,
-    initialDelay: 100, // ms
-    maxDelay: 3000, // ms
-  },
 };
 
 /**
@@ -73,10 +63,11 @@ export class RedisStreamClient {
   private static createdConsumerGroups: Set<string> = new Set<string>();
   // Streams that already logged a NOGROUP warning in the current streak; cleared after a successful read.
   private noGroupWarned: Set<string> = new Set<string>();
-  private client: any | null = null;
+  // XREADGROUP blocks, so it gets its own connection; everything else is shared.
+  private reader: Promise<DedicatedRedisClient> | null = null;
+  private closeGeneration = 0;
   private config: RedisStreamConfig;
   private consumerId: string;
-  private isConnected: boolean = false;
   private isConsumerRunning: boolean = false;
   private consumerHandlers: Map<string, (event: WorkflowEventBase) => Promise<void>> = new Map();
 
@@ -90,77 +81,33 @@ export class RedisStreamClient {
   }
 
   /**
-   * Initialize the Redis client and connect to Redis
+   * Connect the process-wide Redis client, so a caller can fail fast at boot
    */
   public async initialize(): Promise<void> {
-    if (this.client && this.isConnected) {
-      return;
-    }
-
-    try {
-      const password = await getSecret('redis_password', 'REDIS_PASSWORD');
-      if (!password) {
-        logger.warn('[RedisStreamClient] No Redis password configured - this is not recommended for production');
-      }
-
-      const options: RedisClientOptions = {
-        url: this.config.url,
-        password,
-        socket: {
-          reconnectStrategy: (retries) => {
-            if (retries > this.config.reconnectStrategy.retries) {
-              return new Error('Max reconnection attempts reached');
-            }
-            const delay = Math.min(
-              this.config.reconnectStrategy.initialDelay * Math.pow(2, retries),
-              this.config.reconnectStrategy.maxDelay
-            );
-            logger.info(`[RedisStreamClient] Reconnecting in ${delay}ms (attempt ${retries})`);
-            return delay;
-          }
-        }
-      };
-
-      this.client = createClient(options);
-
-      this.client.on('error', (err: Error) => {
-        logger.error('[RedisStreamClient] Redis Client Error:', err);
-        this.isConnected = false;
-      });
-
-      this.client.on('connect', () => {
-        logger.info('[RedisStreamClient] Redis Client Connected');
-        this.isConnected = true;
-      });
-
-      this.client.on('reconnecting', () => {
-        logger.info('[RedisStreamClient] Redis Client Reconnecting');
-        this.isConnected = false;
-      });
-
-      this.client.on('end', () => {
-        logger.info('[RedisStreamClient] Redis Client Connection Closed');
-        this.isConnected = false;
-      });
-
-      await this.client.connect();
-      this.isConnected = true;
-      logger.info('[RedisStreamClient] Redis Stream Client initialized');
-    } catch (error) {
-      logger.error('[RedisStreamClient] Failed to initialize Redis client:', error);
-      throw error;
-    }
+    await this.getClient();
   }
 
-  /**
-   * Get the Redis client, initializing it if necessary
-   * @returns The Redis client
-   */
-  private async getClient(): Promise<RedisClientType> {
-    if (!this.client || !this.isConnected) {
-      await this.initialize();
+  private async getClient(): Promise<SharedRedisClient> {
+    return getSharedRedisClient();
+  }
+
+  private async getReader(): Promise<DedicatedRedisClient> {
+    if (!this.reader) {
+      const opening = openDedicatedRedisClient('workflow-stream-reader');
+      this.reader = opening;
+      opening.catch(() => {
+        if (this.reader === opening) this.reader = null;
+      });
     }
-    return this.client!;
+    return this.reader;
+  }
+
+  private async closeReader(): Promise<void> {
+    const opening = this.reader;
+    this.reader = null;
+    if (!opening) return;
+    const reader = await opening.catch(() => null);
+    await reader?.close();
   }
 
   /**
@@ -317,6 +264,7 @@ export class RedisStreamClient {
     executionId: string,
     options: ConsumeOptions = {}
   ): Promise<RedisStreamMessage[]> {
+    const generation = this.closeGeneration;
     try {
       const client = await this.getClient();
       const streamName = this.getStreamName(executionId);
@@ -335,11 +283,15 @@ export class RedisStreamClient {
         this.config.consumerGroup
       );
 
+      // close() may have run while we were waiting; do not open a reader after it.
+      if (generation !== this.closeGeneration) return [];
+      const { client: reader } = await this.getReader();
+
       // If there are pending messages, read those first
       let streamEntries;
       if (pendingInfo && pendingInfo.pending > 0) {
         // Read pending messages
-        streamEntries = await client.xReadGroup(
+        streamEntries = await reader.xReadGroup(
           this.config.consumerGroup,
           this.consumerId,
           [{ key: streamName, id: '0' }], // '0' means read pending messages
@@ -347,7 +299,7 @@ export class RedisStreamClient {
         );
       } else {
         // No pending messages, read new messages
-        streamEntries = await client.xReadGroup(
+        streamEntries = await reader.xReadGroup(
           this.config.consumerGroup,
           this.consumerId,
           [{ key: streamName, id: '>' }], // '>' means only new messages
@@ -377,6 +329,8 @@ export class RedisStreamClient {
 
       return resultMessages;
     } catch (error) {
+      // close() interrupts a blocking read; that is not a failure.
+      if (generation !== this.closeGeneration) return [];
       if (isNoGroupError(error)) {
         // Redis lost the stream/group (restart without persistence, DEL, FLUSHALL).
         // Drop the cache entry so the next tick re-runs XGROUP CREATE ... 0 MKSTREAM.
@@ -981,19 +935,14 @@ export class RedisStreamClient {
   }
 
   /**
-   * Close the Redis client connection
+   * Stop consuming and close the blocking reader. The shared client stays open.
    */
   public async close(): Promise<void> {
+    this.closeGeneration += 1;
     this.stopConsumer();
     RedisStreamClient.createdConsumerGroups.clear();
     this.noGroupWarned.clear();
-    
-    if (this.client && this.isConnected) {
-      await this.client.quit();
-      this.client = null;
-      this.isConnected = false;
-      logger.info('[RedisStreamClient] Redis client closed');
-    }
+    await this.closeReader();
   }
 }
 
