@@ -75,6 +75,8 @@ export interface AdjustmentAccountingCreditApplicationEvidence extends Adjustmen
 export interface AdjustmentAccountingProvider {
   /** Opt into the second cash step only when the destination requires a note followed by a refund. */
   cashNoteRefund: boolean;
+  /** A repayment is closed by hand only when its evidence shows no difference at all. */
+  readonly exactRepaymentEvidence?: boolean;
   /**
    * One step name can cover several operations (cash, spendable credit and
    * repayment are all corrections). Pass the request to decide per operation.

@@ -161,6 +161,16 @@ function assertRow(row: CatalogResponseRow | undefined | null, id: string, costs
   expect(Number(row?.default_rate)).toBe(sellingRate);
 }
 
+/** The shared catalog projections leave the cost columns out of the response for uncleared callers. */
+function assertProjectedRow(row: CatalogResponseRow | undefined | null, id: string, canViewCost: boolean) {
+  expect(row).toMatchObject({ service_id: id, ...(canViewCost ? allowed : {}) });
+  expect(Number(row?.default_rate)).toBe(sellingRate);
+  if (!canViewCost) {
+    expect(row).not.toHaveProperty('cost');
+    expect(row).not.toHaveProperty('cost_currency');
+  }
+}
+
 function findRow<T extends { service_id: string }>(rows: T[], id = productId) {
   expect(Array.isArray(rows)).toBe(true);
   return rows.find((row) => row.service_id === id);
@@ -243,7 +253,7 @@ describe('serialized catalog costs on a migrated database', () => {
       }
       expect(serialize(await billing.getServiceCatalogCostInfo([productId]))).toEqual({
         canViewCost: principal === editor,
-        items: { [productId]: expected },
+        items: { [productId]: principal === editor ? allowed : {} },
       });
       expect(serialize(await billing.getServiceCatalogRatesForCurrency([productId], sellingCurrency)))
         .toEqual({ [productId]: sellingRate });
@@ -253,26 +263,26 @@ describe('serialized catalog costs on a migrated database', () => {
   it('protects catalog lists, details and pickers while preserving selling-rate data', async () => {
     for (const principal of [editor, reader]) {
       session.user = principal;
-      const expected = principal === editor ? allowed : restricted;
+      const canViewCost = principal === editor;
       const list = await billing.getServices(1, 25, { item_kind: 'product', search: name });
       const recoverable = await billing.getServicesRecoverable(1, 25, { item_kind: 'product', search: name });
       for (const result of [list, recoverable]) {
         expect(result).toMatchObject({ page: 1, pageSize: 25, totalCount: 1 });
         if (!('services' in result)) throw new Error(JSON.stringify(result));
-        assertRow(findRow(serialize(result.services)), productId, expected);
+        assertProjectedRow(findRow(serialize(result.services)), productId, canViewCost);
       }
       const detail = await billing.getServiceById(productId);
       if (!detail || !('service_id' in detail)) throw new Error(JSON.stringify(detail));
-      assertRow(serialize(detail), productId, expected);
+      assertProjectedRow(serialize(detail), productId, canViewCost);
       const category = await billing.getServicesByCategory(categoryId);
       if (!Array.isArray(category)) throw new Error(JSON.stringify(category));
-      assertRow(findRow(serialize(category)), productId, expected);
+      assertProjectedRow(findRow(serialize(category)), productId, canViewCost);
 
       for (const action of [integrationServices, projectServices, schedulingServices]) {
         const response = await action();
-        const rawCost = (await table('service_catalog').where({ service_id: serviceId }).first('cost')).cost;
-        assertRow(findRow(serialize(response.services), serviceId), serviceId,
-          principal === editor ? { ...allowed, cost: rawCost } : restricted);
+        const row = findRow(serialize(response.services), serviceId);
+        expect(row).toMatchObject({ service_id: serviceId, service_name: name });
+        for (const field of ['cost', 'cost_currency', 'default_rate']) expect(row).not.toHaveProperty(field);
       }
       for (const [result, field] of [
         [await billing.searchServiceCatalogForPicker({ currency_code: sellingCurrency }), 'currency_rate'],
@@ -281,7 +291,7 @@ describe('serialized catalog costs on a migrated database', () => {
       ] as const) {
         if (!('items' in result)) throw new Error(JSON.stringify(result));
         const fixture = findRow(serialize(result.items));
-        assertRow(fixture, productId, expected);
+        assertProjectedRow(fixture, productId, canViewCost);
         expect(fixture).toHaveProperty(field, sellingRate);
       }
     }
@@ -293,11 +303,13 @@ describe('serialized catalog costs on a migrated database', () => {
       for (const result of [await listProjectMaterials(projectId), await listTicketMaterials(ticketId)]) {
         if (!Array.isArray(result)) throw new Error(JSON.stringify(result));
         const fixture = findRow<IProjectMaterial | ITicketMaterial>(serialize(result));
-        expect(fixture).toMatchObject({
-          service_id: productId,
-          catalog_unit_cost: principal === editor ? String(cost) : null,
-          catalog_cost_currency: principal === editor ? costCurrency : null,
-        });
+        expect(fixture).toMatchObject({ service_id: productId });
+        if (principal === editor) {
+          expect(fixture).toMatchObject({ catalog_unit_cost: String(cost), catalog_cost_currency: costCurrency });
+        } else {
+          expect(fixture).not.toHaveProperty('catalog_unit_cost');
+          expect(fixture).not.toHaveProperty('catalog_cost_currency');
+        }
         expect(Number(fixture?.rate)).toBe(sellingRate);
       }
     }
@@ -370,7 +382,7 @@ describe('serialized catalog costs on a migrated database', () => {
     }
   });
 
-  it('omits the cost pair in portal usage and in a directly invoked shared action', async () => {
+  it('omits the cost pair in portal usage and closes the shared catalog actions to portal principals', async () => {
     session.user = portal;
     const usage = serialize(await getCurrentUsage());
     if (!('services' in usage)) throw new Error(JSON.stringify(usage));

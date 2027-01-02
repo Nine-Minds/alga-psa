@@ -17,7 +17,8 @@ export type InvoiceAuditOperation =
   | 'invoice_finalized'
   | 'invoice_unfinalized'
   | 'invoice_deleted'
-  | 'invoice_tax_refreshed_external';
+  | 'invoice_tax_refreshed_external'
+  | 'invoice_auto_finalize_refused';
 
 export interface InvoiceAuditState {
   status: string | null;
@@ -40,6 +41,7 @@ export const INVOICE_AUDIT_OPERATIONS: InvoiceAuditOperation[] = [
   'invoice_unfinalized',
   'invoice_deleted',
   'invoice_tax_refreshed_external',
+  'invoice_auto_finalize_refused',
 ];
 
 /**
@@ -108,6 +110,8 @@ export interface InvoiceHistoryEntry {
   after: { status: string | null; finalized_at: string | null } | null;
   /** Present on `invoice_tax_refreshed_external` rows. */
   tax_change: InvoiceTaxChangeDetails | null;
+  /** Why the invoice stayed a draft, on `invoice_auto_finalize_refused` rows. */
+  reason?: string;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -164,6 +168,7 @@ export async function listInvoiceAuditHistory(
       before: details.before ?? null,
       after: details.after ?? null,
       tax_change: details.taxChange ?? null,
+      ...(row.operation === 'invoice_auto_finalize_refused' && details.reason ? { reason: details.reason } : {}),
     };
   });
 }

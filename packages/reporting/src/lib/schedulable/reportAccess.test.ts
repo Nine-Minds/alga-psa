@@ -4,6 +4,7 @@ const tenantDb = vi.fn();
 const hasPermissionMock = vi.fn();
 const resolveReportClientScopeMock = vi.fn();
 const getUserWithRolesMock = vi.fn();
+const figuresMock = vi.fn();
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('@alga-psa/licensing', () => ({ resolveTenantTier: vi.fn() }));
 vi.mock('@shared/services/productPrincipal', () => ({ loadProductPrincipal: vi.fn() }));
@@ -11,6 +12,9 @@ vi.mock('@alga-psa/db', () => ({ tenantDb, getUserWithRoles: getUserWithRolesMoc
 
 vi.mock('@alga-psa/auth', () => ({
   hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
+}));
+vi.mock('../../catalog/profitabilityFigures', () => ({
+  resolveProfitabilityFigures: (...args: unknown[]) => figuresMock(...args),
 }));
 vi.mock('@alga-psa/authorization/rbac', () => ({
   hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
@@ -57,6 +61,7 @@ beforeEach(() => {
   tenantDb.mockReturnValue({});
   hasPermissionMock.mockReset().mockResolvedValue(true);
   resolveReportClientScopeMock.mockReset().mockResolvedValue(unnarrowed());
+  figuresMock.mockReset().mockResolvedValue('full');
 });
 
 describe('checkScheduledReportAccess', () => {
@@ -277,5 +282,47 @@ describe('a billing-restricted viewer, as schedule owner or recipient', () => {
       tenant: TENANT, user: user(), report: WORKLOAD, entitlement,
     });
     expect(result).toEqual({ ok: true });
+  });
+});
+
+describe('hidden billing fields on the profitability report', () => {
+  type Figures = 'full' | 'cost-hidden' | 'refused';
+  const check = (viewer: Figures, owner: Figures, dataOwnerId: string | undefined = 'owner') => {
+    figuresMock.mockImplementation(async (_knex, input: { user: { user_id: string } }) =>
+      input.user.user_id === 'owner' ? owner : viewer);
+    getUserWithRolesMock.mockResolvedValue(user({ user_id: 'owner' }));
+    return checkScheduledReportAccess(knex, {
+      tenant: TENANT, user: user(), dataOwnerId, report: findSchedulableReport('profitability')!,
+      entitlement: { productCode: 'psa', tier: 'pro' },
+    });
+  };
+  const refusal = { ok: false, reason: 'missing_permission' };
+
+  it.each([
+    ['full', 'full'], ['full', 'cost-hidden'], ['full', 'refused'],
+    ['cost-hidden', 'cost-hidden'], ['cost-hidden', 'refused'],
+  ] as const)('admits a %s user to a %s owner’s file', async (viewer, owner) => {
+    expect(await check(viewer, owner)).toEqual({ ok: true });
+  });
+
+  it.each([
+    ['cost-hidden', 'full'],
+    ['refused', 'full'], ['refused', 'cost-hidden'], ['refused', 'refused'],
+  ] as const)('refuses a %s user a %s owner’s file', async (viewer, owner) => {
+    expect(await check(viewer, owner)).toMatchObject(refusal);
+  });
+
+  it('judges an owner by their own rules alone', async () => {
+    expect(await check('cost-hidden', 'full', 'user-1')).toEqual({ ok: true });
+    expect(await check('refused', 'full', 'user-1')).toMatchObject(refusal);
+  });
+
+  it('refuses a restricted user when the owner no longer exists', async () => {
+    figuresMock.mockResolvedValue('cost-hidden');
+    getUserWithRolesMock.mockResolvedValue(null);
+    expect(await checkScheduledReportAccess(knex, {
+      tenant: TENANT, user: user(), dataOwnerId: 'gone', report: findSchedulableReport('profitability')!,
+      entitlement: { productCode: 'psa', tier: 'pro' },
+    })).toMatchObject(refusal);
   });
 });

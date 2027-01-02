@@ -110,8 +110,9 @@ function makeKnex() {
       andWhere: vi.fn(() => query),
       whereNull: vi.fn(() => query),
       whereIn: vi.fn(() => query),
-      select: vi.fn(async () => {
-        if (table === 'service_catalog') return catalogRows;
+      select: vi.fn(async (...columns: string[]) => {
+        if (table === 'service_catalog') return catalogRows.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([column]) => columns.includes(column))));
         if (table === 'tenant_external_entity_mappings') {
           // loadExistingItemMappings reads service mappings; buildTaxRateMap
           // reads tax_code mappings. The shared fake keys off the where-clause.
@@ -207,6 +208,24 @@ describe('qboItemImportService', () => {
     qboQuery.mockResolvedValue([qboItem({ Id: 'c-1', Name: 'C1', UnitPrice: 5 })]);
     const preview = await previewQboItemImportForTenant({ tenant: 't1', realm: 'r1', options: DEFAULTS });
     expect(preview.currencyCode).toBe('EUR');
+  });
+
+  it('omits purchase cost and previous cost from a read-only preview', async () => {
+    qboQuery.mockResolvedValue([qboItem({ Id: 'sku-1', Name: 'New name', Type: 'Inventory', Active: true, PurchaseCost: 9 })]);
+    catalogRows.push({
+      service_id: 's-1', service_name: 'Old name', item_kind: 'product', sku: null,
+      description: null, default_rate: 0, cost: 12345, is_active: true,
+    });
+    itemMappingRows.push({ id: 'm-1', alga_entity_id: 's-1', external_entity_id: 'sku-1' });
+
+    const options = { tenant: 't1', realm: 'r1', options: DEFAULTS };
+    const hidden = (await previewQboItemImportForTenant({ ...options, includeCost: false })).rows[0];
+    expect(hidden.action).toBe('update');
+    expect(hidden.fields).not.toHaveProperty('cost');
+    expect(hidden.fieldChanges).not.toContainEqual(expect.objectContaining({ field: 'cost' }));
+    const visible = (await previewQboItemImportForTenant({ ...options, includeCost: true })).rows[0];
+    expect(visible.fields).toHaveProperty('cost', 900);
+    expect(visible.fieldChanges).toContainEqual({ field: 'cost', from: 12345, to: 900 });
   });
 
   it('execute: creates rows, writes ledger with provenance metadata, and seeds the item-scoped cursor', async () => {

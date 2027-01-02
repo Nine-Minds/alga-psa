@@ -197,13 +197,18 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     });
   }
 
-  it('an internal user holding the permission gets the same data as before', async () => {
+  it('an internal user holding the permission gets the catalog, with rates only where a rate is used', async () => {
     as('admin');
     const points = entryPoints();
     for (const name of ['integrations getServices', 'projects getServices', 'scheduling getServices', 'clients getServicesAsync']) {
       const result = await points[name]();
       expect(result.services.map((s: any) => s.service_id), name).toEqual([serviceId]);
-      expect(Number(result.services[0].default_rate), name).toBe(12000);
+      if (name === 'clients getServicesAsync') {
+        expect(Number(result.services[0].default_rate), name).toBe(12000);
+      } else {
+        // These lists feed service choosers: no rate, no cost.
+        for (const key of ['default_rate', 'cost', 'cost_currency']) expect(result.services[0], `${name}: ${key}`).not.toHaveProperty(key);
+      }
     }
     const billing = await points['billing getServices']();
     expect(billing.services.map((s: any) => s.service_id)).toEqual([serviceId]);
@@ -300,11 +305,11 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     });
   }
 
-  /** Catalog rows that carry both a sell rate and cost fields. */
+  /** Every priced catalog row, as the acting person receives it. The service chooser lists carry no rate or cost. */
   const costRows = async () => {
     const points = entryPoints(), lookups = catalogLookups();
     const rows: Record<string, any> = {};
-    for (const name of ['billing getServices', 'integrations getServices', 'projects getServices', 'scheduling getServices', 'clients getServicesAsync']) {
+    for (const name of ['billing getServices', 'clients getServicesAsync']) {
       rows[name] = (await points[name]()).services?.[0];
     }
     for (const name of ['billing searchServiceCatalogForPicker', 'projects searchServiceCatalogForPicker', 'tickets searchServiceCatalogForPicker']) {
@@ -313,7 +318,7 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     return rows;
   };
 
-  it('technician: rows and rates are returned with cost masked everywhere', async () => {
+  it('technician: rows and rates are returned without a cost value anywhere', async () => {
     // The ticket picker also requires inventory:read, which the stock Technician role does not name.
     const role = randomUUID();
     await db('roles').insert({ tenant, role_id: role, role_name: 'Inventory Reader', description: 'inventory:read only', msp: true, client: false });
@@ -324,14 +329,16 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     as('technician');
     for (const [name, row] of Object.entries(await costRows())) {
       expect.soft(Number(row?.default_rate), name).toBe(12000);
-      expect.soft(row?.cost, name).toBeNull();
-      expect.soft(row?.cost_currency, name).toBeNull();
+      // Some lookups leave the keys out and others answer null; neither discloses the cost.
+      expect.soft(row, name).toBeDefined();
+      expect.soft(row?.cost ?? null, name).toBeNull();
+      expect.soft(row?.cost_currency ?? null, name).toBeNull();
     }
     const lookups = catalogLookups();
     expect(await lookups['billing getServiceCatalogRatesForCurrency'].call()).toEqual({ [serviceId]: 12000 });
     expect(await lookups['billing getServiceCatalogCostInfo'].call()).toEqual({
       canViewCost: false,
-      items: { [serviceId]: { cost: null, cost_currency: null } },
+      items: { [serviceId]: {} },
     });
     const prices: any[] = await lookups['projects getServicePrices'].call();
     expect(prices.map(p => Number(p.rate))).toEqual([12000]);
