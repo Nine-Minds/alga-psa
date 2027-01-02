@@ -11,6 +11,7 @@ const upstream = vi.hoisted(() => ({
   tacticalRequests: [] as string[],
   tacticalStatus: 200,
   tacticalRows: undefined as unknown[] | undefined,
+  tacticalAgents: undefined as unknown[] | undefined,
   dattoClient: undefined as { listDeviceSoftware: (uid: string) => Promise<any[]> } | undefined,
   allowAssetPermission: true,
   authorizeMutation: vi.fn(),
@@ -89,6 +90,7 @@ beforeEach(async () => {
   upstream.tacticalRequests.length = 0;
   upstream.tacticalStatus = 200;
   upstream.tacticalRows = undefined;
+  upstream.tacticalAgents = undefined;
   upstream.dattoClient = undefined;
   upstream.allowAssetPermission = true;
   upstream.authorizeMutation.mockReset().mockResolvedValue({ allowed: true });
@@ -98,7 +100,9 @@ beforeEach(async () => {
       if (url === '/software/') {
         return { status: upstream.tacticalStatus, data: upstream.tacticalRows ?? [{ agent: 7, software: await upstream.fetchSoftware() }] };
       }
-      if (url === '/beta/v1/agent/') return { status: 200, data: [{ id: 7, agent_id: 'example-device' }] };
+      if (url === '/beta/v1/agent/') {
+        return { status: 200, data: upstream.tacticalAgents ?? [{ id: 7, agent_id: 'example-device' }] };
+      }
       throw new Error(`Unexpected Tactical request: ${url}`);
     },
   } as AxiosInstance);
@@ -728,6 +732,228 @@ it('reads flat Tactical rows as one program each and rejects a row that has no n
   upstream.tacticalRows = [{ agent: 7, name: 'Example Runtime', version: '3.0' }, { agent: 7 }];
   expect(await ingestOnce('tactical')).toEqual({ failed: 1 });
   expect(await installs()).toEqual(stored);
+});
+
+describe('blank RMM version preservation', () => {
+  const title = { name: 'Example Runtime', publisher: 'Example Org' };
+
+  it('preserves stored version on blank/null/whitespace RMM reports without NinjaOne history churn', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(snapshotAt(1));
+    upstream.fetchSoftware.mockResolvedValue([{ ...title, version: '1.0' }]);
+    expect(await syncSoftwareInventory(tenant, randomUUID(), { trackChanges: true })).toMatchObject({
+      success: true, softwareInstalled: 0, softwareUninstalled: 0,
+    });
+    const [initial] = await installs();
+    expect(initial).toMatchObject({
+      inventory_source: 'ninjaone', version: '1.0', is_current: true, first_seen_at: firstSeen,
+    });
+    const historyBefore = await trx('asset_history').where({ tenant, asset_id: assetId });
+
+    for (const [minute, blankVersion] of [[2, null], [3, ''], [4, '   ']] as const) {
+      vi.setSystemTime(snapshotAt(minute));
+      upstream.fetchSoftware.mockResolvedValue([{ ...title, version: blankVersion }]);
+      expect(await syncSoftwareInventory(tenant, randomUUID(), { trackChanges: true })).toMatchObject({
+        success: true, softwareInstalled: 0, softwareUninstalled: 0,
+      });
+      const rows = await installs();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        install_id: initial.install_id,
+        install_key: initial.install_key,
+        inventory_source: 'ninjaone',
+        version: '1.0',
+        first_seen_at: firstSeen,
+        last_seen_at: snapshotAt(minute),
+        is_current: true,
+        uninstalled_at: null,
+      });
+    }
+    expect(await trx('asset_history').where({ tenant, asset_id: assetId })).toEqual(historyBefore);
+
+    // Cross-provider isolation: a different provider reporting a blank version does not steal install_id.
+    const crossProvider = await syncAssetSoftwareList(trx, tenant, assetId, [{ ...title, version: null }], snapshotAt(5), {
+      source: 'tacticalrmm',
+    });
+    expect(crossProvider).toMatchObject({ installed: 1, uninstalled: 1, total_current: 1 });
+    const afterSwitch = await installs();
+    const current = afterSwitch.find(row => row.is_current);
+    expect(current).toMatchObject({ inventory_source: 'tacticalrmm', version: null, is_current: true });
+    expect(current.install_id).not.toBe(initial.install_id);
+  });
+
+  it('preserves a single current migrated/unbound installation version on blank RMM version', async () => {
+    const [legacy] = await installs();
+    expect(legacy).toMatchObject({ install_key: 'legacy', inventory_source: null, version: '1.0', is_current: true });
+
+    const stats = await syncAssetSoftwareList(trx, tenant, assetId, [{ ...title, version: null }], snapshotAt(1), {
+      source: 'tacticalrmm',
+    });
+    expect(stats).toMatchObject({ applied: true, installed: 0, uninstalled: 0, total_current: 1 });
+    const rows = await installs();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      install_id: legacy.install_id,
+      inventory_source: 'tacticalrmm',
+      version: '1.0',
+      first_seen_at: firstSeen,
+      last_seen_at: snapshotAt(1),
+      is_current: true,
+      uninstalled_at: null,
+    });
+  });
+
+  it('scopes blank-version preservation by remaining identity criteria (install_path and architecture)', async () => {
+    await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: '1.0', installPath: '/opt/a', architecture: 'x64' },
+      { ...title, version: '2.0', installPath: '/opt/b', architecture: 'x64' },
+    ], snapshotAt(1), { source: 'ninjaone' });
+    const before = (await installs()).filter(row => row.is_current);
+    const copyA = before.find(row => row.install_path === '/opt/a')!;
+    const copyB = before.find(row => row.install_path === '/opt/b')!;
+
+    // Blank version carrying /opt/a unambiguously preserves copyA's 1.0 while leaving copyB intact.
+    const preserved = await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: null, installPath: '/opt/a', architecture: 'x64' },
+      { ...title, version: '2.0', installPath: '/opt/b', architecture: 'x64' },
+    ], snapshotAt(2), { source: 'ninjaone' });
+    expect(preserved).toMatchObject({ installed: 0, uninstalled: 0, total_current: 2 });
+    const currentAfterPreserve = (await installs()).filter(row => row.is_current);
+    expect(currentAfterPreserve.find(row => row.install_path === '/opt/a')).toMatchObject({
+      install_id: copyA.install_id, version: '1.0', last_seen_at: snapshotAt(2), is_current: true,
+    });
+    expect(currentAfterPreserve.find(row => row.install_path === '/opt/b')).toMatchObject({
+      install_id: copyB.install_id, version: '2.0', last_seen_at: snapshotAt(2), is_current: true,
+    });
+
+    // Blank version with a different path does not match either existing row.
+    const differentPath = await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: null, installPath: '/opt/c', architecture: 'x64' },
+    ], snapshotAt(3), { source: 'ninjaone' });
+    expect(differentPath).toMatchObject({ installed: 1, uninstalled: 2, total_current: 1 });
+    const currentAfterDiff = (await installs()).filter(row => row.is_current);
+    expect(currentAfterDiff).toMatchObject([{
+      version: null, install_path: '/opt/c', architecture: 'x64', is_current: true,
+    }]);
+    expect([copyA.install_id, copyB.install_id]).not.toContain(currentAfterDiff[0].install_id);
+  });
+
+  it('does not collapse or guess a version when multiple current installs share remaining identity criteria', async () => {
+    await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: '1.0' },
+      { ...title, version: '2.0' },
+    ], snapshotAt(1), { source: 'ninjaone' });
+    const beforeCurrent = (await installs()).filter(row => row.is_current);
+    expect(beforeCurrent.map(row => row.version)).toEqual(['1.0', '2.0']);
+
+    const stats = await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: null },
+    ], snapshotAt(2), { source: 'ninjaone' });
+    expect(stats).toMatchObject({ installed: 1, uninstalled: 2, total_current: 1 });
+    const rows = await installs();
+    expect(rows.filter(row => row.is_current)).toMatchObject([{ version: null, is_current: true }]);
+    for (const prev of beforeCurrent) {
+      expect(rows.find(row => row.install_id === prev.install_id)).toMatchObject({ is_current: false, version: prev.version });
+    }
+  });
+
+  it.each([false, true])('keeps versioned and blank-version siblings independent of order (reversed: %s)', async reversed => {
+    await syncAssetSoftwareList(trx, tenant, assetId, [{ ...title, version: '1.0' }], snapshotAt(1), { source: 'datto' });
+    const [existingOne] = (await installs()).filter(row => row.is_current);
+
+    const snapshot = reversed
+      ? [{ ...title, version: null }, { ...title, version: '1.0' }]
+      : [{ ...title, version: '1.0' }, { ...title, version: null }];
+    const stats = await syncAssetSoftwareList(trx, tenant, assetId, snapshot, snapshotAt(2), { source: 'datto' });
+    expect(stats).toMatchObject({ installed: 1, uninstalled: 0, total_current: 2 });
+    const current = (await installs()).filter(row => row.is_current);
+    expect(current.map(row => row.version)).toEqual(['1.0', null]);
+    expect(current.find(row => row.version === '1.0')?.install_id).toBe(existingOne.install_id);
+    expect(current.find(row => row.version === null)?.install_id).not.toBe(existingOne.install_id);
+  });
+
+  it('does not let an inactive null-version row preempt preserving a unique current versioned row', async () => {
+    // Seed both 1.0 and null, then remove null so it becomes historical/inactive while 1.0 stays current.
+    await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: '1.0' },
+      { ...title, version: null },
+    ], snapshotAt(1), { source: 'ninjaone' });
+    await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: '1.0' },
+    ], snapshotAt(2), { source: 'ninjaone' });
+    const before = await installs();
+    const currentVersioned = before.find(row => row.version === '1.0' && row.is_current)!;
+    const inactiveNull = before.find(row => row.version === null && !row.is_current)!;
+    expect(currentVersioned).toBeDefined();
+    expect(inactiveNull).toBeDefined();
+
+    // Now provider reports only blank version: must preserve 1.0 rather than reactivating inactive null.
+    const stats = await syncAssetSoftwareList(trx, tenant, assetId, [
+      { ...title, version: null },
+    ], snapshotAt(3), { source: 'ninjaone' });
+    expect(stats).toMatchObject({ installed: 0, uninstalled: 0, total_current: 1 });
+    const after = await installs();
+    expect(after.find(row => row.install_id === currentVersioned.install_id)).toMatchObject({
+      version: '1.0', is_current: true, last_seen_at: snapshotAt(3),
+    });
+    expect(after.find(row => row.install_id === inactiveNull.install_id)).toMatchObject({
+      version: null, is_current: false,
+    });
+  });
+});
+
+it('ignores unmapped Tactical RMM agents without creating catalog or installation rows', async () => {
+  upstream.tacticalAgents = [
+    { id: 7, agent_id: 'example-device' },
+    { id: 99, agent_id: 'unmapped-device' },
+  ];
+  upstream.tacticalRows = [
+    { agent: 7, software: [{ name: 'Mapped Utility', version: '1.0', publisher: 'Mapped Org' }] },
+    { agent: 99, software: [{ name: 'Unmapped PK Tool', version: '2.0', publisher: 'Ghost Org' }] },
+    { agent_id: 'unmapped-direct-agent', software: [{ name: 'Unmapped Direct Tool', version: '3.0', publisher: 'Ghost Org' }] },
+    { agent: 888, software: [{ name: 'Unmapped Unknown PK Tool', version: '4.0', publisher: 'Ghost Org' }] },
+  ];
+  const ingest = () => (ingestTacticalRmmSoftwareInventory as any)({ user_id: 'fixture' }, { tenant });
+  expect(await ingest()).toMatchObject({
+    success: true, items_processed: 1, items_created: 1, items_updated: 1, items_failed: 0,
+  });
+
+  const catalogNames = (await trx('software_catalog').where({ tenant }).select('name')).map(row => row.name);
+  expect(catalogNames).toContain('Mapped Utility');
+  expect(catalogNames).not.toEqual(expect.arrayContaining([
+    'Unmapped PK Tool', 'Unmapped Direct Tool', 'Unmapped Unknown PK Tool',
+  ]));
+
+  const currentDetails = await trx('v_asset_software_details')
+    .where({ tenant, is_current: true })
+    .select('asset_id', 'software_name', 'version');
+  expect(currentDetails).toEqual([{ asset_id: assetId, software_name: 'Mapped Utility', version: '1.0' }]);
+});
+
+it('deduplicates catalog entries whose titles differ only in case and whitespace', async () => {
+  const publisher = 'Google LLC';
+  await syncAssetSoftwareList(trx, tenant, assetId, [
+    { name: 'Google Chrome', publisher, version: '120.0' },
+    { name: '  google   chrome  ', publisher, version: '121.0' },
+    { name: 'GOOGLE CHROME', publisher, version: '122.0' },
+  ], snapshotAt(1), { source: 'tacticalrmm' });
+
+  const catalogAfterBatch = await trx('software_catalog').where({ tenant, publisher });
+  expect(catalogAfterBatch).toHaveLength(1);
+  const chromeId = catalogAfterBatch[0].software_id;
+
+  const firstInstalls = (await installs()).filter(row => row.is_current);
+  expect(firstInstalls).toHaveLength(3);
+  expect(new Set(firstInstalls.map(row => row.software_id))).toEqual(new Set([chromeId]));
+
+  // Subsequent sync with another case/spacing variant reuses the same catalog entry.
+  await syncAssetSoftwareList(trx, tenant, assetId, [
+    { name: '  GoOgLe    ChRoMe ', publisher, version: '123.0' },
+  ], snapshotAt(2), { source: 'tacticalrmm' });
+  expect(await trx('software_catalog').where({ tenant, publisher })).toHaveLength(1);
+  expect((await installs()).filter(row => row.is_current)).toMatchObject([
+    { software_id: chromeId, version: '123.0', is_current: true },
+  ]);
 });
 
 describe('between the migration and the operator switch', () => {

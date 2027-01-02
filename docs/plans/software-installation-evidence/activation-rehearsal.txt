@@ -1,15 +1,15 @@
 Software installation migration rehearsal
-2026-12-28, Seattle DEV, isolated loopback containers
-Run on the merge of origin/main 5e22fa1bbb into the side-by-side inventory branch.
+2027-01-01, Seattle DEV, isolated loopback containers
+Run on PR #5081 branch (base origin/main 84d3c23806, head 64940b699c + repair round).
 Each engine ran --fresh, the 120,000-row upgrade, then --early-deployment, one at a time.
 Knex's echo of the failing SQL in the two forced failures and Node stack frames are omitted.
 
 pgvector/pgvector:0.8.7-pg15-bookworm on port 15436
 --- fresh ---
 PostgreSQL 15.20 (Debian 15.20-1.pgdg12+1)
-Expansion (fresh): 0 rows, 130 ms including migration runner, backfill, DDL and commit
-{"phase":"initial activation","result":"committed","lockWaitMs":0.7,"lockHeldMs":22.5,"transactionMs":27.3}
-{"phase":"repeat activation","result":"committed","lockWaitMs":0.9,"lockHeldMs":11.2,"transactionMs":16.4}
+Expansion (fresh): 0 rows, 172 ms including migration runner, backfill, DDL and commit
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.5,"lockHeldMs":6,"transactionMs":9.2}
+{"phase":"operator script after the switch","result":"no change"}
 {"phase":"installation identities across activation","rowsCompared":0,"identitiesMissing":0,"identitiesAddedOrChanged":0,"installationIdsUnchanged":true}
 {"phase":"row totals","rows":{"beforeExpansion":0,"afterExpansion":0,"afterActivation":0},"before":{"current":0,"inactive":0},"after":{"current":0,"inactive":0},"tenantStatusGroups":{"before":0,"after":0}}
 {"phase":"original columns compared after activation","rowsBeforeExpansion":0,"rowsCompared":0,"rowsMissing":0,"rowsAddedOrChanged":0}
@@ -18,12 +18,13 @@ PASS: software migration and activation checks
 PostgreSQL 15.20 (Debian 15.20-1.pgdg12+1)
    - "v_asset_software_details" is not a view
    - canceling statement due to lock timeout
-Expansion lock contention failed safely after 5040 ms
-Expansion (upgrade): 120000 rows, 1804 ms including migration runner, backfill, DDL and commit
+Expansion lock contention failed safely after 5045 ms
+Expansion (upgrade): 120000 rows, 1783 ms including migration runner, backfill, DDL and commit
 {"phase":"original columns compared after expansion","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
-{"phase":"activation contention","result":"55P03","lockWaitMs":5001.1,"lockHeldMs":null,"transactionMs":5004.2}
-{"phase":"initial activation","result":"committed","lockWaitMs":0.7,"lockHeldMs":316.5,"transactionMs":320.4}
-{"phase":"repeat activation","result":"committed","lockWaitMs":0.8,"lockHeldMs":4.2,"transactionMs":6.8}
+{"phase":"activation contention","result":"55P03","lockWaitMs":5001.5,"lockHeldMs":null,"transactionMs":5005.6}
+{"phase":"initial activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":349.6,"transactionMs":353}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.5,"lockHeldMs":4.7,"transactionMs":8.7}
+{"phase":"operator script after the switch","result":"no change"}
 {"phase":"installation identities across activation","rowsCompared":120000,"identitiesMissing":0,"identitiesAddedOrChanged":0,"installationIdsUnchanged":true}
 {"phase":"row totals","rows":{"beforeExpansion":120000,"afterExpansion":120000,"afterActivation":120000},"before":{"current":80160,"inactive":39840},"after":{"current":80160,"inactive":39840},"tenantStatusGroups":{"before":24,"after":24}}
 {"phase":"original columns compared after activation","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
@@ -32,11 +33,12 @@ PASS: software migration and activation checks
 PostgreSQL 15.20 (Debian 15.20-1.pgdg12+1)
    - "v_asset_software_details" is not a view
    - canceling statement due to lock timeout
-Expansion lock contention failed safely after 5037 ms
-Expansion (upgrade): 120000 rows, 1725 ms including migration runner, backfill, DDL and commit
+Expansion lock contention failed safely after 5039 ms
+Expansion (upgrade): 120000 rows, 1604 ms including migration runner, backfill, DDL and commit
 {"phase":"original columns compared after expansion","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
-{"phase":"early deployment guard activation","result":"committed","lockWaitMs":0.6,"lockHeldMs":14.2,"transactionMs":20.9}
-{"phase":"repeat activation","result":"committed","lockWaitMs":0.9,"lockHeldMs":6.9,"transactionMs":11.7}
+{"phase":"early deployment guard activation","result":"committed","lockWaitMs":1,"lockHeldMs":13,"transactionMs":18.2}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.6,"lockHeldMs":5,"transactionMs":9.8}
+{"phase":"operator script after the switch","result":"no change"}
 {"phase":"row totals","rows":{"beforeExpansion":120000,"afterExpansion":120000,"afterActivation":120000},"before":{"current":80160,"inactive":39840},"after":{"current":80160,"inactive":39840},"tenantStatusGroups":{"before":24,"after":24}}
 {"phase":"original columns compared after activation","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
 PASS: software migration and activation checks
@@ -45,9 +47,9 @@ citusdata/citus:12.1.6 on port 15437
 --- fresh ---
 PostgreSQL 16.6 (Debian 16.6-1.pgdg120+1), Citus 12.1-1
 asset_software coordinator heap bytes before DDL: 0
-Expansion (fresh): 0 rows, 1086 ms including migration runner, backfill, DDL and commit
-{"phase":"initial activation","result":"committed","lockWaitMs":0.3,"lockHeldMs":203.5,"transactionMs":206.8}
-{"phase":"repeat activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":4.7,"transactionMs":8.2}
+Expansion (fresh): 0 rows, 3141 ms including migration runner, backfill, DDL and commit
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.5,"lockHeldMs":7.3,"transactionMs":11.9}
+{"phase":"operator script after the switch","result":"no change"}
 {"phase":"installation identities across activation","rowsCompared":0,"identitiesMissing":0,"identitiesAddedOrChanged":0,"installationIdsUnchanged":true}
 {"phase":"row totals","rows":{"beforeExpansion":0,"afterExpansion":0,"afterActivation":0},"before":{"current":0,"inactive":0},"after":{"current":0,"inactive":0},"tenantStatusGroups":{"before":0,"after":0}}
 {"phase":"original columns compared after activation","rowsBeforeExpansion":0,"rowsCompared":0,"rowsMissing":0,"rowsAddedOrChanged":0}
@@ -59,13 +61,14 @@ asset_software coordinator heap bytes before DDL: 16662528
    - "v_asset_software_details" is not a view
 asset_software coordinator heap bytes before DDL: 16662528
    - canceling statement due to lock timeout
-Expansion lock contention failed safely after 5049 ms
+Expansion lock contention failed safely after 5042 ms
 asset_software coordinator heap bytes before DDL: 16662528
-Expansion (upgrade): 120000 rows, 8551 ms including migration runner, backfill, DDL and commit
+Expansion (upgrade): 120000 rows, 6202 ms including migration runner, backfill, DDL and commit
 {"phase":"original columns compared after expansion","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
-{"phase":"activation contention","result":"55P03","lockWaitMs":5002.1,"lockHeldMs":null,"transactionMs":5006.4}
-{"phase":"initial activation","result":"committed","lockWaitMs":0.3,"lockHeldMs":814.2,"transactionMs":819.3}
-{"phase":"repeat activation","result":"committed","lockWaitMs":0.8,"lockHeldMs":6.9,"transactionMs":11}
+{"phase":"activation contention","result":"55P03","lockWaitMs":5001.4,"lockHeldMs":null,"transactionMs":5012}
+{"phase":"initial activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":797.6,"transactionMs":801.5}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.8,"lockHeldMs":8.6,"transactionMs":14.5}
+{"phase":"operator script after the switch","result":"no change"}
 {"phase":"installation identities across activation","rowsCompared":120000,"identitiesMissing":0,"identitiesAddedOrChanged":0,"installationIdsUnchanged":true}
 {"phase":"row totals","rows":{"beforeExpansion":120000,"afterExpansion":120000,"afterActivation":120000},"before":{"current":80160,"inactive":39840},"after":{"current":80160,"inactive":39840},"tenantStatusGroups":{"before":24,"after":24}}
 {"phase":"original columns compared after activation","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
@@ -77,12 +80,13 @@ asset_software coordinator heap bytes before DDL: 16662528
    - "v_asset_software_details" is not a view
 asset_software coordinator heap bytes before DDL: 16662528
    - canceling statement due to lock timeout
-Expansion lock contention failed safely after 5037 ms
+Expansion lock contention failed safely after 5047 ms
 asset_software coordinator heap bytes before DDL: 16662528
-Expansion (upgrade): 120000 rows, 4620 ms including migration runner, backfill, DDL and commit
+Expansion (upgrade): 120000 rows, 4732 ms including migration runner, backfill, DDL and commit
 {"phase":"original columns compared after expansion","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
-{"phase":"early deployment guard activation","result":"committed","lockWaitMs":0.3,"lockHeldMs":19.6,"transactionMs":21.9}
-{"phase":"repeat activation","result":"committed","lockWaitMs":0.4,"lockHeldMs":18.4,"transactionMs":27.5}
+{"phase":"early deployment guard activation","result":"committed","lockWaitMs":0.6,"lockHeldMs":27.6,"transactionMs":31.7}
+{"phase":"repeat activation","result":"committed","lockWaitMs":0.3,"lockHeldMs":9.6,"transactionMs":23.8}
+{"phase":"operator script after the switch","result":"no change"}
 {"phase":"row totals","rows":{"beforeExpansion":120000,"afterExpansion":120000,"afterActivation":120000},"before":{"current":80160,"inactive":39840},"after":{"current":80160,"inactive":39840},"tenantStatusGroups":{"before":24,"after":24}}
 {"phase":"original columns compared after activation","rowsBeforeExpansion":120000,"rowsCompared":120000,"rowsMissing":0,"rowsAddedOrChanged":0}
 PASS: software migration and activation checks

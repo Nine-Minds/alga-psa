@@ -228,7 +228,7 @@ export function unboundSoftwareInstallationKey(fields: Partial<InstallFields>): 
 function observation(item: SoftwareInventoryItem, explicitNulls: boolean): Observation {
   const present = <T extends string | number>(value: T | null | undefined) => {
     if (value === undefined) return undefined;
-    if (value === null || value === '') return explicitNulls ? null : undefined;
+    if (value === null || (typeof value === 'string' && value.trim() === '')) return explicitNulls ? null : undefined;
     return value;
   };
   return {
@@ -265,6 +265,77 @@ interface Candidate {
   softwareId: string;
   target?: StoredInstall;
   fields: Observation;
+}
+
+function matchesNonVersionIdentity(fields: Observation, row: StoredInstall): boolean {
+  return (row.install_path ?? null) === (fields.install_path ?? null)
+    && (row.architecture ?? null) === (fields.architecture ?? null);
+}
+
+/**
+ * Resolve a complete non-manual RMM snapshot against stored rows before writing.
+ * Exact and unbound matches are claimed first so blank-version preservation is
+ * independent of input order and never steals a row claimed by a versioned entry.
+ */
+function matchProviderSnapshot(
+  source: InventorySource,
+  softwareId: string,
+  siblings: readonly Candidate[],
+  stored: readonly StoredInstall[],
+  byKey: ReadonlyMap<string, StoredInstall>,
+): Map<Candidate, StoredInstall> {
+  const matched = new Map<Candidate, StoredInstall>();
+  const claimed = new Set<string>();
+  const inactiveExact = new Map<Candidate, StoredInstall>();
+
+  const claim = (candidate: Candidate, row: StoredInstall) => {
+    matched.set(candidate, row);
+    claimed.add(row.install_id);
+  };
+
+  for (const candidate of siblings) {
+    const requestedTuple = identityTuple(source, candidate.fields);
+    const exact = byKey.get(JSON.stringify([softwareId, installationKey(requestedTuple)]));
+    if (exact) {
+      assertIdentity(exact, requestedTuple);
+      if (candidate.fields.version === undefined && !exact.is_current) {
+        inactiveExact.set(candidate, exact);
+        continue;
+      }
+      claim(candidate, exact);
+      continue;
+    }
+    const unbound = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, candidate.fields)
+      && siblings.filter(other => compatibleUnbound(row, other.fields)).length === 1);
+    if (unbound.length === 1) claim(candidate, unbound[0]);
+  }
+
+  for (const candidate of siblings) {
+    if (matched.has(candidate)) continue;
+    if (candidate.fields.version === undefined) {
+      const currentMatches = stored.filter(row =>
+        row.is_current
+        && (row.inventory_source === source || row.inventory_source === null)
+        && matchesNonVersionIdentity(candidate.fields, row));
+      if (currentMatches.length === 1 && !claimed.has(currentMatches[0].install_id)) {
+        const [preserved] = currentMatches;
+        const unboundContested = isUnboundInstallation(preserved)
+          && siblings.some(other => other !== candidate && compatibleUnbound(preserved, other.fields));
+        const promotedKey = installationKey(identityTuple(preserved.inventory_source ?? source, preserved));
+        const occupied = byKey.get(JSON.stringify([softwareId, promotedKey]));
+        if (!unboundContested && (!occupied || occupied.install_id === preserved.install_id)) {
+          claim(candidate, preserved);
+          continue;
+        }
+      }
+    }
+    const fallback = inactiveExact.get(candidate);
+    if (fallback && !claimed.has(fallback.install_id)) {
+      claim(candidate, fallback);
+    }
+  }
+
+  return matched;
 }
 
 function matchesSuppliedIdentity(candidate: Candidate, row: StoredInstall) {
@@ -504,9 +575,16 @@ export async function syncAssetSoftwareList(
     }
 
     const replacementMatches = new Map<Candidate, StoredInstall>();
+    const providerReplacement = !explicitNulls && options.replace !== false;
     if (manualReplacement) {
       for (const [softwareId, siblings] of candidatesBySoftware) {
         for (const [candidate, row] of matchReplacement(siblings, bySoftware.get(softwareId) ?? [])) {
+          replacementMatches.set(candidate, row);
+        }
+      }
+    } else if (providerReplacement) {
+      for (const [softwareId, siblings] of candidatesBySoftware) {
+        for (const [candidate, row] of matchProviderSnapshot(source, softwareId, siblings, bySoftware.get(softwareId) ?? [], byKey)) {
           replacementMatches.set(candidate, row);
         }
       }
@@ -520,17 +598,16 @@ export async function syncAssetSoftwareList(
 
     for (const candidate of candidates.values()) {
       const { softwareId, fields, target } = candidate;
-      const siblings = candidatesBySoftware.get(softwareId)!;
       const stored = bySoftware.get(softwareId) ?? [];
-      const requestedTuple = identityTuple(source, fields);
-      const exact = byKey.get(JSON.stringify([softwareId, installationKey(requestedTuple)]));
-      if (exact) assertIdentity(exact, requestedTuple);
 
-      let existing = manualReplacement ? replacementMatches.get(candidate) : target ?? exact;
-      if (!existing && !manualReplacement && options.replace !== false) {
-        const unbound = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, fields)
-          && siblings.filter(other => compatibleUnbound(row, other.fields)).length === 1);
-        if (unbound.length === 1) [existing] = unbound;
+      let existing: StoredInstall | undefined;
+      if (manualReplacement || providerReplacement) {
+        existing = replacementMatches.get(candidate);
+      } else {
+        const requestedTuple = identityTuple(source, fields);
+        const exact = byKey.get(JSON.stringify([softwareId, installationKey(requestedTuple)]));
+        if (exact) assertIdentity(exact, requestedTuple);
+        existing = target ?? exact;
       }
 
       const inventorySource = existing?.inventory_source ?? source;

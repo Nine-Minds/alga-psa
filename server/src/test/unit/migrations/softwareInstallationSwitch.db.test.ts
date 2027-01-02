@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import knex, { type Knex } from 'knex';
 import { describe, expect, it } from 'vitest';
+import { seedExistingSoftwareInstall } from '../../../../../scripts/lib/upgrade-existing-data.mjs';
 
 const require = createRequire(import.meta.url);
 const serverRoot = path.resolve(__dirname, '../../../..');
@@ -80,9 +81,9 @@ async function upgrade(existing: Existing, check: (db: Knex, database: string) =
     await admin.raw('CREATE DATABASE ??', [database]);
     created = true;
     await db.raw(`
-      CREATE TABLE tenants (tenant uuid PRIMARY KEY);
+      CREATE TABLE tenants (tenant uuid PRIMARY KEY, client_name text, email text, product_code text);
       CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, PRIMARY KEY (tenant, client_id));
-      CREATE TABLE assets (tenant uuid, asset_id uuid, client_id uuid, name text, asset_type text,
+      CREATE TABLE assets (tenant uuid, asset_id uuid, client_id uuid, asset_tag text, name text, status text, asset_type text,
         PRIMARY KEY (tenant, asset_id));
       CREATE FUNCTION on_update_timestamp() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN NEW.updated_at = now(); RETURN NEW; END
@@ -151,6 +152,65 @@ describe('the software installation switch during migration', () => {
       runSwitchScript(database);
       expect(await shape(db)).toEqual(switched);
       expect(await db('asset_software').select()).toEqual(before);
+    });
+  });
+
+  it('seeds the upgrade-order fixture safely on pre-cutover, staged, and post-cutover schemas', async () => {
+    // 1. Pre-cutover legacy schema (no install_key column): seeding succeeds and
+    // keeps the subsequent expansion migration on the staged path.
+    const legacyDbName = `software_seed_legacy_${randomUUID().replaceAll('-', '')}`;
+    const admin = knex({ client: 'pg', connection: { ...connection, database: 'postgres' } });
+    const legacyDb = knex({ client: 'pg', connection: { ...connection, database: legacyDbName } });
+    let legacyCreated = false;
+    try {
+      await admin.raw('CREATE DATABASE ??', [legacyDbName]);
+      legacyCreated = true;
+      await legacyDb.raw(`
+        CREATE TABLE tenants (tenant uuid PRIMARY KEY, client_name text, email text, product_code text);
+        CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, PRIMARY KEY (tenant, client_id));
+        CREATE TABLE assets (tenant uuid, asset_id uuid, client_id uuid, asset_tag text, name text, status text, asset_type text,
+          PRIMARY KEY (tenant, asset_id));
+        CREATE FUNCTION on_update_timestamp() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN NEW.updated_at = now(); RETURN NEW; END
+        $$;
+      `);
+      if (citus) {
+        await legacyDb.raw('CREATE EXTENSION IF NOT EXISTS citus');
+        await legacyDb.raw("SELECT citus_set_coordinator_host('localhost', 5432)");
+        await legacyDb.raw("SELECT citus_set_node_property('localhost', 5432, 'shouldhaveshards', true)");
+        await legacyDb.raw("SELECT create_distributed_table('tenants', 'tenant', shard_count := 4)");
+        await legacyDb.raw("SELECT create_distributed_table('clients', 'tenant', colocate_with => 'tenants')");
+        await legacyDb.raw("SELECT create_distributed_table('assets', 'tenant', colocate_with => 'clients')");
+      }
+      await migrate(legacyDb, [original, distribution]);
+      expect(await legacyDb.schema.hasColumn('asset_software', 'install_key')).toBe(false);
+
+      await seedExistingSoftwareInstall(legacyDb);
+      expect(await legacyDb('asset_software').select('version')).toEqual([{ version: '1.0' }]);
+
+      await migrate(legacyDb, [original, distribution, expansion]);
+      expectStaged(await shape(legacyDb));
+    } finally {
+      await legacyDb.destroy();
+      if (legacyCreated) await admin.raw('DROP DATABASE ?? WITH (FORCE)', [legacyDbName]);
+      await admin.destroy();
+    }
+
+    // 2. Staged schema (asset_software_legacy_writers_check active): seeding succeeds.
+    await upgrade('a current row', async db => {
+      expectStaged(await shape(db));
+      await seedExistingSoftwareInstall(db);
+      expect(await db('asset_software').where({ version: '1.0', install_key: 'legacy' })).toHaveLength(1);
+    });
+
+    // 3. Post-cutover already-switched schema (NOT NULL install_key, no default, 4-column PK):
+    // seeding succeeds without SQLSTATE 23502.
+    await upgrade('nothing', async db => {
+      expectSwitched(await shape(db));
+      await seedExistingSoftwareInstall(db);
+      expect(await db('asset_software').select('version', 'install_key')).toEqual([
+        { version: '1.0', install_key: 'legacy' },
+      ]);
     });
   });
 });
