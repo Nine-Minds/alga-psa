@@ -506,7 +506,7 @@ Time tracking uses `time_entry` and `time_sheet`. Approval depends on both a per
 | --- | --- | --- |
 | See your time periods and create your timesheet | None | - |
 | Open a timesheet | `time_sheet:read` and `time_entry:read` | The timesheet page shows an error |
-| Log time against a ticket or project task | `time_entry:create` and `client:read` | Without `client:read`, the entry form fails with "Failed to initialize time entries" |
+| Log time against a ticket or project task | `time_entry:create` and `client:read`. A ticket also needs `ticket:read`. | Without `client:read`, the entry form fails with "Failed to initialize time entries". Without `ticket:read`, the save is refused. |
 | Pick a ticket as the work item | `ticket:read` | No tickets are listed |
 | Filter work items by assigned user | `user:read` | The filter list is empty |
 | Edit a time entry | `time_entry:update` | The save is refused |
