@@ -37,6 +37,8 @@
 - (2026-12-31) Deferred revenue is unaffected. `resolvePricingScheduleRate` in `packages/reporting/.../deferred-revenue/loaders.ts` is used only for bucket periods (`buildBucketPeriodInputs`). Hour blocks are recognised from their invoiced `purchaseAmount`.
 - (2026-12-31) Main's simulator reads `ContractScenario.pricing_schedules` directly (`scenarioChargeSource.ts`), so it is a required scenario field. Test fixtures must supply it.
 - (2027-01-01) The Create Custom dialog's hourly picker sent no `currencyCode` and kept only `default_rate`, so its follow-catalog estimate was hours × `service_catalog.default_rate`. That disagreed with the line editor, which prices from the effective `service_prices` row. Example found on a deployed tenant: a 5-hour block showed $650 from a $130 default while the catalog price was $140 ($700). The picker now gets the contract currency, and the dialog passes `resolveContractAuthoringRate(item, currencyCode).rate` as `catalog_hourly_rate`, as the wizard's `PrepaidBlockLinesEditor` already did. `hourly_rate` still seeds from `default_rate`, which is main's unchanged behaviour for the line's own rate.
+- (2027-01-01) Rebased onto #5076 (contract line service configuration repair) and main `592e866615`. #5076 adds the shared service roster (`contractLineServiceRoster.ts`) and one hourly-rate rule (`contractLineServiceConfigPolicy.ts`: a stored 0 is "no contract rate" unless marked explicit). `loadCoveredServicesWithHourlyRates` now reads that roster on the prepaid business date instead of its own catalog query, and the roster returns the catalog rate beside the effective rate (`catalogRate`). An explicit zero therefore stays 0 in the summary, as the engine bills it, and the save rule "covered hourly rate must be > 0" still refuses it.
+- (2027-01-01) Main took AMP 2.18 (quote decision snapshots) and 2.19 (time-sheet reversal audit), so block price provenance moved to AMP 2.20 (`AMP_220_COLUMNS`, `columnsRequiringAmp220`). The migrations were renamed to `20270101130000` / `20270101130100` so they sort after main's and #5076's newest (`20270101120000`).
 
 ## Validation (2026-12-31, Windows, no local Postgres)
 
@@ -48,7 +50,7 @@
 
 ## Likely Implementation Touchpoints
 
-- `server/migrations/20261231150000_prepaid_block_price_provenance.cjs`
+- `server/migrations/20270101130000_prepaid_block_price_provenance.cjs`
 - `shared/billingClients/prepaidBlockPrice.ts` (resolver and loader)
 - `packages/billing/src/lib/billing/chargeResolution/{types.ts,prepaidBlockRules.ts}`, `billingEngine.ts`
 - `packages/billing/src/services/{prepaidBlockConfigService.ts,prepaidBlockFollowOnInvoice.ts}`, `lib/prepaidBlockDueWork.ts`

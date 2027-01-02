@@ -17,7 +17,7 @@
  * filled, in batches per tenant, so a rerun never overwrites a stored choice.
  *
  * The CHECKs are added NOT VALID (they already bind every new or updated row)
- * and validated by 20261231150100. The index is built CONCURRENTLY so writers
+ * and validated by 20270101130100. The index is built CONCURRENTLY so writers
  * of block configs are never blocked.
  *
  * Constraint names use the tables' existing `_ck` suffix; constraint and index

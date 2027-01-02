@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Step 2 of 2 for 20261231150000: validates the prepaid block price provenance
+ * Step 2 of 2 for 20270101130000: validates the prepaid block price provenance
  * CHECKs. The scan runs outside a transaction under SHARE UPDATE EXCLUSIVE, so
  * reads and writes of the block configs continue.
  */
@@ -25,5 +25,5 @@ exports.up = async function up(knex) {
 };
 
 exports.down = async function down() {
-  // A validated constraint is not un-validated; 20261231150000 drops it.
+  // A validated constraint is not un-validated; 20270101130000 drops it.
 };

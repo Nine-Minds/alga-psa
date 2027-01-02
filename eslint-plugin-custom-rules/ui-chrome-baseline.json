@@ -1402,8 +1402,7 @@
   },
   "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx": {
     "ui-error-text": 1,
-    "ui-page-spacing": 1,
-    "ui-raw-button": 1
+    "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockLinesEditor.tsx": {
     "ui-page-spacing": 3
