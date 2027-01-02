@@ -19,6 +19,8 @@ vi.mock('server/src/lib/db/db', async (importOriginal) => ({
 import { runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { createTestDbConnection, wireLocalTestDbEnv } from '@alga-psa/billing/actions/_dbTestUtils';
 import { listTaxProviderOperationsForInvoice } from '@alga-psa/billing/repositories/taxProviderOperationRepository';
+import { getTaxProviderDocument } from '@alga-psa/billing/repositories/taxProviderDocumentRepository';
+import { queueTaxProviderRefund } from '@alga-psa/billing/lib/tax-provider/queueRefund';
 import {
   calculateAndDistributeTax,
   getClientDetails,
@@ -110,6 +112,56 @@ describe('the tax provider operations job', () => {
     expect(await tax()).toBe(1000);
     expect((await listTaxProviderOperationsForInvoice(db, tenant, invoiceId)).map((op) => op.status))
       .toEqual(['succeeded']);
+    expect(await job()).toMatchObject({ total: 0 });
+  });
+
+  it('drains a queued refund operation via the handler registered by registerServerMaintenanceJobs', async () => {
+    const origId = uuidv4();
+    const creditNoteId = uuidv4();
+    await db('invoices').insert([
+      {
+        tenant, invoice_id: origId, client_id: clientId, invoice_number: 'JOB-ORIG-1', invoice_date: '2026-06-15',
+        due_date: '2026-07-15', total_amount: 10000, subtotal: 10000, status: 'sent', is_manual: true,
+        currency_code: 'USD', tax_provider: 'fake',
+      },
+      {
+        tenant, invoice_id: creditNoteId, client_id: clientId, invoice_number: 'CM-JOB-1', invoice_date: '2026-10-20',
+        due_date: '2026-10-20', total_amount: -5000, subtotal: -5000, status: 'sent', is_manual: true,
+        invoice_type: 'credit_note', finalized_at: '2026-10-20', currency_code: 'USD', tax_provider: 'fake',
+      },
+    ]);
+    await db('invoice_charges').insert({
+      tenant, invoice_id: creditNoteId, service_id: serviceId, description: 'Credit line', quantity: 1,
+      unit_price: -5000, net_amount: -5000, total_price: -5000, is_manual: true, is_discount: true,
+      is_manual_credit: true, is_taxable: false, tax_treatment: 'non_taxable', discount_type: 'fixed',
+    });
+
+    await db.transaction((trx) => queueTaxProviderRefund(trx, tenant, creditNoteId, { originalInvoiceId: origId }));
+
+    fake.setFault('down');
+    expect(await job()).toMatchObject({ total: 1, succeeded: 1 });
+    expect((await getTaxProviderDocument(db, tenant, creditNoteId))?.status).toBe('pending');
+
+    fake.setFault(null);
+    await db('tax_provider_operations').where({ tenant, invoice_id: creditNoteId }).update({ next_attempt_at: db.fn.now() });
+    await job();
+
+    expect((await listTaxProviderOperationsForInvoice(db, tenant, creditNoteId)).map((op) => [op.operation, op.status]))
+      .toEqual([['refund', 'succeeded']]);
+    expect(await getTaxProviderDocument(db, tenant, creditNoteId)).toMatchObject({
+      status: 'committed',
+      documentCode: `${creditNoteId}:refund`,
+      totalAmount: -5000,
+      taxableAmount: -5000,
+      taxAmount: -500,
+      taxDate: '2026-06-15',
+      taxDateSource: 'original_invoice',
+      originalDocumentCode: origId,
+    });
+    expect(fake.documents(tenant).get(`${creditNoteId}:refund`)).toMatchObject({
+      kind: 'refund',
+      status: 'committed',
+    });
     expect(await job()).toMatchObject({ total: 0 });
   });
 });
