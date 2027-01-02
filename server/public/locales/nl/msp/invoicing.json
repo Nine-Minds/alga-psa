@@ -955,7 +955,8 @@
         "invoice_finalized": "Definitief gemaakt",
         "invoice_unfinalized": "Heropend",
         "invoice_deleted": "Verwijderd",
-        "invoice_tax_refreshed_external": "Belasting bijgewerkt"
+        "invoice_tax_refreshed_external": "Belasting bijgewerkt",
+        "invoice_auto_finalize_refused": "Niet automatisch gefinaliseerd"
       },
       "change": "{{from}} → {{to}}",
       "none": "geen",

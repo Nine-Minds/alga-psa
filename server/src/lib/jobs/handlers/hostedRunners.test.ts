@@ -225,3 +225,32 @@ it('translates Ghost Usage verdicts and warns about capped results in both attac
     expect(attachment).not.toMatch(/hardware_missing|no_hardware/);
   }
 });
+
+it('prints withheld profitability cost as Hidden in both attachments, never as zero', async () => {
+  const hidden = { ...zero, revenue: 123456, totalMinutes: 90, currencyCode: 'EUR', costRatesConfigured: null,
+    laborCost: null, materialCost: null, margin: null, marginPct: null, uncostedMinutes: null,
+    unattributedMinutes: 0, unapprovedMinutes: 0, zeroDurationEntryCount: 0, uncostedMaterialCount: null,
+    unconvertedRevenueCount: 0, materialCurrencyMismatchCount: null, costHidden: true };
+  action.mockResolvedValueOnce(hidden)
+    .mockResolvedValueOnce([{ ...hidden, clientName: 'Acme' }])
+    .mockResolvedValueOnce([{ ...hidden, clientName: 'Acme', contractName: 'Care', lines: [] }])
+    .mockResolvedValueOnce([{ ...hidden, ticketId: 't1', ticketNumber: '7', title: 'Mail', clientName: 'Acme',
+      attribution: 'exact', billableMinutes: 90, uncosted: null }]);
+  const result = await runHostedReport('profitability', { ...context, t: await translation('en', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+
+  const revenue = { amount: 1234.56, currencyCode: 'EUR' };
+  const figures = [revenue, 'Hidden', 'Hidden', 'Hidden', 'Hidden', 1.5];
+  expect(result.document.tables.map((table) => table.rows[0].slice(table.rows[0].indexOf('Hidden') - 1,
+    table.rows[0].indexOf('Hidden') + 5))).toEqual([figures, figures, figures, figures]);
+  expect(result.document.notes).toEqual(['Cost and margin are hidden by your access rules.']);
+
+  const csv = renderReportCsv(result.document);
+  expect(csv).toContain('Total,1234.56,Hidden,Hidden,Hidden,Hidden,1.5');
+  expect(csv).toContain('#7 Mail,Acme,1234.56,Hidden,Hidden,Hidden,Hidden,1.5,Exact');
+  const html = renderReportHtml(result.document);
+  expect(html.split('<td>Hidden</td>')).toHaveLength(17);
+  for (const attachment of [csv, html]) {
+    expect(attachment).not.toMatch(/NaN|€0\.00|uncosted/);
+  }
+});
