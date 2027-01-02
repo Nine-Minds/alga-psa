@@ -132,6 +132,11 @@
     "sourceContract": "Contract: {{contract}}",
     "remainingValue": "Waarde van resterende uren: {{value}}",
     "validFrom": "Geldig vanaf {{date}}",
+    "burnTicketLink": "Ticket nr. {{number}}",
+    "burnTicketLinkWithTitle": "Ticket nr. {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Taak: {{title}}",
+    "burnTaskLinkUntitled": "Projecttaak",
     "hours": "{{hours}} uur"
   },
   "expire": {

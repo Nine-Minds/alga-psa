@@ -132,6 +132,11 @@
     "sourceContract": "⟦Ƈȯƞŧřȧƈŧ: {{contract}}⟧",
     "remainingValue": "⟦Ṽȧŀŭḗ ȯƒ řḗḿȧīƞīƞɠ ħȯŭřş: {{value}}⟧",
     "validFrom": "⟦Ṽȧŀīḓ ƒřȯḿ {{date}}⟧",
+    "burnTicketLink": "⟦Ŧīƈķḗŧ #{{number}}⟧",
+    "burnTicketLinkWithTitle": "⟦Ŧīƈķḗŧ #{{number}} · {{title}}⟧",
+    "burnTicketLinkUntitled": "⟦Ŧīƈķḗŧ⟧",
+    "burnTaskLink": "⟦Ŧȧşķ: {{title}}⟧",
+    "burnTaskLinkUntitled": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧",
     "hours": "⟦{{hours}} ħřş⟧"
   },
   "expire": {

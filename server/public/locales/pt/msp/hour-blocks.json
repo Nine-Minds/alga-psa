@@ -132,6 +132,11 @@
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor das horas restantes: {{value}}",
     "validFrom": "Válido a partir de {{date}}",
+    "burnTicketLink": "Ticket nº {{number}}",
+    "burnTicketLinkWithTitle": "Ticket nº {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Tarefa: {{title}}",
+    "burnTaskLinkUntitled": "Tarefa do projeto",
     "hours": "{{hours}} h"
   },
   "expire": {
