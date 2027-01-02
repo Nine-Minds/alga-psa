@@ -53,7 +53,7 @@ export function SuggestedEntriesSection({
 
   return (
     <Card id="time-sheet-suggestions-section" className="p-card">
-      <div className="mb-1 flex items-center gap-toolbar">
+      <div className="mb-fact flex items-center gap-toolbar">
         <Lightbulb className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
         <h2 className="text-lg font-semibold">{t('suggestions.title', { defaultValue: 'Suggestions' })}</h2>
         {suggestions.length > 0 && (
@@ -78,7 +78,7 @@ export function SuggestedEntriesSection({
         <div className="space-y-block">
           {days.map(([workDate, daySuggestions]) => (
             <div key={workDate} className="rounded border">
-              <div className="flex items-center justify-between border-b bg-gray-50 px-3 py-2">
+              <div className="flex items-center justify-between border-b bg-gray-50 p-inset">
                 <span className="text-sm font-medium">{formatDay(workDate)}</span>
                 <Button
                   id={`time-sheet-suggestions-dismiss-day-${workDate}`}

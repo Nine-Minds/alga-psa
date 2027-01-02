@@ -98,7 +98,7 @@ export function AlgaPayAccessDenied(): React.JSX.Element {
 
   return (
     <Card id="algapay-payments-access-denied" role="alert">
-      <CardHeader className="p-card">
+      <CardHeader>
         <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
           {t('payments.states.accessDeniedTitle', { defaultValue: 'Access denied' })}
         </CardTitle>
@@ -917,7 +917,7 @@ export default function AlgaPayPaymentsTab({
       <Button id="algapay-open-console-link" variant="outline" size="sm" asChild>
         <a href={safeConsoleUrl} target="_blank" rel="noopener noreferrer">
           <span>{t('payments.actions.openMerchantConsole', { defaultValue: 'Open Merchant Console' })}</span>
-          <ExternalLink className="ms-label h-3.5 w-3.5" />
+          <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </Button>
     );
@@ -964,7 +964,7 @@ export default function AlgaPayPaymentsTab({
                   <span>
                     {t('payments.approval.openLink', { defaultValue: 'Open AlgaPay approval' })}
                   </span>
-                  <ArrowUpRight className="ms-label h-3.5 w-3.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               </Button>
               <Button
@@ -974,7 +974,7 @@ export default function AlgaPayPaymentsTab({
                 onClick={() => void handleManualPoll()}
                 disabled={busy}
               >
-                <RefreshCw className={`me-label h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
                 {activeApproval.kind === 'transfer'
                   ? t('payments.actions.checkTransferStatus', { defaultValue: 'Check transfer status' })
                   : t('payments.actions.checkStatus', { defaultValue: 'Check status' })}
@@ -996,7 +996,7 @@ export default function AlgaPayPaymentsTab({
       {connection?.status === 'disconnected' && (
         <div className="space-y-block">
           <Card id="algapay-connection-status-card">
-            <CardHeader className="p-card pb-head">
+            <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-block">
                 <div className="min-w-0 space-y-label">
                   <div className="flex flex-wrap items-center gap-toolbar">
@@ -1022,7 +1022,7 @@ export default function AlgaPayPaymentsTab({
               </div>
             </CardHeader>
 
-            <CardContent className="p-card pt-0 space-y-head">
+            <CardContent className="space-y-head">
               <div className="flex flex-wrap items-center gap-x-toolbar gap-y-label text-xs text-[rgb(var(--color-text-500))]">
                 {formattedRevokedAt && (
                   <span id="algapay-revoked-at">
@@ -1103,7 +1103,7 @@ export default function AlgaPayPaymentsTab({
                         onClick={() => void handleRetryRemoteRevoke()}
                         disabled={busy}
                       >
-                        <RefreshCw className={`me-label h-3.5 w-3.5 ${busyAction === 'retry-revoke' ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'retry-revoke' ? 'animate-spin' : ''}`} />
                         {connection.remoteRevokeReason === 'cleanup_pending'
                           ? t('payments.remoteRevoke.finishCleanup', { defaultValue: 'Finish cleanup' })
                           : connection.remoteRevokeReason === 'needs_reconciliation'
@@ -1139,7 +1139,7 @@ export default function AlgaPayPaymentsTab({
       {connection?.status === 'pending_authorization' && (
         <div className="space-y-block">
           <Card id="algapay-connection-status-card">
-            <CardHeader className="p-card pb-head">
+            <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-block">
                 <div className="min-w-0 space-y-label">
                   <div className="flex flex-wrap items-center gap-toolbar">
@@ -1172,7 +1172,7 @@ export default function AlgaPayPaymentsTab({
                       onClick={() => void handleManualPoll()}
                       disabled={busy}
                     >
-                      <RefreshCw className={`me-label h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
                       {t('payments.actions.checkStatus', { defaultValue: 'Check status' })}
                     </Button>
                   )}
@@ -1190,7 +1190,7 @@ export default function AlgaPayPaymentsTab({
               </div>
             </CardHeader>
 
-            <CardContent className="p-card pt-0">
+            <CardContent>
               {connection.flow.state === 'expired' ? (
                 <Alert id="algapay-flow-expired-alert" variant="warning">
                   <AlertTitle>
@@ -1252,7 +1252,7 @@ export default function AlgaPayPaymentsTab({
         connection.status !== 'pending_authorization' && (
           <div className="space-y-block">
             <Card id="algapay-connection-status-card">
-              <CardHeader className="p-card pb-head">
+              <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-block">
                   <div className="min-w-0 space-y-label">
                     <div className="flex flex-wrap items-center gap-toolbar">
@@ -1313,7 +1313,7 @@ export default function AlgaPayPaymentsTab({
                       onClick={() => void handleRefresh()}
                       disabled={busy}
                     >
-                      <RefreshCw className={`me-label h-3.5 w-3.5 ${busyAction === 'refresh' ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'refresh' ? 'animate-spin' : ''}`} />
                       {t('payments.actions.refreshStatus', { defaultValue: 'Refresh status' })}
                     </Button>
                     {renderConsoleLink('button')}
@@ -1324,14 +1324,14 @@ export default function AlgaPayPaymentsTab({
                       onClick={() => setDisconnectOpen(true)}
                       disabled={busy}
                     >
-                      <Unplug className="me-label h-3.5 w-3.5" />
+                      <Unplug className="h-3.5 w-3.5" />
                       {t('payments.actions.disconnect', { defaultValue: 'Disconnect' })}
                     </Button>
                   </div>
                 </div>
               </CardHeader>
 
-              <CardContent className="p-card pt-0 space-y-head">
+              <CardContent className="space-y-head">
                 {/* Pending requirements alert */}
                 {connection.status === 'pending_requirements' && (
                   <Alert id="algapay-pending-requirements-alert" variant="warning">
@@ -1353,7 +1353,7 @@ export default function AlgaPayPaymentsTab({
                       {connection.pendingRequirements.length > 0 && (
                         <ul
                           id="algapay-pending-requirements-list"
-                          className="list-disc space-y-label pl-5 text-sm text-[rgb(var(--color-text-800))]"
+                          className="list-disc space-y-label pl-indent text-sm text-[rgb(var(--color-text-800))]"
                         >
                           {connection.pendingRequirements.map((requirement, index) => (
                             <li key={`req-${index}`}>{translateRequirement(requirement)}</li>
@@ -1369,7 +1369,7 @@ export default function AlgaPayPaymentsTab({
                             disabled={busy}
                           >
                             {t('payments.actions.resumeVerification', { defaultValue: 'Resume verification' })}
-                            <ArrowUpRight className="ms-label h-3.5 w-3.5" />
+                            <ArrowUpRight className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       )}
@@ -1394,7 +1394,7 @@ export default function AlgaPayPaymentsTab({
                       {connection.pendingRequirements.length > 0 && (
                         <ul
                           id="algapay-restricted-requirements-list"
-                          className="list-disc space-y-label pl-5 text-sm text-[rgb(var(--color-text-800))]"
+                          className="list-disc space-y-label pl-indent text-sm text-[rgb(var(--color-text-800))]"
                         >
                           {connection.pendingRequirements.map((requirement, index) => (
                             <li key={`restricted-req-${index}`}>{translateRequirement(requirement)}</li>
@@ -1411,7 +1411,7 @@ export default function AlgaPayPaymentsTab({
                           {t('payments.actions.resolveRequirements', {
                             defaultValue: 'Reauthorize and resolve requirements',
                           })}
-                          <ArrowUpRight className="ms-label h-3.5 w-3.5" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </AlertDescription>
@@ -1440,7 +1440,7 @@ export default function AlgaPayPaymentsTab({
                           onClick={() => void handleReconcileTransfer()}
                           disabled={busy}
                         >
-                          <CheckCircle2 className="me-label h-3.5 w-3.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5" />
                           {busyAction === 'reconcile'
                             ? t('payments.actions.reconciling', { defaultValue: 'Reconciling...' })
                             : t('payments.actions.reconcileTransfer', { defaultValue: 'Reconcile transfer' })}
@@ -1470,7 +1470,7 @@ export default function AlgaPayPaymentsTab({
                           onClick={() => void handleManualPoll()}
                           disabled={busy}
                         >
-                          <RefreshCw className={`me-label h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
+                          <RefreshCw className={`h-3.5 w-3.5 ${busyAction === 'poll' || isPolling ? 'animate-spin' : ''}`} />
                           {t('payments.actions.checkTransferStatus', { defaultValue: 'Check transfer status' })}
                         </Button>
                         <Button
@@ -1508,7 +1508,7 @@ export default function AlgaPayPaymentsTab({
                           {t('payments.actions.startWriterRotation', {
                             defaultValue: 'Start transfer / writer rotation',
                           })}
-                          <ArrowUpRight className="ms-label h-3.5 w-3.5" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </AlertDescription>
@@ -1534,7 +1534,7 @@ export default function AlgaPayPaymentsTab({
                           disabled={busy}
                         >
                           {t('payments.actions.reauthorize', { defaultValue: 'Reauthorize connection' })}
-                          <ArrowUpRight className="ms-label h-3.5 w-3.5" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </AlertDescription>
@@ -1568,7 +1568,7 @@ export default function AlgaPayPaymentsTab({
             {/* Details grid: Capabilities + Terms & Fee schedule */}
             <div className="grid grid-cols-1 gap-block md:grid-cols-2">
               <Card id="algapay-capabilities-card">
-                <CardHeader className="p-card pb-head">
+                <CardHeader>
                   <div className="flex items-center justify-between gap-toolbar">
                     <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                       <ShieldCheck className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
@@ -1584,7 +1584,7 @@ export default function AlgaPayPaymentsTab({
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-card pt-label space-y-head">
+                <CardContent className="space-y-head">
                   <div className="space-y-label text-sm">
                     {CAPABILITY_KEYS.map((key) => {
                       const enabled = Boolean(connection.enabledCapabilities[key]);

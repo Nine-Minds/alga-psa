@@ -252,7 +252,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
           {trace.warnings.map((warning, index) => (
             <li
               key={`${warning.code}-${index}`}
-              className="flex items-start gap-toolbar rounded border border-warning/30 bg-warning/10 px-2 py-1 text-sm"
+              className="flex items-start gap-toolbar rounded border border-warning/30 bg-warning/10 px-inset-x py-fact text-sm"
               data-testid={`billing-warning-${warning.code}`}
             >
               <TriangleAlert className="mt-title h-4 w-4 shrink-0 text-warning" />
@@ -287,7 +287,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
             {/* With several attributed profiles each states the terms of its own
                 invoice profile: one headline value would read as if it covered the whole contract. */}
             {isMixed && (
-              <div className="pl-2 text-sm text-muted-foreground" data-testid={`billing-profile-terms-${profile.billingProfileId}`}>
+              <div className="pl-inset-x text-sm text-muted-foreground" data-testid={`billing-profile-terms-${profile.billingProfileId}`}>
                 {termsLabel(profile.terms)} · {termsSourceLabel(profile.terms.source)}
                 <div>{dueSentence(profile, workItemCaveat && profile.isDefault)}</div>
               </div>

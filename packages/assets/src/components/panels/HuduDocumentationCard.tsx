@@ -44,9 +44,9 @@ export const HuduDocumentationCard: React.FC<HuduDocumentationCardProps> = ({ as
   const title = t('huduDocumentationCard.title', { defaultValue: 'Hudu documentation' });
   const content = (
     <>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-board-card">
         {fields.map((field, idx) => (
-          <div key={`${field.label}-${idx}`} id={`hudu-doc-field-${idx}`} className="flex items-start gap-toolbar min-h-[24px]">
+          <div key={`${field.label}-${idx}`} id={`hudu-doc-field-${idx}`} className="flex items-start gap-toolbar min-h-6">
             <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{field.label}:</span>
             <span className="text-sm text-gray-900 flex-1 whitespace-pre-wrap break-words">
               {field.value === null || field.value === undefined || field.value === ''

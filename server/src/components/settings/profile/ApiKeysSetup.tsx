@@ -268,7 +268,7 @@ export default function ApiKeysSetup() {
             <div className="p-tile bg-gray-50 rounded-md">
               <Code className="text-sm break-all">{newKeyValue}</Code>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-toolbar sm:grid-cols-2">
               <Button
                 id="copy-api-key-button"
                 onClick={async () => {

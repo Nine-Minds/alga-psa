@@ -700,12 +700,13 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
     const write = vi.fn(async (file: { fileName: string }) =>
       file.fileName === 'voicemail.wav' ? { fileId: 'file-1' } : { skipped: 'attachment_limit_exceeded' });
     const settle = vi.fn(async (_ids: string[]) => {});
+    const refuse = vi.fn(async (_files: Array<{ id: string; reason: string }>) => {});
 
     const result = await processInboundEmailArtifactsBestEffort({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       scopeLabel: 'reply',
-      destination: { maxBytes: PNG.length, write, settle, abandon: vi.fn(), pending: vi.fn() },
+      destination: { maxBytes: PNG.length, write, settle, refuse, abandon: vi.fn(), pending: vi.fn() },
       emailData: buildEmailData({
         body: { text: '', html: '<p><img src="cid:inline-image-1" /></p>' },
         attachments: [
@@ -732,8 +733,14 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
       'voicemail.wav': 'success',
       'large.wav': `attachment_too_large:${PNG.length + 1}`,
     });
-    // Stored or refused, every attachment is accounted for.
-    expect(settle.mock.calls.flatMap(([ids]) => ids)).toEqual(expect.arrayContaining(['attachment-large']));
+    // Stored or refused, every attachment is accounted for. The inline copy has nothing to say:
+    // the image is stored under its embedded id.
+    expect(refuse.mock.calls.flatMap(([files]) => files)).toEqual([
+      { id: 'attachment-large', reason: 'too_large' },
+      { id: expect.stringMatching(/^embedded-cid-/), reason: 'too_many' },
+    ]);
+    expect(settle.mock.calls.flatMap(([ids]) => ids))
+      .toEqual(expect.arrayContaining(['attachment-wav-1', 'attachment-inline-1']));
   });
 });
 
@@ -965,25 +972,31 @@ describe('processInboundEmailArtifactsBestEffort — destination files pass the 
     const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
     const write = vi.fn(async (_file: { mimeType: string }) => ({ fileId: 'file-1' }));
     const settle = vi.fn(async (_ids: string[]) => {});
+    const refuse = vi.fn(async (_files: Array<{ id: string; reason: string }>) => {});
     await processInboundEmailArtifactsBestEffort({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       scopeLabel: 'reply',
-      destination: { maxBytes: 1024 * 1024, write, settle, abandon: vi.fn(), pending: vi.fn() },
+      destination: { maxBytes: 1024 * 1024, write, settle, refuse, abandon: vi.fn(), pending: vi.fn() },
       emailData: buildEmailData(overrides),
     });
-    return { write, settled: settle.mock.calls.flatMap(([ids]) => ids) };
+    return {
+      write,
+      settled: settle.mock.calls.flatMap(([ids]) => ids),
+      refused: refuse.mock.calls.flatMap(([files]) => files),
+    };
   }
 
   it.each([
     ['EXE', 'application/pdf', EXE, 'application/x-msdownload'],
     ['HTML', 'image/png', HTML, 'image/png'],
   ])('refuses %s labelled %s for good', async (_kind, label, bytes, named) => {
-    const { write, settled } = await runToDestination({ attachments: [file('bad', 'bad.bin', label, bytes)] });
+    const { write, settled, refused } = await runToDestination({ attachments: [file('bad', 'bad.bin', label, bytes)] });
 
     expect(write).not.toHaveBeenCalled();
     expect(rowFor('bad')).toMatchObject({ processing_status: 'skipped', error_message: `attachment_type_not_allowed:${named}` });
-    expect(settled).toEqual(['bad']);
+    expect(refused).toEqual([{ id: 'bad', reason: 'type' }]);
+    expect(settled).toEqual([]);
   });
 
   it.each([
@@ -992,13 +1005,13 @@ describe('processInboundEmailArtifactsBestEffort — destination files pass the 
   ])('refuses a mislabelled image embedded by %s, with no opaque fallback', async (_how, email) => {
     vi.stubEnv('STORAGE_LOCAL_ALLOWED_MIME_TYPES', 'application/pdf,application/octet-stream');
 
-    const { write, settled } = await runToDestination(email('image/png', EXE));
+    const { write, refused } = await runToDestination(email('image/png', EXE));
 
     expect(write).not.toHaveBeenCalled();
     expect(embeddedRow()).toMatchObject({
       processing_status: 'skipped', error_message: 'attachment_type_not_allowed:application/x-msdownload',
     });
-    expect(settled).toContain(embeddedRow().attachment_id);
+    expect(refused).toContainEqual({ id: embeddedRow().attachment_id, reason: 'type' });
   });
 
   it.each([
@@ -1041,5 +1054,58 @@ describe('processInboundEmailArtifactsBestEffort — destination files pass the 
     expect(write).not.toHaveBeenCalled();
     expect(rowFor('good')).toMatchObject({ processing_status: 'failed', error_message: 'storage config unavailable' });
     expect(settled).toEqual([]);
+  });
+});
+
+describe('conversation reply files that are refused', () => {
+  beforeEach(() => {
+    seedTables();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['attachment_too_large:26214401', 'too_large'],
+    ['attachment_limit_exceeded', 'too_many'],
+    ['attachment_type_not_allowed:application/x-msdownload', 'type'],
+    ['Embedded extraction only supports image MIME types', 'type'],
+    ['attachment_contains_reply_routing', 'security'],
+    ['attachment_invalid_name_or_type', 'invalid'],
+    ['Attachment missing filename', 'invalid'],
+    ['Unsupported attachment type: #microsoft.graph.itemAttachment', 'invalid'],
+    ['Inline/CID attachments referenced in body are handled by embedded extraction', null],
+    ['conversation_unavailable', null],
+  ])('reads the ledger text %s as %s', async (message, reason) => {
+    const { conversationFileRefusal } = await import('../inboundFileRefusal');
+    expect(conversationFileRefusal(message)).toBe(reason);
+  });
+
+  async function deliver(attachments: unknown[]) {
+    const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
+    const destination = {
+      maxBytes: 1024, write: vi.fn(async () => ({ fileId: 'file-1' })), settle: vi.fn(async () => {}),
+      refuse: vi.fn(async () => {}), abandon: vi.fn(), pending: vi.fn(),
+    };
+    await processInboundEmailArtifactsBestEffort({
+      tenantId: 'tenant-1', providerId: 'provider-1', scopeLabel: 'reply', destination,
+      emailData: buildEmailData({ attachments }),
+    });
+    return destination;
+  }
+
+  it('tells a refusal again from the ledger when the same reply is delivered again', async () => {
+    const large = { ...wavAttachment(), size: 2048 };
+    for (const destination of [await deliver([large]), await deliver([large])]) {
+      expect(destination.refuse.mock.calls).toEqual([[[{ id: large.id, reason: 'too_large' }]]]);
+      expect(destination.settle).not.toHaveBeenCalled();
+    }
+    expect(h.getTable('email_processed_attachments')).toHaveLength(1);
+  });
+
+  // Microsoft Graph can leave an attachment without a name.
+  it.each([undefined, null, ''])('refuses a file named %j as invalid', async (name) => {
+    const destination = await deliver([{ ...wavAttachment(), name }]);
+
+    expect(destination.write).not.toHaveBeenCalled();
+    expect(destination.refuse).toHaveBeenCalledWith([{ id: 'attachment-wav-1', reason: 'invalid' }]);
   });
 });

@@ -369,7 +369,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                           <Button
                             id={`preset-service-actions-${service.service_id}`}
                             variant="ghost"
-                            className="h-control w-control p-0"
+                            size="icon"
                           >
                             <span className="sr-only">
                               {t('common.actions.openMenu', { defaultValue: 'Open menu' })}
@@ -443,7 +443,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
             ) : (
               <>
                 <div className="mb-block">
-                  <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
+                  <div className="grid grid-cols-1 gap-toolbar max-h-60 overflow-y-auto border rounded p-inset">
                     {servicesAvailableToAdd.map(service => {
                       const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' });
                       const billingMethodOption = BILLING_METHOD_OPTIONS.find(opt => opt.value === service.billing_method);
@@ -453,7 +453,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                       return (
                         <div
                           key={service.service_id}
-                          className="flex items-center space-x-toolbar p-1 hover:bg-muted/50 rounded"
+                          className="flex items-center space-x-toolbar p-fact hover:bg-muted/50 rounded"
                         >
                           <div>
                             <Checkbox
@@ -491,7 +491,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-toolbar" />
+                  <Plus className="h-4 w-4" />
                   {t('services.hourlyPreset.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
@@ -523,7 +523,7 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
+              {!isSaving && <Save className="h-4 w-4" />}
             </Button>
           </div>
         </>

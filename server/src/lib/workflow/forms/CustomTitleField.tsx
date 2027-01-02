@@ -19,7 +19,7 @@ export const CustomTitleField = (props: FieldProps) => {
   }
 
   return (
-    <div className="mb-2">
+    <div className="mb-head">
       <h3 className="text-lg font-semibold text-[rgb(var(--color-primary-600))]">
         {title}
       </h3>

@@ -432,7 +432,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         </ListToolbarSurface>
 
         <ListCardBody className="min-h-0 overflow-y-auto">
-          {isLoading && <div className="text-sm text-gray-500 py-2">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
+          {isLoading && <div className="text-sm text-gray-500 py-list-row">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
 
           {!isLoading && events.length === 0 && (
             <div className="text-center text-sm text-gray-500 py-empty">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
@@ -490,7 +490,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   {eventDetail.event.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}
                 </div>
                 {eventDetail.event.schema_ref_conflict && (
-                  <div className="rounded border border-warning/30 bg-warning/10 p-2 text-[11px] text-warning-foreground">
+                  <div className="rounded border border-warning/30 bg-warning/10 p-inset text-[11px] text-warning-foreground">
                     {t('eventList.detail.schemaConflict', {
                       defaultValue: 'Schema ref conflict: catalog {{catalog}} vs submission {{submission}}',
                       catalog: eventDetail.event.schema_ref_conflict.catalog,
@@ -517,7 +517,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                       {launchSkips.map((skip, index) => (
                         <li
                           key={`${skip.workflowKey ?? skip.workflowName ?? 'workflow'}-${skip.reason}-${index}`}
-                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-fact"
+                          className="rounded border border-[rgb(var(--color-border-200))] p-inset space-y-fact"
                         >
                           <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="text-sm font-medium">
@@ -555,7 +555,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   </div>
                 )}
                 {eventDetail.run && (
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="text-xs text-gray-500">{t('eventList.detail.matchedRunLabel', { defaultValue: 'Matched run' })}</div>
                     <div id="workflow-event-detail-run-id" className="text-xs font-identifier">
                       {eventDetail.run.run_id}

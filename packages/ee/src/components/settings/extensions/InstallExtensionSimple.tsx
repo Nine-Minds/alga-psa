@@ -14,15 +14,15 @@ export default function InstallExtension() {
   const { t } = useTranslation('msp/extensions');
 
   return (
-    <div className="p-6">
+    <div className="p-card">
       <PageHeader
-        className="mb-6"
+        className="mb-block"
         back={<BackNav href="/msp/settings/extensions" backTo="extensions" />}
         title={t('installer.title')}
       />
       
-      <div className="text-center py-8">
-        <h3 className="text-lg font-medium text-gray-900 mb-2">{t('installer.unavailable.title')}</h3>
+      <div className="text-center py-empty">
+        <h3 className="text-lg font-medium text-gray-900 mb-head">{t('installer.unavailable.title')}</h3>
         <p className="text-gray-600">
           {t('installer.unavailable.description')}
         </p>

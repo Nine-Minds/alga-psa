@@ -98,7 +98,7 @@ export function RosterScopeNote({ scope, t }: { scope: ReportRosterScope; t: Tra
   return (
     <p
       id="reports-roster-scope"
-      className="rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-xs text-[rgb(var(--color-text-600))]"
+      className="rounded-md bg-[rgb(var(--color-border-100))] p-inset text-xs text-[rgb(var(--color-text-600))]"
     >
       {scope === 'self'
         ? t('reportsPage.rosterScope.self', {

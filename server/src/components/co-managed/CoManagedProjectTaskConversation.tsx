@@ -135,7 +135,7 @@ export default function CoManagedProjectTaskConversation({ resource: input, onUn
         // Own-ness is decided from the verified actor the server returned, never from a client-held id.
         const own = item.author?.kind === 'user' && item.author.tenant === state.actor.tenant && item.author.id === state.actor.userId;
         const writable = !item.deleted && item.revision !== null && state.writeAudiences.includes(item.audience);
-        return <li key={id} id={id} className="space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+        return <li key={id} id={id} className="space-y-head rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
           <div className="flex flex-wrap items-baseline justify-between gap-toolbar">
             <p className="text-sm font-medium">{item.author?.displayName || t('coManaged.conversation.restrictedAuthor', { defaultValue: 'Author hidden' })}
               {item.author?.organizationName && <span className="font-normal text-muted-foreground"> · {item.author.organizationName}</span>}</p>

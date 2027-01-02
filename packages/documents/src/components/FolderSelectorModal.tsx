@@ -216,7 +216,7 @@ export default function FolderSelectorModal({
           key={folder}
           type="button"
           onClick={() => setSelectedFolder(folder)}
-          className={`block w-full text-left px-3 py-2 text-sm rounded hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
+          className={`block w-full text-left px-inset-x py-list-row text-sm rounded hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
             selectedFolder === folder ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] font-medium border-l-2 border-[rgb(var(--color-primary-500))]' : 'text-gray-700 dark:text-[rgb(var(--color-text-400))]'
           }`}
           style={{ paddingLeft: `${(depth + 1) * 12 + 12}px` }}
@@ -285,7 +285,7 @@ export default function FolderSelectorModal({
               </label>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-head">
               <Input
                 id="new-folder-name-input"
                 type="text"
@@ -339,7 +339,7 @@ export default function FolderSelectorModal({
                 type="button"
                 onClick={handleToggleShowAll}
                 disabled={loading}
-                className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
+                className={`flex items-center gap-toolbar text-xs px-inset-x py-fact rounded transition-colors ${
                   showAllFolders
                     ? 'text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))]'
                     : 'text-gray-500 dark:text-[rgb(var(--color-text-400))] hover:text-gray-700 dark:hover:text-[rgb(var(--color-text-600))]'
@@ -365,7 +365,7 @@ export default function FolderSelectorModal({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md p-2 space-y-1">
+        <div className="flex-1 overflow-y-auto border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md p-inset space-y-fact">
           {loading ? (
             <div className="text-center py-empty text-gray-500">
               {tDoc('folderSelector.loading', 'Loading folders...')}
@@ -377,7 +377,7 @@ export default function FolderSelectorModal({
                 <button
                   type="button"
                   onClick={() => setSelectedFolder(null)}
-                  className={`block w-full text-left px-3 py-2 text-sm rounded hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
+                  className={`block w-full text-left px-inset-x py-list-row text-sm rounded hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
                     selectedFolder === null ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] font-medium border-l-2 border-[rgb(var(--color-primary-500))]' : 'text-gray-700 dark:text-[rgb(var(--color-text-400))]'
                   }`}
                 >

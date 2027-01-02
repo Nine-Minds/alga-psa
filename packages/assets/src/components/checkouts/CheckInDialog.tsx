@@ -243,7 +243,7 @@ export function CheckInDialog({
           {holderSummary ? (
             <div
               id={`${id}-holder-summary`}
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-sm text-[rgb(var(--color-text-700))]"
             >
               {holderSummary}
             </div>
@@ -308,7 +308,7 @@ export function CheckInDialog({
             <div
               id={`${id}-error`}
               role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
+              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]"
             >
               {errorMessage}
             </div>

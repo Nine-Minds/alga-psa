@@ -268,7 +268,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
 
           <div className="space-y-label">
             <Label>{t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}</Label>
-            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-inset">
               {services.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
               ) : (
@@ -291,7 +291,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
             <TextArea id="hb-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
           </div>
 
-          <div className="flex items-center justify-between rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2">
+          <div className="flex items-center justify-between rounded-md bg-[rgb(var(--color-border-100))] p-inset">
             <span className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.totalLabel', { defaultValue: 'Total' })}</span>
             <span className="text-base font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
               {formatCurrencyFromMinorUnits(total, undefined, currencyCode)}

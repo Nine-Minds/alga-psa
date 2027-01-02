@@ -79,7 +79,7 @@ export function CaptureFormsList({
       keep: 1,
       sortable: false,
       render: (value: boolean, record: IMarketingCaptureForm) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-toolbar">
           <Badge variant={value ? 'success' : 'default-muted'} size="sm">
             {value ? t('marketing.forms.active', 'active') : t('marketing.forms.inactive', 'inactive')}
           </Badge>
@@ -98,7 +98,7 @@ export function CaptureFormsList({
       keep: 2,
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-toolbar">
           <span className="truncate text-xs text-[rgb(var(--color-text-400))]">
             {`/api/marketing/capture/${tenant ?? '{tenant}'}/${record.slug}`}
           </span>

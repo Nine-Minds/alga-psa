@@ -431,7 +431,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
                 </p>
               )}
               {serviceTypeChoice === 'restricted' && (
-                <div className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+                <div className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                   {serviceTypes.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {t('clientCreditDrawdownSettings.noServiceTypes', { defaultValue: 'No service types configured.' })}
