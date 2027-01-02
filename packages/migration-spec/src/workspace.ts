@@ -1650,6 +1650,8 @@ export const AMP_WORKSPACE_FIELDS = {
     block_package_record_id: { kind: 'reference', target: 'hour_blocks', required: true },
     time_package_record_id: { kind: 'reference', target: 'time_records', required: true },
     minutes: { kind: 'integer', required: true },
+    /** The prepaid contract line a standalone block's draw was billed against. */
+    prepaid_contract_line_package_record_id: { kind: 'reference', target: 'contract_lines' },
   },
   hour_block_services: {
     block_package_record_id: { kind: 'reference', target: 'hour_blocks', required: true },

@@ -21,6 +21,7 @@ vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: vi.fn(async (_callback, existing) => _callback(existing)),
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => conn(t),
+    subquery: (t: string) => conn(t),
     unscoped: (t: string) => conn(t),
     // These tests supply already-priced rows; SQL price selection has its own DB coverage.
     tenantJoinFirstMatching: (q: any) => q,
@@ -67,10 +68,13 @@ function createChainableQuery<T>(result: T, whereCalls: Array<unknown[]>): any {
   builder.where = vi.fn(handleWhere);
   builder.andWhere = vi.fn(handleWhere);
   builder.orWhere = vi.fn(handleWhere);
+  builder.whereExists = vi.fn(() => builder);
+  builder.whereNotExists = vi.fn(() => builder);
   builder.whereIn = vi.fn(() => builder);
   builder.whereNull = vi.fn(() => builder);
   builder.whereNotNull = vi.fn(() => builder);
   builder.whereRaw = vi.fn((...args: any[]) => { whereCalls.push(['whereRaw', ...args]); return builder; });
+  builder.orWhereRaw = vi.fn((...args: any[]) => { whereCalls.push(['orWhereRaw', ...args]); return builder; });
   builder.select = vi.fn(() => builder);
   builder.first = vi.fn(async () => null);
   builder.raw = vi.fn(() => 'RAW');

@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant, getConnection, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { IHourBlock } from '@alga-psa/types';
-import { reconcileLineAllocations } from '@alga-psa/shared/billingClients/hourBlockService';
+import { lockHourBlockClientPools, reconcileLineAllocations } from '@alga-psa/shared/billingClients/hourBlockService';
 import { toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { deriveClientContractStatus } from '@alga-psa/shared/billingClients/clientContractStatus';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '@alga-psa/billing/lib/prepaidBlockDates';
@@ -18,6 +18,7 @@ const tenantScopedTable = (trx: Knex.Transaction, table: string, tenant: string)
 
 interface ContractEndBlock {
   block_id: string;
+  client_id: string;
   contract_line_id: string;
   client_contract_id: string;
   end_date: string | null;
@@ -51,7 +52,7 @@ async function findContractEndBlocks(
       .orWhere((ended: Knex.QueryBuilder) => ended.whereNotNull('cc.end_date').where('cc.end_date', '<', businessDate)));
   if (clientId) query.where('hb.client_id', clientId);
   const rows: Array<Record<string, any>> = await query.select(
-    'hb.block_id', 'hb.contract_line_id', 'cc.client_contract_id', 'cc.is_active', 'cc.start_date', 'cc.end_date',
+    'hb.block_id', 'hb.client_id', 'hb.contract_line_id', 'cc.client_contract_id', 'cc.is_active', 'cc.start_date', 'cc.end_date',
     'cc.status as renewal_status', 'ct.status as contract_status',
   );
 
@@ -72,6 +73,7 @@ async function findContractEndBlocks(
     if (status === 'expired' && row.renewal_status === 'renewing') continue;
     result.push({
       block_id: row.block_id,
+      client_id: row.client_id,
       contract_line_id: row.contract_line_id,
       client_contract_id: row.client_contract_id,
       end_date: toDateOnly(row.end_date),
@@ -136,24 +138,24 @@ export async function expiredHourBlocksHandler(data: ExpiredHourBlocksJobData): 
         // Prepaid Block lock order: a contract line's config row is locked
         // BEFORE any of its blocks. Peek (unlocked) at the candidate contract
         // lines, lock their config rows in line-id order, then lock blocks below.
-        let peek = tenantScopedTable(trx, 'hour_blocks', tenantId)
+        const peek = tenantScopedTable(trx, 'hour_blocks', tenantId)
           .where('status', 'active')
           .whereNotNull('expiration_date')
-          .whereNotNull('contract_line_id')
           .where('expiration_date', '<', today)
-          .where('remaining_minutes', '>', 0)
-          .distinct('contract_line_id');
+          .where('remaining_minutes', '>', 0);
         if (clientId) {
-          peek = peek.where('client_id', clientId);
+          peek.where('client_id', clientId);
         }
-        const peekedLineIds: string[] = (await peek).map((r: { contract_line_id: string }) => r.contract_line_id);
+        const dateCandidates: Array<{ block_id: string; client_id: string; contract_line_id: string | null }> =
+          await peek.select('block_id', 'client_id', 'contract_line_id');
 
         // Contract-end candidates (unlocked peek, re-verified on the locked rows below).
         const businessDate = await resolvePrepaidBlockBusinessDate(trx, tenantId);
         const contractEndCandidates = await findContractEndBlocks(trx, tenantId, businessDate, clientId);
         const contractEndByBlock = new Map(contractEndCandidates.map((c) => [c.block_id, c] as const));
 
-        const lockLineIds = [...new Set([...peekedLineIds, ...contractEndCandidates.map((c) => c.contract_line_id)])].sort();
+        const candidates = [...dateCandidates, ...contractEndCandidates];
+        const lockLineIds = [...new Set(candidates.flatMap((c) => c.contract_line_id ? [c.contract_line_id] : []))].sort();
         if (lockLineIds.length > 0) {
           await tenantScopedTable(trx, 'contract_line_prepaid_blocks', tenantId)
             .whereIn('contract_line_id', lockLineIds)
@@ -162,34 +164,23 @@ export async function expiredHourBlocksHandler(data: ExpiredHourBlocksJobData): 
             .select('contract_line_id');
         }
 
-        // Lock the candidates (canonical block_id order — the same order
-        // allocateTimeEntry/unfinalize lock hour_blocks in) so the eligibility
-        // check and the expired transition are one serialized step: a
-        // concurrent allocation either already holds/queued on these locks
-        // (this query waits, then re-evaluates the committed row) or runs
-        // after this transaction commits and no longer sees the block as
-        // active. Pre-fix, an allocation could commit against a block between
-        // this check and the update below (review run b2b3038e).
-        let query = (tenantScopedTable(trx, 'hour_blocks', tenantId) as Knex.QueryBuilder<IHourBlock, IHourBlock[]>)
+        // Take the full shared pools before any block transitions or redraws.
+        await lockHourBlockClientPools(trx, tenantId, candidates.map((candidate) => candidate.client_id));
+        const expiredBlocks: IHourBlock[] = await tenantScopedTable(trx, 'hour_blocks', tenantId)
+          .whereIn('block_id', [...new Set(candidates.map((candidate) => candidate.block_id))])
           .where('status', 'active')
           .where('remaining_minutes', '>', 0)
-          .where((qb: Knex.QueryBuilder) => {
-            qb.where((expired: Knex.QueryBuilder) => expired.whereNotNull('expiration_date').where('expiration_date', '<', today));
-            if (contractEndByBlock.size > 0) qb.orWhereIn('block_id', [...contractEndByBlock.keys()]);
-          })
-          .orderBy('block_id', 'asc')
-          .forUpdate();
-
-        if (clientId) {
-          query = query.where('client_id', clientId);
-        }
-
-        const expiredBlocks: IHourBlock[] = await query;
+          .orderBy('block_id', 'asc');
 
         console.log(`Found ${expiredBlocks.length} hour blocks to expire`);
 
         const now = new Date().toISOString();
-        const expiredLineIds = new Set<string>();
+        const expiredLineClients = new Map<string, Set<string>>();
+        const recordAffectedLine = (lineId: string, affectedClientId: string) => {
+          const clients = expiredLineClients.get(lineId) ?? new Set<string>();
+          clients.add(affectedClientId);
+          expiredLineClients.set(lineId, clients);
+        };
         const contractEndLineIds = new Set<string>();
         let contractEndCount = 0;
         for (const block of expiredBlocks) {
@@ -197,7 +188,7 @@ export async function expiredHourBlocksHandler(data: ExpiredHourBlocksJobData): 
           // Re-verify on the locked row: a renewal may have re-owned the block since the peek.
           if (contractEnd && block.contract_line_id === contractEnd.contract_line_id
             && block.client_contract_id === contractEnd.client_contract_id) {
-            expiredLineIds.add(block.contract_line_id);
+            recordAffectedLine(block.contract_line_id, block.client_id);
             contractEndLineIds.add(block.contract_line_id);
             contractEndCount += 1;
             await tenantScopedTable(trx, 'hour_blocks', tenantId)
@@ -227,7 +218,7 @@ export async function expiredHourBlocksHandler(data: ExpiredHourBlocksJobData): 
           // Not a contract-end block after all: only a date-expired one belongs in the loop below.
           const expirationDay = block.expiration_date ? toCalendarDateString(block.expiration_date) : null;
           if (!expirationDay || expirationDay >= today) continue;
-          if (block.contract_line_id) expiredLineIds.add(block.contract_line_id);
+          if (block.contract_line_id) recordAffectedLine(block.contract_line_id, block.client_id);
           await tenantScopedTable(trx, 'hour_blocks', tenantId)
             .where({ tenant: tenantId, block_id: block.block_id })
             .update({ status: 'expired', updated_at: now });
@@ -258,8 +249,10 @@ export async function expiredHourBlocksHandler(data: ExpiredHourBlocksJobData): 
           await cancelScheduledIssuances(trx, tenantId, lineId, 'Contract ended; the line\'s blocks were forfeited');
         }
 
-        for (const lineId of [...expiredLineIds].sort()) {
-          await reconcileLineAllocations(trx, tenantId, lineId);
+        for (const lineId of [...expiredLineClients.keys()].sort()) {
+          for (const affectedClientId of expiredLineClients.get(lineId) ?? []) {
+            await reconcileLineAllocations(trx, tenantId, lineId, affectedClientId);
+          }
         }
 
         console.log(`Successfully processed ${expiredBlocks.length} hour blocks (${contractEndCount} forfeited at contract end)`);

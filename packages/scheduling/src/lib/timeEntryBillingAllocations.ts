@@ -133,7 +133,7 @@ export async function reconcileTimeEntryBillingAllocations(
 
   // --- Hour-block burn logic ---
   // The burn target is resolved inside the shared engine: a Prepaid Block
-  // line's entries draw that line's contract blocks; entries not covered by
+  // line's entries draw that line's contract blocks and paid standalone blocks; entries not covered by
   // any contract line draw ad-hoc blocks; entries covered by any other
   // contract line draw nothing (contracts always win). Block burn is best-effort on save:
   // a failure is logged, never aborts the entry save, and the nightly
@@ -152,7 +152,7 @@ export async function reconcileTimeEntryBillingAllocations(
       const savedEntryId = resultingEntry?.entry_id;
       if (entry_id && savedEntryId) {
         // Update: reverse then re-allocate (clean FIFO, no delta).
-        await reverseTimeEntryAllocations(burnTrx, tenant, savedEntryId);
+        await reverseTimeEntryAllocations(burnTrx, tenant, savedEntryId, newClientId);
       }
       if (resultingEntry && resultingEntry.service_id && (resultingEntry.billable_duration || 0) > 0) {
         // The saved entry's client was resolved above for the bucket draw; nothing in this

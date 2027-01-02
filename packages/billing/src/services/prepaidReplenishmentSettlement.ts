@@ -3,9 +3,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { computePrepaidBlockExpirationDate } from '../lib/prepaidBlockDates';
-import { reconcileLineAllocations } from '@alga-psa/shared/billingClients/hourBlockService';
 import {
-  lockInvoiceBlocksWithLineSiblings,
+  lockInvoiceBlockPools,
+  redrawContractLines,
   lockPrepaidBlockOwnersForInvoice,
   releaseAndVoidLinkedBlock,
   scheduleExpiryIssuanceForActivatedBlock,
@@ -110,7 +110,7 @@ export async function activateHourBlocksForFinalizedInvoice(
 ): Promise<void> {
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     // Lock order (plan Risk 6): Prepaid Block config + issuance rows FIRST,
-    // then every block of the affected lines plus the invoice-linked blocks in
+    // then every block of the affected client pools in
     // one canonical block_id-ordered statement (the same order every other
     // hour_blocks check-then-act site locks in; see selectEligibleBlocks in
     // shared/billingClients/hourBlockService), all inside the transaction that
@@ -118,8 +118,8 @@ export async function activateHourBlocksForFinalizedInvoice(
     // transaction and the activation UPDATE did not re-check status, so a
     // void/expire committing in between resurrected the block to `active` on
     // top of the void audit.
-    const { contractLineIds } = await lockPrepaidBlockOwnersForInvoice(trx, tenant, invoiceId);
-    const linkedBlocks = await lockInvoiceBlocksWithLineSiblings(trx, tenant, invoiceId, contractLineIds);
+    await lockPrepaidBlockOwnersForInvoice(trx, tenant, invoiceId);
+    const linkedBlocks = await lockInvoiceBlockPools(trx, tenant, invoiceId);
     const pendingBlocks = linkedBlocks.filter((b) => b.status === 'pending');
 
     if (pendingBlocks.length === 0) {
@@ -274,9 +274,7 @@ export async function activateHourBlocksForFinalizedInvoice(
         );
       }
     }
-    for (const lineId of [...linesToRedraw].sort()) {
-      await reconcileLineAllocations(trx, tenant, lineId);
-    }
+    await redrawContractLines(trx, tenant, linkedBlocks, linesToRedraw);
     console.log(`Activated ${pendingBlocks.length} pending hour block(s) from invoice ${invoiceId}`);
   });
 }

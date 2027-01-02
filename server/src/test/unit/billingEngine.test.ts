@@ -54,6 +54,7 @@ vi.mock("@alga-psa/db", () => ({
   ),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
+    subquery: (t: string) => conn(t),
     // These tests supply already-priced rows; SQL price selection has its own DB coverage.
     tenantJoinFirstMatching: (q: any) => q,
     tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
@@ -308,9 +309,12 @@ describe("BillingEngine", () => {
     builder.where = vi.fn().mockImplementation(handleWhere);
     builder.andWhere = vi.fn().mockImplementation(handleWhere);
     builder.orWhere = vi.fn().mockImplementation(handleWhere);
+    builder.whereExists = vi.fn().mockReturnThis();
+    builder.whereNotExists = vi.fn().mockReturnThis();
     builder.whereBetween = vi.fn().mockImplementation(() => builder);
     builder.whereNull = vi.fn().mockImplementation(() => builder);
     builder.whereRaw = vi.fn().mockImplementation(() => builder);
+    builder.orWhereRaw = vi.fn().mockImplementation(() => builder);
     builder.whereNotNull = vi.fn().mockImplementation(() => builder);
     builder.whereIn = vi.fn().mockImplementation(() => builder);
     builder.groupBy = vi.fn().mockImplementation(() => builder);

@@ -179,7 +179,10 @@ function createQueryBuilder(rows: Row[], raw: (sql: string) => string, tableName
       resultRows = resultRows.filter((row) => !values.includes(row[normalizeColumn(column)]));
       return builder;
     }),
+    // These fixtures have no marked allocations to exclude.
+    whereNotExists: vi.fn(() => builder),
     whereRaw: vi.fn((sql: string) => {
+      if (tableName === 'hour_block_time_allocations' && sql === '?? = ?? AND ?? = ??') return builder;
       const commercialOnly = commercialTimeEntryRowFilter(sql);
       if (!commercialOnly) throw new Error(`Unsupported whereRaw expression: ${sql}`);
       resultRows = resultRows.filter(commercialOnly);
@@ -400,6 +403,7 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: mocks.withTransaction,
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => conn(t).where({ tenant }),
+    subquery: (t: string) => conn(t),
     unscoped: (t: string) => conn(t),
     tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
       o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),

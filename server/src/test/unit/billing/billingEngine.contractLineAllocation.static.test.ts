@@ -25,11 +25,12 @@ describe("billingEngine allocation and regression guards", () => {
     "utf8",
   );
 
-  it("T028: time query has no unconditional null-line fallback and gates null-line allocation by unique service matches", () => {
+  it("T028: time query gates null-line allocation by a marked draw or a unique service match", () => {
     expect(source).toContain(
-      'this.whereNull("time_entries.contract_line_id").whereIn(',
+      'this.whereNull("time_entries.contract_line_id").andWhere(',
     );
-    expect(source).toContain("uniquelyAssignableServiceIds");
+    expect(source).toContain("this.whereExists(markedDraws)");
+    expect(source).toMatch(/this\.whereNotExists\(anyMarkedDraw\)\s+\.whereIn\("time_entries\.service_id", uniquelyAssignableServiceIds\)/);
   });
 
   it("T029: usage query has no unconditional null-line fallback and gates null-line allocation by unique service matches", () => {

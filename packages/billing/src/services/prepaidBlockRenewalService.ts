@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import { reconcileLineAllocations } from '@alga-psa/shared/billingClients/hourBlockService';
+import { lockHourBlockClientPools, reconcileLineAllocations } from '@alga-psa/shared/billingClients/hourBlockService';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '../lib/prepaidBlockDates';
 import {
   EXPIRY_REPLACED_BY_RENEWAL_BLOCK_REASON,
@@ -228,13 +228,13 @@ export async function reownBlocksForRenewalActivation(
   const businessDate = await resolvePrepaidBlockBusinessDate(trx, tenant);
 
   // Unlocked peek: which source lines have unexpired blocks, and which new lines could take them.
-  const peeked: Array<{ contract_line_id: string }> = await table(trx, tenant, 'hour_blocks')
+  const peeked: Array<{ contract_line_id: string; client_id: string }> = await table(trx, tenant, 'hour_blocks')
     .where({ client_contract_id: input.sourceClientContractId })
     .whereNotNull('contract_line_id')
     .whereIn('status', ['active', 'pending'])
     .where((qb: Knex.QueryBuilder) => qb.whereNull('expiration_date').orWhere('expiration_date', '>=', businessDate))
-    .distinct('contract_line_id');
-  const sourceLineIds = peeked.map((r) => r.contract_line_id).sort();
+    .distinct('contract_line_id', 'client_id');
+  const sourceLineIds = [...new Set(peeked.map((r) => r.contract_line_id))].sort();
   if (sourceLineIds.length === 0) return result;
 
   const targetLineIds = await blockLineIds(trx, tenant, input.renewalContractId, {});
@@ -259,15 +259,18 @@ export async function reownBlocksForRenewalActivation(
     .forUpdate()
     .select('contract_line_id');
 
-  // 2. Blocks, canonical block_id order; eligibility is re-evaluated on the locked rows.
+  // 2. Lock the full pools before changing ownership and re-drawing time.
+  const poolClients = [...new Set(peeked.map((row) => row.client_id))].sort();
+  await lockHourBlockClientPools(trx, tenant, poolClients);
   const locked: Array<{
-    block_id: string; contract_line_id: string; status: string; expiration_date: unknown;
+    block_id: string; client_id: string; contract_line_id: string; status: string; expiration_date: unknown;
   }> = await table(trx, tenant, 'hour_blocks')
     .where({ client_contract_id: input.sourceClientContractId })
+    .whereIn('client_id', poolClients)
     .whereIn('contract_line_id', [...lineMap.keys()])
     .orderBy('block_id', 'asc')
     .forUpdate()
-    .select('block_id', 'contract_line_id', 'status', 'expiration_date');
+    .select('block_id', 'client_id', 'contract_line_id', 'status', 'expiration_date');
   const movable = locked.filter((b) => {
     if (b.status !== 'active' && b.status !== 'pending') return false;
     const expiration = toDateOnly(b.expiration_date);
@@ -366,7 +369,12 @@ export async function reownBlocksForRenewalActivation(
   // 4. Re-draw each affected line (canonical line order).
   const affected = new Set<string>([...movedByTargetLine.keys(), ...result.reowned.map((m) => m.fromLineId)]);
   for (const lineId of [...affected].sort()) {
-    await reconcileLineAllocations(trx, tenant, lineId);
+    const clients = new Set(movable
+      .filter((block) => block.contract_line_id === lineId || lineMap.get(block.contract_line_id) === lineId)
+      .map((block) => block.client_id));
+    for (const clientId of [...clients].sort()) {
+      await reconcileLineAllocations(trx, tenant, lineId, clientId);
+    }
   }
   return result;
 }

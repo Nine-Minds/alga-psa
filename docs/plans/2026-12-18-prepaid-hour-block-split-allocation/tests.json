@@ -1,0 +1,26 @@
+[
+  {
+    "id": "T001",
+    "featureIds": ["F001"],
+    "description": "Save one 60-minute entry against eligible blocks with 30 and 90 minutes available; verify two 30-minute draws, matching balances, and one time-entry row.",
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "featureIds": ["F001", "F003"],
+    "description": "Check earliest expiry over purchase age, oldest-first expiry ties, identical or all-services scopes, and exclusion of ineligible or unrelated grants.",
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "featureIds": ["F002"],
+    "description": "Invoice a mixed-funded entry and verify only uncovered minutes can be billed as prepaid overage, with no second charge for covered minutes.",
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "featureIds": ["F003"],
+    "description": "Edit and delete the entry and reconcile twice; verify reversible balances, no duplicate allocations, and no lost or negative minutes.",
+    "implemented": true
+  }
+]

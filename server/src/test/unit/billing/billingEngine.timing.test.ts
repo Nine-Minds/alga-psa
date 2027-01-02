@@ -24,18 +24,20 @@ const withRawKnex = (impl: (tableName: string) => any) =>
 
 const buildQuery = (firstResult: any, selectResult: any = []) => {
   const builder: any = {};
-  builder.where = vi.fn().mockImplementation((condition: any) => {
+  const where = (condition: any) => {
     if (typeof condition === "function") {
-      condition({
-        whereNull: vi.fn().mockReturnThis(),
-        orWhere: vi.fn().mockReturnThis(),
-      });
+      condition.call(builder, builder);
     }
     return builder;
-  });
+  };
+  builder.where = vi.fn(where);
+  builder.orWhere = vi.fn(where);
   builder.andWhere = vi.fn().mockImplementation(() => builder);
   builder.whereNull = vi.fn().mockImplementation(() => builder);
+  builder.whereNotNull = vi.fn().mockImplementation(() => builder);
+  builder.whereNotExists = vi.fn().mockImplementation(() => builder);
   builder.whereRaw = vi.fn().mockImplementation(() => builder);
+  builder.orWhereRaw = vi.fn().mockImplementation(() => builder);
   builder.whereIn = vi.fn().mockImplementation(() => builder);
   builder.orderBy = vi.fn().mockImplementation(() => builder);
   builder.join = vi.fn().mockImplementation(() => builder);

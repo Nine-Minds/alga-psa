@@ -4,7 +4,8 @@ import knexLib from 'knex';
 import type { Knex } from 'knex';
 import { BillingEngine } from '../src/lib/billing/billingEngine';
 import { persistInvoiceCharges } from '../src/services/invoiceService';
-import { applyPrepaidCoverage } from '../src/lib/billing/chargeResolution/prepaidBlockRules';
+import { applyPrepaidCoverage, selectHourBlockDrawRows } from '../src/lib/billing/chargeResolution/prepaidBlockRules';
+import { aggregateHourBlockBurnRows } from '../src/lib/billing/compute/computeHourBlockCharges';
 
 // Guarded DB test for Prepaid Block invoicing (engine + persistence). Run with
 // HOUR_BLOCK_DB_TESTS=1 (see hourBlockService.db.test.ts for the env vars).
@@ -112,9 +113,10 @@ async function insertBlock(w: World, status: 'active' | 'pending' | 'expired', t
   return blockId;
 }
 
-async function allocate(w: World, blockId: string, entryId: string, minutes: number) {
+async function allocate(w: World, blockId: string, entryId: string, minutes: number, prepaidLineId: string | null = null) {
   await w.db('hour_block_time_allocations').insert({
     tenant: w.tenant, allocation_id: uuidv4(), block_id: blockId, time_entry_id: entryId, minutes,
+    prepaid_contract_line_id: prepaidLineId,
   });
 }
 
@@ -184,6 +186,65 @@ describe.runIf(enabled)('Prepaid Block invoicing (engine)', () => {
         [partial, 30],
         [plain, 45],
       ]);
+    } finally {
+      await teardown(w);
+    }
+  });
+
+  it('uses marked standalone draws exactly once in current prepaid invoice readers', async () => {
+    const w = await setup();
+    try {
+      const contract = await insertBlock(w, 'active');
+      const grant = uuidv4();
+      await w.db('hour_blocks').insert({
+        tenant: w.tenant, block_id: grant, client_id: w.clientId, service_id: w.serviceId,
+        total_minutes: 120, remaining_minutes: 15, hourly_rate: 11000, purchase_amount: 0,
+        currency_code: 'EUR', status: 'active', source_type: 'grant',
+        purchased_at: '2026-03-01T00:00:00Z', expiration_date: '2026-03-31',
+      });
+      const assigned = await insertEntry(w, 90, 0);
+      const inferred = await insertEntry(w, 60, 2);
+      const standalone = await insertEntry(w, 15, 4);
+      await w.db('time_entries').where({ tenant: w.tenant }).whereIn('entry_id', [inferred, standalone])
+        .update({ contract_line_id: null });
+      await allocate(w, contract, assigned, 30);
+      await allocate(w, grant, assigned, 30, w.lineId);
+      await allocate(w, grant, inferred, 60, w.lineId);
+      await allocate(w, grant, standalone, 15);
+
+      const engine = BillingEngine.forTransaction(w.db as any, w.tenant) as any;
+      const activity = [
+        { sourceId: assigned, billableMinutes: 90 },
+        { sourceId: inferred, billableMinutes: 60 },
+        { sourceId: standalone, billableMinutes: 15 },
+      ];
+      const rows = await engine.loadPrepaidCoverageRows(w.lineId, activity.map((entry) => entry.sourceId));
+      expect(applyPrepaidCoverage(activity, rows)).toEqual([
+        { sourceId: assigned, billableMinutes: 30 },
+        { sourceId: standalone, billableMinutes: 15 },
+      ]);
+      const period = { startDate: '2026-03-01T00:00:00Z', endDate: '2026-04-01T00:00:00Z' };
+      const drawRows = await engine.loadHourBlockDrawRows(
+        w.clientId, { client_contract_line_id: w.lineId, contract_line_id: w.lineId },
+        { servicePeriodStartExclusive: period.startDate, servicePeriodEndExclusive: period.endDate },
+      );
+      const draws = aggregateHourBlockBurnRows(selectHourBlockDrawRows(drawRows));
+      expect(draws).toHaveLength(2);
+      expect(draws).toEqual(expect.arrayContaining([
+        expect.objectContaining({ block_id: contract, hours_used: 0.5, covered_entry_ids: [] }),
+        expect.objectContaining({ block_id: grant, hours_used: 1.5, covered_entry_ids: [inferred] }),
+      ]));
+      expect(await engine.calculateHourBlockUsageCharges(w.clientId, period)).toEqual([
+        expect.objectContaining({ block_id: grant, hoursUsed: 0.25, coveredEntryIds: [standalone] }),
+      ]);
+
+      // Even if live catalog attribution no longer finds the prepaid line,
+      // general billing must not price a marked inferred entry's overage.
+      await w.db('contract_line_services').where({ tenant: w.tenant, contract_line_id: w.lineId }).delete();
+      await w.db('time_entries').where({ tenant: w.tenant, entry_id: assigned }).update({ contract_line_id: null });
+      await w.db('time_entries').where({ tenant: w.tenant, entry_id: standalone }).update({ billable_duration: 30 });
+      expect(await engine.calculateUnresolvedNonContractCharges(w.clientId, period, { invoiceCurrency: 'EUR' }))
+        .toEqual([expect.objectContaining({ type: 'time', entryId: standalone, duration: 0.25 })]);
     } finally {
       await teardown(w);
     }

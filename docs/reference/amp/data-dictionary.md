@@ -577,6 +577,7 @@ Further fields on entities described above:
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
 | `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
+| `hour_block_allocations` | `prepaid_contract_line_package_record_id` (2.20) |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -1082,6 +1083,15 @@ rewrites; the hash of the restored content differs from `snapshot_hash`.
 | `reversal_reason` | Why an approval was reversed |
 | `reversed_at` | When it was reversed |
 | `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
+
+### Prepaid funding line of an hour block draw (AMP 2.20)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `hour_block_allocations` | `prepaid_contract_line_package_record_id` | reference to `contract_lines` | `NULL` | The prepaid contract line a standalone block's draw was billed against; the block itself keeps its own owner |
+
+A package in which no draw names such a line declares an earlier version and has no such column, in the package and
+in the CSV bundle. A package without the column restores every draw with `NULL`.
 
 ### Price book, cadence and work item fields
 
