@@ -1741,6 +1741,66 @@
   },
   {
     "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/entered_at",
+    "reason": "alga-2026-0003823. Creation timestamps are server-owned. Historical ticket creation accepts the original opening timestamp."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/entered_at",
+    "reason": "alga-2026-0003823. Creation timestamps are server-owned. Historical ticket creation accepts the original opening timestamp."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/assigned_team_id",
+    "reason": "alga-2026-0003823. Team assignment and removal use their dedicated update-authorized endpoints, which coordinate the primary assignee and ticket resources."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/assigned_team_id",
+    "reason": "alga-2026-0003823. Team assignment and removal use their dedicated update-authorized endpoints, which coordinate the primary assignee and ticket resources."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/url/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the URL and continues to accept URL strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/url/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the URL and continues to accept URL strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/client_id/type",
+    "reason": "alga-2026-0003823. The request documents nullable client placement. The service checks authorization and placement constraints before applying it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/client_id/type",
+    "reason": "alga-2026-0003823. The request documents nullable client placement. The service checks authorization and placement constraints before applying it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/location_id/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the location and continues to accept UUID strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/location_id/type",
+    "reason": "alga-2026-0003823. The editable request permits null to clear the location and continues to accept UUID strings."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/priority_id/type",
+    "reason": "alga-2026-0003823. The request documents the nullable priority input. The service still validates the resulting priority against board rules."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/priority_id/type",
+    "reason": "alga-2026-0003823. The request documents the nullable priority input. The service still validates the resulting priority against board rules."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
     "pointer": "/components/schemas/EmailOAuthState",
     "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
   },

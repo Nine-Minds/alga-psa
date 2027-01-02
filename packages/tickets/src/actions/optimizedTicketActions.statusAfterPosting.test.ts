@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setTicketUpdateEventBusLoaderForTests } from '../lib/liveUpdates';
 
+// The DB integration suite exercises lock and record-policy behavior. These
+// event tests supply an admitted ticket at the mutation boundary.
+vi.mock('../lib/ticketRecordAuthorization', async (original) => ({
+  ...await original<typeof import('../lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordMutation: async ({ trx, ticketId }: any) =>
+    trx('tickets').where({ ticket_id: ticketId }).forUpdate().first(),
+}));
+
 let currentUser: any;
 
 const hasPermissionMock = vi.fn();

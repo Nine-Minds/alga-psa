@@ -3,8 +3,9 @@ import { tenantDb } from '@alga-psa/db';
 import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import {
-  authorizeTicketRecordAccessConcealed,
-  type TicketRecordRow,
+  authorizeTicketRecordMutation,
+  authorizeResolvedTicketAssignment,
+  type LockedTicketRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { TicketModel } from '../../models/ticketModel';
 import {
@@ -22,9 +23,7 @@ import { TicketBundleAssignmentLockedError } from '../../lib/tickets/assertImpli
  * its own events.
  */
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export type AuthorizedTicketRow = TicketRecordRow & { master_ticket_id: string | null };
+export type AuthorizedTicketRow = LockedTicketRow;
 
 /**
  * Requires that `user` may update this ticket, and returns its row locked
@@ -43,25 +42,15 @@ export async function authorizeTicketUpdate(
   if (!isMspPrincipalUserType(user.user_type)) {
     throw new Error('Permission denied: Cannot update tickets');
   }
-  // The record check below evaluates record policy only, not RBAC.
+  // Keep the coarse permission error while the mutation gate retains the permission rows.
   if (!await hasPermission(user, 'ticket', 'update', trx)) {
     throw new Error('Permission denied: Cannot update tickets');
   }
 
-  const ticket = UUID_PATTERN.test(ticketId)
-    ? await tenantDb(trx, tenant).table('tickets')
-        .where({ ticket_id: ticketId })
-        .forUpdate()
-        .first<AuthorizedTicketRow>()
-    : undefined;
-  if (!ticket) {
-    throw new Error('Ticket not found');
-  }
-
-  await authorizeTicketRecordAccessConcealed({
-    trx, tenant, user, ticketId, action: 'update', conceal: 'all', ticketRow: ticket,
+  return authorizeTicketRecordMutation({
+    trx, tenant, ticketId, principal: { user }, action: 'update', conceal: 'all',
+    requireUpdatePermission: true,
   });
-  return ticket;
 }
 
 /**
@@ -105,6 +94,11 @@ export async function assignTicketToUser(
     await assertActorMayAssign(trx, tenant, user, [assigneeUserId]);
   }
 
+  await authorizeResolvedTicketAssignment({
+    trx, tenant, user, lockedTicket: ticket, assignedTo: assigneeUserId,
+    teamId: assigneeUserId === null && ticket.assigned_to ? null : ticket.assigned_team_id,
+  });
+
   const previousAssigneeId = ticket.assigned_to ?? null;
   // Every check above still applies to a repeat; only the write is skipped.
   if (previousAssigneeId === assigneeUserId) {
@@ -114,7 +108,7 @@ export async function assignTicketToUser(
   await TicketModel.updateTicket(ticketId, {
     assigned_to: assigneeUserId,
     updated_by: user.user_id,
-  }, tenant, trx, { actor: { actorType, userId: user.user_id }, source, details });
+  }, tenant, trx, { actor: { actorType, userId: user.user_id }, source, details }, {}, undefined, undefined, user.user_id, ticket);
 
   return { previousAssigneeId, assigneeId: assigneeUserId };
 }

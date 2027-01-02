@@ -437,8 +437,6 @@ const EXEMPT_READERS: Allowance[] = [
     WRITE_PATH),
   allow('server/src/lib/api/services/TicketService.ts', 'cancelScheduledComment', 1, 0,
     WRITE_PATH),
-  allow('server/src/lib/api/services/TicketService.ts', 'update', 1, 0,
-    'Write validation: entered_at may not be after the earliest comment. Returns no comment.'),
   allow('server/src/lib/co-managed/mutateTicketComment.ts', 'mutateSharedTicketComment', 4, 0,
     WRITE_PATH),
   allow('shared/lib/commentAudience.ts', 'changeThreadAudience', 2, 1,

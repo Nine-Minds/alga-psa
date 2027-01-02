@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
 
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordMutation: vi.fn(async () => ({})),
+}));
+
 const { validateFileUploadMock, uploadFileMock, withTransactionMock, scheduleDocumentPreviewsMock, externalFiles } = vi.hoisted(() => ({
   validateFileUploadMock: vi.fn(),
   uploadFileMock: vi.fn(),

@@ -33,14 +33,11 @@ describe('updateTicketInTransaction lock participation', () => {
     expect(end).toBeGreaterThan(start);
   });
 
-  it('takes exactly two row locks: the unconditional ticket snapshot lock and a collaboration-only bundle share lock', () => {
-    const locks = [...body.matchAll(/\.for(Update|Share)\(\)/g)];
-    expect(locks.map(m => m[0])).toEqual(['.forUpdate()', '.forShare()']);
-  });
-
-  it('locks the ticket snapshot unconditionally before reading it', () => {
-    expect(body).toMatch(/const currentTicket = await tenantScopedTable\(trx, 'tickets', tenant\)\s*\.where\(\{ ticket_id: id \}\)\s*\.forUpdate\(\)\s*\.first\(\);/);
-    expect(body).not.toContain('(validatedData as Record<string, unknown>).attributes !== undefined || collaboration');
+  it('delegates the unconditional ticket lock and reuses the returned snapshot', () => {
+    expect(body.match(/\.for(Update|Share)\(\)/g)).toEqual(['.forShare()']);
+    expect(body).toMatch(/const currentTicket = await authorizeTicketRecordMutation\(/);
+    const authorizer = fs.readFileSync(path.join(repoRoot, 'packages/authorization/src/ticketRecordAuthorization.ts'), 'utf8');
+    expect(authorizer).toMatch(/tenantScopedTable\(trx, tenant, 'tickets'\)\.where\(\{ ticket_id: ticketId \}\)\.forUpdate\(\)\.first\(\)/);
   });
 
   it('takes the bundle share lock only inside the collaboration branch', () => {
@@ -53,9 +50,9 @@ describe('updateTicketInTransaction lock participation', () => {
 
   it('asserts write authority and resolves the collaborator only when a collaboration context exists', () => {
     expect(body).toMatch(/collaboration\s*\?\s*await resolveTicketMutationCollaborator\(/);
-    const assertAt = body.indexOf('collaboration.assertWriteAuthority(trx)');
-    expect(assertAt).toBeGreaterThan(-1);
-    expect(body.lastIndexOf('if (collaboration)', assertAt)).toBeGreaterThan(-1);
+    expect(body).toContain('const principal = collaboration ? { collaboration }');
+    const authorizer = fs.readFileSync(path.join(repoRoot, 'packages/authorization/src/ticketRecordAuthorization.ts'), 'utf8');
+    expect(authorizer).toContain("if ('collaboration' in principal) await principal.collaboration.assertWriteAuthority(trx)");
   });
 
   it('does not call the co-managed write admission directly (the L0c seam backs the tenantDb terminals)', () => {

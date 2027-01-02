@@ -297,7 +297,7 @@ describe.each(Object.entries(createVia))('a seat technician creates a ticket thr
     const before = await ticketCount();
     const outcome = await create(technician, { contact_name_id: otherContactId });
     expect(outcome).toMatchObject({ ok: false });
-    expect((outcome as { message: string }).message).toMatch(/Permission denied/);
+    expect((outcome as { message: string }).message).toMatch(/Invalid contact|Validation failed/);
     expect(await ticketCount()).toBe(before);
   }, HOOK_TIMEOUT);
 });
@@ -412,10 +412,8 @@ describe.each(Object.entries(editVia))('control: an MSP user without billing per
   }, HOOK_TIMEOUT);
 });
 
-// A real narrowing bundle (not a seat) that keeps an MSP user off the ticket's board. The ticket screen save and the
-// form update action (`updateTicket`) both judge the stored row and refuse. The REST service method does not: its
-// controller hook judges the stored row, and the seat work adds nothing for this user.
-describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board', () => {
+// Native and REST updates apply the same record policy to a non-seat MSP actor.
+describe('control: a narrowing bundle excludes the MSP user from the ticket board', () => {
   let bundleId: string;
   beforeAll(async () => {
     const created = await createAuthorizationBundle(db, { tenant: tenant(), name: `S21 board narrowing ${randomUUID()}`, actorUserId: mspUser.user_id });
@@ -439,7 +437,7 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board'
 
   it.each([
     ['the ticket form update action', editVia['the ticket form update action'], false],
-    ['the REST service', editVia['the REST service'], true],
+    ['the REST service', editVia['the REST service'], false],
     ['the ticket screen save', editVia['the ticket screen save'], false],
   ] as const)('%s', async (_name, edit, succeeds) => {
     const ticketId = await insertTicket(db, fixture);
@@ -448,13 +446,11 @@ describe('control: an MSP user a narrowing bundle keeps off the ticket\'s board'
   }, HOOK_TIMEOUT);
 });
 
-// Statement count for a non-seat REST update. The ticket screen save is held by hotPathQueryBudget's `ticket.update`
-// step (16 statements, unchanged). For the REST service the seat gate stops at the cached tenant probe and the
-// subject's facts for a user no resolver governs: it never loads the policy snapshot (bundle rules) or evaluates the
-// stored row. `updateTicket` is not covered here: it evaluates the full record policy for every caller.
-describe('control: the seat gate adds no authorization evaluation for a non-seat REST update', () => {
-  it('the REST service loads no policy snapshot, only the tenant probe', async () => {
-    const edit = editVia['the REST service'];
+describe('control: non-seat updates lock the ticket and policy snapshot', () => {
+  it.each([
+    ['the ticket form update action', editVia['the ticket form update action']],
+    ['the REST service', editVia['the REST service']],
+  ] as const)('%s reads the protected row before the policy snapshot', async (_name, edit) => {
     const ticketId = await insertTicket(db, fixture);
     const statements: string[] = [];
     const record = (query: { sql: string }) => statements.push(query.sql);
@@ -464,10 +460,10 @@ describe('control: the seat gate adds no authorization evaluation for a non-seat
     } finally {
       db.removeListener('query', record);
     }
-    // The one statement that touches bundle tables is the tenant probe (`publishedAssignments`), not a snapshot load.
-    const bundleReads = statements.filter((sql) => /authorization_bundle/.test(sql));
-    expect(bundleReads).toHaveLength(1);
-    expect(bundleReads[0]).toContain('publishedAssignments');
+    const ticketLock = statements.findIndex(sql => /from "tickets".*for update/i.test(sql));
+    const policyLock = statements.findIndex(sql => /authorization_bundle.*for share/i.test(sql));
+    expect(ticketLock).toBeGreaterThanOrEqual(0);
+    expect(policyLock).toBeGreaterThan(ticketLock);
   }, HOOK_TIMEOUT);
 });
 
@@ -549,13 +545,10 @@ describe('a seat technician and the billing profile on create (form action)', ()
     expect(ok, JSON.stringify(ok)).toMatchObject({ ok: true });
     expect(await ticketRow((ok as { ticketId: string }).ticketId)).toMatchObject({ billing_profile_id: profileB });
 
-    // No resolver governs an MSP user, so assertProposedPlacementAllowed returns early; the ownership check that
-    // applies is TicketModel.resolveTicketBillingProfileId, inside the action's transaction. `before` is taken
-    // after the allowed create above, which added a row.
     const before = await ticketCount();
     const refused = await createVia['the ticket form action'](mspUser, { billing_profile_id: otherClientProfile });
     expect(refused).toMatchObject({ ok: false });
-    expect((refused as { message: string }).message).toMatch(/billing profile does not belong to this client/);
+    expect((refused as { message: string }).message).toMatch(/Invalid billing profile/);
     expect(await ticketCount()).toBe(before);
   }, HOOK_TIMEOUT);
 });

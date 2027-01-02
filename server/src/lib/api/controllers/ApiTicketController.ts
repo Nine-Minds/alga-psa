@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController, AuthenticatedApiRequest } from './ApiBaseController';
 import { TicketService, type TicketDocumentVariant } from '../services/TicketService';
 import { 
-  createTicketRequestSchema, updateTicketSchema, ticketListQuerySchema, ticketSearchSchema, ticketStatsResponseSchema, createTicketMaterialSchema, createTicketCommentSchema, updateTicketCommentSchema, updateTicketStatusSchema, updateTicketAssignmentSchema, createTicketFromAssetSchema, linkTicketAssetSchema, addTicketAgentSchema, addTicketWatcherSchema, updateTicketWatcherSchema, removeTicketWatcherQuerySchema, assignTicketTeamSchema, removeTicketTeamSchema, createTicketChecklistItemSchema, updateTicketChecklistCompletionSchema,
+  createTicketRequestSchema, updateTicketSchema, parseTicketUpdate, ticketListQuerySchema, ticketSearchSchema, ticketStatsResponseSchema, createTicketMaterialSchema, createTicketCommentSchema, updateTicketCommentSchema, updateTicketStatusSchema, updateTicketAssignmentSchema, createTicketFromAssetSchema, linkTicketAssetSchema, addTicketAgentSchema, addTicketWatcherSchema, updateTicketWatcherSchema, removeTicketWatcherQuerySchema, assignTicketTeamSchema, removeTicketTeamSchema, createTicketChecklistItemSchema, updateTicketChecklistCompletionSchema,
   createExternalLinkSchema, updateExternalLinkSchema, externalLinkLookupQuerySchema,
 } from '../schemas/ticket';
 import { uuidSchema } from '../schemas/common';
@@ -2109,12 +2109,11 @@ export class ApiTicketController extends ApiBaseController {
           const ticketId = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context!.tenant);
           let gate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
-          const updated = await this.ticketService.update(
+          const updated = await this.ticketService.updateStatus(
             ticketId,
             validatedData,
             apiRequest.context!,
             {
-              honorSuppliedClosure: true,
               authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }),
             }
           );
@@ -2205,9 +2204,10 @@ export class ApiTicketController extends ApiBaseController {
           const ticketId = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context!.tenant);
           let gate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
+          const { notes: _notes, ...patch } = validatedData;
           const updated = await this.ticketService.update(
             ticketId,
-            validatedData,
+            patch,
             apiRequest.context!,
             { authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }) },
           );
@@ -2240,10 +2240,7 @@ export class ApiTicketController extends ApiBaseController {
           const knex = await getConnection(apiRequest.context!.tenant);
           let gate = await this.assertTicketMutationAllowed(apiRequest, id, 'update', knex);
 
-          const data = this.options.updateSchema
-            ? await this.validateData(apiRequest, this.options.updateSchema)
-            : await apiRequest.json();
-
+          const data = parseTicketUpdate(await apiRequest.json().catch(() => null));
           const updated = await this.ticketService.update(id, data, apiRequest.context, {
             authorize: this.buildTicketAuthorizeHook(apiRequest, 'update', (lockedGate) => { gate = lockedGate; }),
           });

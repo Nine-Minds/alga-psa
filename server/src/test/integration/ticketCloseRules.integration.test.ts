@@ -936,24 +936,10 @@ describe('ticket close rules', () => {
     const ticketId = await insertTicket(db, fixture);
     const service = new TicketService();
 
-    // Caller-supplied closure metadata must not win on a close-boundary
-    // crossing: the derived actor/timestamp is what the pre-fix code wrote
-    // last, and folding into the same UPDATE must preserve that precedence.
-    const returned = await service.update(
-      ticketId,
-      {
-        status_id: fixture.closedStatusId,
-        closed_at: '2000-01-01T00:00:00.000Z',
-        closed_by: uuidv4(),
-      },
-      serviceContext()
-    );
+    const returned = await service.update(ticketId, { status_id: fixture.closedStatusId }, serviceContext());
 
     expect(returned.is_closed).toBe(true);
     expect(returned.closed_at).not.toBeNull();
-    expect(new Date(returned.closed_at as unknown as string).toISOString()).not.toBe(
-      '2000-01-01T00:00:00.000Z'
-    );
     expect(returned.closed_by).toBe(fixture.userId);
 
     const persisted = await scopedDb().table('tickets').where({ ticket_id: ticketId }).first();
@@ -1171,36 +1157,23 @@ describe('ticket close rules', () => {
     expect(persisted.closed_by).toBeNull();
   });
 
-  // Pre-fix precedence: the derived close fields only win when the status
-  // crosses the closed boundary. On a status change that stays open, a
-  // caller-supplied closed_at/closed_by passed through updateTicketStatusSchema
-  // must still reach the row (the follow-up writes only ever touched the
-  // boundary cases). This is the silent-regression seam called out in the
-  // review: folding must not start clobbering caller metadata.
-  it('T056: caller-supplied closure metadata survives a non-boundary status change', async () => {
+  // Open-to-open changes reject caller-supplied closure metadata and leave the ticket unchanged.
+  it('T056 rejects supplied closure metadata on a non-boundary status change', async () => {
     const ticketId = await insertTicket(db, fixture);
     const service = new TicketService();
-    const callerClosedAt = '2020-05-05T05:05:05.000Z';
-    const callerClosedBy = uuidv4();
+    const ticket = () => scopedDb().table('tickets').where({ ticket_id: ticketId }).first();
+    const before = await ticket();
+    const patch = {
+      status_id: fixture.waitingStatusId,
+      closed_at: '2020-05-05T05:05:05.000Z',
+      closed_by: uuidv4(),
+    };
 
-    const moved = await service.update(
-      ticketId,
-      {
-        status_id: fixture.waitingStatusId,
-        closed_at: callerClosedAt,
-        closed_by: callerClosedBy,
-      },
-      serviceContext()
-    );
-
-    expect(moved.status_id).toBe(fixture.waitingStatusId);
-    expect(moved.is_closed).toBe(false);
-    expect(new Date(moved.closed_at as unknown as string).toISOString()).toBe(callerClosedAt);
-    expect(moved.closed_by).toBe(callerClosedBy);
-
-    const persisted = await scopedDb().table('tickets').where({ ticket_id: ticketId }).first();
-    expect(new Date(persisted.closed_at).toISOString()).toBe(callerClosedAt);
-    expect(persisted.closed_by).toBe(callerClosedBy);
+    await expect(service.update(ticketId, patch, serviceContext())).rejects.toMatchObject({ statusCode: 400 });
+    await expect(service.updateStatus(ticketId, patch, serviceContext())).rejects.toMatchObject({ statusCode: 400 });
+    expect(await ticket()).toMatchObject({
+      status_id: before.status_id, is_closed: false, closed_at: null, closed_by: null,
+    });
   });
 
   // The resolution comment and the status change share one transaction per

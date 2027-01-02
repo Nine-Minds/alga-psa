@@ -10,6 +10,7 @@
  * Deliberately not part of the `'use server'` action module: these helpers must never become
  * client-callable server actions.
  */
+import { canWriteAttachmentTicket } from '@shared/lib/ticketCommentAttachments';
 import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { serves } from '@alga-psa/core/capability';
 import type { ContentAudience } from '@shared/lib/contentAudience';
@@ -183,6 +184,10 @@ export async function createDocumentFromCommittedFile(
 
   // Use transaction for document creation and associations
   const result: { success: true; document: IDocument } | ActionPermissionError = await withTransaction(knex, async (trx: Knex.Transaction): Promise<{ success: true; document: IDocument } | ActionPermissionError> => {
+    if (options.commentAttachmentDraft && options.ticketId
+      && !await canWriteAttachmentTicket(trx, tenant, user.user_id, options.ticketId)) {
+      return permissionError('Permission denied: Cannot attach files to this ticket');
+    }
     const descriptionSession = options.taskDescriptionUpload
       ? await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload)
       : null;

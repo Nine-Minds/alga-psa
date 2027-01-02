@@ -1415,7 +1415,10 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
           new ServerEventPublisher(trx),
           new ServerAnalyticsTracker(),
           context.request.user.user_id,
-          3
+          3,
+          { authorizeCandidate: (candidate) => assertTicketCreateAllowed(
+            trx, context.request.tenantId, context.request.user, candidate, { inheritedBillingProfile: true },
+          ) },
         );
       });
 

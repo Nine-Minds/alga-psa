@@ -58,6 +58,18 @@ vi.mock('../../../lib/api/controllers/authorizationKernel', async (original) => 
     },
   };
 });
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (original) => {
+  const actual = await original<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    authorizeTicketRecordMutation: async (input: Parameters<typeof actual.authorizeTicketRecordMutation>[0]) => {
+      if (spies.deniedTicketId && input.ticketId === spies.deniedTicketId) {
+        throw new actual.TicketRecordReadDeniedError();
+      }
+      return actual.authorizeTicketRecordMutation(input);
+    },
+  };
+});
 vi.mock('@alga-psa/storage/StorageService', async (original) => {
   const actual = await original<typeof import('@alga-psa/storage/StorageService')>();
   return {

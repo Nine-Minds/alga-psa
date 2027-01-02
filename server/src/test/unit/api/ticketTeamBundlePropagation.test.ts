@@ -134,8 +134,10 @@ vi.mock('@alga-psa/core/capability', async importOriginal => ({
   isCapabilityServed: async () => true,
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, withOptionalAuth: (fn: any) => fn }));
-vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', () => ({
-  authorizeTicketRecordAccess: vi.fn(), assertTicketDestinationAllowed: async () => ({}),
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordMutation: async ({ trx, ticketId, tenant }: any) =>
+    trx('tickets').where({ tenant, ticket_id: ticketId }).forUpdate().first(),
 }));
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
@@ -264,38 +266,28 @@ describe.each(['REST', 'cached'])('%s team assignment with real close rules', su
     state.rows.board_close_rules = [{ board_id: board, is_enabled: true, required_fields: ['assigned_to'] }];
   });
 
-  it.each(['omitted', 'null', 'explicit', 'existing'])('closes with the resolved principal (%s)', async assignment => {
+  it.each(['explicit', 'existing'])('closes with an assigned principal (%s)', async assignment => {
     if (assignment === 'existing') state.rows.tickets[0].assigned_to = principal;
-    const expectedPrincipal = ['explicit', 'existing'].includes(assignment) ? principal : lead;
     await update(surface, {
       status_id: closedStatus,
-      assigned_team_id: team,
-      ...(assignment === 'null' ? { assigned_to: null } : {}),
       ...(assignment === 'explicit' ? { assigned_to: principal } : {}),
     });
     expect(state.rows.tickets[0]).toMatchObject({
-      status_id: closedStatus, is_closed: true, assigned_to: expectedPrincipal, assigned_team_id: team,
+      status_id: closedStatus, is_closed: true, assigned_to: principal, assigned_team_id: null,
     });
-    const resources = state.rows.ticket_resources.filter(row => row.ticket_id === master);
-    expect(resources.map(row => row.additional_user_id).sort()).toEqual(
-      (expectedPrincipal === lead ? [member] : [lead, member]).sort(),
-    );
-    expect(resources.every(row => row.assigned_to === expectedPrincipal && row.role === 'team_member')).toBe(true);
     const closes = state.events.filter(event => event.eventType === 'TICKET_CLOSED' && event.payload.ticketId === master);
     expect(closes).toHaveLength(1);
     expect(closes[0].payload.changes.status_id).toMatchObject({ new: closedStatus });
   });
 
-  it('rolls back the resolved team and resources when another close rule fails', async () => {
+  it('rolls back the assignee when another close rule fails', async () => {
     state.rows.board_close_rules[0].required_fields.push('category_id');
     const before = structuredClone(state.rows.tickets);
     const resourcesBefore = structuredClone(state.rows.ticket_resources);
-    await expect(update(surface, { status_id: closedStatus, assigned_team_id: team, assigned_to: null }))
+    await expect(update(surface, { status_id: closedStatus, assigned_to: principal }))
       .rejects.toMatchObject(surface === 'REST'
         ? { message: 'Ticket close rules not satisfied', details: [expect.objectContaining({ missing_fields: ['category_id'] })] }
         : { failures: [expect.objectContaining({ meta: { missing_fields: ['category_id'] } })] });
-    // Prove the real core ran before validation, but none of its writes survived.
-    expect(state.writes.some(write => write.table === 'ticket_resources' && write.data !== 'delete')).toBe(true);
     expect(state.rows.tickets).toEqual(before);
     expect(state.rows.ticket_resources).toEqual(resourcesBefore);
     expect(state.events).toEqual([]);
@@ -303,7 +295,7 @@ describe.each(['REST', 'cached'])('%s team assignment with real close rules', su
   });
 
   it('refuses closing when the same write drops the principal and team', async () => {
-    await update(surface, { assigned_team_id: team });
+    Object.assign(state.rows.tickets[0], { assigned_to: lead, assigned_team_id: team });
     const before = structuredClone(state.rows.tickets);
     const resourcesBefore = structuredClone(state.rows.ticket_resources);
     state.events = [];
@@ -318,26 +310,25 @@ describe.each(['REST', 'cached'])('%s team assignment with real close rules', su
 });
 
 describe.each(['REST', 'cached'])('%s team updates through real bundle propagation', surface => {
-  it.each([false, true])('drops the team unless explicitly supplied when clearing a principal (%s)', async explicitTeam => {
+  it('drops the team and resources when clearing a principal', async () => {
     state.rows.ticket_bundle_settings = [];
-    await update(surface, { assigned_team_id: team });
-    state.rows.ticket_resources.find(row => row.ticket_id === master && row.additional_user_id === member).role = 'support';
+    state.rows.tickets[0].assigned_team_id = team;
     state.rows.ticket_resources.push({ tenant, ticket_id: master, assigned_to: principal, additional_user_id: support, role: 'support' });
-    state.events = [];
-    await update(surface, { assigned_to: null, ...(explicitTeam ? { assigned_team_id: team } : {}) });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: explicitTeam ? lead : null, assigned_team_id: explicitTeam ? team : null });
-    const resources = state.rows.ticket_resources.filter(row => row.ticket_id === master);
-    if (explicitTeam) expect(resources.every(row => row.assigned_to === lead)).toBe(true);
-    else expect(resources).toEqual([]);
-    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master)).toHaveLength(explicitTeam ? 1 : 0);
-    if (!explicitTeam) expect(state.events.find(event => event.eventType === 'TICKET_UPDATED' && event.payload.ticketId === master)?.payload.changes)
+    await update(surface, { assigned_to: null });
+    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(state.rows.ticket_resources.filter(row => row.ticket_id === master)).toEqual([]);
+    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master)).toHaveLength(0);
+    expect(state.events.find(event => event.eventType === 'TICKET_UPDATED' && event.payload.ticketId === master)?.payload.changes)
       .toMatchObject({ assigned_to: { old: principal, new: null }, assigned_team_id: { old: team, new: null } });
   });
 
   it('keeps the team and support roles on person-only reassignment', async () => {
     state.rows.ticket_bundle_settings = [];
-    await update(surface, { assigned_team_id: team });
-    state.rows.ticket_resources.find(row => row.ticket_id === master && row.additional_user_id === member).role = 'support';
+    state.rows.tickets[0].assigned_team_id = team;
+    state.rows.ticket_resources.push(
+      { tenant, ticket_id: master, assigned_to: principal, additional_user_id: member, role: 'support' },
+      { tenant, ticket_id: master, assigned_to: principal, additional_user_id: lead, role: 'team_member' },
+    );
     await update(surface, { assigned_to: lead });
     expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: team });
     expect(state.rows.ticket_resources.filter(row => row.ticket_id === master)).toEqual([
@@ -419,34 +410,15 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
     expect(state.rows.ticket_resources).toEqual(previousResources);
   });
 
-  it.each([false, true])('keeps a different child principal on team assignment (resources: %s)', async withResources => {
-    if (!withResources) state.rows.ticket_resources = [];
-    const previousChild = structuredClone(state.rows.tickets[1]);
-    const previousResources = structuredClone(state.rows.ticket_resources);
-    await update(surface, { assigned_team_id: team });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: principal, assigned_team_id: team });
-    expect(state.rows.tickets[1]).toEqual(previousChild);
-    expect(state.rows.ticket_resources.filter(row => row.ticket_id === child)).toEqual(previousResources);
-    expect(state.rows.ticket_resources.filter(row => row.ticket_id === master).map(row => row.additional_user_id).sort()).toEqual([lead, member].sort());
-    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
-    expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(1);
-    expect(state.events.find(event => event.eventType === 'TICKET_ASSIGNED').payload).toMatchObject({ userId: principal, assignedTeamId: team });
-    expect(vi.mocked(publishTicketUpdate).mock.calls.filter(([event]) => event.ticketId === child)).toHaveLength(0);
+  it.each([null, team])('rejects direct team field writes (%s)', async assignedTeamId => {
+    const before = structuredClone(state.rows);
+    await expect(update(surface, { assigned_team_id: assignedTeamId })).rejects.toThrow();
+    expect(state.rows).toEqual(before);
+    expect(state.events).toEqual([]);
   });
 
-  it('clears only the master team without touching the child or its resources', async () => {
-    state.rows.tickets[0].assigned_team_id = team;
-    const previousChild = structuredClone(state.rows.tickets[1]);
-    const previousResources = structuredClone(state.rows.ticket_resources);
-    await update(surface, { assigned_team_id: null });
-    expect(state.rows.tickets[0]).toMatchObject({ assigned_to: principal, assigned_team_id: null });
-    expect(state.rows.tickets[1]).toEqual(previousChild);
-    expect(state.rows.ticket_resources).toEqual(previousResources);
-    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])('re-keys child resources when the core assigns the master lead (close: %s)', async close => {
-    state.rows.tickets[0].assigned_to = null;
+  it.each([false, true])('re-keys child resources when the master is assigned to a new user (close: %s)', async close => {
+    Object.assign(state.rows.tickets[0], { assigned_to: null, assigned_team_id: team });
     const closedChild = { ...state.rows.tickets[1], ticket_id: id(16), status_id: closedStatus, is_closed: true };
     state.rows.tickets.push(closedChild);
     const closedResource = { ...state.rows.ticket_resources[0], ticket_id: closedChild.ticket_id };
@@ -456,7 +428,7 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
     // the other support agent with its original role and assignment date.
     state.rows.ticket_resources.push({ tenant, ticket_id: child, assigned_to: childPrincipal,
       additional_user_id: lead, role: 'support' });
-    await update(surface, { assigned_team_id: team, ...(close ? { status_id: closedStatus } : {}) }, close ? true : undefined);
+    await update(surface, { assigned_to: lead, ...(close ? { status_id: closedStatus } : {}) }, close ? true : undefined);
     expect(state.rows.tickets[0]).toMatchObject({ assigned_to: lead, assigned_team_id: team });
     expect(state.rows.tickets[1]).toMatchObject({ assigned_to: lead, is_closed: close });
     expect(state.rows.ticket_resources.filter(row => row.ticket_id === child)).toEqual([{
@@ -474,14 +446,11 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
     }
     expect(vi.mocked(recordTicketAssigneeChange).mock.calls.map(call => call[2]).sort()).toEqual([master, child, ...(!close ? [closedChild.ticket_id] : [])].sort());
     expect(vi.mocked(publishTicketUpdate).mock.calls.filter(([event]) => event.ticketId === child)).toHaveLength(1);
-    if (!close) {
-      expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master)).toHaveLength(1);
-      expect(state.events.find(event => event.eventType === 'TICKET_ASSIGNED' && event.payload.ticketId === master).payload).toMatchObject({ userId: lead, assignedTeamId: team });
-    }
+
   });
 
   it('retains explicit principal propagation even when the master principal is unchanged', async () => {
-    await update(surface, { assigned_to: principal, assigned_team_id: team });
+    await update(surface, { assigned_to: principal });
     expect(state.rows.tickets[1].assigned_to).toBe(principal);
     expect(state.rows.ticket_resources.filter(row => row.ticket_id === child)).toEqual([{
       tenant, ticket_id: child, assigned_to: principal, additional_user_id: support,
@@ -490,19 +459,19 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
     expect(vi.mocked(recordTicketAssigneeChange).mock.calls.map(call => call[2])).toEqual([child]);
   });
 
-  it('leaves resources alone for a child already assigned to the implicit lead', async () => {
+  it('leaves resources alone for a child already assigned to the selected user', async () => {
     state.rows.tickets[0].assigned_to = null;
     state.rows.tickets[1].assigned_to = lead;
     state.rows.ticket_resources[0].assigned_to = lead;
     const previousResources = structuredClone(state.rows.ticket_resources);
-    await update(surface, { assigned_team_id: team });
+    await update(surface, { assigned_to: lead });
     expect(state.rows.ticket_resources.filter(row => row.ticket_id === child)).toEqual(previousResources);
     expect(state.writes.filter(write => write.table === 'ticket_resources' && write.ids.includes(child))).toEqual([]);
     expect(vi.mocked(recordTicketAssigneeChange).mock.calls.map(call => call[2])).toEqual([master]);
     expect(vi.mocked(publishTicketUpdate).mock.calls.filter(([event]) => event.ticketId === child)).toHaveLength(0);
   });
 
-  it('rolls back the master team when the propagated lead is invalid for a child', async () => {
+  it('rolls back the master reassignment when the selected user is invalid for a child', async () => {
     state.rows.tickets[0].assigned_to = null;
     const before = structuredClone(state.rows);
     vi.mocked(assertHumanWorkAssignee).mockImplementation(async (_trx, _tenant, _users, targets) => {
@@ -510,7 +479,7 @@ describe.each(['REST', 'cached'])('%s team updates through real bundle propagati
         throw new Error('Lead is outside child seat coverage');
       }
     });
-    await expect(update(surface, { assigned_team_id: team })).rejects.toThrow('Lead is outside child seat coverage');
+    await expect(update(surface, { assigned_to: lead })).rejects.toThrow('Lead is outside child seat coverage');
     expect(state.rows).toEqual(before);
     expect(state.events).toEqual([]);
     expect(publishTicketUpdate).not.toHaveBeenCalled();

@@ -9,6 +9,8 @@ import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAtt
 // Real authorization kernel + real ticketRecordAuthorization; only the DB and the
 // contact-visibility resolver are faked.
 
+const fixtureTicketId = '20000000-0000-4000-8000-000000000001';
+
 let currentUser: any;
 let ticketRow: Record<string, unknown> | null;
 let visibilityByContact: Record<string, any>;
@@ -36,6 +38,9 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => hasPermissionMock(...args),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: (...args: any[]) => hasPermissionMock(...args),
+}));
 vi.mock('@alga-psa/auth/actions', () => ({ getTicketAttributes: vi.fn() }));
 
 /** Permissive chainable query builder: awaiting yields [], `.first()` yields the table's row. */
@@ -51,6 +56,7 @@ function makeBuilder(table: string) {
           if (table === 'tickets') return ticketRow ?? undefined;
           if (table === 'statuses') return { status_id: 'status-closed', is_closed: true };
           if (table in (firstByTable ?? {})) return firstByTable[table];
+          if (table === 'users') return currentUser;
           return undefined;
         };
       }
@@ -127,7 +133,8 @@ vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
     return ctx;
   },
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
   resolveBundleNarrowingRulesForEvaluation: (...args: any[]) => resolveBundleRulesMock(...args),
   authorizationEvaluationSnapshotQuery: vi.fn(() => ({ as: () => null })),
   loadAuthorizationEvaluationSnapshot: vi.fn(async (_trx: any, input: any) => ({
@@ -174,7 +181,7 @@ function visibility(overrides: Record<string, unknown> = {}) {
 
 function ticket(overrides: Record<string, unknown> = {}) {
   return {
-    ticket_id: 'ticket-1',
+    ticket_id: fixtureTicketId,
     tenant: 'tenant-1',
     client_id: 'client-1',
     board_id: 'board-1',
@@ -189,7 +196,7 @@ function ticket(overrides: Record<string, unknown> = {}) {
 }
 
 const input = (extra: Record<string, unknown> = {}) => ({
-  ticketId: 'ticket-1',
+  ticketId: fixtureTicketId,
   content: CONTENT,
   isInternal: false,
   isResolution: false,
@@ -307,7 +314,7 @@ describe('addTicketCommentInTransaction record-level authorization', () => {
 
   it('gates addTicketCommentWithCache through the same helper (returns an error, writes nothing)', async () => {
     ticketRow = ticket({ client_id: 'client-2' });
-    const result: any = await addTicketCommentWithCache('ticket-1', CONTENT, false, false);
+    const result: any = await addTicketCommentWithCache(fixtureTicketId, CONTENT, false, false);
     expect(result?.permissionError ?? result?.actionError).toBeTruthy();
     expect(result?.comment_id).toBeUndefined();
     expect(writtenTables()).toEqual([]);
@@ -324,7 +331,7 @@ describe('addTicketCommentInTransaction record-level authorization', () => {
       selectedBoardIds: ['board-other'],
     }]);
 
-    const result = await bulkUpdateTicketStatus(['ticket-1'], 'status-closed', {
+    const result = await bulkUpdateTicketStatus([fixtureTicketId], 'status-closed', {
       resolutionComment: { text: 'Resolved.', isInternal: false },
     });
 
@@ -332,7 +339,7 @@ describe('addTicketCommentInTransaction record-level authorization', () => {
     expect(resolveBundleRulesMock).toHaveBeenCalled();
     expect(result.updatedIds).toEqual([]);
     expect(result.failed).toEqual([expect.objectContaining({
-      ticketId: 'ticket-1',
+      ticketId: fixtureTicketId,
       message: 'Permission denied: Cannot access ticket',
     })]);
     expect(inserts).toEqual([]);
@@ -376,7 +383,7 @@ describe('seat technician comment writes (S25, F060)', () => {
 
   it('refuses a Private (organization_private) comment and writes nothing', async () => {
     await expect(addTicketCommentInTransaction(makeTrx(), seatUser as any, 'tenant-1',
-      { ticketId: 'ticket-1', content: CONTENT, isInternal: true, isResolution: false, audienceId: 'organization_private' }))
+      { ticketId: fixtureTicketId, content: CONTENT, isInternal: true, isResolution: false, audienceId: 'organization_private' }))
       .rejects.toMatchObject(refused);
     expect(writtenTables()).toEqual([]);
   });
@@ -388,7 +395,7 @@ describe('seat technician comment writes (S25, F060)', () => {
   });
 
   it('addTicketCommentWithCache returns the expected error, not a throw, and writes nothing', async () => {
-    const result: any = await addTicketCommentWithCache('ticket-1', CONTENT, true, false, false, undefined, null, null, 'organization_private');
+    const result: any = await addTicketCommentWithCache(fixtureTicketId, CONTENT, true, false, false, undefined, null, null, 'organization_private');
     expect(result).toBeTruthy();
     expect(result.comment_id).toBeUndefined();
     expect(result.messageKey).toBe('features/tickets:errors.comment.audienceInvalid');
@@ -397,7 +404,7 @@ describe('seat technician comment writes (S25, F060)', () => {
 
   it('bulk close with an internal resolution comment is refused for the seat technician, per ticket', async () => {
     ticketRow = ticket({ response_state: 'awaiting_internal' });
-    const result = await bulkUpdateTicketStatus(['ticket-1'], 'status-closed', {
+    const result = await bulkUpdateTicketStatus([fixtureTicketId], 'status-closed', {
       resolutionComment: { text: 'Resolved.', isInternal: true },
     });
     expect(result.updatedIds).toEqual([]);

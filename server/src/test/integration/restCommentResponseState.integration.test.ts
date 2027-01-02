@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 /**
  * Card c219d6bf — REST comments update response_state, richer ticket webhooks.
  *
@@ -313,6 +314,7 @@ describe('REST comments update response_state + richer ticket webhooks (c219d6bf
     tenantId = await createTenant(db, 'RS REST Tenant');
     clientId = await createClient(db, tenantId, 'RS REST Client');
     staffUserId = await createUser(db, tenantId, { first_name: 'Sam', last_name: 'Staff', user_type: 'internal' });
+    await grantUserPermissions(db, tenantId, staffUserId, [{ resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' }]);
 
     contactId = uuidv4();
     await table('contacts').insert({

@@ -118,31 +118,24 @@ describe('historical ticket import via TicketService (integration)', () => {
     state.published.length = 0;
   });
 
-  it('persists an entered_at correction with an offset and returns it without live update events or SLA', async () => {
+  it('rejects an entered_at correction in a generic update without publishing a live update', async () => {
     const ticket = await service.create(body({ entered_at: '2025-03-14T09:30:00Z' }), ctx());
     state.published.length = 0;
-    const result = await service.update(ticket.ticket_id, { entered_at: '2024-01-01T08:00:00-05:00' }, ctx());
+    await expect(service.update(ticket.ticket_id, {
+      entered_at: '2024-01-01T08:00:00-05:00', title: 'Mixed with a permitted field',
+    }, ctx())).rejects.toBeInstanceOf(ValidationError);
     const stored = await table('tickets').where({ ticket_id: ticket.ticket_id }).first();
-    expect(new Date(result.entered_at!).toISOString()).toBe('2024-01-01T13:00:00.000Z');
-    expect(new Date(stored.entered_at).toISOString()).toBe('2024-01-01T13:00:00.000Z');
+    expect(new Date(stored.entered_at).toISOString()).toBe('2025-03-14T09:30:00.000Z');
+    expect(stored.title).toBe(ticket.title);
     expect(stored.sla_started_at).toBeNull();
     expect(eventTypes()).not.toContain('TICKET_UPDATED');
-  });
-
-  it('preserves normal update events when a date correction also changes a live ticket field', async () => {
-    const ticket = await service.create(body({ entered_at: '2025-03-14T09:30:00Z' }), ctx());
-    state.published.length = 0;
-    const result = await service.update(ticket.ticket_id, { entered_at: '2024-01-01T00:00:00Z', title: 'Corrected title' }, ctx());
-    expect(result.title).toBe('Corrected title');
-    expect(new Date(result.entered_at!).toISOString()).toBe('2024-01-01T00:00:00.000Z');
-    expect(eventTypes()).toContain('TICKET_UPDATED');
   });
 
   it.each(['yesterday', '2025-02-30T09:30:00Z', '2999-01-01T00:00:00Z', 0, null])(
     'rejects invalid update/comment timestamps %s without persisting them', async (timestamp) => {
       const ticket = await service.create(body({ entered_at: '2025-03-14T09:30:00Z' }), ctx());
       await expect(service.update(ticket.ticket_id, { entered_at: timestamp } as any, ctx()))
-        .rejects.toMatchObject({ statusCode: 400, details: expect.arrayContaining([expect.objectContaining({ path: ['entered_at'] })]) });
+        .rejects.toMatchObject({ statusCode: 400 });
       await expect(service.addComment(ticket.ticket_id, { comment_text: 'invalid history', created_at: timestamp } as any, ctx()))
         .rejects.toMatchObject({ statusCode: 400, details: expect.arrayContaining([expect.objectContaining({ path: ['created_at'] })]) });
       const stored = await table('tickets').where({ ticket_id: ticket.ticket_id }).first();
@@ -159,7 +152,7 @@ describe('historical ticket import via TicketService (integration)', () => {
         : { user_id: callerId, tenant: tenantId, user_type: caller === 'client' ? 'client' : 'internal' } } as any;
       const before = await table('tickets').count('* as count').first();
       await expect(service.create(body({ entered_at: '2024-01-01T00:00:00Z' }), context)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(service.update(ticket.ticket_id, { entered_at: '2024-01-01T00:00:00Z' }, context)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(service.update(ticket.ticket_id, { entered_at: '2024-01-01T00:00:00Z' }, context)).rejects.toBeInstanceOf(ValidationError);
       await expect(service.addComment(ticket.ticket_id, { comment_text: 'history', created_at: '2025-04-01T00:00:00Z' } as any, context))
         .rejects.toBeInstanceOf(ForbiddenError);
       expect((await table('tickets').count('* as count').first())?.count).toBe(before?.count);
@@ -175,7 +168,7 @@ describe('historical ticket import via TicketService (integration)', () => {
     const foreignUser = await createUser(db, foreignTenant);
     await grantHistoricalWritePermissions(db, foreignTenant, foreignUser);
     const context = { tenant: foreignTenant, userId: foreignUser, user: { tenant: foreignTenant, user_id: foreignUser, user_type: 'internal' } } as any;
-    await expect(service.update(ticket.ticket_id, { entered_at: '2024-01-01T00:00:00Z' }, context)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.update(ticket.ticket_id, { title: 'Foreign change' }, context)).rejects.toBeInstanceOf(NotFoundError);
     await expect(service.addComment(ticket.ticket_id, { comment_text: 'foreign history', created_at: '2025-04-01T00:00:00Z' } as any, context))
       .rejects.toBeInstanceOf(NotFoundError);
     await expect(service.create(body({ entered_at: '2024-01-01T00:00:00Z' }), context)).rejects.toBeInstanceOf(ValidationError);
@@ -360,11 +353,10 @@ describe('historical ticket import via TicketService (integration)', () => {
   it('status endpoint honors a supplied closed_at on an open->closed crossing, and still emits TICKET_CLOSED', async () => {
     const ticket = await service.create(body({ entered_at: '2025-03-14T09:30:00Z' }), ctx());
     state.published.length = 0;
-    await service.update(
+    await service.updateStatus(
       ticket.ticket_id,
       { status_id: closedStatusId, closed_at: '2025-04-01T12:00:00Z' } as any,
       ctx(),
-      { honorSuppliedClosure: true },
     );
     const row = await table('tickets').where({ ticket_id: ticket.ticket_id }).first();
     expect(row.is_closed).toBe(true);
@@ -377,7 +369,7 @@ describe('historical ticket import via TicketService (integration)', () => {
   it('status endpoint rejects a closed_at before the ticket entered_at', async () => {
     const ticket = await service.create(body({ entered_at: '2025-03-14T09:30:00Z' }), ctx());
     const error = await service
-      .update(ticket.ticket_id, { status_id: closedStatusId, closed_at: '2025-01-01T00:00:00Z' } as any, ctx(), { honorSuppliedClosure: true })
+      .updateStatus(ticket.ticket_id, { status_id: closedStatusId, closed_at: '2025-01-01T00:00:00Z' } as any, ctx())
       .catch((e) => e);
     expect(error).toBeInstanceOf(ValidationError);
   });
@@ -397,7 +389,7 @@ describe('historical ticket import via TicketService (integration)', () => {
 
       const ticket = await service.create(body({ entered_at: '2025-03-14T09:30:00Z' }), ctx());
       const onUpdate = await service
-        .update(ticket.ticket_id, { status_id: closedStatusId, closed_at: '2025-04-01T12:00:00Z', closed_by: closedBy } as any, ctx(), { honorSuppliedClosure: true })
+        .updateStatus(ticket.ticket_id, { status_id: closedStatusId, closed_at: '2025-04-01T12:00:00Z', closed_by: closedBy } as any, ctx())
         .catch((e) => e);
       expect(onUpdate).toBeInstanceOf(ValidationError);
       expect(onUpdate.details[0].path).toEqual(['closed_by']);

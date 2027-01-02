@@ -25,7 +25,7 @@ import {
   isMspPrincipalUserType,
   toExternalSystemOptions,
 } from '@alga-psa/types';
-import { authorizeTicketRecordAccess } from '../../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, authorizeTicketRecordMutation } from '../../lib/ticketRecordAuthorization';
 import {
   ExternalLinkValidationError,
   applyExternalLinkUpdate,
@@ -107,16 +107,11 @@ async function authorizeTicketAccess(
     if (action === 'update' && !await canSearchTicketOrigins(trx, tenant, user)) {
       throw new Error('Permission denied: Cannot access ticket links');
     }
-    // Bundle rules match actions exactly. Ticket read restrictions must also
-    // protect link mutations, even when no update-specific rule is configured.
-    await authorizeTicketRecordAccess({
-      trx,
-      tenant,
-      user,
-      ticketId,
-      action: 'read',
-    });
     if (action === 'update') {
+      await authorizeTicketRecordMutation({
+        trx: trx as Knex.Transaction, tenant, ticketId, principal: { user }, action, requireUpdatePermission: true,
+      });
+    } else {
       await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action });
     }
   } catch (error) {

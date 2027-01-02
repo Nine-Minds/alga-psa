@@ -9,10 +9,13 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', async original => ({ ...await original<any>(),
   createTenantKnex: async () => ({ knex: state.db }),
 }));
-vi.mock('../../lib/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccess: async ({ ticketId }: { ticketId: string }) => {
-  if (state.deniedTickets.includes(ticketId)) throw new Error('Permission denied: Cannot access ticket');
-  return {};
-} }));
+vi.mock('../../lib/ticketRecordAuthorization', () => {
+  const authorize = async ({ ticketId }: { ticketId: string }) => {
+    if (state.deniedTickets.includes(ticketId)) throw new Error('Permission denied: Cannot access ticket');
+    return {};
+  };
+  return { authorizeTicketRecordAccess: authorize, authorizeTicketRecordMutation: authorize };
+});
 vi.mock('@alga-psa/authorization/subject', () => ({ resolveAuthorizationSubject: async () => ({ tenant: 'tenant-a', userId: 'viewer', userType: 'internal', roleIds: [], teamIds: [] }) }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: async () => [
   { resource: 'ticket', action: 'read', redactedFields: state.redactedFields, constraintKey: 'hide_sensitive_fields' },

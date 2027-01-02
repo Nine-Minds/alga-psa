@@ -31,6 +31,22 @@ vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
     visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupIds: [],
   })),
 }));
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => {
+  const actual = await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    authorizeTicketRecordMutation: async ({ trx, tenant, ticketId, action, principal }: any) => {
+      try {
+        return await actual.authorizeTicketRecordAccess({ trx, tenant, ticketId, action, user: principal.user });
+      } catch (error) {
+        if (principal.user.user_type === 'client' && error instanceof actual.TicketRecordAccessDeniedError) {
+          throw new actual.TicketRecordNotFoundError();
+        }
+        throw error;
+      }
+    },
+  };
+});
 vi.mock('@alga-psa/tickets/lib/deleteTicketChildRecords', () => ({
   deleteTicketChildRecords: (...args: unknown[]) => deleteTicketChildRecordsMock(...args),
 }));
@@ -55,6 +71,7 @@ function fakeKnex(initialTicket: Record<string, any> | null) {
     };
     return query;
   };
+  knex.transaction = async (callback: (trx: unknown) => Promise<unknown>) => callback(knex);
   knex.getTicket = () => ticket;
   knex.ticketDelete = ticketDelete;
   return knex;
@@ -132,12 +149,11 @@ describe('TicketService.delete authorization', () => {
     expect(hasPermissionMock).not.toHaveBeenCalled();
   });
 
-  it('rechecks record authorization in the transaction before child cleanup and ticket deletion', async () => {
+  it('authorizes deletion in the transaction before dependency validation and child cleanup', async () => {
     const service = new TicketService();
     const db = fakeKnex(ticketRow());
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db });
     resolveBundleRulesMock
-      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 'board-scope', resource: 'ticket', action: 'update', templateKey: 'selected_boards', selectedBoardIds: ['board-2'] }]);
     deleteEntityWithValidationMock.mockImplementation(async (_type: string, _id: string, _knex: unknown, tenant: string, performDelete: (trx: unknown, tenant: string) => Promise<void>) => {
       await performDelete(db, tenant);
@@ -148,6 +164,7 @@ describe('TicketService.delete authorization', () => {
       tenant: 'tenant-1', userId: internalUser.user_id, user: internalUser,
     })).rejects.toThrow('Permission denied: Cannot delete ticket');
 
+    expect(deleteEntityWithValidationMock).not.toHaveBeenCalled();
     expect(deleteTicketChildRecordsMock).not.toHaveBeenCalled();
     expect(db.ticketDelete).not.toHaveBeenCalled();
     expect(db.getTicket()).toMatchObject({ ticket_id: 'retained-ticket-id' });

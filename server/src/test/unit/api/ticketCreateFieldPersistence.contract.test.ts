@@ -227,13 +227,11 @@ describe('REST create/update schema retention', () => {
   });
 
   it('keeps classification references create-only while URL updates still parse', () => {
-    const parsed = updateTicketSchema.parse({
-      url: 'https://support.example.com/tickets/updated',
-      severity_id: UUID.severity,
-    }) as Record<string, unknown>;
-
-    expect(parsed.url).toBe('https://support.example.com/tickets/updated');
-    expect(parsed.severity_id).toBeUndefined();
+    const url = 'https://support.example.com/tickets/updated';
+    expect(updateTicketSchema.parse({ url })).toEqual({ url });
+    for (const field of ['severity_id', 'urgency_id', 'impact_id']) {
+      expect(() => updateTicketSchema.parse({ url, [field]: UUID.severity })).toThrow(field);
+    }
   });
 });
 

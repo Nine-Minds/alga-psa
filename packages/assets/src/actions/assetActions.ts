@@ -3613,6 +3613,7 @@ export const linkAssetToTicket = withAuth(async (
             if (!await hasPermission(user, 'asset', 'read', trx) || !await hasPermission(user, 'ticket', 'update', trx)) {
                 throw new Error('Permission denied: Cannot link assets to tickets');
             }
+            // Authorize the asset first, then lock and authorize the ticket through authorizeTicketUpdate.
             await authorizeAssetLinkedRecord(trx, tenant, user, {
                 assetId: validated.asset_id, assetAction: 'read', entityType: 'ticket',
                 entityId: validated.entity_id, entityAction: 'update',

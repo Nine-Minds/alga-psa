@@ -40,6 +40,12 @@ describe('comments flagged as closing a ticket are named on the close event', ()
       if (EXEMPT[rel]) continue;
       const src = fs.readFileSync(file, 'utf8');
       if (!FLAG_WRITE.test(src)) continue;
+      if (rel === 'packages/tickets/src/actions/ticketActions.ts' && !src.includes(NAMES_THE_COMMENT)) {
+        const core = fs.readFileSync(path.join(repoRoot, 'packages/tickets/src/actions/optimizedTicketActions.ts'), 'utf8');
+        const forwardsResolutionId = /const writeResolution = [\s\S]*closesTicket: true,[\s\S]*return resolution\?\.comment_id;[\s\S]*await updateTicketInTransaction\([\s\S]*undefined, undefined, writeResolution,/.test(src);
+        const namesResolution = /const closingCommentId = await writeClosingComment\?\.\(\);[\s\S]*const closingCommentIds = closingCommentId \? \[closingCommentId\][\s\S]*closingCommentIds,/.test(core);
+        if (forwardsResolutionId && namesResolution) continue;
+      }
       if (!src.includes(NAMES_THE_COMMENT)) offenders.push(rel);
     }
     expect(offenders).toEqual([]);

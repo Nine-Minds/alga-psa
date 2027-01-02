@@ -7,6 +7,15 @@ const hasPermissionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
 
+import { getTicketById } from './ticketActions';
+
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
+  loadAuthorizationEvaluationSnapshot: async () => ({
+    roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [],
+  }),
+}));
+
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
   resolveSeatAssigneeAudience: vi.fn(async () => null),
   restrictToSeatAudience: vi.fn((query: unknown) => query),
@@ -216,7 +225,6 @@ describe('getTicketById ticket origin derivation', () => {
         callback(buildTrx({ ticket: makeTicketQueryResult({ source: 'web_app' }) }))
     );
 
-    const { getTicketById } = await import('./ticketActions');
     const ticket = await getTicketById('ticket-1');
 
     expect(ticket.ticket_origin).toBe(TICKET_ORIGINS.INTERNAL);
@@ -233,7 +241,6 @@ describe('getTicketById ticket origin derivation', () => {
         }))
     );
 
-    const { getTicketById } = await import('./ticketActions');
     const ticket = await getTicketById('ticket-1');
 
     expect(ticket.ticket_origin).toBe(TICKET_ORIGINS.INBOUND_EMAIL);
@@ -250,7 +257,6 @@ describe('getTicketById ticket origin derivation', () => {
         }))
     );
 
-    const { getTicketById } = await import('./ticketActions');
     const ticket = await getTicketById('ticket-1');
 
     expect(ticket.ticket_origin).toBe(TICKET_ORIGINS.CLIENT_PORTAL);
@@ -267,7 +273,6 @@ describe('getTicketById ticket origin derivation', () => {
         }))
     );
 
-    const { getTicketById } = await import('./ticketActions');
     const ticket = await getTicketById('ticket-1');
 
     expect(ticket.ticket_origin).toBe(TICKET_ORIGINS.API);

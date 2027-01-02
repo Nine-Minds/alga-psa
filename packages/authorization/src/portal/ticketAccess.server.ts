@@ -2,38 +2,41 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isClientUserType } from '@alga-psa/types';
 import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  evaluateRelationshipTemplate,
-} from '../kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from '../bundles/service';
-import { resolveAuthorizationSubjectForUser } from '../assetReadAuthorization';
-import { applyTicketVisibilityFilter, extractActiveWatcherContactIds, ticketMatchesVisibility } from './visibility';
+  authorizeTicketRecordAccess,
+  authorizeTicketRecordMutation,
+  resolveClientVisibility,
+  toTicketAuthorizationRecord,
+} from '../ticketRecordAuthorization';
+import {
+  createServiceRequestReadScope,
+  projectReadableServiceRequestRows,
+  selectReadableServiceRequests,
+} from '../serviceRequestReadAuthorization';
+import { hasPermission } from '../rbac';
+import { applyTicketVisibilityFilter, ticketMatchesVisibility } from './visibility';
 import { getClientContactVisibilityContext } from './visibility.server';
 
-import { createServiceRequestReadScope, selectReadableServiceRequests } from '../serviceRequestReadAuthorization';
-import { hasPermission } from '../rbac';
-
 type Conn = Knex | Knex.Transaction;
-type TicketAction = 'read' | 'update';
 interface TicketAccessOptions { allowServiceRequestSubmissionLink?: boolean }
+interface TicketWriteOptions extends TicketAccessOptions {
+  serviceRequestSubmissionId?: string;
+  requireUpdatePermission?: boolean;
+}
 
-/**
- * Record-scope ticket authorization for callers that only hold ids (attachments, documents).
- * This is the record layer only: callers enforce RBAC (`ticket:read` / `document:*`) themselves,
- * so the kernel's rbacEvaluator is permissive exactly as in ticketActions' authorizeTicketRead.
- * Fails closed: any error resolving the user, ticket, visibility or kernel decision denies.
- *
- * Client principals are decided by the portal visibility predicate (client/contact scope, board
- * restriction, manager/billing-profile/watcher/contact-group grants). It has no read/write distinction: the
- * portal's own comment gate (`authorizeTicketRecordAccessConcealed(..., 'update')`) evaluates the
- * same `contact_visibility` template, so write == read for clients.
- * MSP principals go through the kernel (bundle narrowing) with the `read` / `update` action.
- */
-// LEVERAGE: pattern ticket-read-authorization — kernel construction duplicated with ticketActions.ts authorizeTicketRead, optimizedTicketActions.ts and packages/tickets/src/lib/ticketRecordAuthorization.ts; this module is the dependency-free (shared-reachable) copy.
-async function canAccessTicket(conn: Conn, tenant: string, userId: string, ticketId: string, action: TicketAction, options?: TicketAccessOptions): Promise<boolean> {
+const submissionColumns = [
+  'submission.submission_id', 'submission.created_ticket_id', 'submission.client_id',
+  'submission.contact_id', 'submission.requester_user_id', 'submission.submitted_by_user_id',
+];
+
+function linkedSubmissions(conn: Conn, tenant: string, ticketId: string, clientId: string) {
+  return tenantDb(conn, tenant).table('service_request_submissions as submission').where({
+    'submission.created_ticket_id': ticketId,
+    'submission.client_id': clientId,
+  });
+}
+
+/** Record-only eligibility. Callers retain their own document/ticket RBAC checks. */
+export async function canReadTicket(conn: Conn, tenant: string, userId: string, ticketId: string, options?: TicketAccessOptions): Promise<boolean> {
   try {
     const db = tenantDb(conn, tenant);
     const [user, ticket] = await Promise.all([
@@ -44,81 +47,68 @@ async function canAccessTicket(conn: Conn, tenant: string, userId: string, ticke
       ),
     ]);
     if (!user || !ticket) return false;
-
     if (isClientUserType(user.user_type)) {
-      if (!user.contact_id) return false;
-      const visibility = await getClientContactVisibilityContext(conn as Knex.Transaction, tenant, user.contact_id);
-      if (ticketMatchesVisibility({
-        clientId: ticket.client_id,
-        boardId: ticket.board_id,
-        contactId: ticket.contact_name_id,
-        billingProfileId: ticket.billing_profile_id,
-        watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
-        contactGroupId: ticket.contact_group_id ?? null,
-      }, visibility)) return true;
-      if (options?.allowServiceRequestSubmissionLink !== true || !ticket.client_id ||
+      const visibility = await resolveClientVisibility(conn, tenant, user);
+      if (!visibility) return false;
+      if (ticketMatchesVisibility(toTicketAuthorizationRecord(ticket), visibility)) return true;
+      if (!options?.allowServiceRequestSubmissionLink || !ticket.client_id ||
           ticket.client_id !== visibility.clientId) return false;
 
       const scope = await createServiceRequestReadScope(conn, tenant, { ...user, clientId: visibility.clientId }, {
         contactVisibility: visibility,
       });
       if (!scope.subject) return false;
-      const submissions = await selectReadableServiceRequests(conn, scope,
-        db.table('service_request_submissions as submission').where({
-          'submission.created_ticket_id': ticketId,
-          'submission.client_id': ticket.client_id,
-        }), {
-          columns: ['submission.submission_id', 'submission.created_ticket_id', 'submission.client_id',
-            'submission.contact_id', 'submission.requester_user_id', 'submission.submitted_by_user_id'],
-        });
-      return evaluateRelationshipTemplate('readable_via_service_request_submission', {
-        subject: scope.subject,
-        resource: { type: 'ticket', action, id: ticketId },
-        record: { readableViaServiceRequestSubmission: submissions.some(row => row.created_ticket_id === ticketId) },
-      });
+      const submissions = await selectReadableServiceRequests(
+        conn, scope, linkedSubmissions(conn, tenant, ticketId, ticket.client_id), { columns: submissionColumns },
+      );
+      return submissions.some(row => row.created_ticket_id === ticketId);
     }
     if (user.user_type !== 'internal') return false;
-
-    const subject = await resolveAuthorizationSubjectForUser(conn, tenant, { user_id: user.user_id, user_type: user.user_type });
-    const kernel = createAuthorizationKernel({
-      builtinProvider: new BuiltinAuthorizationKernelProvider({ relationshipRules: [] }),
-      bundleProvider: new BundleAuthorizationKernelProvider({
-        resolveRules: input => resolveBundleNarrowingRulesForEvaluation(conn as Knex.Transaction, input),
-      }),
-      rbacEvaluator: async () => true,
-    });
-    const decision = await kernel.authorizeResource({
-      subject,
-      resource: { type: 'ticket', action, id: ticket.ticket_id },
-      record: {
-        id: ticket.ticket_id ?? null,
-        ownerUserId: ticket.entered_by ?? null,
-        // Only the primary assignee grants access; ticket_resources rows are not authorization.
-        assignedUserIds: ticket.assigned_to ? [ticket.assigned_to] : [],
-        clientId: ticket.client_id ?? null,
-        boardId: ticket.board_id ?? null,
-        contactId: ticket.contact_name_id ?? null,
-        billingProfileId: ticket.billing_profile_id,
-        watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
-        contactGroupId: ticket.contact_group_id ?? null,
-        teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
-      },
-      selectedBoardIds: undefined,
-      contactVisibility: undefined,
-      requestCache: new RequestLocalAuthorizationCache(),
-      knex: conn as Knex,
-    });
-    return decision.allowed === true;
+    await authorizeTicketRecordAccess({ trx: conn, tenant, user, ticketId, ticketRow: ticket, action: 'read' });
+    return true;
   } catch {
     return false;
   }
 }
 
-export const canReadTicket = (conn: Conn, tenant: string, userId: string, ticketId: string, options?: TicketAccessOptions) =>
-  canAccessTicket(conn, tenant, userId, ticketId, 'read', options);
+/** A standalone check is preflight. A write passes its transaction and retains the locks through commit. */
+export async function canWriteTicket(conn: Conn, tenant: string, userId: string, ticketId: string, options?: TicketWriteOptions): Promise<boolean> {
+  try {
+    const authorize = async (trx: Knex.Transaction) => {
+      const user = await tenantDb(trx, tenant).table('users').where({ user_id: userId, is_inactive: false }).first();
+      if (!user || (user.user_type !== 'internal' && !isClientUserType(user.user_type))) return false;
+      await authorizeTicketRecordMutation({
+        trx, tenant, principal: { user }, ticketId, action: 'update',
+        requireUpdatePermission: options?.requireUpdatePermission,
+        requireSubmissionLink: !!options?.serviceRequestSubmissionId,
+        resolveSubmissionLink: options?.allowServiceRequestSubmissionLink ? async (ticket, context) => {
+          const visibility = context.contactVisibility;
+          if (!visibility || !ticket.client_id || ticket.client_id !== visibility.clientId) return false;
+          if (!options.serviceRequestSubmissionId &&
+              ticketMatchesVisibility(toTicketAuthorizationRecord(ticket), visibility)) return false;
 
-export const canWriteTicket = (conn: Conn, tenant: string, userId: string, ticketId: string, options?: TicketAccessOptions) =>
-  canAccessTicket(conn, tenant, userId, ticketId, 'update', options);
+          const linked = linkedSubmissions(trx, tenant, ticketId, ticket.client_id);
+          if (options.serviceRequestSubmissionId) {
+            linked.where('submission.submission_id', options.serviceRequestSubmissionId);
+          }
+          const rows = await linked.select(submissionColumns).forShare();
+          const readable = await projectReadableServiceRequestRows(trx, {
+            tenant,
+            subject: context.authorizationSubject,
+            rules: context.ticketReadBundleNarrowingRules,
+            contactVisibility: visibility,
+            requestCache: context.requestCache,
+          }, rows);
+          return readable.some(row => row.created_ticket_id === ticketId);
+        } : undefined,
+      });
+      return true;
+    };
+    return conn.isTransaction ? await authorize(conn as Knex.Transaction) : await conn.transaction(authorize);
+  } catch {
+    return false;
+  }
+}
 
 /** The same client, board, contact and shared-workspace restrictions as portal ticket detail. */
 export async function readablePortalTicketLinkIds(

@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { HumanWorkAssigneeInvalidError, assertHumanWorkAssignee } from '../humanWork/assertHumanWorkAssignee';
 import type { CreateTicketInput } from '../../models/ticketModel';
-import { assignTeamToTicketCore, TeamAssignmentError } from '../../services/tickets/teamAssignmentCore';
+import { TeamAssignmentError } from '../../services/tickets/teamAssignmentCore';
 
 export interface ResolvedBoardDefaults {
   assignedTo?: string;
@@ -56,24 +56,20 @@ export async function resolveBoardDefaultRouting(
   return defaults;
 }
 
-/** Apply a board's team default using the normal team assignment semantics. */
-export async function applyBoardDefaultTeam(
-  trx: Knex.Transaction,
-  tenant: string,
-  actorUserId: string | null,
-  ticketId: string,
-  teamId: string,
-  boardId: string,
-): Promise<void> {
+/** A stale board default is a soft failure. An authorization refusal must propagate. */
+export async function prepareBoardDefaultTeam<T>(
+  prepare: () => Promise<T>,
+  context: { tenant: string; boardId: string; teamId: string },
+): Promise<T | undefined> {
   try {
-    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, teamId);
+    return await prepare();
   } catch (error) {
     const isStaleDefault =
       (error instanceof TeamAssignmentError && ['team_not_found', 'team_lead_missing'].includes(error.kind)) ||
       error instanceof HumanWorkAssigneeInvalidError;
     if (!isStaleDefault) throw error;
     console.warn('Ignoring stale board default team during ticket creation', {
-      tenant, boardId, ticketId, teamId,
+      ...context,
       reason: error instanceof TeamAssignmentError ? error.kind : 'invalid_team_assignee',
     });
   }

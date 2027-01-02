@@ -99,7 +99,8 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({ authorizeResource: h.decide }),
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
   loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({
     roleIds: h.state.user.roles.map(role => role.role_id),

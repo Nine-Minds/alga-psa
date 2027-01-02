@@ -66,14 +66,16 @@ export async function hasPermission(
   user: Pick<IUser, 'user_id' | 'user_type'> & { tenant?: string },
   resource: string,
   action: string,
-  knexConnection?: Knex | Knex.Transaction
+  knexConnection?: Knex | Knex.Transaction,
+  options: { lock?: boolean } = {},
 ): Promise<boolean> {
+  if (options.lock && !knexConnection?.isTransaction) throw new Error('RBAC locks require a transaction');
   let rolesWithPermissions: IRoleWithPermissions[];
 
   if (knexConnection) {
     rolesWithPermissions = user.tenant
-      ? await runWithTenant(user.tenant, () => User.getUserRolesWithPermissions(knexConnection, user.user_id))
-      : await User.getUserRolesWithPermissions(knexConnection, user.user_id);
+      ? await runWithTenant(user.tenant, () => User.getUserRolesWithPermissions(knexConnection, user.user_id, options))
+      : await User.getUserRolesWithPermissions(knexConnection, user.user_id, options);
   } else {
     const { knex } = await createTenantKnex();
     rolesWithPermissions = user.tenant

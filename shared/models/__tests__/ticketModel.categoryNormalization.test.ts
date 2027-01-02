@@ -19,7 +19,7 @@ vi.mock('../../lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkA
 vi.mock('../../services/numberingService', () => ({ SharedNumberingService: { getNextNumber: async () => '1' } }));
 vi.mock('../../lib/ticketChecklists', () => ({ applyMatchingChecklistTemplates: vi.fn() }));
 vi.mock('../../lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async (_db: any, _tenant: any, _board: any, attributes: any) => attributes }));
-vi.mock('../../lib/tickets/boardDefaultRouting', () => ({ resolveBoardDefaultRouting: async () => ({}), applyBoardDefaultTeam: vi.fn() }));
+vi.mock('../../lib/tickets/boardDefaultRouting', () => ({ resolveBoardDefaultRouting: async () => ({}), prepareBoardDefaultTeam: vi.fn() }));
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const tenant = randomUUID(), board = randomUUID(), sourceBoard = randomUUID(), priority = randomUUID(), status = randomUUID();

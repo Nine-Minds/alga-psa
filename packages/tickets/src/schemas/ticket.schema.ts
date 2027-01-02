@@ -85,20 +85,28 @@ export const ticketSchema = z.object({
   created_from_template_id: z.string().guid().nullable().optional(),
 });
 
-export const ticketUpdateSchema = ticketSchema.partial().omit({
-  tenant: true,
-  ticket_id: true,
-  ticket_number: true,
-  entered_by: true,
-  entered_at: true,
-  duplicated_from_ticket_id: true,
-  created_from_template_id: true,
-  // Server-owned audit columns, stamped by ticketUpdateStamp.
-  updated_at: true,
-  updated_by: true,
-  // D8: derived from the ticket's priority, never sent by a client.
-  itil_priority_level: true,
-});
+export const ticketUserEditableFieldsSchema = ticketSchema.pick({
+  title: true,
+  url: true,
+  board_id: true,
+  client_id: true,
+  location_id: true,
+  billing_profile_id: true,
+  contact_name_id: true,
+  contact_group_id: true,
+  status_id: true,
+  category_id: true,
+  subcategory_id: true,
+  assigned_to: true,
+  due_date: true,
+  attributes: true,
+  priority_id: true,
+  itil_impact: true,
+  itil_urgency: true,
+  response_state: true,
+}).partial().strict();
+
+export const ticketUpdateSchema = ticketUserEditableFieldsSchema;
 
 export const ticketAttributesQuerySchema = z.object({
   ticketId: z.string().guid(),

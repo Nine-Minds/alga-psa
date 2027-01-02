@@ -227,6 +227,7 @@ describe('Priority type vs board priority_type (integration)', () => {
       { resource: 'ticket', actions: ['read', 'update', 'create'] },
       { resource: 'ticket_template', actions: ['read', 'create', 'update', 'delete'] },
     ]);
+    await grantRole(ownerUser, [{ resource: 'ticket', actions: ['read', 'update', 'create'] }]);
     await grantRole(techId, [
       { resource: 'ticket', actions: ['read', 'create'] },
       { resource: 'ticket_template', actions: ['read'] },

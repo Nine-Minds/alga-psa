@@ -1,12 +1,13 @@
 'use server';
 
-import { withAuth, hasPermission } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildTicketTeamAssignedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { revalidatePath } from 'next/cache';
 import { Knex } from 'knex';
-import { isMspPrincipalUserType } from '@alga-psa/types';
+import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import {
   assignTeamToTicketCore,
   removeTeamFromTicketCore,
@@ -14,28 +15,21 @@ import {
 } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
-import { authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
+import { authorizeResolvedTicketAssignment, authorizeTicketRecordMutation } from '../lib/ticketRecordAuthorization';
 
 async function authorizeTeamAssignment(
-  user: Parameters<typeof authorizeTicketRecordAccessConcealed>[0]['user'],
+  user: IUserWithRoles,
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
   operation: 'assign' | 'remove'
-): Promise<void> {
-  if (!isMspPrincipalUserType(user.user_type)) {
+) {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'ticket', 'update', trx)) {
     throw new Error(`Permission denied: Cannot ${operation} team on ticket`);
   }
-  if (!await hasPermission(user, 'ticket', 'update', trx)) {
-    throw new Error(`Permission denied: Cannot ${operation} team on ticket`);
-  }
-
-  await authorizeTicketRecordAccessConcealed({
-    trx,
-    tenant,
-    user,
-    ticketId,
-    action: 'update',
+  return authorizeTicketRecordMutation({
+    trx, tenant, ticketId, principal: { user }, action: 'update', requireUpdatePermission: true,
+    proposed: operation === 'remove' ? { assigned_team_id: null } : undefined,
   });
 }
 
@@ -65,9 +59,15 @@ export const assignTeamToTicket = withAuth(async (
   try {
     const { knex: db } = await createTenantKnex();
     const assignedTo = await withTransaction(db, async (trx: Knex.Transaction) => {
-      await authorizeTeamAssignment(user, trx, tenant, ticketId, 'assign');
+      const ticket = await authorizeTeamAssignment(user, trx, tenant, ticketId, 'assign');
 
-      return await assignTeamToTicketCore(trx, tenant, user.user_id, ticketId, teamId, uiTeamActivity(user.user_id));
+      return await assignTeamToTicketCore(trx, tenant, user.user_id, ticketId, teamId, {
+        lockedTicket: ticket,
+        activity: uiTeamActivity(user.user_id),
+        authorizeAssignee: (assignedTo, teamId) => authorizeResolvedTicketAssignment({
+          trx, tenant, user, lockedTicket: ticket, assignedTo, teamId,
+        }),
+      });
     });
 
     // Emit event after transaction commits so subscribers can see the data
@@ -104,9 +104,16 @@ export const removeTeamFromTicket = withAuth(async (
   try {
     const { knex: db } = await createTenantKnex();
     await withTransaction(db, async (trx: Knex.Transaction) => {
-      await authorizeTeamAssignment(user, trx, tenant, ticketId, 'remove');
+      const ticket = await authorizeTeamAssignment(user, trx, tenant, ticketId, 'remove');
 
-      await removeTeamFromTicketCore(trx, tenant, user.user_id, ticketId, options, uiTeamActivity(user.user_id));
+      const removalOptions: RemoveTeamFromTicketOptions = {
+        mode: options.mode,
+        keepUserIds: options.keepUserIds,
+      };
+      await removeTeamFromTicketCore(trx, tenant, user.user_id, ticketId, removalOptions, {
+        lockedTicket: ticket,
+        activity: uiTeamActivity(user.user_id),
+      });
     });
 
     // Invalidate ticket list cache so team badge removal is reflected

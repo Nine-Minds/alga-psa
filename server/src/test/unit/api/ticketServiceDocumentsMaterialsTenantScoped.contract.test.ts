@@ -28,7 +28,7 @@ describe('ticket service documents and materials tenant-scoped query contract', 
     const documentTypeSection = readFileSync(resolve(__dirname, '../../../lib/api/services/documents/attachDocument.ts'), 'utf8');
     const folderSource = readFileSync(resolve(__dirname, '../../../lib/api/services/documents/entityAdapters.ts'), 'utf8');
 
-    expect(uploadSection).toContain("tenantScopedTable(knex, 'tickets', context.tenant)");
+    expect(uploadSection).toMatch(/authorizeTarget:.*this.authorizeLockedTicket\(trx, context, ticketId, 'update'\)/);
     expect(folderSource).toContain(".table('document_folders')");
     expect(uploadSection).not.toContain('.where({ ticket_id: ticketId, tenant: context.tenant })');
     expect(uploadSection).not.toMatch(/tenant:\s*context\.tenant,\s*entity_id:\s*ticketId,\s*entity_type:\s*'ticket',\s*folder_path:\s*'\/Tickets\/Attachments'/s);

@@ -33036,13 +33036,11 @@
             "minLength": 1,
             "maxLength": 255
           },
-          "entered_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Correct the ticket open date. Requires an internal MSP user with ticket:update permission. Must not be in the future or after the ticket closure or earliest comment. A date-only correction does not publish TICKET_UPDATED or start SLA timers."
-          },
           "url": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uri"
           },
           "board_id": {
@@ -33050,11 +33048,24 @@
             "format": "uuid"
           },
           "client_id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "location_id": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "billing_profile_id": {
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "contact_name_id": {
@@ -33097,19 +33108,49 @@
               "string",
               "null"
             ],
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Primary assignee. Clearing this field removes the team and additional agents."
           },
-          "assigned_team_id": {
+          "priority_id": {
             "type": [
               "string",
               "null"
             ],
-            "format": "uuid",
-            "description": "Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400. Null clears the team while keeping the assignee and additional agents."
-          },
-          "priority_id": {
-            "type": "string",
             "format": "uuid"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "itil_impact": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "itil_urgency": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "response_state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "awaiting_client",
+              "awaiting_internal",
+              null
+            ]
           },
           "attributes": {
             "type": [
@@ -33146,6 +33187,7 @@
             "description": "When true, also suppresses agent and watcher notifications. Requires suppressContactNotifications=true."
           }
         },
+        "additionalProperties": false,
         "description": "Ticket fields to update. Notification suppression applies only to this operation."
       },
       "WorkV1TicketStatusUpdateBody": {
@@ -33158,12 +33200,12 @@
           "closed_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Honored when this update closes the ticket (open to closed): stored as the close time instead of now. Must not be in the future or before entered_at. TICKET_CLOSED still fires; use suppression flags to silence notifications. Use historical create fields to import an already-closed ticket silently."
+            "description": "An MSP user can supply a close time when moving an open ticket to a closed status. Must not be in the future or before entered_at. TICKET_CLOSED still fires; use suppression flags to silence notifications. Use historical create fields to import an already-closed ticket silently."
           },
           "closed_by": {
             "type": "string",
             "format": "uuid",
-            "description": "Honored with closed_at when this update closes the ticket; defaults to the API user."
+            "description": "An MSP user can supply a tenant user as closer when moving an open ticket to a closed status. Defaults to the API user."
           },
           "override_close_rules": {
             "type": "boolean"
@@ -33189,7 +33231,8 @@
         },
         "required": [
           "status_id"
-        ]
+        ],
+        "additionalProperties": false
       },
       "WorkV1TicketAssignmentUpdateBody": {
         "type": "object",
@@ -33209,7 +33252,8 @@
             "type": "boolean",
             "description": "When true, also suppresses agent and watcher notifications. Requires suppressContactNotifications=true."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "WorkV1TicketCommentCreateBody": {
         "type": "object",
@@ -123755,7 +123799,7 @@
       },
       "put": {
         "summary": "Update ticket",
-        "description": "Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller's access is refused with 403. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
+        "description": "Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller's access is refused with 403. Use the team assignment endpoints to set or remove a team. Clearing assigned_to removes the team and additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.",
         "tags": [
           "Work Management v1"
         ],

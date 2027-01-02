@@ -1,9 +1,8 @@
 /**
  * Record-level authorization for the `updateTicket` server action (alga-2026-0003759).
  *
- * Real database, real kernel, real published bundles. Only the session (withAuth) and the coarse RBAC
- * check are stubbed: the principal holds every `resource:action` except those a case adds to
- * `deniedPermissions`, so only the bundle narrows.
+ * Real database, real kernel, real published bundles and persisted roles. The session and coarse
+ * action check are stubbed so a case can also exercise refusal at the action boundary.
  *
  * The connection is a committed one, not a test transaction: a refused write is rolled back and
  * after-commit events fire exactly as they do in production. Each case makes its own user and tickets.
@@ -12,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 
 const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 const session = vi.hoisted(() => ({ user: null as any }));
@@ -97,6 +97,12 @@ async function createUser(): Promise<any> {
     email: `upd-${userId.slice(0, 8)}@example.com`,
     user_type: 'internal',
   });
+  await grantUserPermissions(db, dbRef.tenant, userId, [
+    { resource: 'ticket', action: 'read' },
+    { resource: 'ticket', action: 'update' },
+    { resource: 'ticket', action: 'create' },
+    { resource: 'client', action: 'read' },
+  ]);
   return { user_id: userId, tenant: dbRef.tenant, user_type: 'internal', roles: [] };
 }
 
@@ -281,8 +287,7 @@ describe('updateTicket record-level authorization', () => {
     }
   }, TEST_TIMEOUT);
 
-  // The destination is inside the user's scope, so only the check of the stored ticket can refuse this. The
-  // destination client itself is not checked by this action.
+  // The destination is inside the user's scope, so only the stored ticket check can refuse this move.
   it('refuses moving a ticket of a client outside scope into a client inside it', async () => {
     const user = await createUser();
     await narrow(user.user_id, {
@@ -305,7 +310,6 @@ describe('updateTicket record-level authorization', () => {
       user,
       ticketId,
       { client_id: otherClientId, contact_name_id: null, location_id: null, contact_group_id: await insertContactGroup(otherClientId) },
-      expect.objectContaining({ messageKey: 'features/tickets:errors.action.contactGroupUnavailable' }),
     );
 
     const ownGroupId = await insertContactGroup(fixture.clientId);
@@ -325,7 +329,6 @@ describe('updateTicket record-level authorization', () => {
       user,
       ticketId,
       { contact_group_id: await insertContactGroup(otherClientId) },
-      expect.objectContaining({ messageKey: 'features/tickets:errors.action.contactGroupUnavailable' }),
     );
     await expectSaved(user, ticketId);
   }, TEST_TIMEOUT);

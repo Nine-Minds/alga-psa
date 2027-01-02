@@ -34,6 +34,21 @@ const {
   })),
 }));
 
+vi.mock('../../lib/ticketRecordAuthorization', async (original) => {
+  const actual = await original<typeof import('../../lib/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    authorizeTicketRecordMutation: async ({ trx, tenant, ticketId, action, principal }: any) => {
+      try {
+        return await actual.authorizeTicketRecordAccess({ trx, tenant, ticketId, action, user: principal.user });
+      } catch (error) {
+        if (principal.user.user_type === 'client') throw new actual.TicketRecordNotFoundError();
+        throw error;
+      }
+    },
+  };
+});
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => fn,
   withOptionalAuth: (fn: any) => fn,
@@ -44,6 +59,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   withTransaction: withTransactionMock,
+  registerAfterCommit: (_trx: unknown, publish: () => Promise<void>) => publish(),
   createTenantKnex: createTenantKnexMock,
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
@@ -170,6 +186,7 @@ function createMockTrx(ticket: Record<string, any> | null) {
 describe('ticketActions deleteTicket', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    withTransactionMock.mockImplementation((_db, callback) => callback(_db));
     resolveBundleRulesMock.mockReset().mockResolvedValue([]);
     hasPermissionMock.mockReset().mockResolvedValue(true);
     deleteEntityWithValidationMock.mockReset();
@@ -192,9 +209,6 @@ describe('ticketActions deleteTicket', () => {
 
     const trx = createMockTrx(ticket);
     createTenantKnexMock.mockResolvedValue({ knex: trx });
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<void>) => {
-      await callback(trx);
-    });
     deleteEntityWithValidationMock.mockImplementation(
       async (
         _entityType: string,
@@ -265,12 +279,11 @@ describe('ticketActions deleteTicket', () => {
     expect(trx.getTicket()).toEqual(ticket);
   });
 
-  it('rechecks authorization inside the deletion transaction before deleting child rows', async () => {
+  it('checks authorization before validating dependencies or deleting child rows', async () => {
     const ticket = makeTicket();
     const trx = createMockTrx(ticket);
     createTenantKnexMock.mockResolvedValue({ knex: trx });
     resolveBundleRulesMock
-      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 'board-scope', resource: 'ticket', action: 'update', templateKey: 'selected_boards', selectedBoardIds: ['board-2'] }]);
     deleteEntityWithValidationMock.mockImplementation(
       async (_type: string, _id: string, _knex: any, tenant: string, performDelete: (trx: any, tenant: string) => Promise<void>) => {
@@ -333,7 +346,7 @@ describe('ticketActions deleteTicket', () => {
     expect(invisibleTrx.ticketDeleteMock).not.toHaveBeenCalled();
     expect(invisibleTrx.getTicket()).toMatchObject({ contact_name_id: 'another-contact' });
     expect(getClientContactVisibilityContextMock).toHaveBeenCalledTimes(1);
-    expect(getClientContactVisibilityContextMock).toHaveBeenCalledWith(invisibleTrx, 'tenant-1', 'contact-1');
+    expect(getClientContactVisibilityContextMock).toHaveBeenCalledWith(invisibleTrx, 'tenant-1', 'contact-1', { lock: false });
   });
 
   it('allows an authorized client ticket to reach deletion dependency validation', async () => {

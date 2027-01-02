@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent, type WorkflowActor } from '@alga-psa/event-bus/publishers';
-import { TicketModel, type CreateTicketInput, type IAnalyticsTracker } from '../../models/ticketModel';
+import { TicketModel, type CreateTicketInput, type CreateTicketOptions, type IAnalyticsTracker } from '../../models/ticketModel';
 import type { BoardFieldPolicy } from '../../lib/tickets/boardFieldRules';
 import { TagModel } from '../../models/tagModel';
 import { associateAssetWithTicket } from '../assets/assetTicketAssociation';
@@ -193,6 +193,8 @@ export interface CreateTicketWithSideEffectsInput {
   ticket: Omit<CreateTicketInput, 'entered_by'>;
   /** Team to assign. The team lead becomes the primary assignee when none is set. */
   teamId?: string | null;
+  /** Recheck candidate scope when routing supplies the primary agent. */
+  authorizeAssignee?: CreateTicketOptions['authorizeAssignee'];
   /** Additional agents (role `support`). */
   additionalAgentIds?: string[];
   /** Tag texts to apply to the new ticket (created as definitions when new). */
@@ -282,13 +284,18 @@ export async function createTicketWithSideEffects(
     input.analyticsTracker,
     actorUserId ?? undefined,
     3,
+    input.authorizeAssignee ? { authorizeAssignee: input.authorizeAssignee } : undefined,
   );
   const ticketId = created.ticket_id;
 
   const db = tenantDb(trx, tenant);
 
   if (input.teamId) {
-    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, input.teamId);
+    const teamId = input.teamId;
+    const authorizeAssignee = input.authorizeAssignee;
+    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, teamId, {
+      authorizeAssignee: authorizeAssignee && ((assigneeId) => authorizeAssignee(assigneeId, teamId)),
+    });
   }
 
   // Skip agents the team step already recorded as `team_member` resources:

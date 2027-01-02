@@ -62959,7 +62959,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets",
     "displayName": "Create Ticket",
     "summary": "Create a new ticket",
-    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. Use PUT /tickets/{id} with entered_at to correct an existing open date. PROJECT WORK: send project_task {task_id, bill_under_project} to link the new ticket to a project task atomically, asking for the time logged on it to bill as project work unless bill_under_project is false; the billing resolver also requires the project to belong to the ticket's own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links before reporting that it bills under the project. A task that does not exist, or that the caller cannot read or update, refuses the whole create. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
+    "description": "Creates a new ticket on a specified board with the desired status and priority. Supplying assigned_team_id assigns the team lead when no user is supplied, preserves an explicit assignee, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Requires ticket create permission. IMPORTANT: status_id must belong to board_id. HISTORICAL IMPORT: send entered_at (ISO 8601 with offset, not in the future) to create a silent source=api_import record with no SLA clock, TICKET_CREATED, notifications, webhooks or workflows. For already-closed history, use a closed status and closed_at (entered_at <= closed_at <= now), optionally closed_by; no TICKET_CLOSED fires. Then create comments with created_at after their ticket and parent. Historical dates require an internal (MSP) user with the corresponding ticket create/update permission. PROJECT WORK: send project_task {task_id, bill_under_project} to link the new ticket to a project task atomically, asking for the time logged on it to bill as project work unless bill_under_project is false; the billing resolver also requires the project to belong to the ticket's own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links before reporting that it bills under the project. A task that does not exist, or that the caller cannot read or update, refuses the whole create. Notification suppression fields also apply to live creates; suppressed live creations retain their normal audit, workflow and webhook behavior.",
     "tags": [
       "Work Management v1"
     ],
@@ -63663,7 +63663,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}",
     "displayName": "Update Ticket",
     "summary": "Update a ticket with optional silent-notification controls",
-    "description": "Updates one or more ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
+    "description": "Updates one or more ticket fields. Use the team assignment endpoints to set or remove a team. Clearing assigned_to removes the team and additional agents. Set suppressContactNotifications=true to avoid customer email and portal notifications for this operation. Set suppressInternalNotifications=true as well to also avoid agent and watcher notifications; internal suppression requires customer suppression. Silent updates still create normal audit, workflow, and webhook records. Do not hand-edit attributes.watch_list: it is a derived mirror, and any watch_list sent here is ignored and the stored list preserved. To copy contacts, users or external emails on updates use POST /tickets/{id}/watchers (and PATCH/DELETE on the same path).",
     "tags": [
       "Work Management v1"
     ],
@@ -63688,11 +63688,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string",
           "minLength": 1,
           "maxLength": 255
-        },
-        "entered_at": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Correct the ticket open date. ISO 8601 datetime with an offset; requires an internal MSP user with ticket:update permission. Must not be in the future or after closure or the earliest comment. A date-only correction does not publish TICKET_UPDATED or start SLA timers."
         },
         "url": {
           "type": "string",
@@ -63743,14 +63738,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid"
-        },
-        "assigned_team_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the team lead, and adds active team members as additional agents. Teams without a lead are now refused with HTTP 400. Null assigned_team_id clears the team while retaining the assignee and additional agents. Setting assigned_to to null without supplying a team also removes the team and all additional agents."
         },
         "priority_id": {
           "type": "string",
@@ -63950,7 +63937,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "description": "When true, also suppresses agent and watcher notifications. Requires suppressContactNotifications=true."
         }
-      }
+      },
+      "additionalProperties": false
     },
     "responseBodySchema": {
       "type": "object",
@@ -64290,12 +64278,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "closed_at": {
           "type": "string",
           "format": "date-time",
-          "description": "Honored when this update closes the ticket (open to closed): stored as the close time instead of now. Must not be in the future or before entered_at. TICKET_CLOSED still fires; use suppression flags to silence notifications. Use historical create fields to import an already-closed ticket silently."
+          "description": "An MSP user can supply a close time when moving an open ticket to a closed status. Must not be in the future or before entered_at. TICKET_CLOSED still fires; use suppression flags to silence notifications. Use historical create fields to import an already-closed ticket silently."
         },
         "closed_by": {
           "type": "string",
           "format": "uuid",
-          "description": "Honored with closed_at when this update closes the ticket; defaults to the API user."
+          "description": "An MSP user can supply a tenant user as closer when moving an open ticket to a closed status. Defaults to the API user."
         },
         "override_close_rules": {
           "type": "boolean"
@@ -64321,7 +64309,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       },
       "required": [
         "status_id"
-      ]
+      ],
+      "additionalProperties": false
     },
     "responseBodySchema": {
       "type": "object",

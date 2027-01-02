@@ -761,9 +761,18 @@ describeDb('ticket chip tag hydration (DB)', () => {
     expect(scorerInput).toContain('Restricted ticket');
     expect(scorerInput).toContain('comments":[]');
 
-    const freshRules = vi.spyOn(bundleService, 'resolveBundleNarrowingRulesForEvaluation').mockResolvedValue([
-      { id: 'fresh-redactions', resource: 'ticket', action: 'read', constraintKey: 'hide_sensitive_fields', redactedFields: ['title', 'master_ticket_id', 'latest_activity_at', 'latest_activity_actor', 'ticket_tags'] },
-    ] as never);
+    const loadSnapshot = bundleService.loadAuthorizationEvaluationSnapshot;
+    const freshRules = vi.spyOn(bundleService, 'loadAuthorizationEvaluationSnapshot').mockImplementation(async (...args) => {
+      const snapshot = await loadSnapshot(...args);
+      return {
+        ...snapshot,
+        rules: [...snapshot.rules, {
+          rule_id: 'fresh-redactions', resource_type: 'ticket', action: 'read',
+          template_key: 'own_or_assigned', constraint_key: 'hide_sensitive_fields',
+          config: { redactedFields: ['title', 'master_ticket_id', 'latest_activity_at', 'latest_activity_actor', 'ticket_tags'] },
+        }],
+      };
+    });
     let hydrated: any;
     try {
       hydrated = await optimized.loadTicketListItemsByIds(base, [ids.M], {

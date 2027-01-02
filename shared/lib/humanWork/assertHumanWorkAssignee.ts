@@ -24,7 +24,7 @@ export interface PendingTicketPlacement {
  *
  * - `ticket`: an existing ticket (with `pending` when the same write moves it: the client and
  *   board it will have afterwards are judged, not the ones it has now). Needs the client and a board with `work` or `create` access.
- * - `ticket_draft`: a ticket being created. Needs the client and a board with `create` access.
+ * - `ticket_draft`: a ticket being created. Needs the client and a board with `create` access, or `work` when validating team routing.
  * - `project_task`: an existing task. Needs the client and a project shared with the technician.
  * - `project` / `project_phase`: a task being created in a project, or in one of its phases (same rule
  *   as `project_task`).
@@ -33,7 +33,7 @@ export interface PendingTicketPlacement {
  */
 export type HumanWorkItem =
   | { kind: 'ticket'; ticketId: string; pending?: PendingTicketPlacement }
-  | { kind: 'ticket_draft'; clientId: string | null | undefined; boardId: string | null | undefined }
+  | { kind: 'ticket_draft'; clientId: string | null | undefined; boardId: string | null | undefined; assignmentAccess?: 'work' }
   | { kind: 'project_task'; taskId: string }
   | { kind: 'project'; projectId: string }
   | { kind: 'project_phase'; phaseId: string }
@@ -159,7 +159,7 @@ async function resolveWorkItem(trx: Db, tenant: string, item: HumanWorkItem): Pr
       };
     }
     case 'ticket_draft':
-      return { clientId: item.clientId ?? null, boardId: item.boardId ?? null, projectId: null, needsCreate: true };
+      return { clientId: item.clientId ?? null, boardId: item.boardId ?? null, projectId: null, needsCreate: item.assignmentAccess !== 'work' };
     case 'project_task': {
       const query = db.table('project_tasks as t');
       db.tenantJoin(query, 'project_phases as ph', 'ph.phase_id', 't.phase_id', { rootTenantColumn: 't.tenant' });

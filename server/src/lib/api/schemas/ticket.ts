@@ -1,15 +1,16 @@
+import { ValidationError } from '../middleware/apiErrors';
 /**
  * Ticket API Schemas
  * Validation schemas for ticket-related API endpoints
  */
 
+import { ticketUserEditableFieldsSchema } from '@alga-psa/tickets/schemas/ticket.schema';
 import { z } from 'zod';
 import { ASSET_OWNERSHIPS, type TicketMaterialBillingMode } from '@alga-psa/types';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { 
   uuidSchema, 
   createListQuerySchema, 
-  createUpdateSchema,
   baseFilterSchema,
   booleanTransform,
   arrayTransform
@@ -29,9 +30,6 @@ const ticketNotificationSuppressionSchema = {
 };
 
 function validateTicketNotificationSuppression(
-  // `unknown` props keep this callback contravariance-compatible with every
-  // schema it refines — createUpdateSchema() output types its fields as
-  // unknown, which a `boolean`-typed parameter rejects.
   value: {
     suppressContactNotifications?: unknown;
     suppressInternalNotifications?: unknown;
@@ -184,44 +182,40 @@ function validateHistoricalTicketFields(
 
 export const createTicketRequestSchema = createTicketSchema.superRefine(validateHistoricalTicketFields);
 
-// Update ticket schema (all fields optional; contact_name_id is nullable so it can be cleared).
-// `external_links` is create-only: it is written through the dedicated
-// external-links endpoints, never as part of an ordinary ticket update, so it is
-// omitted here and defensively stripped by the service. Classification
-// references are create-only in this API surface and are omitted for the same
-// reason, preserving the existing accepted update request set.
-export const updateTicketSchema = createUpdateSchema(
-  createTicketFieldsSchema.omit({
-    external_links: true,
-    severity_id: true,
-    urgency_id: true,
-    impact_id: true,
-    // Closure fields remain specific to historical create and status updates.
-    closed_at: true,
-    closed_by: true,
-    // Create-only: later links go through POST /tickets/{id}/assets.
-    asset_ids: true,
-    // Create-only: later links go through POST /tickets/{id}/project-links.
-    project_task: true,
-  })
-).extend({
-  contact_name_id: uuidSchema.nullable().optional(),
-  // Nullable so a re-classification can clear them: picking a category with no
-  // children has to drop the old parent's subcategory in the same request.
-  category_id: uuidSchema.nullable().optional(),
-  subcategory_id: uuidSchema.nullable().optional(),
+// Use the native editable-field allowlist, with the API's existing title and URL validation.
+export const updateTicketSchema = ticketUserEditableFieldsSchema.extend({
+  title: createTicketFieldsSchema.shape.title.optional(),
+  url: createTicketFieldsSchema.shape.url.nullable(),
+  tags: z.array(z.string()).optional(),
   ...ticketNotificationSuppressionSchema,
-  // Close despite unmet close rules; honored only when the caller's user holds
-  // ticket:close_override. Stripped before the row update.
   override_close_rules: z.boolean().optional(),
   override_close_rules_reason: z.string().nullable().optional(),
-  // Sync-mode bundle master boundary changes require an explicit choice.
   propagateToChildren: z.boolean().optional(),
 }).superRefine(validateTicketNotificationSuppression);
+
+/** Validate the public payload and point callers of retired fields to the supported command. */
+export function parseTicketUpdate(data: unknown) {
+  const validation = updateTicketSchema.safeParse(data);
+  if (validation.success) return validation.data;
+
+  const messages: Record<string, string> = {
+    entered_at: 'Supply entered_at when creating a historical ticket.',
+    assigned_team_id: 'Use PUT or DELETE /api/v1/tickets/{id}/team to change assigned_team_id.',
+  };
+  const issues = validation.error.issues.flatMap<z.ZodIssue>(issue => {
+    if (issue.code !== 'unrecognized_keys') return [issue];
+    return issue.keys.map(field => ({
+      ...issue, path: [field], keys: [field],
+      message: Object.hasOwn(messages, field) ? messages[field] : `Unrecognized field ${field}`,
+    }));
+  });
+  throw new ValidationError('Validation failed', issues);
+}
 
 // Ticket status update schema
 export const updateTicketStatusSchema = z.object({
   status_id: uuidSchema,
+  reason: z.string().optional(),
   // Honored when the update closes the ticket; must not be in the future.
   closed_at: z.string().datetime().optional(),
   closed_by: uuidSchema.optional(),
@@ -230,14 +224,15 @@ export const updateTicketStatusSchema = z.object({
   override_close_rules_reason: z.string().nullable().optional(),
   // Sync-mode bundle master boundary changes require an explicit choice.
   propagateToChildren: z.boolean().optional()
-}).superRefine(validateTicketNotificationSuppression)
+}).strict().superRefine(validateTicketNotificationSuppression)
   .superRefine((value, ctx) => addIfFuture(value.closed_at, 'closed_at', ctx));
 
 // Ticket assignment schema
 export const updateTicketAssignmentSchema = z.object({
   assigned_to: uuidSchema.nullable().optional(),
+  notes: z.string().optional(),
   ...ticketNotificationSuppressionSchema,
-}).superRefine(validateTicketNotificationSuppression);
+}).strict().superRefine(validateTicketNotificationSuppression);
 
 // Mobile ticket checklist writes intentionally expose only the subset needed
 // for field execution. Template administration, assignment editing, ordering,

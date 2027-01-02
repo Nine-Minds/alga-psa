@@ -73,10 +73,10 @@ export class ApiDocumentController extends ApiBaseController {
             throw new ForbiddenError('Permission denied: Cannot create document');
           }
 
-          // Existence (404), `<resource>:update` (403) and the kernel read check.
+          // Existence (404), `<resource>:update` (403) and the record-level mutation check.
           const adapter = ENTITY_ADAPTERS[input.entity_type];
           await assertEntityAvailableForProduct(adapter, apiRequest.context.tenant);
-          await adapter.assertCanAttach(apiRequest, input.entity_id, knex);
+          await adapter.assertCanAttach(apiRequest.context, input.entity_id, knex);
 
           // Nothing that can throw may sit between resolveSource and attachDocument: attachDocument
           // owns (and destroys) a url source's stream from the moment it receives it.
@@ -99,6 +99,7 @@ export class ApiDocumentController extends ApiBaseController {
             source: input.source.type,
             options: { isClientVisible: input.is_client_visible === true },
             permissionContext: apiRequest.context,
+            authorizeTarget: (trx) => adapter.assertCanAttach(apiRequest.context, input.entity_id, trx),
           });
 
           return createSuccessResponse(document, 201, undefined, apiRequest);

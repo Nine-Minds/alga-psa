@@ -1,3 +1,4 @@
+import { isActiveInternalMspPrincipal } from '@alga-psa/authorization/ticketRecordAuthorization';
 /**
  * Applies a staged records import: the part of `migration_apply` for jobs with a `records_import` profile.
  *
@@ -13,6 +14,7 @@ import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import logger from '@alga-psa/core/logger';
 import { getUserWithRoles, tenantDb, withTransaction } from '@alga-psa/db';
+import { isPermissionDenied } from '@alga-psa/shared/lib/recordsImport/rowAccess';
 import type { RecordsImportDefinition, RecordsImportRowImporter } from '@alga-psa/shared/lib/recordsImport/definition';
 import type {
   RecordsImportFailureCode,
@@ -69,7 +71,7 @@ async function authorize(
   { resource, importAction = 'create' }: RecordsImportDefinition,
 ): Promise<{ user: IUserWithRoles } | { refused: RecordsImportFailureCode }> {
   const user = await getUserWithRoles(userId, tenant) as IUserWithRoles | null;
-  if (!user || user.is_inactive || user.user_type !== 'internal') return { refused: 'requester_unavailable' };
+  if (!user || !isActiveInternalMspPrincipal(user)) return { refused: 'requester_unavailable' };
   const subject = { ...user, tenant };
   for (const action of new Set([importAction, ...(profile.existing === 'update' ? ['update'] : [])])) {
     if (!await hasPermission(subject, resource, action, knex)) return { refused: 'permission_denied' };
@@ -166,8 +168,9 @@ class RecordsImportRun {
       importer ??= await definition.createImporter(this.knex, this.request.tenant, profile.options ?? {});
       for (const staged of batch) {
         if (signal?.aborted) throw new MigrationApplyInterruptedError();
-        const { outcome } = await this.applyRow(definition, importer, access.user, staged);
-        this.counts[outcome] += 1;
+        const result = await this.applyRow(definition, importer, access.user, staged);
+        if ('refused' in result) return this.finish('failed', result.refused);
+        this.counts[result.outcome] += 1;
         last = staged.package_record_id;
       }
       await nextTurn();
@@ -209,7 +212,7 @@ class RecordsImportRun {
     importer: RecordsImportRowImporter,
     user: IUserWithRoles,
     staged: any,
-  ): Promise<RecordsImportRowResult> {
+  ): Promise<RecordsImportRowResult | { refused: RecordsImportFailureCode }> {
     const { tenant, migrationJobId, profile } = this.request;
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -224,6 +227,12 @@ class RecordsImportRun {
       } catch (error) {
         if (this.request.signal?.aborted || isMigrationConnectionInterruption(error)) {
           throw new MigrationApplyInterruptedError(undefined, { cause: error });
+        }
+        if (isPermissionDenied(error)) {
+          // A row can observe a revocation before the next batch check. Stop without settling
+          // that row if the requester no longer has permission to run the import.
+          const access = await authorize(this.knex, tenant, this.request, definition);
+          if ('refused' in access) return access;
         }
         const message = importer.describeError(error);
         if (!message && isTransient(error) && attempt < ROW_ATTEMPTS) {

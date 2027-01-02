@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 /**
  * T075–T106 — F038–F056 of `ee/plans/2026-11-21-itil-remediation` (`category-rules`).
  *
@@ -106,6 +107,10 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tt(tenantId, 'priorities').del();
   await tt(tenantId, 'statuses').del();
   await tt(tenantId, 'boards').del();
+  await tt(tenantId, 'user_roles').del();
+  await tt(tenantId, 'role_permissions').del();
+  await tt(tenantId, 'roles').del();
+  await tt(tenantId, 'permissions').del();
   await tt(tenantId, 'users').del();
   await tenantRows().where({ tenant: tenantId }).del();
 }
@@ -953,6 +958,10 @@ describe('ITIL categories belong to a board (integration)', () => {
       expect(validation.unmatchedCategories).toEqual(['Nowhere near standard']);
 
       // The dialog offers no "Create new" here; a file that asks for it anyway has its row refused.
+      await grantUserPermissions(db, fixture.tenantId, userRef.user.user_id, [
+        { resource: 'ticket', action: 'create' }, { resource: 'client', action: 'read' },
+        { resource: 'ticket_settings', action: 'update' },
+      ]);
       const importer = createTicketRowImporter({
         boardId: fixture.boards['ITIL One'],
         create: { statuses: [], priorities: [], categories: ['Nowhere near standard'] },

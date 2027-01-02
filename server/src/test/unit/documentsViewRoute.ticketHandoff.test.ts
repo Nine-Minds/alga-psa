@@ -44,11 +44,17 @@ vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () 
 vi.mock('@alga-psa/authorization/rbac', () => ({
   hasPermission: async (_user: any, resource: string, action: string) => `${resource}:${action}` !== h.deniedPermission,
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
+  loadAuthorizationEvaluationSnapshot: async () => ({
+    roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [],
+    rules: h.deniedTicket ? [{
+      rule_id: 'deny-destination', resource_type: 'ticket', action: 'read', template_key: 'own', config: {},
+    }] : [],
+  }),
   resolveBundleNarrowingRulesForEvaluation: async (_trx: any, input: any) => {
     // Ordinary document access is allowed; only the destination ticket is denied.
-    if ((input.resource.type === 'ticket' && input.resource.id === h.deniedTicket) ||
-        (input.resource.type === 'document' && h.denyDocument)) {
+    if (input.resource.type === 'document' && h.denyDocument) {
       return [{ id: 'deny-record', resource: input.resource.type, action: 'read', templateKey: 'own' }];
     }
     return [];
@@ -79,7 +85,10 @@ beforeEach(() => {
     external_files: [{ tenant: h.user.tenant, file_id: 'file', is_deleted: false, mime_type: 'image/png', file_size: 4, storage_path: 'mc15/image.png' }],
     // Both source comment ownership records and the source association are gone.
     document_associations: [destination],
-    tickets: ['source-ticket', 'destination-ticket'].map(ticket_id => ({ tenant: h.user.tenant, ticket_id, entered_by: 'uploader' })),
+    tickets: [
+      { tenant: h.user.tenant, ticket_id: 'source-ticket', entered_by: h.user.user_id },
+      { tenant: h.user.tenant, ticket_id: 'destination-ticket', entered_by: 'uploader' },
+    ],
     users: [{ ...h.user, is_inactive: false }],
     user_roles: [{ tenant: h.user.tenant, user_id: 'reader', role_id: 'staff' }],
   };

@@ -39,6 +39,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => hasPermissionMock(...args),
 }));
 
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: (...args: any[]) => hasPermissionMock(...args),
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
@@ -128,13 +132,17 @@ vi.mock('@alga-psa/shared/services/tickets/ticketSlaStageEvents', () => ({
 vi.mock('../lib/clientPortalVisibility.server', () => ({
   getClientContactVisibilityContext: (...args: any[]) => getClientContactVisibilityContextMock(...args),
 }));
+vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
+  getClientContactVisibilityContext: (...args: any[]) => getClientContactVisibilityContextMock(...args),
+}));
 
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => currentBundleRules),
-  // updateTicket's record check loads the policy snapshot: an editor with no roles, teams or bundle rules.
-  authorizationEvaluationSnapshotQuery: vi.fn(),
-  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({ roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [] })),
-  bundleNarrowingRuleFromRow: vi.fn((row: unknown) => row),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({
+    roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: currentBundleRules,
+  })),
+  bundleNarrowingRuleFromRow: (rule: unknown) => rule,
 }));
 
 
@@ -514,7 +522,8 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
   });
 
   it('persists mutation actors so a later viewer edit cannot erase another user’s recovery activity', async () => {
-    const ticket = makeTicket({ title: 'Before' });
+    const ticketId = '10000000-0000-4000-8000-000000000001';
+    const ticket = makeTicket({ ticket_id: ticketId, title: 'Before' });
     const auditRows: any[] = [];
     const trx: any = (table: string) => {
       if (table === 'tickets') return {
@@ -525,6 +534,15 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
         }),
       };
       if (table === 'statuses') return { where: () => ({ first: async () => ({ status_id: 'status-1', is_closed: false }) }) };
+      // The update guard resolves the editor as an authorization subject: an ordinary internal user with no
+      // roles, teams, reports or client portfolio, so no built-in rule resolver governs the write.
+      if (table === 'users') return { where: () => ({
+        forShare() { return this; },
+        first: async () => currentUser,
+        select: async () => [],
+      }) };
+      if (table === 'user_roles' || table === 'team_members') return { where: () => ({ select: async () => [] }) };
+      if (table === 'user_client_portfolios') return { where: () => ({ orderBy: () => ({ select: async () => [] }) }) };
       if (table === 'ticket_audit_logs') return { insert: async (row: any) => { auditRows.push(row); } };
       throw new Error(`Unexpected table ${table}`);
     };
@@ -535,15 +553,15 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
     withTransactionMock.mockImplementation(async (_db, callback) => callback(trx));
 
     currentUser = { user_id: 'editor-other', user_type: 'internal', tenant: 'tenant-1', roles: [] };
-    await updateTicket('ticket-1', { title: 'Other user edit' } as any);
+    expect(await updateTicket(ticketId, { title: 'Other user edit' })).toBe('success');
     currentUser = { user_id: 'viewer', user_type: 'internal', tenant: 'tenant-1', roles: [] };
-    await updateTicket('ticket-1', { title: 'Viewer edit' } as any);
+    expect(await updateTicket(ticketId, { title: 'Viewer edit' })).toBe('success');
 
     const recovered = auditRows.map(({ actor_user_id, occurred_at }) => ({ actorUserId: actor_user_id, occurredAt: occurred_at }));
     const summary = summarizeTicketActivityHistory({ entries: recovered, currentUserId: 'viewer', listSince: 0 });
     const counts = countAuthorizedTicketChanges({
-      candidates: [{ ticket_id: 'ticket-1', board_id: 'board-1', ...summary }],
-      matchingTicketIds: new Set(['ticket-1']), loadedTicketIds: new Set(), currentUserId: 'viewer', since: 0,
+      candidates: [{ ticket_id: ticketId, board_id: 'board-1', ...summary }],
+      matchingTicketIds: new Set([ticketId]), loadedTicketIds: new Set(), currentUserId: 'viewer', since: 0,
     });
     expect(auditRows.map((entry) => entry.actor_user_id)).toEqual(['editor-other', 'viewer']);
     expect(auditRows.every((entry) => entry.tenant === 'tenant-1' && entry.event_type === TICKET_ACTIVITY_EVENT.UPDATED && entry.entity_type === TICKET_ACTIVITY_ENTITY.TICKET && entry.source === TICKET_ACTIVITY_SOURCE.UI && entry.actor_type === TICKET_ACTIVITY_ACTOR.USER)).toBe(true);
@@ -623,9 +641,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
     };
 
     const updateResult = await updateTicket('ticket-1', { status_id: 'status-2' } as any);
-    expect(updateResult).toEqual({
-      permissionError: 'Permission denied: operation not available in client portal',
-    });
+    expect(updateResult).toMatchObject({ messageKey: 'features/tickets:errors.action.ticketNotFound' });
 
     const bulkResult = await bulkUpdateTicketStatus(['ticket-1', 'ticket-2'], 'status-2');
     expect(bulkResult.updatedIds).toEqual([]);

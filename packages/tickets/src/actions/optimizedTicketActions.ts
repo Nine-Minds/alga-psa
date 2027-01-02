@@ -5,7 +5,7 @@ import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuth
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { contactCommentEmailEnabled } from '@alga-psa/shared/lib/tickets/ticketEmailNotificationGate';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
-import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { dropTicketTeamOnUnassignment, removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -32,7 +32,6 @@ import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/tic
 import { hasCommentCollaborationAttribution } from '../lib/commentAuthorResolution';
 import { projectResponseUsers } from '../lib/responseUsers';
 import { projectedPeopleForCaller, projectedPeopleForSubject, projectedPersonToUser, projectedUsers, withholdPersonContactFields } from '@alga-psa/user-composition/lib/seatPeople';
-import type { ContactVisibilityContext } from '../lib/clientPortalVisibility';
 import { resolveCommentMergeTokens } from '../lib/cannedResponses/commentMerge';
 import { persistCommentPublication, scheduledCommentPublicationColumns } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { nativeThreadAudience, resolveCommentWriteAuthor, type NativeCommentAudience } from '@alga-psa/shared/lib/commentAudience';
@@ -127,14 +126,7 @@ import { commentTimeEntryNotes } from '../lib/commentTimeEntryNotes';
 import { maybeReopenBundleMasterFromChildReply, mirrorCommentToChild } from './ticketBundleUtils';
 import { BUNDLE_CHILD_LOCKED_FIELDS, isChildWorkflowLocked } from '../lib/bundleWorkflowLock';
 import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
   compileTenantScopedResourceReadAuthorizationSql,
-  type AuthorizationRecord,
-  type AuthorizationSubject,
-  type TrustedAuthorizationMembershipSnapshot,
   type RelationshipRule,
   type RelationshipSqlCompileResult,
 } from '@alga-psa/authorization/kernel';
@@ -142,14 +134,12 @@ import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadS
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
 import { isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { buildTicketListItemsQuery, loadTicketRowsByReadTargets, type TicketReadTarget } from '../lib/ticketListReadProjection';
 import { redactTicketReadPayload, ticketProjectionRedactions, ticketReadMask } from '../lib/ticketReadRedaction';
-import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
 import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
-import { authorizeTicketRecordAccess, assertTicketDestinationAllowed, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, authorizeTicketRecordMutation, createTicketAuthorizationContext, toTicketAuthorizationRecord, type TicketDestinationClearedFields, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
@@ -164,7 +154,6 @@ import { readTimeEntryReportWindow } from '@alga-psa/shared/lib/ticketQuery/tick
 import type { TicketStats } from '@alga-psa/types';
 import { toTicketFormUserOption, type TicketFormUserOption } from '../lib/ticketFormOptions';
 import { ticketFiltersToPredicates, type TicketFilterCodecContext } from '../lib/ticketFilterPredicates';
-import { getClientContactVisibilityContext } from '../lib/clientPortalVisibility.server';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
   buildTicketAssignedPayload,
@@ -172,7 +161,6 @@ import {
   buildTicketResponseStateChangedPayload,
   buildTicketUpdatedPayload,
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
-import { extractActiveWatcherContactIds } from '@alga-psa/authorization/portal/visibility';
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../lib/workflowTicketCommunicationEvents';
 import { diffTicketFields, publishTicketUpdate } from '../lib/liveUpdates';
 import {
@@ -308,136 +296,6 @@ function toIsoTimestamp(value: unknown, fallback: string): string {
   }
 
   return fallback;
-}
-
-async function loadTrustedMembershipSnapshot(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles
-): Promise<TrustedAuthorizationMembershipSnapshot | undefined> {
-  const [roleMemberships, teamMemberships] = await Promise.all([
-    tenantScopedTable(trx, 'user_roles', tenant)
-      .where({ user_id: user.user_id })
-      .select<{ role_id: string }[]>('role_id')
-      .then(
-        (rows) => ({ rows, complete: true as const }),
-        () => ({ rows: [] as Array<{ role_id: string }>, complete: false as const }),
-      ),
-    tenantScopedTable(trx, 'team_members', tenant)
-      .where({ user_id: user.user_id })
-      .select<{ team_id: string }[]>('team_id')
-      .then(
-        (rows) => ({ rows, complete: true as const }),
-        () => ({ rows: [] as Array<{ team_id: string }>, complete: false as const }),
-    ),
-  ]);
-
-  if (!roleMemberships.complete || !teamMemberships.complete) return undefined;
-  return { complete: true, tenant, userId: user.user_id,
-    roleIds: roleMemberships.rows.map((row) => row.role_id),
-    teamIds: teamMemberships.rows.map((row) => row.team_id) };
-}
-function toTicketAuthorizationRecord(
-  ticket: Partial<ITicket>
-): AuthorizationRecord {
-  // Only the primary assignee grants ticket read authorization. Do not trust
-  // `ticket_resources.additional_user_id` as an authorization assignment because
-  // time-entry workflows can create those rows without ticket row-level access.
-  const assignees = new Set<string>();
-  if (ticket.assigned_to) assignees.add(ticket.assigned_to);
-  return {
-    id: ticket.ticket_id ?? null,
-    ownerUserId: ticket.entered_by ?? null,
-    assignedUserIds: Array.from(assignees),
-    clientId: ticket.client_id ?? null,
-    boardId: ticket.board_id ?? null,
-    contactId: ticket.contact_name_id ?? null,
-    // `undefined` (column not selected) can never satisfy a profile grant.
-    billingProfileId: ticket.billing_profile_id,
-    watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
-    contactGroupId: ticket.contact_group_id ?? null,
-    teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
-  };
-}
-
-async function resolveClientVisibility(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles
-): Promise<ContactVisibilityContext | null | undefined> {
-  if (isMspPrincipalUserType(user.user_type)) return undefined;
-  if (!user.contact_id) return null;
-  try {
-    return await getClientContactVisibilityContext(trx, tenant, user.contact_id);
-  } catch {
-    // A failed resolution is distinct from an internal user: deny all.
-    return null;
-  }
-}
-
-async function createTicketAuthorizationContext(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles
-): Promise<{
-  authorizationSubject: AuthorizationSubject;
-  authorizationKernel: ReturnType<typeof createAuthorizationKernel>;
-  selectedBoardIds: string[] | undefined;
-  contactVisibility: ContactVisibilityContext | null | undefined;
-  requestCache: RequestLocalAuthorizationCache;
-  ticketReadBundleNarrowingRules: Awaited<ReturnType<typeof resolveBundleNarrowingRulesForEvaluation>>;
-}> {
-  const requestCache = new RequestLocalAuthorizationCache();
-  const authorizationSubject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
-  const trustedMembershipSnapshot = await loadTrustedMembershipSnapshot(trx, tenant, user);
-  const contactVisibility = await resolveClientVisibility(trx, tenant, user);
-  const selectedBoardIds = contactVisibility === null ? [] : contactVisibility?.visibleBoardIds ?? undefined;
-  const relationshipRules =
-    contactVisibility === undefined ? [] : [{ template: 'contact_visibility' as const }];
-  const ticketReadBundleNarrowingRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
-    subject: authorizationSubject,
-    resource: {
-      type: 'ticket',
-      action: 'read',
-    },
-    selectedBoardIds,
-    contactVisibility,
-    requestCache,
-    trustedMembershipSnapshot,
-    knex: trx,
-  });
-
-  return {
-    authorizationSubject,
-    authorizationKernel: createAuthorizationKernel({
-      builtinProvider: new BuiltinAuthorizationKernelProvider({
-        relationshipRules,
-      }),
-      bundleProvider: new BundleAuthorizationKernelProvider({
-        resolveRules: async (input) => {
-          if (input.resource.type === 'ticket' && input.resource.action === 'read') {
-            return ticketReadBundleNarrowingRules;
-          }
-
-          try {
-            return await resolveBundleNarrowingRulesForEvaluation(trx, {
-              ...input,
-              requestCache,
-              trustedMembershipSnapshot,
-              knex: trx,
-            });
-          } catch {
-            return [];
-          }
-        },
-      }),
-      rbacEvaluator: async () => true,
-    }),
-    selectedBoardIds,
-    contactVisibility,
-    requestCache,
-    ticketReadBundleNarrowingRules,
-  };
 }
 
 /** Each readable ticket with the fields its reader's policy redacts. */
@@ -3334,6 +3192,8 @@ export interface UpdateTicketInTransactionOptions {
    * only, undefined raises BundlePropagationConfirmationRequiredError.
    */
   propagateToChildren?: boolean;
+  /** Internal bulk assignment command. Public update options cannot supply this. */
+  clearTeamOnAssignment?: true;
 }
 
 export async function updateTicketInTransaction(
@@ -3345,6 +3205,7 @@ export async function updateTicketInTransaction(
   options?: UpdateTicketInTransactionOptions,
   collaboration?: TicketMutationCollaborationContext,
   authorizationContext?: typeof AUTO_CLOSE_TICKET_AUTHORIZATION,
+  writeClosingComment?: () => Promise<string | undefined>,
 ): Promise<'success'> {
     try {
       // Validate update data
@@ -3358,6 +3219,7 @@ export async function updateTicketInTransaction(
         'propagateToChildren',
         'contactNotificationCarriedByComment',
         'closingCommentIds',
+        'clearTeamOnAssignment',
       ]);
       const suppressContactNotifications = options?.suppressContactNotifications === true;
       const suppressInternalNotifications = options?.suppressInternalNotifications === true;
@@ -3380,44 +3242,32 @@ export async function updateTicketInTransaction(
     if (!collaboration && !isSystemActor && user.tenant !== tenant) {
       throw new Error('A foreign ticket actor requires a collaboration context');
     }
-    const collaborator = collaboration ? await resolveTicketMutationCollaborator(trx, tenant, user, collaboration) : null;
     if (collaboration) {
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
-      await collaboration.assertWriteAuthority(trx);
     }
+    const principal = collaboration ? { collaboration } : isSystemActor
+      ? { system: AUTO_CLOSE_TICKET_AUTHORIZATION } as const : { user };
+    const clearedPlacement: TicketDestinationClearedFields = {};
+    const currentTicket = await authorizeTicketRecordMutation({
+      trx,
+      tenant,
+      ticketId: id,
+      action: 'update',
+      principal,
+      proposed: options?.clearTeamOnAssignment
+        ? { ...validatedData, assigned_team_id: null }
+        : validatedData,
+      applyClearedPlacement: (fields) => Object.assign(clearedPlacement, fields),
+      dropTeamOnUnassignment: true,
+      requireUpdatePermission: true,
+    });
+    // Close rules need to see the resolution comment in this transaction. Run
+    // the bulk command's writer only after authorizing and locking the ticket.
+    const closingCommentId = await writeClosingComment?.();
+    const closingCommentIds = closingCommentId ? [closingCommentId] : options?.closingCommentIds;
 
-    // Serialize the assignment snapshot with its mutation, including team drops.
-    // This also protects shared-edit baselines and the watch_list mirror.
-    const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
-      .where({ ticket_id: id })
-      .forUpdate()
-      .first();
-
-    if (!currentTicket) {
-      throw new Error('Ticket not found');
-    }
-
-    if (!collaboration && !isSystemActor) {
-      // Coarse ticket:update permission is checked by public wrappers, but it
-      // does not establish that this principal can mutate this particular row.
-      // Keep this gate in the shared action boundary so bulk and other public
-      // callers receive the same record-level policy before the update core
-      // changes the ticket. It judges the locked row, so the row judged is the
-      // row written.
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant,
-        user,
-        ticketId: id,
-        action: 'update',
-        ticketRow: currentTicket,
-        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
-        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
-        proposed: validatedData,
-      });
-    }
-
+    const collaborator = collaboration ? await resolveTicketMutationCollaborator(trx, tenant, user, collaboration) : null;
     if (collaboration) {
       // A shared edit may clear the subcategory and rewrite only the rich-text
       // description inside attributes; the rest of the document (e.g. the watch
@@ -3437,6 +3287,13 @@ export async function updateTicketInTransaction(
       }
     }
 
+    if (options?.clearTeamOnAssignment) {
+      await removeTeamFromTicketCore(trx, tenant, user.user_id, id, { mode: 'remove_all' }, {
+        lockedTicket: currentTicket,
+        stamp: false,
+      });
+    }
+
     // A bundled child's workflow fields are locked only while its master is in
     // sync_updates mode; link_only children manage their own.
     if (currentTicket.master_ticket_id) {
@@ -3446,13 +3303,6 @@ export async function updateTicketInTransaction(
       if (isChildWorkflowLocked({ isBundledChild: true, masterSettings })) {
         const lockedFields = new Set<string>(BUNDLE_CHILD_LOCKED_FIELDS);
         const attempted = Object.keys(validatedData).filter((k) => lockedFields.has(k));
-        // Setting a team on an unassigned child also changes its locked principal.
-        if (validatedData.assigned_team_id && !currentTicket.assigned_to && !attempted.includes('assigned_to')) {
-          if (attempted.length === 0) {
-            throw new TicketBundleAssignmentLockedError();
-          }
-          attempted.push('assigned_to');
-        }
         if (attempted.length > 0) {
           throw new Error(`This ticket is bundled; workflow fields are locked (${attempted.join(', ')}). Update the master ticket instead.`);
         }
@@ -3460,10 +3310,11 @@ export async function updateTicketInTransaction(
     }
 
     // Clean up the data before update
-    const teamWasSupplied = validatedData.assigned_team_id !== undefined;
-    const nextTeamId = validatedData.assigned_team_id ?? null;
-    const updateData = { ...validatedData };
-    delete updateData.assigned_team_id;
+    const updateData: typeof validatedData & Pick<Partial<ITicket>, 'assigned_team_id'> = {
+      ...validatedData,
+      ...clearedPlacement,
+      ...(options?.clearTeamOnAssignment ? { assigned_team_id: null } : {}),
+    };
 
     // `attributes.watch_list` is a derived mirror of `ticket_watchers`, written only by
     // TicketWatcherService (see ticketWatcherActions). A general update ignores what it
@@ -3483,12 +3334,6 @@ export async function updateTicketInTransaction(
       updateData.subcategory_id = null;
     }
 
-    // Shared edits cannot reach a placement field, and auto-close changes status only.
-    if (!collaboration && !isSystemActor) {
-      Object.assign(updateData, await assertTicketDestinationAllowed({
-        trx, tenant, user, current: currentTicket, proposed: updateData,
-      }));
-    }
 
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
     // board that uses ITIL priorities (by level, D8), a direct priority change clears a stored
@@ -3582,7 +3427,7 @@ export async function updateTicketInTransaction(
     // the same write so a closed ticket never reloads as awaiting a response.
     const clearsResponseStateOnClose =
       isClosingTicket &&
-      (currentTicket.response_state != null || updateData.response_state != null);
+      (closingCommentId != null || currentTicket.response_state != null || updateData.response_state != null);
     if (clearsResponseStateOnClose) {
       updateData.response_state = null;
     }
@@ -3616,12 +3461,11 @@ export async function updateTicketInTransaction(
       await assertActorMayAssign(trx, tenant, user, [updateData.assigned_to]);
       await assertHumanWorkAssignee(trx, tenant, [updateData.assigned_to], { kind: 'ticket', ticketId: id, pending: pendingPlacement });
     }
-    // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
-    // after the write, clears and drops the seat technicians it strands (F094).
+    // Seat lifecycle settlement runs after the placement write and clears technicians stranded by the move (F094).
 
     // Remove resource foreign keys before changing the principal, retaining
     // their roles until the final principal is known.
-    let finalizeResourceReassignment = isChangingAssignment
+    const finalizeResourceReassignment = isChangingAssignment
       ? await prepareTicketResourceReassignment(
         trx, tenant, id, currentTicket.assigned_to, updateData.assigned_to,
       )
@@ -3633,10 +3477,9 @@ export async function updateTicketInTransaction(
       .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id), ...ticketStamp })
       .returning('*');
 
-    // Retain detached resources until a temporarily null principal is resolved.
-    if (finalizeResourceReassignment && (updatedTicket.assigned_to || !teamWasSupplied)) {
+    // Reattach agents to the written assignee before settling seat placement.
+    if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      finalizeResourceReassignment = null;
     }
 
     if (isChangingAssignment) {
@@ -3649,7 +3492,12 @@ export async function updateTicketInTransaction(
     }
 
     // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-    const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+    const placementRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket,
+      () => authorizeTicketRecordMutation({
+        trx, tenant, ticketId: id, action: 'update', principal, requireUpdatePermission: true,
+        proposed: { assigned_to: null, assigned_team_id: null },
+      }),
+    );
     if (placementRelease.assigneeCleared) {
       updatedTicket.assigned_to = null;
     }
@@ -3658,14 +3506,8 @@ export async function updateTicketInTransaction(
     // propagation. A team-only edit must not reassign children unless it fills
     // a missing principal on the master.
     const propagationData = { ...updateData };
-    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
-    if (teamWasSupplied) {
-      await applyTicketTeamColumnChange(trx, tenant, user.user_id, id, {
-        currentTeamId: currentTicket.assigned_team_id ?? null,
-        nextTeamId,
-      });
-    }
-    if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, user.user_id, id, currentTicket.assigned_to, updatedTicket.assigned_to, false, undefined, false);
+    if (teamDropped || placementRelease.assigneeCleared) {
       Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
       updateData.assigned_team_id = updatedTicket.assigned_team_id;
       updateData.assigned_to = updatedTicket.assigned_to;
@@ -3675,18 +3517,6 @@ export async function updateTicketInTransaction(
       updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
     }
 
-    if (finalizeResourceReassignment) {
-      await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization. If this release
-      // clears the assignee, the one entry must say so: refresh the final assignment.
-      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
-      if (lateRelease.assigneeCleared) {
-        Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
-        updateData.assigned_team_id = updatedTicket.assigned_team_id;
-        updateData.assigned_to = updatedTicket.assigned_to;
-        updatedFields = diffTicketFields(currentTicket, updateData as Record<string, unknown>);
-      }
-    }
 
     // Evaluate close rules against the final assignment after team resolution and
     // resource changes. A refusal rolls back this transaction before publication.
@@ -3728,7 +3558,7 @@ export async function updateTicketInTransaction(
       before: {
         ticketId: id,
         statusId: currentTicket.status_id,
-        priorityId: currentTicket.priority_id,
+        priorityId: currentTicket.priority_id ?? null,
         assignedTo: currentTicket.assigned_to,
         boardId: currentTicket.board_id,
         escalated: currentTicket.escalated,
@@ -3891,7 +3721,7 @@ export async function updateTicketInTransaction(
             changes: eventChanges,
             // What this close wrote, so the close email carries that resolution's files and
             // images and nothing from a resolution that was posted (and emailed) earlier.
-            closingCommentIds: options?.closingCommentIds,
+            closingCommentIds,
             suppressContactNotifications,
             suppressInternalNotifications,
           }),
@@ -4105,7 +3935,7 @@ export const updateTicketWithCache = withAuth(async (
     // MSP cached ticket write surface. A client-portal session must not reach it;
     // reject before the permission lookup or any ticket mutation.
     if (user.user_type !== 'internal') {
-      return permissionError('Permission denied: operation not available in client portal');
+      throw new Error('Ticket not found');
     }
 
     const { knex: db } = await createTenantKnex();

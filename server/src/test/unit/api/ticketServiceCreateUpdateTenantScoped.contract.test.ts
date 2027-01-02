@@ -17,8 +17,8 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('ticket service create and update tenant-scoped query contract', () => {
   it('uses structural tenant scoping for create/update/create-from-asset roots', () => {
-    const createSection = sectionBetween('private async createTicket', '  /**\n   * Update ticket');
-    const updateSection = sectionBetween('async update(', '  private withDescriptionHtml');
+    const createSection = sectionBetween('private async createTicket', '  async update(');
+    const updateSection = sectionBetween('private async updateWithAuthorization(', '  private async authorizeCreateCandidate(');
     const createFromAssetSection = sectionBetween('async createFromAsset', '  /**\n   * Get ticket comments');
 
     expect(createSection).toContain("tenantScopedTable(trx, 'tickets', context.tenant)");

@@ -38,7 +38,8 @@ describe('historical ticket import in generated API and MCP artifacts', () => {
 
     const update = spec.paths?.['/api/v1/tickets/{id}']?.put;
     const updateSchema = resolveOpenApiSchema(spec, update?.requestBody?.content?.['application/json']?.schema);
-    expect(updateSchema?.properties?.entered_at, 'PUT ticket entered_at').toMatchObject({ type: 'string', format: 'date-time' });
+    expect(updateSchema?.properties).not.toHaveProperty('entered_at');
+    expect(updateSchema?.properties).not.toHaveProperty('assigned_team_id');
   });
 
   it.each([
@@ -56,6 +57,7 @@ describe('historical ticket import in generated API and MCP artifacts', () => {
     expect(comment?.requestBodySchema?.properties?.created_at).toBeTruthy();
 
     const update = registry.find((e) => e.method === 'put' && e.path === '/api/v1/tickets/{id}');
-    expect(update?.requestBodySchema?.properties?.entered_at).toMatchObject({ type: 'string', format: 'date-time' });
+    expect(update?.requestBodySchema?.properties).not.toHaveProperty('entered_at');
+    expect(update?.requestBodySchema?.properties).not.toHaveProperty('assigned_team_id');
   });
 });

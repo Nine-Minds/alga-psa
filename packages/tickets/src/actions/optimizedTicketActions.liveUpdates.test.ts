@@ -1,4 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The DB integration suite exercises lock and record-policy behavior. These
+// event tests supply an admitted ticket at the mutation boundary.
+vi.mock('../lib/ticketRecordAuthorization', async (original) => ({
+  ...await original<typeof import('../lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordMutation: async ({ trx, ticketId }: any) =>
+    trx('tickets').where({ ticket_id: ticketId }).forUpdate().first(),
+}));
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createInstance } from 'i18next';
@@ -613,21 +621,16 @@ describe('updateTicketWithCache live updates', () => {
     });
   });
 
-  it.each([false, true])('drops a cleared principal unless a team is supplied (explicit team: %s)', async (explicitTeam) => {
+  it('drops a cleared principal and its team without an assignment event', async () => {
     const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1', role: 'team_member' }];
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
       currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }),
       resources,
     })));
     const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    expect(await updateTicketWithCache('ticket-1', {
-      assigned_to: null,
-      ...(explicitTeam ? { assigned_team_id: 'team-2' } : {}),
-    })).toBe('success');
-    expect(resources).toEqual(explicitTeam ? [expect.objectContaining({ assigned_to: 'lead-1', additional_user_id: 'member-1' })] : []);
-    const assignments = publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
-    expect(assignments).toHaveLength(explicitTeam ? 1 : 0);
-    if (explicitTeam) expect(assignments[0].payload).toMatchObject({ newAssigneeId: 'lead-1', assignedTeamId: 'team-2' });
+    expect(await updateTicketWithCache('ticket-1', { assigned_to: null })).toBe('success');
+    expect(resources).toEqual([]);
+    expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
   });
 
   it('keeps a person-only reassignment individual when the ticket retains its team', async () => {
@@ -642,32 +645,12 @@ describe('updateTicketWithCache live updates', () => {
     expect(assignments[0].payload).not.toHaveProperty('assignedTeamId');
   });
 
-  it('announces a team change once while preserving the principal and old resources', async () => {
-    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'explicit-user', additional_user_id: 'old-member', role: 'support' }];
-    const trx = buildTrx({ currentTicket: makeTicket({ assigned_to: 'explicit-user', assigned_team_id: 'team-1' }), resources });
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(trx));
-    const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
-    expect(resources.map(row => row.additional_user_id).sort()).toEqual(['lead-1', 'member-1', 'old-member']);
-    expect(resources.every(row => row.assigned_to === 'explicit-user')).toBe(true);
-    const assignments = () => publishWorkflowEventMock.mock.calls.map(([event]) => event).filter(event => event.eventType === 'TICKET_ASSIGNED');
-    expect(assignments()).toHaveLength(1);
-    expect(assignments()[0].payload).toMatchObject({ newAssigneeId: 'explicit-user', assignedTeamId: 'team-2' });
-    expect(assignments()[0].payload.changes).not.toHaveProperty('assigned_team_id');
-    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-2' })).toBe('success');
-    expect(assignments()).toHaveLength(1);
-    expect(resources).toHaveLength(3);
-  });
-
-  it('allows explicitly clearing both team and principal', async () => {
-    const resources = [{ ticket_id: 'ticket-1', assigned_to: 'old-user', additional_user_id: 'member-1' }];
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
-      currentTicket: makeTicket({ assigned_to: 'old-user', assigned_team_id: 'team-1' }), resources,
-    })));
-    const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    expect(await updateTicketWithCache('ticket-1', { assigned_to: null, assigned_team_id: null })).toBe('success');
-    expect(resources).toEqual([]);
-    expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
+  it.each(['team-2', null])('refuses generic team writes (%s) before writes or events', async assigned_team_id => {
+    const { ticketUpdateSchema } = await import('../schemas/ticket.schema');
+    expect(ticketUpdateSchema.safeParse({ assigned_team_id }).success).toBe(false);
+    expect(ticketUpdates).toEqual([]);
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    expect(publishRedisMock).not.toHaveBeenCalled();
   });
 
   it('drops a leadless team without an assignment announcement', async () => {
@@ -679,30 +662,9 @@ describe('updateTicketWithCache live updates', () => {
     expect(publishWorkflowEventMock.mock.calls.some(([event]) => event.eventType === 'TICKET_ASSIGNED')).toBe(false);
   });
 
-  it.each(locales)('localizes a team-only sync child refusal in %s before writes or events', async locale => {
-    currentLocale = locale;
-    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
-      currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
-      bundleSettings: { mode: 'sync_updates' },
-    })));
-    const { updateTicketWithCache } = await import('./optimizedTicketActions');
-    const expected = ticketMessages(locale).errors.action.bundledAssignmentLocked;
-    expect(expected).toBeTruthy();
-    if (locale !== 'en') expect(expected).not.toBe(ticketMessages('en').errors.action.bundledAssignmentLocked);
-    expect(await updateTicketWithCache('ticket-1', { assigned_team_id: 'team-1' })).toEqual({
-      messageKey: 'features/tickets:errors.action.bundledAssignmentLocked',
-      actionError: expected,
-    });
-    expect(ticketUpdates).toEqual([]);
-    expect(auditLogInserts).toEqual([]);
-    expect(afterCommitHooksQueue).toEqual([]);
-    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
-    expect(publishRedisMock).not.toHaveBeenCalled();
-  });
-
   it.each([
     { patch: { assigned_to: 'user-2' }, fields: 'assigned_to' },
-    { patch: { status_id: 'status-2', assigned_team_id: 'team-1' }, fields: 'status_id, assigned_to' },
+    { patch: { status_id: 'status-2', assigned_to: 'user-2' }, fields: 'status_id, assigned_to' },
   ])('preserves the explicit bundle-lock refusal for $fields', async ({ patch, fields }) => {
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => callback(buildTrx({
       currentTicket: makeTicket({ master_ticket_id: 'master-1', assigned_to: null }),
@@ -784,7 +746,7 @@ describe('updateTicketWithCache live updates', () => {
     const result = await updateTicketWithCache('ticket-1', { status_id: 'status-2' });
 
     expect(result).toEqual(
-      expect.objectContaining({ permissionError: 'Permission denied: operation not available in client portal' })
+      expect.objectContaining({ messageKey: 'features/tickets:errors.action.ticketNotFound' })
     );
     expect(hasPermissionMock).not.toHaveBeenCalled();
     expect(createTenantKnexMock).not.toHaveBeenCalled();

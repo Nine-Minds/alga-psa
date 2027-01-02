@@ -200,12 +200,12 @@ beforeAll(async () => {
   technician = await principal(seatUserId);
 
   // Plain internal users: one may link assets, one holds no asset:update.
-  linker = await principal(await createUser('Linker', [['ticket', 'create'], ['ticket', 'read'], ['asset', 'read'], ['asset', 'update']]));
+  linker = await principal(await createUser('Linker', [['ticket', 'create'], ['ticket', 'read'], ['ticket', 'update'], ['asset', 'read'], ['asset', 'update']]));
   noAssetUser = await principal(await createUser('NoAsset', [['ticket', 'create'], ['ticket', 'read'], ['asset', 'read']]));
 
   // A plain user whose asset READ is narrowed by a bundle to a client other than the fixture's: coarse permissions held,
   // but the fixture client's assets are unreadable at record level.
-  const narrowedId = await createUser('Narrowed', [['ticket', 'create'], ['ticket', 'read'], ['asset', 'read'], ['asset', 'update']]);
+  const narrowedId = await createUser('Narrowed', [['ticket', 'create'], ['ticket', 'read'], ['ticket', 'update'], ['asset', 'read'], ['asset', 'update']]);
   const bundle = await createAuthorizationBundle(db, { tenant: tenant(), name: `AL asset narrowing ${randomUUID()}`, actorUserId: admin.user_id });
   await upsertBundleRule(db, { tenant: tenant(), bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: 'asset', action: 'read',
     templateKey: 'selected_clients', config: { selectedClientIds: [otherClientId] }, actorUserId: admin.user_id });
@@ -321,6 +321,15 @@ describe('TicketService.createFromAsset', () => {
 });
 
 describe('TicketService.linkAsset', () => {
+  it('requires ticket update permission even when the actor can update the asset', async () => {
+    const reader = await principal(await createUser('Reader', [['ticket', 'read'], ['asset', 'read'], ['asset', 'update']]));
+    const before = await assetLinks(ticketOwn, ownAsset);
+    expect(await restLink(reader, ticketOwn, ownAsset)).toMatchObject({
+      ok: false, message: 'Permission denied: Cannot update ticket',
+    });
+    expect(await assetLinks(ticketOwn, ownAsset)).toBe(before);
+  }, HOOK_TIMEOUT);
+
   it('links a same-client asset', async () => {
     expect(await restLink(linker, ticketOwn, ownAsset)).toMatchObject({ ok: true });
     expect(await assetLinks(ticketOwn, ownAsset)).toBe(1);
@@ -389,8 +398,10 @@ describe('createAssetAssociation for a ticket', () => {
   }, HOOK_TIMEOUT);
 
   it('refuses a caller without ticket:update, writing nothing', async () => {
+    const reader = await principal(await createUser('AssetUpdaterTicketReader',
+      [['ticket', 'read'], ['asset', 'read'], ['asset', 'update']]));
     const links = await linkCount();
-    const result: any = await associate(linker, ticketOwn, ownAsset);
+    const result: any = await associate(reader, ticketOwn, ownAsset);
     // The caller reads the ticket, so the refusal names the missing permission.
     expect(result).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' });
     expect(await linkCount()).toBe(links);

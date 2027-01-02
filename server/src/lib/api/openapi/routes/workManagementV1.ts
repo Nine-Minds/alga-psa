@@ -266,13 +266,11 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'WorkV1TicketUpdateBody',
     zOpenApi.object({
       title: zOpenApi.string().min(1).max(255).optional(),
-      entered_at: zOpenApi.string().datetime({ offset: true }).optional().describe(
-        'Correct the ticket open date. Requires an internal MSP user with ticket:update permission. Must not be in the future or after the ticket closure or earliest comment. A date-only correction does not publish TICKET_UPDATED or start SLA timers.',
-      ),
-      url: zOpenApi.string().url().optional(),
+      url: zOpenApi.string().url().nullable().optional(),
       board_id: zOpenApi.string().guid().optional(),
-      client_id: zOpenApi.string().guid().optional(),
-      location_id: zOpenApi.string().guid().optional(),
+      client_id: zOpenApi.string().guid().nullable().optional(),
+      location_id: zOpenApi.string().guid().nullable().optional(),
+      billing_profile_id: zOpenApi.string().guid().nullable().optional(),
       contact_name_id: zOpenApi.string().guid().nullable().optional(),
       contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
         'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client.',
@@ -280,9 +278,12 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       status_id: zOpenApi.string().guid().optional(),
       category_id: zOpenApi.string().guid().nullable().optional().describe('Parent category, or null to clear the classification.'),
       subcategory_id: zOpenApi.string().guid().nullable().optional().describe('Child of category_id, or null when the selected category has no subcategory.'),
-      assigned_to: zOpenApi.string().guid().nullable().optional(),
-      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400. Null clears the team while keeping the assignee and additional agents.'),
-      priority_id: zOpenApi.string().guid().optional(),
+      assigned_to: zOpenApi.string().guid().nullable().optional().describe('Primary assignee. Clearing this field removes the team and additional agents.'),
+      priority_id: zOpenApi.string().guid().nullable().optional(),
+      due_date: zOpenApi.string().datetime().nullable().optional(),
+      itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional(),
+      itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional(),
+      response_state: zOpenApi.enum(['awaiting_client', 'awaiting_internal']).nullable().optional(),
       attributes: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       override_close_rules: zOpenApi.boolean().optional(),
@@ -291,22 +292,22 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         'Sync-mode bundle masters only. When a status change would close or reopen child tickets, true propagates to the affected children and false changes the master only. Omit to receive 409 with the affected children.',
       ),
       ...ticketNotificationSuppressionProperties,
-    }).describe('Ticket fields to update. Notification suppression applies only to this operation.'),
+    }).strict().describe('Ticket fields to update. Notification suppression applies only to this operation.'),
   );
 
   const TicketStatusUpdateBody = registry.registerSchema(
     'WorkV1TicketStatusUpdateBody',
     zOpenApi.object({
       status_id: zOpenApi.string().guid(),
-      closed_at: zOpenApi.string().datetime().optional().describe('Honored when this update closes the ticket (open to closed): stored as the close time instead of now. Must not be in the future or before entered_at. TICKET_CLOSED still fires; use suppression flags to silence notifications. Use historical create fields to import an already-closed ticket silently.'),
-      closed_by: zOpenApi.string().guid().optional().describe('Honored with closed_at when this update closes the ticket; defaults to the API user.'),
+      closed_at: zOpenApi.string().datetime().optional().describe('An MSP user can supply a close time when moving an open ticket to a closed status. Must not be in the future or before entered_at. TICKET_CLOSED still fires; use suppression flags to silence notifications. Use historical create fields to import an already-closed ticket silently.'),
+      closed_by: zOpenApi.string().guid().optional().describe('An MSP user can supply a tenant user as closer when moving an open ticket to a closed status. Defaults to the API user.'),
       override_close_rules: zOpenApi.boolean().optional(),
       override_close_rules_reason: zOpenApi.string().nullable().optional(),
       propagateToChildren: zOpenApi.boolean().optional().describe(
         'Sync-mode bundle masters only. When a status change would close or reopen child tickets, true propagates to the affected children and false changes the master only. Omit to receive 409 with the affected children.',
       ),
       ...ticketNotificationSuppressionProperties,
-    }),
+    }).strict(),
   );
 
   const TicketAssignmentUpdateBody = registry.registerSchema(
@@ -314,7 +315,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({
       assigned_to: zOpenApi.string().guid().nullable().optional(),
       ...ticketNotificationSuppressionProperties,
-    }),
+    }).strict(),
   );
 
   const TicketCommentCreateBody = registry.registerSchema(
@@ -543,7 +544,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
     { method: 'delete', path: '/api/v1/tickets/{id}', summary: 'Delete ticket', description: 'Deletes ticket UUID.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}', summary: 'Get ticket', description: 'Gets ticket UUID with authorization check.', family: 'ticket' },
-    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller\'s access is refused with 403. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller\'s access is refused with 403. Use the team assignment endpoints to set or remove a team. Clearing assigned_to removes the team and additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'put', path: '/api/v1/tickets/{id}/assignment', summary: 'Update ticket assignment', description: 'Updates the primary ticket assignment, with optional per-operation notification suppression.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}/comments', summary: 'List ticket comments', description: 'Lists comments for ticket UUID.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/{id}/comments', summary: 'Add ticket comment', description: 'Adds a comment to the ticket, with optional per-operation notification suppression.', family: 'ticket' },

@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Client-scope narrowing and the create gate are covered by the S18 integration test; this suite has no subject to resolve.
-vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: async () => undefined }));
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordCandidate: vi.fn(async () => undefined),
+}));
 import type { CreateTicketInput } from '@shared/models/ticketModel';
 import { isSilentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 
@@ -21,6 +24,7 @@ const h = vi.hoisted(() => {
   };
   const builder = {
     where: vi.fn(() => builder),
+    forShare: vi.fn(() => builder),
     first: vi.fn(async () => reloadedTicket),
     insert: vi.fn(async () => undefined),
   };

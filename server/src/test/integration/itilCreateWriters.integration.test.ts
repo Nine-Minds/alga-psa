@@ -1,3 +1,4 @@
+import { grantUserPermissions, revokeTestRole } from '../../../test-utils/rbacTestHelpers';
 /**
  * T134–T154 — F069–F081 of `ee/plans/2026-11-21-itil-remediation` (`writers-create`).
  *
@@ -129,6 +130,11 @@ describe('ITIL create writers (integration)', () => {
 
   afterEach(async () => {
     if (!fixture) return;
+    if (importRoleId) {
+      await revokeTestRole(db, fixture.tenantId, importRoleId);
+      await tt('permissions').delete();
+      importRoleId = undefined;
+    }
     // The raw-insert writers leave a note and a watcher behind, and both reference the ticket.
     await tt('comments').del();
     await tt('comment_threads').del();
@@ -148,6 +154,8 @@ describe('ITIL create writers (integration)', () => {
   afterAll(async () => {
     await db?.destroy().catch(() => undefined);
   }, HOOK_TIMEOUT);
+
+  let importRoleId: string | undefined;
 
   async function withFixture(): Promise<void> {
     fixture = await createItilSecondBoardFixture(db);
@@ -665,6 +673,9 @@ describe('ITIL create writers (integration)', () => {
     /** The answer for each row: `created`, or the key of its refusal. */
     async function runImport(boardId: string, rows: Array<Record<string, unknown>>) {
       const { createTicketRowImporter } = await import('../../../../packages/tickets/src/lib/recordsImport/ticketRowImporter');
+      importRoleId ??= await grantUserPermissions(db, fixture.tenantId, fixture.userId, [
+        { resource: 'ticket', action: 'create' }, { resource: 'client', action: 'read' },
+      ]);
       const importer = createTicketRowImporter({ boardId, create: { statuses: [], priorities: [], categories: [] } });
       const answers: Array<string | undefined> = [];
       for (const row of rows) {

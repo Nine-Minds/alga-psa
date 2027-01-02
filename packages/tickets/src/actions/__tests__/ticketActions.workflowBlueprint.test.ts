@@ -39,7 +39,11 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({ authorizeResource: (...a: unknown[]) => authorizeResourceMock(...a) }),
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []) }));
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
+  resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({ roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [] })),
+}));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(), publishNonCatalogWorkflowEvent: vi.fn(),
   publishStoredWorkflowEvent: vi.fn(), publishBuiltWorkflowPayload: vi.fn(), publishNonCatalogEventByName: vi.fn(),

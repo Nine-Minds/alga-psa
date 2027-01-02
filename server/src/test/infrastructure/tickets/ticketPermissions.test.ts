@@ -225,7 +225,6 @@ describe('Ticket Permissions Infrastructure', () => {
   it('should allow admin user to update a ticket', async () => {
     const updateData: Partial<ITicket> = {
       title: 'Updated by authorized user',
-      updated_by: adminUser.user_id,
     };
     vi.mocked(auth.getCurrentUser).mockResolvedValue(adminUser);
     const result = await ticketActions.updateTicket(testTicket.ticket_id!, updateData);
@@ -239,7 +238,6 @@ describe('Ticket Permissions Infrastructure', () => {
   it('should not allow regular user to update a ticket', async () => {
     const updateData: Partial<ITicket> = {
       title: 'Unauthorized edit',
-      updated_by: regularUser.user_id,
     };
 
     vi.mocked(auth.getCurrentUser).mockResolvedValue(regularUser);

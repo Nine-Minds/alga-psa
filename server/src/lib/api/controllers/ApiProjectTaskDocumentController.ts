@@ -23,7 +23,7 @@ import { ApiDocumentService } from '../services/ApiDocumentService';
 import { ProjectTaskDocumentService } from '../services/ProjectTaskDocumentService';
 import { attachDocument } from '../services/documents/attachDocument';
 import { loadDocumentVariant, type DocumentVariant } from '../services/documents/documentVariant';
-import { authorizeProjectTaskRead } from '../services/documents/entityAdapters';
+import { authorizeProjectTaskMutation, authorizeProjectTaskRead } from '../services/documents/entityAdapters';
 import { createProjectedFileResponse, createProjectedPreviewResponse } from '../utils/projectedFileResponse';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
@@ -122,7 +122,7 @@ export class ApiProjectTaskDocumentController extends ApiBaseController {
       const { context } = apiRequest;
       await this.assertDocumentPermission(apiRequest, 'create', knex);
       await this.checkPermission(apiRequest, 'update');
-      const gate = await authorizeProjectTaskRead(apiRequest, taskId, knex);
+      const gate = await authorizeProjectTaskMutation(context, taskId, knex);
 
       const file = (await req.formData()).get('file');
       if (!(file instanceof File)) {
@@ -142,6 +142,7 @@ export class ApiProjectTaskDocumentController extends ApiBaseController {
         },
         source: 'multipart',
         permissionContext: context,
+        authorizeTarget: async (trx) => { await authorizeProjectTaskMutation(context, taskId, trx); },
       });
       return createSuccessResponse(
         reprojectUnderDecision(gate, document as Record<string, any>, TICKET_DOCUMENT_SOURCE),

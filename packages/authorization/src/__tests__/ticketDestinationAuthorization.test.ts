@@ -118,6 +118,7 @@ beforeEach(() => {
   state.assetFilters = [];
   state.judged = [];
   state.rows = {
+    'client_portal_visibility_groups:group-b': { client_id: 'client-b' },
     'contacts:contact-a': { client_id: 'client-a' },
     'contacts:contact-b': { client_id: 'client-b' },
     'client_locations:location-a': { client_id: 'client-a' },

@@ -124,7 +124,8 @@ export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
 export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   // tickets
   'createTicketReadScope', 'createTicketReadScopeFromRules', 'narrowTicketQueryToReadable', 'narrowTicketsToReadable',
-  'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed', 'createTicketAuthorizationContext',
+  'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed',
+  'authorizeTicketRecordMutation', 'createTicketAuthorizationContext',
   'applyTicketReadAuthorizationSql',
   // The ticket linked to a Service Request, resolved only through a submission the portal caller can read.
   'resolveServiceRequestLinkedTicket',

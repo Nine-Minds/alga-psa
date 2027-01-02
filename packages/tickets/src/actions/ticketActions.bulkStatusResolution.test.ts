@@ -57,7 +57,16 @@ vi.mock('next/cache', () => ({
 
 vi.mock('./optimizedTicketActions', () => ({
   updateTicketWithCache: (...args: any[]) => updateTicketWithCacheMock(...args),
-  updateTicketInTransaction: (...args: any[]) => updateTicketInTransactionMock(...args),
+  updateTicketInTransaction: async (
+    trx: unknown, user: unknown, tenant: string, ticketId: string, data: unknown,
+    options: Record<string, unknown>, _collaboration?: unknown, _admission?: unknown,
+    writeClosingComment?: () => Promise<string | undefined>,
+  ) => {
+    const commentId = await writeClosingComment?.();
+    return updateTicketInTransactionMock(trx, user, tenant, ticketId, data, {
+      ...options, ...(commentId ? { closingCommentIds: [commentId] } : {}),
+    });
+  },
   addTicketCommentWithCache: (...args: any[]) => addTicketCommentWithCacheMock(...args),
   addTicketCommentInTransaction: (...args: any[]) => addTicketCommentInTransactionMock(...args),
 }));

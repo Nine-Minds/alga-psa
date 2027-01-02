@@ -146,8 +146,6 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.url', { defaultValue: 'URL' });
     case 'master_ticket_id':
       return t('activityTimeline.fields.bundleMaster', { defaultValue: 'bundle master' });
-    case 'location_id':
-      return t('activityTimeline.fields.location', { defaultValue: 'location' });
     case 'itil_impact':
       return t('activityTimeline.fields.itilImpact', { defaultValue: 'ITIL impact' });
     case 'itil_urgency':

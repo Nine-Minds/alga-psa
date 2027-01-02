@@ -1,5 +1,6 @@
 'use server';
 
+import { canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -101,6 +102,11 @@ export const addMyServiceRequestCommentAction = withAuth(async (
       if (!await hasPermission(user, 'ticket', 'update', trx)) {
         return permissionError('Insufficient permissions to add comments', 'common:errors.permissions.tickets.addComments');
       }
+      if (!await canWriteTicket(trx, tenant, user.user_id, ticket.ticket_id, {
+        allowServiceRequestSubmissionLink: true,
+        serviceRequestSubmissionId: submissionId,
+        requireUpdatePermission: true,
+      })) return unavailable();
       const written = await writeClientTicketComment(trx, tenant, user, ticket.ticket_id, content, parentCommentId, {
         requireServedParent: true,
       });

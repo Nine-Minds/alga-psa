@@ -505,7 +505,7 @@ async function recordContractOnWonDeal(trx: Knex.Transaction, tenant: string, op
 
 async function productsStep(
   trx: Knex.Transaction,
-  context: StepContext,
+  context: StepContext & Pick<OrderedQuoteImportContext, 'authorizer'>,
   quote: IQuote,
   { options, external_number: externalNumber }: ImportMetadata,
   assetWarnings: string[],
@@ -532,7 +532,13 @@ async function productsStep(
   }
   const claimed = await quoteItemIdsAddedAsMaterials(trx, tenant, productItems.map((item) => item.quote_item_id));
   const open = productItems.filter((item) => !claimed.has(item.quote_item_id));
-  if (!options.new_ticket) return materialsStep(trx, context, quote, open, materialParent(options), assetWarnings);
+  if (!options.new_ticket) {
+    const parent = materialParent(options);
+    if (parent.parent_type === 'ticket' && !(await context.authorizer.canUpdateTicket(trx, parent.parent_id))) {
+      throw new OrderedQuoteImportError('forbidden', 'Permission denied: Cannot update ticket', ['options', 'ticket_id']);
+    }
+    return materialsStep(trx, context, quote, open, parent, assetWarnings);
+  }
   if (open.length === 0) return { status: 'done', materials: [] };
   const ticket = await openOrderTicket(trx, context, quote, options.new_ticket, externalNumber);
   return {
@@ -544,7 +550,7 @@ async function productsStep(
 /** The client ordered in the outside tool and heard from it there, so this ticket sends the contact nothing. */
 async function openOrderTicket(
   trx: Knex.Transaction,
-  { tenant, actingUserId }: StepContext,
+  { tenant, actingUserId, authorizer }: StepContext & Pick<OrderedQuoteImportContext, 'authorizer'>,
   quote: IQuote,
   { board_id: boardId, title }: NonNullable<OrderedQuoteOptions['new_ticket']>,
   externalNumber: string | null,
@@ -572,6 +578,8 @@ async function openOrderTicket(
     ),
     undefined,
     actingUserId,
+    3,
+    { authorizeCandidate: (candidate) => authorizer.authorizeTicketCandidate(trx, candidate) },
   );
   return { ticket_id: ticket.ticket_id, ticket_number: ticket.ticket_number };
 }

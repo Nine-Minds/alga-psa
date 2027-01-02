@@ -678,8 +678,10 @@ describe('TicketModel.updateTicket records its own entry', () => {
       const fx = await createFixture();
       const teamId = await seedTeam(fx);
       await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId, {
-        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
-        source: TICKET_ACTIVITY_SOURCE.UI,
+        activity: {
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
+          source: TICKET_ACTIVITY_SOURCE.UI,
+        },
       }));
       const rows = await auditRows(fx);
       expect(rows).toHaveLength(1);
@@ -703,8 +705,10 @@ describe('TicketModel.updateTicket records its own entry', () => {
       const teamId = await seedTeam(fx);
       await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId));
       await db.transaction((trx) => removeTeamFromTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, { mode: 'keep_all' }, {
-        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
-        source: TICKET_ACTIVITY_SOURCE.UI,
+        activity: {
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
+          source: TICKET_ACTIVITY_SOURCE.UI,
+        },
       }));
       const rows = await auditRows(fx);
       expect(rows).toHaveLength(1);

@@ -463,12 +463,15 @@ describe('Teams action registry record-level ticket authorization (DB integratio
     });
   });
 
-  it('case 4: a read-only board rule does not fence create (shared policy semantics)', async () => {
+  it('case 4: ticket creation respects the actor’s board fence', async () => {
     const title = `Read board rule ${uuidv4()}`;
 
-    const result = await createTicket(readBoardLimited, { clientId: clientA, boardId: boardA, title });
+    const denied = await createTicket(readBoardLimited, { clientId: clientA, boardId: boardA, title });
+    expect(denied).toMatchObject({ success: false, error: { code: 'forbidden' } });
+    expect(await ticketsTitled(title)).toEqual([]);
 
-    expect(result).toMatchObject({ success: true });
+    const allowed = await createTicket(readBoardLimited, { clientId: clientA, boardId: boardB, title });
+    expect(allowed).toMatchObject({ success: true });
     expect(await ticketsTitled(title)).toHaveLength(1);
   });
 

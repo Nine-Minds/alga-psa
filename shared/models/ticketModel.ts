@@ -1,7 +1,7 @@
 import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
 import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
-import { dropTicketTeamOnUnassignment, assignTeamToTicketCore, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
+import { dropTicketTeamOnUnassignment, prepareTicketTeamAssignment, applyTicketTeamColumnChange } from '../services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { persistCommentPublication, resolveCommentAuthorDisplay } from '../lib/ticketCommentAttachments';
 /**
@@ -28,7 +28,7 @@ import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
 import { assertHumanWorkAssignee } from '../lib/humanWork/assertHumanWorkAssignee';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
-import type { IEventPublisher } from '@alga-psa/types';
+import type { IEventPublisher, ITicket } from '@alga-psa/types';
 import { resolveTicketEventActor } from '@alga-psa/event-schemas';
 import { isSilentTicketCreation, isTicketCreationWithPayloadExtras, type TicketCreationEvents } from '../lib/tickets/ticketLifecycleEvents';
 import { applyMatchingChecklistTemplates } from '../lib/ticketChecklists';
@@ -37,10 +37,11 @@ import { prepareCommentEmailRecipients } from '../lib/tickets/commentEmailRecipi
 import { loadTicketRequesterIdentity, resolveTicketRequesterLabel } from '../lib/ticketRequesterDisplay';
 import { SharedNumberingService } from '../services/numberingService';
 import { applyBoardDefaultWatchers } from '../lib/tickets/boardDefaultWatchers';
-import { applyBoardDefaultTeam, resolveBoardDefaultRouting } from '../lib/tickets/boardDefaultRouting';
+import { prepareBoardDefaultTeam, resolveBoardDefaultRouting } from '../lib/tickets/boardDefaultRouting';
 import { TicketWatcherService } from '../services/tickets/ticketWatcherService';
 import { parseTicketWatchListAttributes } from '../lib/tickets/watchList';
 import { resolveAssetBillingProfileId } from './assetBillingProfileModel';
+import { resolveAssetTicketContactOptions } from './assetTicketContactModel';
 import { resolveContactLocationId, shouldResolveContactLocation } from './contactLocation';
 import {
   BoardFieldRuleError,
@@ -213,9 +214,25 @@ export const createCommentSchema = z.object({
 // INTERFACES
 // =============================================================================
 
-/** A submission to link after ticket insertion, in the ticket creation transaction. */
+type ResolvedTicketCandidate = {
+  contact_group_id?: string | null;
+  inheritedContactGroupId?: string;
+  location_id?: string | null;
+  client_id?: string;
+  board_id?: string;
+  contact_name_id?: string | null;
+  billing_profile_id: string | null;
+  assigned_to?: string | null;
+  assigned_team_id: string | null;
+};
+
 export interface CreateTicketOptions {
+  /** A submission to link after ticket insertion, in the ticket creation transaction. */
   serviceRequestSubmissionId?: string;
+  /** Reevaluate a server-resolved assignee under the caller's candidate policy. */
+  authorizeAssignee?: (assigneeId: string, teamId?: string) => Promise<void>;
+  /** Authorize the values this transaction resolved for the ticket being created. */
+  authorizeCandidate?: (candidate: ResolvedTicketCandidate) => Promise<void>;
 }
 
 export interface CreateTicketInput {
@@ -1106,6 +1123,7 @@ export class TicketModel {
       const profile = await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billing_profile_id })
+        .forShare()
         .first('client_id', 'is_active');
       if (!profile || profile.client_id !== input.client_id) {
         throw new Error('Validation failed: billing profile does not belong to this client');
@@ -1169,6 +1187,14 @@ export class TicketModel {
       ...(inputValidation.data || input)
     };
 
+    if (cleanedInput.contact_id) {
+      const contact = await tenantDb(trx, tenant).table('contacts')
+        .where({ contact_name_id: cleanedInput.contact_id }).forShare().first('client_id');
+      if (!contact || contact.client_id !== cleanedInput.client_id) {
+        throw new Error('Validation failed: Contact does not belong to the ticket client');
+      }
+    }
+
     if (!cleanedInput.status_id && cleanedInput.board_id) {
       cleanedInput.status_id = await this.getDefaultStatusId(tenant, trx, cleanedInput.board_id);
     }
@@ -1197,10 +1223,11 @@ export class TicketModel {
     // backdated ticket is a record of the past, so it never takes today's default.
     const recordsThePast = Boolean(input.historical)
       || (isSilentTicketCreation(eventPublisher) && eventPublisher.kind === 'silent');
+    const selectedContactGroupId = cleanedInput.contact_group_id;
     cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
       clientId: cleanedInput.client_id,
       boardId: cleanedInput.board_id,
-      contactGroupId: recordsThePast ? cleanedInput.contact_group_id ?? null : cleanedInput.contact_group_id,
+      contactGroupId: recordsThePast ? selectedContactGroupId ?? null : selectedContactGroupId,
     });
 
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
@@ -1245,12 +1272,6 @@ export class TicketModel {
       validateHistoricalStatus(historical, historicalStatusIsClosed);
     }
 
-    // Single numbering entry point: applies the tenant's prefix, padding and
-    // optional date format.
-    const ticketNumber = await SharedNumberingService.getNextNumber('TICKET', { knex: trx, tenant });
-
-    const ticketId = uuidv4();
-
     // Soft-defaulted billing profile: an explicit choice wins, otherwise the
     // ticket's location supplies one, otherwise it stays unset and charge
     // attribution falls through to the client default. Ticket creation is never
@@ -1273,9 +1294,41 @@ export class TicketModel {
     const attributes: Record<string, unknown> =
       (await applyBoardDefaultWatchers(trx, tenant, cleanedInput.board_id, baseAttributes)) ?? {};
     const boardDefaults = await resolveBoardDefaultRouting(trx, tenant, cleanedInput);
-    if (boardDefaults.assignedTo !== undefined) {
-      cleanedInput.assigned_to = boardDefaults.assignedTo;
-    }
+    if (boardDefaults.assignedTo !== undefined) cleanedInput.assigned_to = boardDefaults.assignedTo;
+
+    const ticketId = uuidv4();
+    const defaultTeamId = boardDefaults.defaultTeamId;
+    const prepareTeam = (id: string) => prepareTicketTeamAssignment(
+      trx, tenant, userId ?? null, id, { ticket_id: ticketId, assigned_to: cleanedInput.assigned_to },
+      { kind: 'ticket_draft', clientId: cleanedInput.client_id, boardId: cleanedInput.board_id, assignmentAccess: 'work' },
+      !!(options?.authorizeAssignee || options?.authorizeCandidate),
+    );
+    const team = cleanedInput.assigned_team_id
+      ? await prepareTeam(cleanedInput.assigned_team_id)
+      : defaultTeamId
+        ? await prepareBoardDefaultTeam(() => prepareTeam(defaultTeamId), {
+            tenant, boardId: cleanedInput.board_id!, teamId: defaultTeamId,
+          })
+        : undefined;
+
+    const assignedTo = team?.assignedTo ?? cleanedInput.assigned_to;
+    if (team) await options?.authorizeAssignee?.(team.assignedTo, team.teamId);
+    else if (boardDefaults.assignedTo !== undefined) await options?.authorizeAssignee?.(boardDefaults.assignedTo);
+    await options?.authorizeCandidate?.({
+      client_id: cleanedInput.client_id ?? undefined,
+      board_id: cleanedInput.board_id ?? undefined,
+      contact_name_id: cleanedInput.contact_id,
+      contact_group_id: selectedContactGroupId,
+      inheritedContactGroupId: selectedContactGroupId === undefined ? cleanedInput.contact_group_id ?? undefined : undefined,
+      location_id: cleanedInput.location_id,
+      billing_profile_id: resolvedBillingProfileId,
+      assigned_to: assignedTo,
+      assigned_team_id: team?.teamId ?? null,
+    });
+
+    // Single numbering entry point: applies the tenant's prefix, padding and
+    // optional date format.
+    const ticketNumber = await SharedNumberingService.getNextNumber('TICKET', { knex: trx, tenant });
 
     // Assemble the insert row through the exhaustive field-handling map so
     // every CreateTicketInput key is either persisted, transformed, or
@@ -1328,15 +1381,10 @@ export class TicketModel {
     // advance its revision. Both bookkeeping calls may write the same work row.
     await recordSeatTicketCreated(trx, tenant, { ticket_id: ticketId, client_id: dbData.client_id, board_id: dbData.board_id }, userId);
 
-    // Apply the team through the same core used by explicit team assignment.
-    // This stays in the creation transaction and precedes TICKET_CREATED so
-    // subscribers observe the final routing. Stale defaults are soft failures.
-    if (cleanedInput.assigned_team_id) {
-      cleanedInput.assigned_to = await assignTeamToTicketCore(trx, tenant, userId ?? null, ticketId, cleanedInput.assigned_team_id);
-    } else if (boardDefaults.defaultTeamId) {
-      await applyBoardDefaultTeam(
-        trx, tenant, userId ?? null, ticketId, boardDefaults.defaultTeamId, cleanedInput.board_id!,
-      );
+    // Apply the routing already authorized for this transaction before publishing creation.
+    if (team) {
+      await team.write();
+      cleanedInput.assigned_to = team.assignedTo;
     }
 
     // The fall-back's trace (R6/D7): one activity entry naming each configured board-owned field
@@ -1489,7 +1537,8 @@ export class TicketModel {
     tenant: string,
     trx: Knex.Transaction,
     eventPublisher: TicketCreationEvents,
-    analyticsTracker?: IAnalyticsTracker
+    analyticsTracker?: IAnalyticsTracker,
+    options?: Pick<CreateTicketOptions, 'authorizeCandidate'>,
   ): Promise<CreateTicketOutput> {
     // Validate input data
     const validation = this.validateCreateTicketFromAssetData(input);
@@ -1504,6 +1553,12 @@ export class TicketModel {
     const billingProfileId = validatedData.billing_profile_id
       ?? await resolveAssetBillingProfileId(trx, tenant, validatedData.asset_id);
 
+    let contactId = validatedData.contact_name_id ?? null;
+    if (!contactId) {
+      const contacts = await resolveAssetTicketContactOptions(trx, tenant, validatedData.asset_id);
+      if (contacts.length === 1) contactId = contacts[0].contact_name_id;
+    }
+
     // Convert to CreateTicketInput format using the provided status_id and board_id
     const createTicketInput: CreateTicketInput = {
       title: validatedData.title,
@@ -1512,7 +1567,7 @@ export class TicketModel {
       client_id: validatedData.client_id,
       status_id: validatedData.status_id,
       board_id: validatedData.board_id,
-      contact_id: validatedData.contact_name_id ?? null,
+      contact_id: contactId,
       contact_group_id: validatedData.contact_group_id,
       billing_profile_id: billingProfileId,
       entered_by: enteredBy,
@@ -1521,7 +1576,11 @@ export class TicketModel {
       }
     };
 
-    // Track asset-specific analytics if tracker provided
+    const created = await this.createTicket(
+      createTicketInput, tenant, trx, {}, eventPublisher, analyticsTracker, enteredBy, options,
+    );
+
+    // Track asset-specific analytics only after model authorization has succeeded.
     if (analyticsTracker) {
       try {
         await analyticsTracker.trackTicketCreated({
@@ -1539,7 +1598,7 @@ export class TicketModel {
       }
     }
 
-    return this.createTicket(createTicketInput, tenant, trx, {}, eventPublisher, analyticsTracker, enteredBy);
+    return created;
   }
 
   /**
@@ -1555,7 +1614,8 @@ export class TicketModel {
     validationOptions: ValidationOptions = {},
     eventPublisher?: IEventPublisher,
     analyticsTracker?: IAnalyticsTracker,
-    userId?: string
+    userId?: string,
+    lockedTicket?: ITicket,
   ): Promise<any> {
     // Validate required parameters
     if (!ticketId) {
@@ -1579,7 +1639,7 @@ export class TicketModel {
     // Serialize the assignment snapshot with its mutation, including team drops.
     const db = tenantDb(trx, tenant);
 
-    const currentTicket = await db.table('tickets')
+    const currentTicket = lockedTicket ?? await db.table('tickets')
       .where({ ticket_id: ticketId })
       .forUpdate()
       .first();
@@ -1725,7 +1785,7 @@ export class TicketModel {
     }
 
     // Clearing a principal drops its team unless this patch explicitly supplies one.
-    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, input.updated_by ?? userId ?? null, ticketId, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied);
+    const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, input.updated_by ?? userId ?? null, ticketId, currentTicket.assigned_to, updatedTicket.assigned_to, teamWasSupplied, undefined, false);
     if (teamWasSupplied) {
       await applyTicketTeamColumnChange(trx, tenant, input.updated_by ?? userId ?? null, ticketId, {
         currentTeamId: currentTicket.assigned_team_id ?? null,

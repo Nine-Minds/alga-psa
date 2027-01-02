@@ -58,6 +58,7 @@ vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (importOrigin
     ...real,
     authorizeTicketRecordAccess: faulting(real.authorizeTicketRecordAccess),
     authorizeTicketRecordAccessConcealed: faulting(real.authorizeTicketRecordAccessConcealed),
+    authorizeTicketRecordMutation: faulting(real.authorizeTicketRecordMutation),
   };
 });
 

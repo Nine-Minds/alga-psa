@@ -222,7 +222,7 @@ describe('preCheckDeletion permission mapping', () => {
     expect(invisible).toMatchObject({ canDelete: false, code: 'PERMISSION_DENIED', dependencies: [], alternatives: [] });
     expect(JSON.stringify(invisible)).not.toMatch(/time_entry|archive|"count"/i);
     expect(getVisibilityMock).toHaveBeenCalledTimes(1);
-    expect(getVisibilityMock).toHaveBeenCalledWith({}, 't1', 'contact-1');
+    expect(getVisibilityMock).toHaveBeenCalledWith({}, 't1', 'contact-1', { lock: false });
     expect(validateDeletionMock).not.toHaveBeenCalled();
   });
 

@@ -1,3 +1,4 @@
+import { isActiveInternalMspPrincipal } from '../ticketRecordAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
@@ -53,18 +54,33 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
   return {
     async importRow(context, values) {
       const { trx, tenant, user } = context;
+      if (!isActiveInternalMspPrincipal(user)) {
+        throw new Error('Permission denied: Cannot import tickets');
+      }
       const row = values as TicketImportFileRow;
       const title = row.title?.trim() || failRow('titleMissing', 'Title is required');
 
       const access = await createRowAccess(context);
-      const { clientId, warnings: clientWarnings } = await resolveTicketClient(context, access, row);
-      // Before anything else is written: a row for a client, board or assignee outside the user's scope is refused.
-      await assertTicketCreateAllowed(trx, tenant, user, {
-        client_id: clientId,
+      const candidate = {
         board_id: boardId,
         assigned_to: row.assigned_to || undefined,
         assigned_team_id: row.assigned_team_id || undefined,
         entered_by: user.user_id,
+      };
+      const authorizeClient = (clientId: string) => assertTicketCreateAllowed(trx, tenant, user, {
+        ...candidate, client_id: clientId,
+      });
+      if (row.client_id) await authorizeClient(row.client_id);
+      if (!await access.can('ticket', 'create')) {
+        throw new Error('Permission denied: Cannot import tickets');
+      }
+      if (row.contact_id && !await access.scope.permits('contact', row.contact_id)) {
+        throw new Error('Permission denied: Cannot import tickets for this contact');
+      }
+      const { clientId, warnings: clientWarnings } = await resolveTicketClient(context, access, row, authorizeClient);
+      const { contactId, warnings: contactWarnings } = await resolveTicketContact(context, access, row, clientId);
+      await assertTicketCreateAllowed(trx, tenant, user, {
+        ...candidate, client_id: clientId, contact_name_id: contactId,
       });
       if (row.assigned_team_id) await assertTeamHasLead(context, row.assigned_team_id);
 
@@ -76,7 +92,6 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
       const categoryId = row.new_category
         ? await findOrCreateNamed(context, access, options, 'category', row.new_category)
         : row.category_id || undefined;
-      const { contactId, warnings: contactWarnings } = await resolveTicketContact(context, access, row, clientId);
       const warnings = [...clientWarnings, ...contactWarnings];
 
       const now = new Date().toISOString();
@@ -103,7 +118,11 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
         historical,
       }, tenant, trx,
       { skipLocationValidation: true, skipCategoryValidation: true, skipSubcategoryValidation: true, boardFieldPolicy: 'refuse' },
-      silentTicketCreation('bulk import of existing tickets'), undefined, user.user_id);
+      silentTicketCreation('bulk import of existing tickets'), undefined, user.user_id, {
+        authorizeCandidate: (resolved) => assertTicketCreateAllowed(trx, tenant, user, resolved, {
+          inheritedBillingProfile: true,
+        }),
+      });
 
       if (isClosed) {
         await auditCloseRulesBypassIfGated(trx, tenant, ticket.ticket_id, boardId, 'import',

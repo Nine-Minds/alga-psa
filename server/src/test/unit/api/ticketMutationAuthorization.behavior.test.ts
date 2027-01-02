@@ -142,6 +142,7 @@ vi.mock('@/lib/productSurfaceRegistry', () => ({
 vi.mock('../../../lib/api/services/TicketService', () => ({
   TicketService: class {
     update = svc.update;
+    updateStatus = svc.update;
     delete = svc.delete;
     addComment = svc.addComment;
     addWatcher = svc.addWatcher;
@@ -213,16 +214,19 @@ describe('ticket mutations are authorized against update/delete scope, not read'
     expect(state.seenActions).toContain('update');
   });
 
-  it('forwards explicit historical timestamps through PUT and comment POST', async () => {
-    const entered_at = '2024-01-01T08:00:00-05:00';
+  it('rejects historical dates and team changes on generic PUT and accepts a historical comment date', async () => {
     const created_at = '2024-01-02T08:00:00-05:00';
-    expect((await PUT(req('PUT', '', { entered_at }), ctx as any)).status).toBe(200);
-    expect(svc.update).toHaveBeenCalledWith(
-      TICKET,
-      { entered_at },
-      expect.anything(),
-      { authorize: expect.any(Function) }
-    );
+    for (const [field, value, guidance] of [
+      ['entered_at', created_at, 'historical ticket'],
+      ['assigned_team_id', null, '/team'],
+    ]) {
+      const response = await PUT(req('PUT', '', { [field as string]: value }), ctx as any);
+      const text = await response.text();
+      expect(response.status).toBe(400);
+      expect(text).toContain(field);
+      expect(text).toContain(guidance);
+    }
+    expect(svc.update).not.toHaveBeenCalled();
     expect((await commentPOST(req('POST', '/comments', { comment_text: 'history', created_at }), ctx as any)).status).toBe(201);
     expect(svc.addComment).toHaveBeenCalledWith(TICKET, expect.objectContaining({ created_at }), expect.anything());
   });

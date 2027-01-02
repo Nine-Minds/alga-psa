@@ -204,7 +204,7 @@ describe('hasPermission', () => {
       await hasPermission({ user_id: 'user-1', user_type: 'internal' }, 'ticket', 'read', stubKnex);
 
       expect(dbState.runWithTenantCalls).toEqual([]);
-      expect(getUserRolesWithPermissionsMock).toHaveBeenCalledWith(stubKnex, 'user-1');
+      expect(getUserRolesWithPermissionsMock).toHaveBeenCalledWith(stubKnex, 'user-1', {});
     });
   });
 
@@ -213,7 +213,7 @@ describe('hasPermission', () => {
       await hasPermission({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-a' }, 'ticket', 'read', stubKnex);
 
       expect(dbState.createTenantKnexCalls).toBe(0);
-      expect(getUserRolesWithPermissionsMock).toHaveBeenCalledWith(stubKnex, 'user-1');
+      expect(getUserRolesWithPermissionsMock).toHaveBeenCalledWith(stubKnex, 'user-1', {});
     });
 
     it('falls back to createTenantKnex when no connection is supplied', async () => {

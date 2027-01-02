@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Client-scope narrowing and the create gate are covered by the S18 integration test; this suite has no subject to resolve.
-vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: async () => undefined }));
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>(),
+  authorizeTicketRecordCandidate: vi.fn(async () => undefined),
+}));
+
+import { authorizeTicketRecordCandidate } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import type { CreateTicketInput } from '@shared/models/ticketModel';
 
 const h = vi.hoisted(() => {
@@ -55,10 +59,6 @@ vi.mock('@alga-psa/shared/lib/ticketActivity', async (importOriginal) => {
 
 // The from-asset path resolves the asset's single contact; the fake transaction
 // handle cannot answer that query, and these cases care about field forwarding.
-vi.mock('@alga-psa/shared/models/assetTicketContactModel', () => ({
-  resolveAssetTicketContactOptions: vi.fn(async () => []),
-}));
-
 import { TicketService } from '../../../lib/api/services/TicketService';
 import { createTicketSchema } from '../../../lib/api/schemas/ticket';
 import { TicketModel } from '@shared/models/ticketModel';
@@ -134,7 +134,14 @@ describe('TicketService.create forwards create fields', () => {
       .mockResolvedValue({ ticket_id: h.ticketId } as any);
     const fromAssetSpy = vi
       .spyOn(TicketModel, 'createTicketFromAsset')
-      .mockResolvedValue({ ticket_id: h.ticketId } as any);
+      .mockImplementation(async (input, _enteredBy, _tenant, _trx, _publisher, _tracker, options) => {
+        await options?.authorizeCandidate?.({
+          client_id: input.client_id, board_id: input.board_id,
+          contact_name_id: input.contact_name_id, billing_profile_id: input.billing_profile_id ?? null,
+          assigned_to: h.ticketId, assigned_team_id: h.ticketId,
+        });
+        return { ticket_id: h.ticketId } as any;
+      });
     vi.mocked(writeTicketActivity).mockClear();
 
     const service = new TicketService();
@@ -247,6 +254,10 @@ describe('TicketService.create forwards create fields', () => {
     const forwarded = h2.fromAssetSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(forwarded).not.toHaveProperty('suppressContactNotifications');
     expect(forwarded).not.toHaveProperty('suppressInternalNotifications');
+    expect(authorizeTicketRecordCandidate).toHaveBeenCalledWith(expect.objectContaining({
+      trx: h.fakeTrx, requireCreatePermission: true,
+      candidate: expect.objectContaining({ assigned_to: h.ticketId, assigned_team_id: h.ticketId }),
+    }));
 
     expect(h2.createdPayload()).toMatchObject({
       suppressContactNotifications: true,

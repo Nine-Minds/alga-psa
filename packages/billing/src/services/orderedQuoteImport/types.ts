@@ -1,3 +1,4 @@
+import type { TicketCandidate } from '@alga-psa/authorization/ticketRecordAuthorization';
 import type { IQuote } from '@alga-psa/types';
 import type { QuoteActionDecision } from '@alga-psa/authorization/quoteActionAuthorization';
 import { z } from 'zod';
@@ -187,6 +188,7 @@ export interface OrderedQuoteImportAuthorizer {
   hasPermission(resource: string, action: string): Promise<boolean>;
   /** Record-level access, on top of the resource permission. */
   canUpdateTicket(conn: Knex | Knex.Transaction, ticketId: string): Promise<boolean>;
+  authorizeTicketCandidate(trx: Knex.Transaction, candidate: TicketCandidate): Promise<void>;
   canUpdateProject(conn: Knex | Knex.Transaction, projectId: string): Promise<boolean>;
   authorizeQuote(conn: Knex.Transaction, action: 'create' | 'update' | 'convert' | 'link', quote: Partial<IQuote>):
     Promise<Pick<QuoteActionDecision, 'allowed' | 'subject'>>;

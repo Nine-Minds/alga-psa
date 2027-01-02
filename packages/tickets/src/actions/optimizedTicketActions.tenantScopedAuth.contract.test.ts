@@ -27,8 +27,12 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     // No local subject builder: the one resolver (structurally tenant scoped via tenantDb) owns the lookups.
     expect(source).not.toContain('async function resolveAuthorizationSubjectForUser');
     expect(source).not.toContain('portfolioClientIds: []');
-    expect(source).toContain("from '@alga-psa/authorization/subject'");
-    expect(source).toContain('await resolveAuthorizationSubject(trx, { tenant, user, requestCache })');
+    expect(source).toContain('await createTicketAuthorizationContext(trx, tenant, user');
+    const authorizer = fs.readFileSync(
+      path.resolve(__dirname, '../../../authorization/src/ticketRecordAuthorization.ts'), 'utf8'
+    );
+    expect(authorizer).toContain('assembleAuthorizationSubject({');
+    expect(authorizer).toContain('loadAuthorizationEvaluationSnapshot(trx, subject, { lock })');
 
     // Comment-driven response state goes through the shared engine (structurally
     // tenant scoped via tenantDb); no local copy and no direct state write.

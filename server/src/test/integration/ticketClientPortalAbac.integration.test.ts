@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -735,6 +736,9 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     optimizedPathMocks.hasPermission.mockResolvedValue(true);
     optimizedPathMocks.tenant = fixture.tenantId;
     optimizedPathMocks.user = { ...clientA(), tenant: fixture.tenantId };
+    await grantUserPermissions(db, fixture.tenantId, fixture.clientUserAId, [
+      { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+    ], 'client');
 
     const nextPriorityId = uuidv4();
     await db('priorities').insert({
@@ -959,6 +963,9 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
   it('never tells a portal caller which contact group a ticket is shared with', async () => {
     const service = createService();
     const portal = clientContext(fixture, clientA());
+    await grantUserPermissions(db, fixture.tenantId, fixture.clientUserAId, [
+      { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+    ], 'client');
     const filters = { contact_group_id: fixture.groupVisibleId };
     const visible = tenantRows('tickets', fixture.tenantId).where({ ticket_id: fixture.ticketVisibleId });
     await visible.clone().update(filters);
